@@ -7,6 +7,13 @@ import { createRequire } from 'node:module';
 const skill = path.join(os.homedir(), '.claude/skills/ref2game/scripts');
 const { chromium } = createRequire(path.join(skill, 'qa.mjs'))(path.join(skill, 'node_modules/playwright'));
 const args = process.argv.slice(2), out = args.includes('--out') ? args[args.indexOf('--out') + 1] : 'frames/cavecheck'; fs.mkdirSync(out, { recursive: true });
+// a frame pair left from an earlier run would read as this run's failure
+const PAIR = ['_first.png', '_repeat.png'];
+for (const f of fs.readdirSync(out)) if (PAIR.some((e) => f.endsWith(e))) fs.rmSync(path.join(out, f));
+const BOX = { color: '#ff00ff', line: 2, pad: 3 };
+// the GPU's own rounding: on the first frame after a state change the same draw calls with the same textures left a few pixels one
+// level off the repeat (1–4 px, measured with tools/measure/caverepeat.mjs); anything wider or deeper is the render carrying state
+const REPEAT_NOISE = { pixels: 8, level: 1 };
 const server = http.createServer((q, r) => {
   const file = path.join(process.cwd(), decodeURIComponent(q.url.split('?')[0]));
   fs.readFile(file, (err, bytes) => { if (err) { r.writeHead(404); r.end(); return; }
@@ -17,6 +24,19 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const browser = await chromium.launch({ args: ['--use-angle=' + (process.platform === 'darwin' ? 'metal' : 'default'), '--enable-gpu', '--ignore-gpu-blocklist', '--js-flags=--max-old-space-size=8192'] });   // (SCENE.QA() past V8's default heap stalls on the Steam Deck, TASKS 1373)
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+// both frames with a box around the pixels that differ, that box, their count and the largest step of a channel
+const boxedPair = async ([a, b, box]) => {
+  const load = (u) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.src = u; });
+  const [A, B] = await Promise.all([a, b].map(load)), W = A.width, H = A.height;
+  const sheet = (im) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(im, 0, 0); return x; };
+  const [ca, cb] = [A, B].map(sheet), pa = ca.getImageData(0, 0, W, H).data, pb = cb.getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1, pixels = 0, level = 0;
+  for (let i = 0; i < pa.length; i += 4) if (pa[i] !== pb[i] || pa[i + 1] !== pb[i + 1] || pa[i + 2] !== pb[i + 2] || pa[i + 3] !== pb[i + 3]) {
+    const x = (i / 4) % W, y = Math.floor(i / 4 / W); pixels++; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    for (let c = 0; c < 4; c++) level = Math.max(level, Math.abs(pa[i + c] - pb[i + c])); }
+  const urls = [ca, cb].map((x) => { if (pixels) { x.strokeStyle = box.color; x.lineWidth = box.line; x.strokeRect(x0 - box.pad, y0 - box.pad, x1 - x0 + 1 + 2 * box.pad, y1 - y0 + 1 + 2 * box.pad); } return x.canvas.toDataURL(); });
+  return { urls, diff: { pixels, level, box: [x0, y0, x1, y1] } };
+};
 try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await page.waitForFunction(() => window.__ready);
@@ -61,11 +81,14 @@ try {
           return { id: e.id, type: e.type, st: e.st, on: e.x > R.cam[0] + 20 && e.x < R.cam[0] + vw - 20 && e.y > R.cam[1] + 40 && e.y < R.cam[1] + vh, cell: SIM.cell(m, Math.floor(e.x / DATA.TILE), Math.floor(e.y / DATA.TILE)) }; }) : null };
     }, name);
     fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(result.url.split(',')[1], 'base64'));
-    if (result.repeatUrl) fs.writeFileSync(path.join(out, name + '_repeat.png'), Buffer.from(result.repeatUrl.split(',')[1], 'base64'));
+    if (result.repeatUrl) { const marked = await page.evaluate(boxedPair, [result.url, result.repeatUrl, BOX]); result.repeatDiff = marked.diff;
+      marked.urls.forEach((u, i) => fs.writeFileSync(path.join(out, name + PAIR[i]), Buffer.from(u.split(',')[1], 'base64'))); }
     delete result.url; delete result.repeatUrl; report[name] = result;
     if (result.damageText && JSON.stringify(result.damageText) !== JSON.stringify([name.endsWith('_hit') ? '17' : name.endsWith('_hurt') ? '-17' : 'щит 17'])) errors.push(name + ': fractional damage text ' + result.damageText);
     if (result.actorVisible === false) errors.push(name + ': actor body invisible');
-    if (!result.deterministic) errors.push(name + ': repeated frame changed');
+    const noise = !result.deterministic && result.repeatDiff.pixels <= REPEAT_NOISE.pixels && result.repeatDiff.level <= REPEAT_NOISE.level;
+    if (noise) console.log(`${name}: repeated frame ${result.repeatDiff.pixels} px ${result.repeatDiff.level} level off (GPU rounding, within ${REPEAT_NOISE.pixels} px of ${REPEAT_NOISE.level})`);
+    else if (!result.deterministic) errors.push(`${name}: repeated frame changed (${result.repeatDiff.pixels} px up to ${result.repeatDiff.level} levels in x ${result.repeatDiff.box[0]}–${result.repeatDiff.box[2]}, y ${result.repeatDiff.box[1]}–${result.repeatDiff.box[3]}; ${name}${PAIR[0]}, ${name}${PAIR[1]})`);
     if (!result.pure) errors.push(name + ': render mutated simulation state');
     if (result.exitValid === false) errors.push(name + ': exit fixture has a living boss or boss HUD');
     if (['cave_spring', 'cave_breach'].includes(name) && result.heroCell !== 1) errors.push(name + ': hero off walkable floor');
