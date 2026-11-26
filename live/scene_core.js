@@ -31,7 +31,7 @@ void main(){ vec2 p = artPoint(), q = (p - u_center) * vec2(1.0, 1.3); float r =
   if (u_mode > 0.5) { float dust = 0.0;
     for (int j = 0; j < 12; j++) { float k = float(j), th = k * 0.5236 + u_age * (0.6 + hash(vec2(k, u_radius))), rr = u_radius + u_age * (9.0 + 12.0 * hash(vec2(k, 3.0)));
       vec2 d = q - vec2(cos(th), sin(th)) * rr; float sz = 7.0 + u_age * 22.0;
-      dust = max(dust, smoothstep(sz, sz * 0.2, length(d)) * (0.55 + 0.45 * vnoise(p * 0.17 + k)) * (0.4 + 0.6 * hash(vec2(k, 7.0)))); }
+      dust = max(dust, (1.0 - smoothstep(sz * 0.2, sz, length(d))) * (0.55 + 0.45 * vnoise(p * 0.17 + k)) * (0.4 + 0.6 * hash(vec2(k, 7.0)))); }
     float al = stepped(dust * (1.0 - smoothstep(0.12, 0.5, u_age))) * 0.6;
     vec3 col = dust > 0.5 ? vec3(0.58, 0.50, 0.38) : vec3(0.25, 0.21, 0.17);
     o = vec4(col * al, al); return; }

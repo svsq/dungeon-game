@@ -149,26 +149,30 @@ vec2 ray(vec2 q, vec2 p0, float th, float L, float k){ vec2 d = vec2(cos(th), si
   float off = (n1(s * 11.0, k) * 0.65 + n1(s * 29.0, k + 3.0) * 0.35) * 0.075 * smoothstep(0.0, 0.25, u) * (0.4 + u);
   return vec2(abs(t - off), u); }
 vec2 h2(vec2 p){ return vec2(hash(p + u_seed), hash(p.yx * 1.7 + u_seed * 3.1)); }
+// a fissure of half-width w at x from its line, and the broken lip round it. Edges in rising order only: GLSL leaves smoothstep undefined
+// for edge0 >= edge1, and with both edges 0 past a branch's tip an IEEE driver gave 1 over the whole band there, a dark slab in the quad
+float fissure(float w, float x){ return w > 0.0 ? 1.0 - smoothstep(0.3 * w, w, x) : 0.0; }
+float fissureLip(float w, float pad, float x){ return 1.0 - smoothstep(w, w * 2.8 + pad, x); }
 void main(){
   vec2 q = v_uv * 2.0 - 1.0; float r = length(q);
   float grow = smoothstep(0.0, 0.17, u_age), fade = (1.0 - smoothstep(3.0, 4.6, u_age)) * u_amt;
   float core = 0.0, edge = 0.0, hot = 0.0;
   for (int k = 0; k < 9; k++) { float fk = float(k), th = (fk + 0.6 * h1(fk)) / 9.0 * 6.2832, L = 0.55 + 0.42 * h1(fk + 20.0), W = 0.03 + 0.016 * h1(fk + 40.0);
     vec2 a = ray(q, vec2(0.0), th, L, fk); float w = W * pow(max(0.0, 1.0 - a.y), 0.75), on = step(0.0, a.y) * step(a.y, grow);
-    float c = smoothstep(w, w * 0.3, a.x) * on; core = max(core, c); edge = max(edge, smoothstep(w * 2.8 + 0.006, w, a.x) * on); hot = max(hot, c * (1.0 - a.y * a.y));
+    float c = fissure(w, a.x) * on; core = max(core, c); edge = max(edge, fissureLip(w, 0.006, a.x) * on); hot = max(hot, c * (1.0 - a.y * a.y));
     for (int b = 0; b < 2; b++) { float fb = float(b), sb = (0.25 + 0.4 * h1(fk * 3.0 + fb + 60.0)) * L, tb = th + (fb * 2.0 - 1.0) * (0.35 + 0.45 * h1(fk * 5.0 + fb + 80.0));
       float Lb = (0.22 + 0.3 * h1(fk * 7.0 + fb)) * L; vec2 bb = ray(q, vec2(cos(th), sin(th)) * sb, tb, Lb, fk * 4.0 + fb + 9.0);
       float wb = W * 0.6 * pow(max(0.0, 1.0 - sb / L), 0.7) * pow(max(0.0, 1.0 - bb.y), 0.9), ob = step(0.0, bb.y) * step(bb.y, (grow * L - sb) / Lb * 1.6);
-      float cb = smoothstep(wb, wb * 0.3, bb.x) * ob; core = max(core, cb); edge = max(edge, smoothstep(wb * 2.8 + 0.005, wb, bb.x) * ob); hot = max(hot, cb * 0.7 * (1.0 - bb.y)); } }
+      float cb = fissure(wb, bb.x) * ob; core = max(core, cb); edge = max(edge, fissureLip(wb, 0.005, bb.x) * ob); hot = max(hot, cb * 0.7 * (1.0 - bb.y)); } }
   // shattered plates round the crater: cell edges (F2 − F1) of a small Voronoi field
   { vec2 g = q * 7.5, ip = floor(g), fp = fract(g); float F1 = 9.0, F2 = 9.0;
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o2 = vec2(float(i), float(j)), pp = o2 + h2(ip + o2) - fp; float d = dot(pp, pp); if (d < F1) { F2 = F1; F1 = d; } else if (d < F2) F2 = d; }
-    float cell = smoothstep(0.07, 0.015, sqrt(F2) - sqrt(F1)) * smoothstep(0.36, 0.12, r) * step(r, 0.4 * grow + 0.02);
+    float cell = (1.0 - smoothstep(0.015, 0.07, sqrt(F2) - sqrt(F1))) * (1.0 - smoothstep(0.12, 0.36, r)) * step(r, 0.4 * grow + 0.02);
     core = max(core, cell * 0.85); edge = max(edge, cell); hot = max(hot, cell * 0.8); }
-  float crater = smoothstep(0.24, 0.02, r), lip = smoothstep(0.17, 0.23, r) * smoothstep(0.32, 0.23, r);
+  float crater = 1.0 - smoothstep(0.02, 0.24, r), lip = smoothstep(0.17, 0.23, r) * (1.0 - smoothstep(0.23, 0.32, r));
   if (u_mode < 0.5) {
     vec3 dark = vec3(0.035, 0.026, 0.02), pale = vec3(0.52, 0.43, 0.31);
-    float aE = edge * (1.0 - core) * 0.32, aC = core * 0.95, aS = crater * 0.45 + smoothstep(0.75, 0.0, r) * 0.18, aL = lip * 0.22 * grow;
+    float aE = edge * (1.0 - core) * 0.32, aC = core * 0.95, aS = crater * 0.45 + (1.0 - smoothstep(0.0, 0.75, r)) * 0.18, aL = lip * 0.22 * grow;
     float A = clamp(aC + aE + aS * (1.0 - aC) + aL, 0.0, 1.0) * fade;
     vec3 col = (dark * (aC + aS) + pale * (aE + aL)) / max(1e-3, aC + aE + aS + aL);
     o = vec4(col * A, A);
@@ -199,9 +203,12 @@ void main(){ vec2 q = fxuv() * 2.0 - 1.0; float d = length(q);
 uniform vec3 u_col; uniform float u_amt, u_w;
 void main(){ float d = length(fxuv() * 2.0 - 1.0); float a = fxq(smoothstep(u_w, 0.0, abs(d - 0.85))) * u_amt; o = vec4(u_col * a, a * 0.6); }`;
   const COPY = `uniform sampler2D u_src; void main(){ o = texture(u_src, scr(v_px)); }`;
+  // a NaN or an overflowed texel of the half-float frame is dropped before the blur: blurred, one such texel became a black square
+  // at the bloom's coarse grid (the selecting mix, not arithmetic, as NaN times 0 stays NaN)
   const BRIGHT = `
 uniform sampler2D u_src;
-void main(){ vec3 c = texture(u_src, scr(v_px)).rgb; float l = max(c.r, max(c.g, c.b)); o = vec4(c * smoothstep(0.90, 1.08, l), 1.0); }`;
+void main(){ vec3 c = texture(u_src, scr(v_px)).rgb; c = mix(c, vec3(0.0), isnan(c)); c = mix(c, vec3(0.0), isinf(c));
+  float l = max(c.r, max(c.g, c.b)); o = vec4(c * smoothstep(0.90, 1.08, l), 1.0); }`;
   const BLUR = `
 uniform sampler2D u_src; uniform vec2 u_dir;
 void main(){ vec2 uv = scr(v_px); vec2 d = u_dir / u_res; vec3 s = texture(u_src, uv).rgb * 0.2270;
