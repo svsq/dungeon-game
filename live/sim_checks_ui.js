@@ -682,6 +682,10 @@
       const S2 = spawn(0, {}), A2 = mage(S2, 2400); save(S2); const B2 = mage(S2, 60); save(S2); kept(S2, A2, 'A played longer'); save(S2); kept(S2, B2, 'back to the shorter B');
       const L = spawn(1, J(persist(S2))), A3 = { R: slotRun(L, A2.slot), slot: A2.slot, sh: A2.sh, left: A2.left, cd: A2.cd }; kept(L, A3, 'after a reload'); }
     const shareClass = (a, b) => Object.keys(D.CLASSES).some((c) => D.wears(c, a) && D.wears(c, b));
+    // the bolt weapons one class holds deal one damage a second at base: the bot's worth and a player's pick saw the wand at 3.6 times the staff
+    const BOLT_DPS_SPREAD = 0.05, bolts = Object.keys(BASES).filter((b) => BASES[b].slot === 'weapon' && BASES[b].spell && BASES[b].atk && BASES[b].spd);
+    for (const a of bolts) for (const b of bolts) { const da = BASES[a].atk / BASES[a].spd, db = BASES[b].atk / BASES[b].spd;
+      if (a < b && shareClass(a, b) && Math.abs(da - db) > BOLT_DPS_SPREAD * Math.max(da, db)) out.push(`${a} deals ${da.toFixed(2)} a second at base, ${b} ${db.toFixed(2)}`); }
     for (let lvl = 1; lvl <= 32; lvl++) for (const slot of D.SLOTS) {
       const bases = Object.keys(BASES).filter((b) => BASES[b].slot === slot);
       for (const b of bases) for (let rar = 0; rar < RARITY.length; rar++) {

@@ -28,8 +28,9 @@
     ring: { slot: 'ring', name: TXT('BASES.ring.name'), icon: 'it_ring' },
     amulet: { slot: 'amulet', name: TXT('BASES.amulet.name'), icon: 'it_amulet' },
     cloak: { slot: 'armor', name: TXT('BASES.cloak.name'), icon: 'it_cloak', def: 3, typed: { mp: 1.4 } },
-    // the mage's own (TASKS 1112): a wand quicker and lighter than the staff, an orb in the shield's hand, a robe and a circlet
-    wand: { slot: 'weapon', cls: MG, name: TXT('BASES.wand.name'), icon: 'it_wand', atk: 6, spd: 0.36, arc: 100, reach: 51, spell: 0.25 },
+    // the mage's own (TASKS 1112): a wand quicker and lighter than the staff, an orb in the shield's hand, a robe and a circlet.
+    // Its bolts deal the staff's damage a second; quicker only so far that a rarity step still covers the staff's heavier bolt
+    wand: { slot: 'weapon', cls: MG, name: TXT('BASES.wand.name'), icon: 'it_wand', atk: 3.3, spd: 0.7, arc: 100, reach: 51, spell: 0.25 },
     orb: { slot: 'offhand', cls: MG, name: TXT('BASES.orb.name'), icon: 'it_orb', def: 4, typed: { fire: 1 }, w: 1 / 3 },
     robe: { slot: 'armor', cls: MG, name: TXT('BASES.robe.name'), icon: 'it_robe', def: 3, typed: { int: 0.8 } },
     // the archer's own (TASKS 1122): bows shoot arrows (`shot`) and take their damage from AGI, not STR (`dex`); a quiver in the
@@ -49,7 +50,7 @@
   const clsNames = (b) => ((BASES[b] || {}).cls || []).map((c) => D.CLASSES[c].name).join(', ');
   // BASES w: a base's share of the drops (default 1); the kinds of one slot split its share, so adding a kind does not make the slot drop more
   // BASES typed: the base's own bonus as a share of an average affix roll of that stat, so it grows with level and rarity like one
-  const ITEM_BAL = { version: 3, atkLevel: 0.3, defLevel: 0.25, rarity: [1, 1.3, 1.7, 2.2, 2.9] };
+  const ITEM_BAL = { version: 4, atkLevel: 0.3, defLevel: 0.25, rarity: [1, 1.3, 1.7, 2.2, 2.9] };
   // the chance of a find above the hero's level: `base`, `per` more for each floor he is ahead of it, at most `cap`; at most `up` levels above
   const LOOT_OVER = { base: 0.04, per: 0.06, cap: 0.3, up: 4 };
   const CONSUMABLES = {
