@@ -5,7 +5,7 @@
 // stays visible over the body (pixels it changes with the target vs without), and it projects shorter when it strikes toward or
 // away from the camera. Last, the walk cycles draw the view they travel in (hero_up from behind, the rest from the front).
 // Exit 2 when a hand moves more than HAND_MAX px in one frame, the blade turns back by more than BACK_MAX while showing most of its
-// length, turns more than TURN_MAX over a swing, the trail sits off the aim or peaks off the damage frame, or any check fails.
+// length, turns more than TURN_MAX over a swing from its wind-up, the trail sits off the aim or peaks off the damage frame, or any check fails.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { createRequire } from 'node:module';
 const skill = path.join(os.homedir(), '.claude/skills/ref2game/scripts');
 const { chromium } = createRequire(path.join(skill, 'qa.mjs'))(path.join(skill, 'node_modules/playwright'));
@@ -22,7 +22,7 @@ const errors = []; p.on('pageerror', (e) => errors.push(e.message));
 await p.goto(`http://127.0.0.1:${srv.address().port}/live/index.html?render=1`);
 await p.waitForFunction(() => window.__ready, null, { timeout: 30000 });
 await p.evaluate(() => { window.__QA = SCENE.QA(); });
-const names = await p.evaluate(() => Object.keys(window.__QA.swings || {}));
+const names = await p.evaluate(() => Object.keys(window.__QA.swings || {})), PULL = await p.evaluate(() => SCENE.SWING.pull);
 let fails = 0; const rep = {};
 for (const name of names) {
   const fr = [], trail = [], fxs = [];
@@ -46,7 +46,9 @@ for (const name of names) {
   const len = fr.map((f) => f && f.grip && f.tip ? Math.hypot(f.tip[0] - f.grip[0], f.tip[1] - f.grip[1]) : 0), lmax = Math.max(...len);
   const d = []; for (let i = 1; i < ang.length; i++) if (ang[i] !== null && ang[i - 1] !== null) { let x = ang[i] - ang[i - 1]; x -= 2 * Math.PI * Math.round(x / (2 * Math.PI)); d.push(x); } else d.push(0);
   const big = d.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a), 0), sgn = Math.sign(big), at = d.indexOf(big); let back = 0, turn = 0;   // the wind-up before the strike turns against it by design
-  d.forEach((x, k) => { const vis = Math.min(len[k], len[k + 1]) > VIS_LEN * lmax; if (!vis) return; turn += Math.abs(x); if (k > at && Math.sign(x) === -sgn) back = Math.max(back, Math.abs(x)); });
+  // (the turn is counted from the wind-up: a first blow raises the blade from its lowered rest by the hip over the pull, up to 2.9 rad
+  // before the swing itself, whose speed HAND_MAX holds; the swing from the wind-up turns 2.6–2.8 rad)
+  d.forEach((x, k) => { const vis = Math.min(len[k], len[k + 1]) > VIS_LEN * lmax; if (!vis) return; if (fr[k] && fr[k].T >= PULL) turn += Math.abs(x); if (k > at && Math.sign(x) === -sgn) back = Math.max(back, Math.abs(x)); });
   // the trail's leading end turns about its centre the way the blade turns (a trail sweeping backwards reads as a second swing)
   let tsum = 0; for (let i = 1; i < trail.length; i++) if (trail[i] !== null && trail[i - 1] !== null) { let x = trail[i] - trail[i - 1]; x -= 2 * Math.PI * Math.round(x / (2 * Math.PI)); tsum += x; }
   const trailOk = Math.abs(tsum) > 0.3 && Math.sign(tsum) === sgn;

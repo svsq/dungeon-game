@@ -186,6 +186,9 @@
   // (TASKS 2201) flung out past SOCK.wide (a dash, a charge, the whirl, the cry) the upper arm's copy trails by SOCK.far of span, and the
   // forearm's comes only up to SOCK.fore: a full span left the copy in the open armpit (35–40 world px²) and its forearm hanging from the
   // trailing elbow under the arm (100–130), a second arm, where the slot they close is 2–8 px²
+  // (DIP: the charge's crouch and the cry's breath, the hip's drop in rig px over `down` s and back over `up`: the charge's 22 px in 0.05 s
+  // and the cry's in 0.08 s threw the knee 7.2 and 5.1 px in a frame; the charge's rush leaves at 0.06 s, so its crouch is that long)
+  const DIP = { charge: { depth: 18, down: 0.06, up: [0.06, 0.14] }, cry: { depth: 18, down: 0.1, up: [0.12, 0.2] } };
   const NEAR_OUT = 0.2, RUN_BEND = 0.4, HOLD_RUN = 0.1, SOCK = { span: 0.35, in: 0.04, wide: [0.4, 0.7], far: 0.4, fore: 0.5 };
   const ARM_BEND = -0.06, STANCE = { half: 14, halfBy: { warrior: 8.5 }, frontFoot: 0.62, nearFoot: 0.78, fold: { L: -0.4, R: 0 }, depth: 9, reach: 1, sink: 0, breath: 0.2, shift: 4 };
   const BLADE_REST = -0.95, BACK_VIEW = { blade: -1.25, bladeFs: 0.8, armShade: 0.55, footFs: 0.6, bodySat: 0.8, bodyLift: 1, headLift: 1 };
@@ -196,7 +199,7 @@
   // cosine toward his facing past which the arm hangs under the torso as at ease (at 0 it switched over the chest across 185 px, at 0.8 130)
   const WHIRL_T = 0.4, WHIRL_BACK = 0.475, WHIRL_SIDE = 0.8, whirlP = (t) => { const a = 0.1, v = 1 / (WHIRL_T - a); t = Math.max(0, Math.min(WHIRL_T, t));
     return t < a ? v * t * t / (2 * a) : t < WHIRL_T - a ? v * (t - a / 2) : 1 - v * (WHIRL_T - t) ** 2 / (2 * a); };
-  SC.swingPose = swingPose; SC.SWING = SWING; SC.hide = {};   // hide: QA-only switches (weapon, hero) for render-twice checks
+  SC.swingPose = swingPose; SC.SWING = SWING; SC.GUARD = GUARD; SC.hide = {};   // hide: QA-only switches (weapon, hero) for render-twice checks
   // the hero's paint under the light: his own lantern lights him wherever he stands, so his paint is taken down, not lifted (at 1.3 he
   // read as a pink-white blot, TASKS 197), a little less by a fire; HSAT keeps his steel from taking the fire's orange.
   // k: how lit the hero already is (0 dark .. 1 by a fire), which takes his key light back off
@@ -233,7 +236,7 @@
     // hand 31 px a frame); the blade's hand keeps its sweep as far as the whirl has eased in, its ellipse centred on the axis at the mirror
     const tuck = tuckL * (1 - whirlE);
     // the charge crouches through its 0.06 s before the rush, the cry draws breath before the shout (TASKS 1183); the leap is a hop, not a slide (TASKS 1160)
-    const crouch = h.castK === 'charge' ? SS(0, 0.05, castT) * (1 - SS(0.05, 0.12, castT)) : 0, cryPrep = h.castK === 'cry' ? SS(0, 0.08, castT) * (1 - SS(0.1, 0.18, castT)) : 0;
+    const dip = (k) => { const q = DIP[k]; return h.castK === k ? SS(0, q.down, castT) * (1 - SS(q.up[0], q.up[1], castT)) : 0; }, crouch = dip('charge'), cryPrep = dip('cry');
     // (the hop leaves and meets the floor at rest, a little after the dash: a sine left and landed at full speed, the whole body
     // jumped 9 % of the height in a frame at both ends, TASKS 1702)
     const HOP_T = 1.4 * SIM.K.DASH_T, leapQ = h.leapV && h.leapV[0] === h.dashT ? Math.max(0, Math.min(1, (GT - h.dashT) / HOP_T)) : 1, hop = Math.sin(Math.PI * leapQ) ** 2, landT = h.leapV && h.leapV[0] === h.dashT ? GT - h.dashT - HOP_T : -1, landC = landT >= 0 && landT < 0.12 ? Math.sin(Math.PI * landT / 0.12) : 0;
@@ -328,7 +331,7 @@
     let drop = 0;
     for (const side of ['L', 'R']) { const H0 = RG['hip' + side], K0 = RG['knee' + side], A0 = RG['ankle' + side], Lm = (0.955 + (STANCE.reach - 0.955) * (1 - run)) * (dist2(H0, K0) + dist2(K0, A0)), dx = tg[side].tx - H0[0];
       drop = Math.max(drop, tg[side].ty - H0[1] - Math.sqrt(Math.max(0, Lm * Lm - dx * dx))); }
-    const hipDy = Math.max(bodyDy / s, drop) + (STANCE.sink * (1 - run) + breath * STANCE.breath) / s + (48 + 70 * kneel) * buckle + 10 * dashE + 8 * hurtE + 7 * whirlE + 22 * crouch + 18 * cryPrep + 12 * landC;
+    const hipDy = Math.max(bodyDy / s, drop) + (STANCE.sink * (1 - run) + breath * STANCE.breath) / s + (48 + 70 * kneel) * buckle + 10 * dashE + 8 * hurtE + 7 * whirlE + DIP.charge.depth * crouch + DIP.cry.depth * cryPrep + 12 * landC;
     const Hc = [(RG.hipL[0] + RG.hipR[0]) / 2, RG.hipL[1]], hipS = R2S(Hc[0] + hipDx, Hc[1], hipDy * s), bc = Math.cos(bodyR), bs = Math.sin(bodyR);
     // the face is painted on the world's art grid (one texture cell, RIGS.hero.h / 42 px, is one world pixel): the cell of the near
     // eye is kept on a world pixel through the torso's lean, or the one-cell eye lands across two pixels and drops out of the snap.

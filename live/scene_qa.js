@@ -2324,12 +2324,17 @@
     // hero_charge_strike: the charge up to the press that starts the swing; the swing, pull and strike, stays sharp (the player's call,
     // TASKS 1774: no eased blow fits the 0.13 s to the hit: the strike popped the grip 12.9 px, the pull 5.4), its path the attack checks' to judge
     transitions.hero_charge_r = warT(0, 2); transitions.hero_charge_hit = warT(0, 2, 1); transitions.hero_charge_ul = warT(-2.3, 2); transitions.hero_charge_d = warT(Math.PI / 2, 2); transitions.hero_charge_l = warT(Math.PI, 2); transitions.hero_charge_strike = warT(0, 2, 1, 28, 30); transitions.hero_cry = warT(0, 3);
-    // (TASKS 2146) a plain blow from rest through the sim, right and down: the blade rises from its lowered rest to the guard and back
-    transitions.hero_attack_r = warT(0, 0, 0, 5); transitions.hero_attack_d = warT(Math.PI / 2, 0, 0, 5);
+    // a plain blow from rest through the sim: the blade rises from its lowered rest to the guard and back. Its pull and strike are sharp by
+    // the author's call (no eased blow fits the time to the hit), so the pop check takes the blow from the swing's end through the guard's
+    // hold and the blade sinking back to rest; the whole blow, BLOW.lean frames as before, is in `blows` for motioncheck's lean of the body
+    const BLOW = { press: 5, lean: 75, settle: 0.15 }, blows = out.blows = {};
+    const blow = (name, a, wb) => { const fr = warT(a, 0, 0, BLOW.press, BLOW.press + Math.ceil((SC.GUARD.down + BLOW.settle) * 60), wb);
+      blows[name] = fr.slice(0, BLOW.lean); transitions[name] = fr.slice(BLOW.press + Math.ceil(SC.SWING.end * 60)); out.subject[name] = 'hero'; };
+    blow('hero_attack_r', 0); blow('hero_attack_d', Math.PI / 2);
     // (TASKS 2156) a shot, a cast and a blow loosed behind him: the aim turns him round in the action
-    transitions.hero_attack_l = warT(Math.PI, 0, 0, 5); transitions.hero_mage_shoot_l = mageT(Math.PI, null, 1); transitions.hero_mage_cast_l = mageT(Math.PI, cast);
+    blow('hero_attack_l', Math.PI); transitions.hero_mage_shoot_l = mageT(Math.PI, null, 1); transitions.hero_mage_cast_l = mageT(Math.PI, cast);
     // (TASKS 2153) the heavy weapons' blow from their own rest
-    for (const wb of ['longsword', 'axe', 'hammer']) transitions['hero_attack_' + wb + '_r'] = warT(0, 0, 0, 5, 75, wb);
+    for (const wb of ['longsword', 'axe', 'hammer']) blow('hero_attack_' + wb + '_r', 0, wb);
     transitions.hero_archer_hurt = archerT(0, (S, h) => { h.hurtT = S.t; h.hurtX = 1; }); transitions.hero_archer_death = archerT(0, heroDies);
     // (TASKS 2146) a turn at rest: it passes through the back view
     const turnAt = (S, h) => { h.face = -h.face; h.faceT = S.t; }; transitions.hero_mage_turn = mageT(0, turnAt); transitions.hero_archer_turn = archerT(0, turnAt);

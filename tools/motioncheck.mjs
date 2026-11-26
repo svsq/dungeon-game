@@ -50,7 +50,7 @@
 //   captive   — captive_run_* (a freed captive's run off): steps a second, foot travel, bob, arm swing, a foot planted across the screen, facing
 //               the way he goes, a start from the cage without a jump and gathering speed
 //   upright   — mage_, archer_, longbow_ side walk cycles: the staff's and the bow's grip → tip angle moves at most UPRIGHT degrees
-//   body      — transitions named shoot|cast|frost|volley|whirl|attack|swing (TASKS 1800): the head moves against the hip by BODY of the
+//   body      — transitions named shoot|cast|frost|volley|whirl|attack|swing, a blow's whole frames from SCENE.QA().blows (TASKS 1800): the head moves against the hip by BODY of the
 //               height (a shot made with the arm alone left the body standing as at rest)
 // Exit 2 when any check fails.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { createRequire } from 'node:module';
@@ -298,7 +298,7 @@ if (meta.tr.includes('imp_claw')) {
 // turn in the action is no lean
 { const BODY = 0.05, SKIP = /^crab_|^queen_|^slime|^spider_|^salamander_/, LATER = new Set();
   for (const nm of meta.tr.filter((n) => /shoot|cast|frost|volley|whirl|attack|swing/.test(n) && !SKIP.test(n) && !LATER.has(n))) {
-    const fr = await p.evaluate((nm) => { const Q = window.__QA, id = Q.subject[nm]; return Q.transitions[nm].map((st) => { LIB.TRACE = {}; SCENE.state = st; SCENE.render(st.t + 0.01);
+    const fr = await p.evaluate((nm) => { const Q = window.__QA, id = Q.subject[nm]; return ((Q.blows || {})[nm] || Q.transitions[nm]).map((st) => { LIB.TRACE = {}; SCENE.state = st; SCENE.render(st.t + 0.01);
       const j = LIB.TRACE[id] || null, v = LIB.TRACE[id + '_view']; LIB.TRACE = null; return j && j.hip && (j.head || j.top) ? { h: j.head || j.top, hip: j.hip, H: j.ground[1] - (j.top || j.head)[1], f: v && v.face ? v.face[0] : 1 } : null; }); }, nm);
     const ok = fr.filter(Boolean); if (ok.length < fr.length / 2) { report('body', nm, false, 'no hip or head in the trace'); continue; }
     const rel = (q) => [(q.h[0] - q.hip[0]) * q.f, q.h[1] - q.hip[1]], r0 = rel(ok[0]), H = ok[0].H, m = Math.max(...ok.map((q) => { const r = rel(q); return Math.hypot(r[0] - r0[0], r[1] - r0[1]); }));
