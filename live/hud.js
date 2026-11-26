@@ -1609,10 +1609,7 @@
     KIT.light('al_help', sh.used ? TXT('hud.altar.8') : TXT('hud.altar.9'), W / 2, P.y + P.h + 34, { size: 26, al: 0.5, col: '#a89880' });
   }
   // ---------------- a word with a townsman (TASKS 1016, 1023): his likeness, his name, a page of his words ----------------
-  // the turn-in's reward line stands on the buttons' row, left of the leftmost button, centred on the row's middle line: its inset from the
-  // page's left words, its gap to the button, the sizes tried from the largest, the rows the line holds before a smaller size is tried,
-  // the page's right inset and the gap above the buttons for a strip stacked over them, the row pitch's extra over the row height, a cell's side and the gap between the line's parts in the text size's shares
-  const TALK_GOT = { x: 300, gap: 20, sizes: [26, 22, 20], rows: 1, leading: 7, iconK: 1.9, partGapK: 0.5, coinK: 1.3, coinGapK: 0.2, right: 60, stack: 8 };
+  const TALK_GOT = D.UI.talkGot;
   // the reward's parts (sim: rwParts) laid out in rows of at most `width` px: the keepsake the quest asks for (`lead`), the label, then each part
   // after a «+»: an item in its cell with its count as in the bag, a currency as its purse icon and the count, or a text; a part that
   // opens a row leaves its «+» behind
@@ -1633,7 +1630,8 @@
   function rewardStrip(U, P, parts, lead) { const B = TALK_GOT, row = U.r.filter((q) => q.id === 'next' || q.id === 'act' || q.id === 'craft' || q.id === 'talk'), left = Math.min(...row.map((q) => q.x)), x0 = P.x + B.x,
       rowMid = row[0].y + row[0].h / 2, beside = { width: left - B.gap - x0 }, above = { width: P.x + P.w - B.right - x0 };
     const sized = (place) => B.sizes.map((z) => ({ place, lay: gotLayout(parts, lead, z, place.width) })), tries = sized(beside).concat(sized(above)),
-      pick = tries.find((q) => q.lay.rows.length <= B.rows) || tries[tries.length - 1], lay = pick.lay, pitch = lay.rowHeight + B.leading,
+      fits = (q) => q.lay.rows.length <= B.rows && q.lay.rows.every((cells) => !cells.length || cells[cells.length - 1].x + cells[cells.length - 1].w <= q.place.width),
+      pick = tries.find(fits) || tries[tries.length - 1], lay = pick.lay, pitch = lay.rowHeight + B.leading,
       top = (pick.place === beside ? rowMid : row[0].y - B.stack - lay.rowHeight / 2) - lay.rowHeight / 2 - (lay.rows.length - 1) * pitch / 2;
     lay.rows.forEach((cells, r) => { const mid = top + r * pitch + lay.rowHeight / 2;
       cells.forEach((cell, c) => cell.items.forEach((it, i) => { const x = x0 + cell.x + it.dx, id = 'tk_got' + r + '_' + c + '_' + i;

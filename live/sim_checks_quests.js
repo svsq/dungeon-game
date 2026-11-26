@@ -246,6 +246,21 @@
       if (P.length > 1) out.push(`turn-in all: the porter's three quests are told on ${P.length} pages`);
       if (R.hero.gold - g0 !== gold) out.push(`turn-in all: ${R.hero.gold - g0} gold paid, not ${gold}`);
       for (let i = 0; i < 4 && S.screen !== 'play'; i++) step(S, { keys: ['Escape'] }); }
+    // a master with a quest to turn in shows no way into his workshop on any page of it, and the row left of the buttons holds the
+    // reward's cell at its largest size; once it is turned in, the workshop's button is back
+    { const G = UI.talkGot, cellSide = G.sizes[0] * G.iconK; let masters = 0;
+      for (const role of D.QUEST_GIVE.from) { const R = run(43); R.offers = []; R.quests = [];
+        const q = takeQuest(S, R, newQuest(R, 'fetch', 2, role)); q.st = 'done'; q.n = q.need; const T = talkTo(R, role);
+        if (!T || !T.craft) { for (let i = 0; i < 4 && S.screen !== 'play'; i++) step(S, { keys: ['Escape'] }); continue; }
+        masters++; if (!T.act || T.act.k !== 'turn') out.push(`turn-in: the ${role}'s talk offers no turn-in`);
+        for (let p = 0; p < T.pages.length; p++) { const U = UI.talk(Object.assign({}, T, { p })), ids = U.r.map((b) => b.id);
+          if (ids.includes('craft')) out.push(`turn-in: the ${role}'s page ${p + 1} of ${T.pages.length} shows the workshop's button beside the turn-in`);
+          const room = Math.min(...U.r.map((b) => b.x)) - G.gap - (U.P.x + G.x);
+          if (p === T.pages.length - 1 && room < cellSide) out.push(`turn-in: the ${role}'s reward has ${room} px beside the buttons, its cell ${cellSide}`); }
+        for (let i = 0; i < 12 && S.screen === 'talk' && S.talk.act && S.talk.act.k === 'turn'; i++) step(S, { keys: ['KeyE'] });
+        if (S.screen === 'talk' && !UI.talk(S.talk).r.some((b) => b.id === 'craft')) out.push(`turn-in: the ${role}'s workshop button does not come back after the turn-in`);
+        for (let i = 0; i < 4 && S.screen !== 'play'; i++) step(S, { keys: ['Escape'] }); }
+      if (!masters) out.push('turn-in: no quest giver keeps a workshop, the workshop button rule went untested'); }
     for (const sd of [1, 2, 3]) { const R = run(sd);
       for (const o of boardOffers(R)) if (!o.of.q.story) { const q = takeQuest(S, R, Object.assign({}, o.of.q, { id: R.nextId++ })); if (o.of.o) o.of.o.q = q.id; }
       for (const q of R.quests) { q.n = q.need; q.st = 'done'; }
