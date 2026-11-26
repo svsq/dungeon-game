@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TASKS 2202: the warrior seen from behind (walking up, mid-turn, mid-whirl) wore a stump of a cape: the cape painted into
 hero__body_back* ended at the knee, 0.33 H above the soles against the front cape's 0.13-0.15 H, and browner (ΔE 6-8 in the game,
-with the back view's bodySat dulling, which the warrior's look now leaves out: live/data_hero.js look.backSat).
+with the back view's bodySat dulling, which the warrior's look now leaves out: live/data_hero.js look.back.sat).
   hem   every hero__body_back{,_nh,_cl,_cl_nh,_pw,_pw_nh,_hd,_hd_nh}: from world row START down the cape is the plain back's (the
         outfits' plates and hood end above it), DROP world rows longer: the cloth cells of FOLD rows over START stretched down per
         column (the folds run on), the edges flared FLARE px to the hem; the torn hem is the front cape's own (TASKS 2205): per grid
