@@ -681,6 +681,7 @@
       const S1 = spawn(0, {}), A1 = mage(S1, 60); save(S1); startRun(S1, 'campaign'); play(S1, 2400); save(S1); kept(S1, A1, 'B played longer');
       const S2 = spawn(0, {}), A2 = mage(S2, 2400); save(S2); const B2 = mage(S2, 60); save(S2); kept(S2, A2, 'A played longer'); save(S2); kept(S2, B2, 'back to the shorter B');
       const L = spawn(1, J(persist(S2))), A3 = { R: slotRun(L, A2.slot), slot: A2.slot, sh: A2.sh, left: A2.left, cd: A2.cd }; kept(L, A3, 'after a reload'); }
+    const shareClass = (a, b) => Object.keys(D.CLASSES).some((c) => D.wears(c, a) && D.wears(c, b));
     for (let lvl = 1; lvl <= 32; lvl++) for (const slot of D.SLOTS) {
       const bases = Object.keys(BASES).filter((b) => BASES[b].slot === slot);
       for (const b of bases) for (let rar = 0; rar < RARITY.length; rar++) {
@@ -688,7 +689,7 @@
         for (const k of ['atk', 'def']) if (it[k]) {
           if (next[k] < it[k]) out.push(`${b} r${rar} lvl${lvl}: ${k} falls with level`);
           if (rar < RARITY.length - 1) for (const other of bases) {
-            if (other === 'staff' && b !== other) continue;
+            if (!shareClass(b, other)) continue;
             const higher = itemPower({ b: other, lvl, rar: rar + 1, mods: {} });
             if (higher[k] < it[k]) out.push(`${other} r${rar + 1} lvl${lvl}: ${k} below ${b} r${rar}`);
           }
