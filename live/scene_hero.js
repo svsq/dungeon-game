@@ -72,7 +72,7 @@
   // back: the back view's share past which the forearm is drawn whole with its own hand. world / menu: fractions of each texture where
   // the orb's centre sits and where the forearm meets the cup; menuK: the arch orb's share of SHIELD.orb (at 14 it stood 1.2 times the
   // sheet's beside the arch's hand)
-  const ORB_CUP = { cut: 0.13, turn: 0.44, back: 0.5, menuK: 0.84, world: { orb: [0.4161, -0.1681], arm: [0.7074, 0.4202] }, menu: { orb: [0.4459, -0.2683], arm: [0.8176, 0.3354] } };
+  const ORB_CUP = { cut: 0.13, turn: 0.44, back: 0.5, menuK: 0.84, world: { orb: [0.43, -0.15], arm: [0.7074, 0.4202] }, menu: { orb: [0.4459, -0.2683], arm: [0.8176, 0.3354] } };
   // (TASKS 2156) the fireball's staff held overhead: its rig angle (up, a little forward) and the hand's reach along it in arm lengths
   // (TASKS 2192) orbLow: the free hand carrying the orb thrown that many orb heights lower, so the orb, which sits over the cup, goes out at
   // the chest; orbUp: aimed up, it rises no more than that sine of the aim. At the empty hand's height the orb passed over the beard and
@@ -162,7 +162,9 @@
   // (TASKS 2156) a turn the aim makes in a shot or a cast goes through the back view too; there the hands leave the body's axis over
   // TUCK_REL after the mirror, so the aimed arm is out again by the loose (released as fast as they came in, they jumped 13–20 px a frame)
   // TUCK_HOLD: the hands stay on the axis this long either side of the mirror, so the frames on both sides of it find them there
-  const TURN_T = 0.14, TUCK_REL = 0.1, TUCK_HOLD = 0.012, TURN_LOW = 0.9;
+  // (the hands come in and go out eased at both ends over TURN_T 0.2 and TUCK_REL 0.14: on a quarter cosine in 0.058 s and a quarter sine out
+  // they stopped dead on the axis and left it at full speed, the grip 5.6 px a frame)
+  const TURN_T = 0.2, TUCK_REL = 0.14, TUCK_HOLD = 0.012, TURN_LOW = 0.9;
   // (TASKS 2160) a hanging arm's elbow gives a little toward the front: the old +0.18 bent the cape-side arm's elbow backwards
   // (the hand 12 rig px behind the elbow), the arm turned the wrong way. STANCE: the feet a fifth of the height apart as on the class
   // refs, the cape-side foot at ease turned toward the camera (its length foreshortened): two feet in profile toe to heel read as one line.
@@ -189,6 +191,13 @@
   // (DIP: the charge's crouch and the cry's breath, the hip's drop in rig px over `down` s and back over `up`: the charge's 22 px in 0.05 s
   // and the cry's in 0.08 s threw the knee 7.2 and 5.1 px in a frame; the charge's rush leaves at 0.06 s, so its crouch is that long)
   const DIP = { charge: { depth: 18, down: 0.06, up: [0.06, 0.14] }, cry: { depth: 18, down: 0.1, up: [0.12, 0.2] } };
+  // (BOWSTRING: the string hand takes the string from its rest line as the draw grows from take[0] to take[1]: switched to the hand at
+  // once it jumped 18–27 px in a frame. At the loose it snaps back and shivers for `shiver` s, and one frame on it is still settling)
+  const BOWSTRING = { take: [0.05, 0.35], shiver: 0.05, frame: 1 / 60 };
+  // (STEP_OUT: in a shot or a cast the far foot steps back over this long; over 0.09 s its knee lifted and set down in five frames, 7–9 px
+  // a frame. Slower, the hip settles through the mage's fireball raise, where the orb's world offset in the cup, a hair deeper in the palm
+  // (ORB_CUP.world.orb, was [0.4161, -0.1681]), keeps the slot between the orb and the sleeve under the shoulder check's 2 world px²)
+  const STEP_OUT = 0.16;
   const NEAR_OUT = 0.2, RUN_BEND = 0.4, HOLD_RUN = 0.1, SOCK = { span: 0.35, in: 0.04, wide: [0.4, 0.7], far: 0.4, fore: 0.5 };
   const ARM_BEND = -0.06, STANCE = { half: 14, halfBy: { warrior: 8.5 }, frontFoot: 0.62, nearFoot: 0.78, fold: { L: -0.4, R: 0 }, depth: 9, reach: 1, sink: 0, breath: 0.2, shift: 4 };
   const BLADE_REST = -0.95, BACK_VIEW = { blade: -1.25, bladeFs: 0.8, armShade: 0.55, footFs: 0.6, bodySat: 0.8, bodyLift: 1, headLift: 1 };
@@ -231,7 +240,7 @@
     const turnT = GT - fT, turnD = TURN_T, turning = !o.menu && h.deadT < 0 && !melee && turnT >= -0.05 && turnT < turnD, turnK = turning ? SS(0, 0.04, turnT) * (1 - SS(turnD - 0.04, turnD, turnT)) : 0;
     const face = clubSwing ? (Math.cos(h.atkA) >= 0 ? 1 : -1) : turning && turnT < turnD / 2 ? -h.face : h.face, fX = face;
     const tIn = turnD / 2 - TUCK_HOLD, tOut = turnD / 2 + TUCK_HOLD, tRel = inAct || whirlE > 0 ? TUCK_REL : tIn, tuckL = !o.menu && h.deadT < 0 && !melee && turnT >= 0 && turnT < tOut + tRel
-      ? (turnT < tIn ? 1 - Math.cos(Math.PI / 2 * turnT / tIn) : turnT < tOut ? 1 : 1 - Math.sin(Math.PI / 2 * (turnT - tOut) / tRel)) : 0;
+      ? (turnT < tIn ? SS(0, tIn, turnT) : turnT < tOut ? 1 : 1 - SS(tOut, tOut + tRel, turnT)) : 0;
     // (TASKS 2162) in a whirl the free hand and the shield come in as in any turn (posed in rig space they mirrored across the body, the
     // hand 31 px a frame); the blade's hand keeps its sweep as far as the whirl has eased in, its ellipse centred on the axis at the mirror
     const tuck = tuckL * (1 - whirlE);
@@ -278,7 +287,7 @@
     const backBy = (rel, t1) => Math.min(rel + t1, SWING.end - 0.02);
     const rangedOf = (T, rel, b, f) => { if (!(T >= 0) || T > rel + 0.45) return 0; const out = SS(rel - 0.02, rel + 0.07, T), e1 = backBy(rel, 0.42);
       return (-b * SS(0, Math.max(0.06, rel), T) * (1 - out) + f * out) * (1 - SS(Math.min(rel + 0.12, e1 - 0.15), e1, T)); };
-    const stepOf = (T, rel) => { const e1 = backBy(rel, 0.45); return T >= 0 && T < e1 ? SS(0, 0.09, T) * (1 - SS(Math.min(rel + 0.2, e1 - 0.2), e1, T)) : 0; };
+    const stepOf = (T, rel) => { const e1 = backBy(rel, 0.45); return T >= 0 && T < e1 ? SS(0, STEP_OUT, T) * (1 - SS(Math.min(rel + 0.2, e1 - 0.2), e1, T)) : 0; };
     const RB = !shooter ? [0.08, 0.14] : xbow ? [-0.05, -0.12] : bowArm ? [0.12, 0.1] : [0.07, 0.13];
     const CK = { frost: [0.08, 0.16, 0.07], fireball: [shooter ? 0.14 : 0.18, 0.1, 0.14], volley: [D.VOLLEY.loose, 0.12, 0.08] }[h.castK];
     const shotLean = shooting ? rangedOf(atkT, BT, RB[0], RB[1]) + rangedOf(pShot, BT, RB[0], RB[1]) * (1 - SS(0, 0.08, atkT)) : afterShot ? rangedOf(pShot, BT, RB[0], RB[1]) : 0;
@@ -651,7 +660,8 @@
       if (!bow && !pole && drop === 0 && backK < 0.5 && guard >= 0.5 && !fistOver) L.solid(Hd[0] - 3, Hd[1] - 1, 6, 2, LK.fist || [0.85, 0.62, 0.48], 0, 0, 0, alpha);
       if (bow && drop === 0 && (bowH || drawE > 0.05)) { const Hs = bowHand < 0.5 ? HdL : HdR, flip = fX > 0 ? -1 : 1, nock = ([fx, fy]) => { const lx = (fx - bg[0]) * tw, ly = (fy - bg[1]) * th, c = Math.SQRT1_2, ux = (lx - ly) * c * fsD, uy = (lx + ly) * c * flip; return [Hd[0] + ux * Math.cos(sa) - uy * Math.sin(sa), Hd[1] + ux * Math.sin(sa) + uy * Math.cos(sa)]; }, [n1, n2] = NOCKS[tex0] || [[0.9, 0.15], [0.2, 0.87]], e1 = nock(n1), e2 = nock(n2);
         // the string is always drawn (TASKS 1160): straight at rest, a wedge to the hand on the draw, a shiver for three frames at the loose
-        const quiver = atkT > BT && atkT < BT + 0.05 ? 2 * Math.sin(atkT * 190) : 0, Mid = drawE > 0.05 && atkT <= BT ? Hs : [(e1[0] + e2[0]) / 2 - Math.sin(sa) * quiver, (e1[1] + e2[1]) / 2 + Math.cos(sa) * quiver];
+        const loose = atkT > BT && atkT < BT + BOWSTRING.shiver, quiver = loose ? 2 * Math.sin(atkT * 190) : 0, restMid = [(e1[0] + e2[0]) / 2 - Math.sin(sa) * quiver, (e1[1] + e2[1]) / 2 + Math.cos(sa) * quiver];
+        const take = drawE > BOWSTRING.take[0] && atkT <= BT ? SS(BOWSTRING.take[0], BOWSTRING.take[1], drawE) : 0, Mid = take > 0 ? [restMid[0] + (Hs[0] - restMid[0]) * take, restMid[1] + (Hs[1] - restMid[1]) * take] : restMid;
         // (TASKS 2146) under the arch's ×3.2 a 2 px string grew into a 6 px grey band: there it is drawn about 1.5 screen px thick
         const preK = L.pre ? Math.hypot(L.pre[0], L.pre[1]) : 1, sw = preK > 1 ? Math.max(0.5, 1.5 / preK) : 2;
         // (TASKS 2189) each piece centred on its line (the quad turns about its pivot, which lands at (x + px, y + py)): turned about a
@@ -662,8 +672,8 @@
         // a torch lights the hero about ×1.8, so 0.5 came out L 83 on screen, the brightest line of the figure over his face (L 80)
         const scol = o.id === 'occ' && L.sp && L.sp.ink ? L.sp.ink : preK > 1 ? [0.66, 0.6, 0.5] : STRING_WORLD, line = (a, b, over = 0) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
           L.solid(a[0], a[1] - sw / 2, l + over, sw, scol, Math.atan2(b[1] - a[1], b[0] - a[0]), 0, sw / 2, alpha); };
-        if (Mid === Hs || quiver) for (const E of [e1, e2]) line(E, Mid, sw / 2); else line(e1, e2);
-        L.joint(id, 'nockA', e1); L.joint(id, 'nockB', e2); L.joint(id, 'stringMid', Mid);
+        if (take > 0 || quiver) for (const E of [e1, e2]) line(E, Mid, sw / 2); else line(e1, e2);
+        L.joint(id, 'nockA', e1); L.joint(id, 'nockB', e2); L.joint(id, 'stringMid', Mid); if (atkT > BT && atkT <= BT + BOWSTRING.shiver + BOWSTRING.frame) L.joint(id + '_snap', 'stringMid', [1, 1]);
         if (drawE > 0.05 && atkT < BT) {
         // the nocked arrow drawn in code, light on the dark bow and brick: a pale shaft from the string hand along the aim, a steel head,
         // cream fletching at the nock (the painted arrow sprite was lost against them)

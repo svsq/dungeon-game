@@ -2278,25 +2278,30 @@
       const sx = (h.x - R.cam[0]) * (D.ZOOM || 1), sy = (h.y - 30 - R.cam[1]) * (D.ZOOM || 1); for (let k = 0; k < 2; k++) SIM.step(S, { px: sx + Math.cos(a) * 300, py: sy + Math.sin(a) * 300, press: press && [].concat(press === 1 ? [MAGE_FIRST_PRESS] : press).some((q) => i >= q && i < q + 2) ? 1 : 0, keys: [] }); } return fr; };
     const frost = (S, h) => { h.castT = S.t; h.castK = 'frost'; S.ev.push({ k: 'frost', t: S.t, x: h.x, y: h.y, a: h.aim, r: D.abRank('frost', 1).r, arc: D.FROST.arc }); };
     for (const [n, a] of [['r', 0], ['d', Math.PI / 2], ['ul', -2.3]]) { transitions['hero_mage_shoot_' + n] = mageT(a, null, 1); transitions['hero_mage_frost_' + n] = mageT(a, frost); transitions['hero_mage_cast_' + n] = mageT(a, cast); }
-    transitions.hero_mage_staff_club = mageT(0, (S, h) => {
+    // the club's wind-up and strike are as sharp as the warrior's blow (the same 0.13 s to the hit, the same call of the author's): the pop
+    // check takes the club from its follow-through on, the whole club stays in `blows`
+    const clubFrom = (press) => press + Math.ceil((D.BASES.staff.club.windup + SC.SWING.follow) * 60);
+    const club = (name, fr, press) => { (out.blows = out.blows || {})[name] = fr; transitions[name] = fr.slice(clubFrom(press)); out.subject[name] = 'hero'; };
+    club('hero_mage_staff_club', mageT(0, (S, h) => {
       lone('skeleton')(S);
       S.run.en[0].x = h.x + D.BASES.staff.club.trigger - D.ENEMIES.skeleton.r;
-    }, 1);
+    }, 1), MAGE_FIRST_PRESS);
     // two shots one staff cooldown apart: the second press comes once the first one's cooldown has run out
     transitions.hero_mage_shoot2_r = mageT(0, null, [MAGE_FIRST_PRESS, MAGE_FIRST_PRESS + framesOf(D.BASES.staff.spd) + 1]);
     // a bolt, then a foe steps into the club's reach as the bolt's frame passes: the club carries on from the raised staff
     const clubPress = MAGE_FIRST_PRESS + framesOf(D.SHOTS[D.BASES.staff.shot || 'bolt'].t) + 1, staffClub = D.BASES.staff.club;
-    transitions.hero_mage_bolt_then_club = mageT(0, lone('skeleton'), [MAGE_FIRST_PRESS, clubPress], null, (S, h, i) => {
+    club('hero_mage_bolt_then_club', mageT(0, lone('skeleton'), [MAGE_FIRST_PRESS, clubPress], null, (S, h, i) => {
       if (i < MAGE_FIRST_PRESS) return;
-      const foe = S.run.en[0]; foe.x = h.x + (i < clubPress ? FOE_FAR_TRIGGERS * staffClub.trigger : staffClub.trigger - D.ENEMIES.skeleton.r); foe.y = h.y; foe.vx = foe.vy = 0; });
+      const foe = S.run.en[0]; foe.x = h.x + (i < clubPress ? FOE_FAR_TRIGGERS * staffClub.trigger : staffClub.trigger - D.ENEMIES.skeleton.r); foe.y = h.y; foe.vx = foe.vy = 0; }), clubPress);
     // (TASKS 1153: the pointer turned in the wind-up; a wand's shots 0.36 s apart with the aim flipped)
     transitions.hero_mage_shoot_turn = mageT(0, null, 1, [7, 1.2]); transitions.hero_mage_wand_flip = mageT(0, (S, h) => { h.eq.weapon = Object.assign({}, h.eq.weapon, { b: 'wand' }); }, [5, 30], [20, Math.PI]);
     transitions.hero_mage_hurt = mageT(0, (S, h) => { h.hurtT = S.t; h.hurtX = 1; });
     transitions.hero_mage_death = mageT(0, heroDies);
     const orbOn = (wb) => (S, h) => { h.eq.offhand = { id: 0, b: 'orb', rar: 0, lvl: 1, mods: {}, def: 4 }; if (wb) h.eq.weapon = Object.assign({}, h.eq.weapon, { b: wb }); };
-    transitions.hero_mage_orb_cast_r = mageT(0, (S, h) => { orbOn()(S, h); cast(S, h); }); transitions.hero_mage_orb_shoot_r = mageT(0, orbOn(), 1);
-    transitions.hero_mage_wand_orb_cast_r = mageT(0, (S, h) => { orbOn('wand')(S, h); cast(S, h); }); transitions.hero_mage_orb_hurt = mageT(0, (S, h) => { orbOn()(S, h); h.hurtT = S.t; h.hurtX = 1; });
-    transitions.hero_mage_orb_death = mageT(0, (S, h) => { orbOn()(S, h); heroDies(S, h); });
+    // the orb is in his palm from the first frame: put in at the action's frame, the hand switched to its hold in one frame (12–14 px)
+    transitions.hero_mage_orb_cast_r = mageT(0, cast, 0, null, orbOn()); transitions.hero_mage_orb_shoot_r = mageT(0, null, 1, null, orbOn());
+    transitions.hero_mage_wand_orb_cast_r = mageT(0, cast, 0, null, orbOn('wand')); transitions.hero_mage_orb_hurt = mageT(0, (S, h) => { h.hurtT = S.t; h.hurtX = 1; }, 0, null, orbOn());
+    transitions.hero_mage_orb_death = mageT(0, heroDies, 0, null, orbOn());
     // the archer (TASKS 1125): the same sequences with his bow; the volley and the leap through the sim
     const asArcher = (S, b = 'shortbow') => { const h = S.run.hero; h.cls = 'archer'; h.eq.weapon = { id: 0, b, rar: 0, lvl: 1, mods: {}, atk: 6 }; h.eq.armor = { id: 0, b: 'leather_armor', rar: 0, lvl: 1, mods: {}, def: 3 }; };
     const archerSpr = Object.keys(ASSETS).filter((a) => a.startsWith('archer__') || /^it_(bow_[sl]|crossbow)(_h)?$/.test(a)).concat(['skel_arrow']);
@@ -2327,7 +2332,7 @@
     // a plain blow from rest through the sim: the blade rises from its lowered rest to the guard and back. Its pull and strike are sharp by
     // the author's call (no eased blow fits the time to the hit), so the pop check takes the blow from the swing's end through the guard's
     // hold and the blade sinking back to rest; the whole blow, BLOW.lean frames as before, is in `blows` for motioncheck's lean of the body
-    const BLOW = { press: 5, lean: 75, settle: 0.15 }, blows = out.blows = {};
+    const BLOW = { press: 5, lean: 75, settle: 0.15 }, blows = out.blows = out.blows || {};
     const blow = (name, a, wb) => { const fr = warT(a, 0, 0, BLOW.press, BLOW.press + Math.ceil((SC.GUARD.down + BLOW.settle) * 60), wb);
       blows[name] = fr.slice(0, BLOW.lean); transitions[name] = fr.slice(BLOW.press + Math.ceil(SC.SWING.end * 60)); out.subject[name] = 'hero'; };
     blow('hero_attack_r', 0); blow('hero_attack_d', Math.PI / 2);
