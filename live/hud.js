@@ -1022,30 +1022,26 @@
       else if (hr && hr.lvl < D.reqLvl(it)) { L.rrect(b.x + 4, b.y + 4, s - 8, s - 8, 4, [0.9, 0.15, 0.1], [0.4, 0.02, 0.02], 0.22); chip('slr_' + b.id, String(D.reqLvl(it)), b.x + s - 4, b.y + 4, { right: 1, size: 20, col: '#ff6a5a' }); } }
     if (!it && empty) icon(SLOT_SIL[empty], b.x + 12, b.y + 12, s - 24, { grade: [0, hv ? 0.7 : 0.5, 0.6, 1], haze: hv ? [0.3, 0.26, 0.22] : [0.17, 0.15, 0.14], alpha: 0.8 });
   }
-  // against the piece worn in the same slot: every stat it adds or takes away, the worn piece's own affixes included, then the
-  // hero's max health, attack and defence before and after the swap, so an "upgrade" can't quietly cost health (TASKS 182)
-  const UP = '#8fd98a', DOWN = '#e0604f';
-  const EQUIPMENT_TOTAL_LABEL = {
-    maxHp: () => TXT('hud.compare.tot'),
-    atk: () => TXT('hud.compare.tot.2'),
-    def: () => TXT('hud.compare.tot.3'),
-  };
-  // a worn piece that adds nothing to a stat leaves the card's own line as the whole difference, so only stats the worn piece
-  // also gives are listed; `dim` mutes the comparison of a piece that can't be worn yet, `compact` drops the stat rows
+  // against the piece worn in the same slot: each stat line of the card carries its difference in brackets, a stat only the worn piece
+  // gives gets a row of its own, so an "upgrade" can't quietly cost a stat
+  const UP = '#8fd98a', DOWN = '#e0604f', STAT_DIFF_EPS = 0.05;
+  const BASE_STAT_LINE = { atk: (v) => TXT('hud.tooltip.3', { atk: v, p2: '' }), def: (v) => TXT('hud.tooltip.5', { def: v }) };
+  const signedDiff = (d) => (d > 0 ? '+' : '−') + nf(Math.abs(d));
+  const diffSegs = (d, dim) => (Math.abs(d) < STAT_DIFF_EPS ? [] : [[' ' + TXT('hud.compare.diff', { p1: signedDiff(d) }), dim ? C.dim : d > 0 ? UP : DOWN]]);
+  // `gap` is the stat difference, `noted` the stats whose card line already shows it; `dim` mutes a piece that can't be worn yet,
+  // `compact` drops the rows of stats the new piece lacks
   function compare(S, it, slot, h, lines, o) {
-    const cur = h.eq[slot], of = (x) => { const m = { atk: (x && x.atk) || 0, def: (x && x.def) || 0 }; if (x) { const q = SIM.Q.itemMods(x); for (const k in q) m[k] = (m[k] || 0) + q[k]; } return m; };
-    const a = of(it), c = of(cur), num = (v) => nf(Math.abs(v)), mute = (col) => (o.dim ? C.dim : col);
+    const cur = h.eq[slot], mute = (col) => (o.dim ? C.dim : col);
     // a plain piece is named by its base, «Амулет», which read as the slot's name: its rarity says it is the piece worn (TASKS 1887 ж)
     lines.push([cur ? TXT('hud.compare', { p1: SIM.Q.itemName(cur) + (cur.rar !== 4 && D.RARITY[cur.rar] ? ' · ' + D.RARITY[cur.rar].name : '') }) : TXT('hud.compare.2', { p1: D.SLOT_NAME[slot] }), C.dim, 19]);
     if (cur) lines.push(['   ' + TXT('hud.compare.lvl', { p1: it.lvl, p2: cur.lvl }), mute(it.lvl > cur.lvl ? UP : it.lvl < cur.lvl ? DOWN : C.dim), 19]);
-    if (!o.compact) for (const k of D.AFFIXES.map((q) => q.k)) { const d = (a[k] || 0) - (c[k] || 0); if (Math.abs(d) < 0.05 || !c[k]) continue;
-      lines.push(['   ' + D.AFFIXES.find((q) => q.k === k).label.replace('+{v}', (d > 0 ? '+' : '−') + num(d)), mute(d > 0 ? UP : DOWN), 19]); }
+    if (o.gap && !o.compact) {
+      for (const k in BASE_STAT_LINE) if (!it[k] && Math.abs(o.gap.base[k]) >= STAT_DIFF_EPS) lines.push(['   ' + BASE_STAT_LINE[k](0), mute(DOWN), 19, diffSegs(o.gap.base[k], o.dim)]);
+      for (const A of D.AFFIXES) { const d = o.gap.mods[A.k] || 0; if (o.noted.has(A.k) || Math.abs(d) < STAT_DIFF_EPS) continue;
+        lines.push(['   ' + A.label.replace('+{v}', signedDiff(d)), mute(d > 0 ? UP : DOWN), 19]); }
+    }
     const pw = (x) => { const U = x && D.UNIQUES[x.u]; return U ? D.POWERS[U.power].name : x && D.POWERS[x.pw] ? TXT('hud.compare.weak', { name: D.POWERS[x.pw].name }) : TXT('hud.compare.none'); };
     if (pw(it) !== pw(cur)) lines.push(['   ' + TXT('hud.compare.power', { p1: pw(cur), p2: pw(it) }), mute(C.gold), 19]);
-    for (const { key, before, after, direction } of SIM.Q.equipmentComparison(h, S.meta, slot, it)) {
-      if (!direction) continue;
-      lines.push([TXT('hud.compare.3', { p1: EQUIPMENT_TOTAL_LABEL[key]() + ' ' + before + ' → ' + after }), mute(direction > 0 ? UP : DOWN), 20]);
-    }
   }
   function tooltip(S, it, b, h, deal, at, box) {
     const bx = box || [10, 10, W - 10, H - 10], cons = SIM.Q.isCons(it), B = cons ? null : D.BASES[it.b];
@@ -1054,18 +1050,20 @@
       const wrap = (txt, col, z) => { let ln = ''; for (const w of txt.split(' ')) { if ((ln + ' ' + w).length > 40) { lines.push([ln, col, z]); ln = w; } else ln = ln ? ln + ' ' + w : w; } if (ln) lines.push([ln, col, z]); };
       lines.push([SIM.Q.itemName(it), hex(D.RARITY[it.rar].col), 28]);
       if (!cons) { lines.push([TXT('hud.tooltip', { name: D.RARITY[it.rar].name, p2: D.SLOT_NAME[B.slot], lvl: it.lvl }), C.dim, 20]);
-        if (B.cls) lines.push([TXT('hud.tooltip.cls', { p1: D.clsNames(it.b) }), D.wears(D.clsOf(h).id, it.b) ? C.dim : '#ff6a5a', 20]);
-        const rq = D.reqLvl(it); if (rq > 1) lines.push([TXT('hud.tooltip.2', { rq }), h.lvl < rq ? '#ff6a5a' : C.dim, 20]);
-        if (it.atk) lines.push([TXT('hud.tooltip.3', { atk: it.atk, p2: B.spell ? TXT('hud.tooltip.4', { p1: Math.round(B.spell * 100) }) : B.pierce ? TXT('hud.tooltip.pierce') : B.shotV ? TXT('hud.tooltip.far') : '' }), C.text, 22]);
-        if (it.def) lines.push([TXT('hud.tooltip.5', { def: it.def }), C.text, 22]);
-        const typed = SIM.Q.typeMods(it), mod = (m, col) => { for (const k in m) lines.push([D.AFFIXES.find((a) => a.k === k).label.replace('{v}', m[k]), col, 22]); };
+        const own = D.wears(D.clsOf(h).id, it.b), rq = D.reqLvl(it), worn = own && h.eq[B.slot] !== it ? h.eq[B.slot] : null;
+        const gap = worn ? SIM.Q.itemStatDifference(it, worn) : null, noted = new Set(), dim = h.lvl < rq;
+        const modDiff = (k) => { if (!gap || noted.has(k)) return []; noted.add(k); return diffSegs(gap.mods[k] || 0, dim); };
+        if (B.cls) lines.push([TXT('hud.tooltip.cls', { p1: D.clsNames(it.b) }), own ? C.dim : '#ff6a5a', 20]);
+        if (rq > 1) lines.push([TXT('hud.tooltip.2', { rq }), dim ? '#ff6a5a' : C.dim, 20]);
+        const atkNote = B.spell ? TXT('hud.tooltip.4', { p1: Math.round(B.spell * 100) }) : B.pierce ? TXT('hud.tooltip.pierce') : B.shotV ? TXT('hud.tooltip.far') : '';
+        for (const k in BASE_STAT_LINE) if (it[k]) lines.push([BASE_STAT_LINE[k](it[k]), C.text, 22, [...(gap ? diffSegs(gap.base[k], dim) : []), ...(k === 'atk' && atkNote ? [[atkNote, C.text]] : [])]]);
+        const typed = SIM.Q.typeMods(it), mod = (m, col) => { for (const k in m) lines.push([D.AFFIXES.find((a) => a.k === k).label.replace('{v}', m[k]), col, 22, modDiff(k)]); };
         mod(typed, C.text); mod(it.mods, '#8fd98a');
-        for (const e of it.ench || []) lines.push([TXT('hud.tooltip.6', { p1: D.AFFIXES.find((a) => a.k === e.k).label.replace('{v}', e.v) }), '#9cc8ff', 22]);
+        for (const e of it.ench || []) lines.push([TXT('hud.tooltip.6', { p1: D.AFFIXES.find((a) => a.k === e.k).label.replace('{v}', e.v) }), '#9cc8ff', 22, modDiff(e.k)]);
         if (UPW) { lines.push([TXT('hud.tooltip.power', { name: UPW.name }), '#ffb347', 22]); if (!compact) wrap(UPW.desc, '#ffd9a0', 19); }
         else if (D.POWERS[it.pw]) { const P = D.POWERS[it.pw]; lines.push([TXT('hud.tooltip.weak', { name: P.name }), '#ffb347', 22]);
           if (!compact) { wrap(P.desc, '#ffd9a0', 19); wrap(TXT('hud.tooltip.weak.k', { p: Math.round(D.EPIC_POWER.k * 100) }), '#c9b79c', 18); } }
-        const own = D.wears(D.clsOf(h).id, it.b);
-        if (h.eq[B.slot] !== it && own) compare(S, it, B.slot, h, lines, { dim: h.lvl < rq, compact });
+        if (h.eq[B.slot] !== it && own) compare(S, it, B.slot, h, lines, { dim, compact, gap, noted });
         if (!deal) lines.push([b.id.startsWith('eq:') ? TXT('hud.tooltip.7') : !own ? TXT('hud.tooltip.cls2') : h.lvl < rq ? TXT('hud.tooltip.8', { rq }) : TXT('hud.tooltip.9'), '#8a7d6c', 18]); }
       else { lines.push([it.b === 'hp_potion' ? TXT('hud.tooltip.10') : it.b === 'mp_potion' ? TXT('hud.tooltip.11') : S.run && S.run.viaTown ? TXT('hud.tooltip.12') : TXT('hud.tooltip.13'), C.text, 20]); if (!deal) lines.push([TXT('hud.tooltip.14'), '#8a7d6c', 18]); }
       if (!cons && !compact && it.rar === 4) { const L0 = TXT.talk('legends'), lore = U && it.b === U.b ? U.lore : L0[it.b] || L0[B.slot]; if (lore) wrap(lore, '#c9b79c', 18); }
@@ -1073,7 +1071,8 @@
       return lines; };
     // a box too short for the compact card too closes its lines up (TASKS 2171: the shop's pane ran 45 px past the window)
     let lead = TIP_LEAD[0];
-    const size = (lines) => [Math.max(...lines.map(([s, , z], i) => lw('tt' + i, s, { size: z }))) + 60, lines.reduce((a, l) => a + l[2] * lead, 0) + 56];
+    const lineW = ([s, , z, segs], i) => lw('tt' + i, s, { size: z }) + (segs || []).reduce((a, [q], j) => a + lw('tt' + i + '_' + j, q, { size: z }), 0);
+    const size = (lines) => [Math.max(...lines.map(lineW)) + 60, lines.reduce((a, l) => a + l[2] * lead, 0) + 56];
     let lines = make(false), [w, hh] = size(lines);
     if (hh > bx[3] - bx[1]) { lines = make(true); [w, hh] = size(lines); }
     if (hh > bx[3] - bx[1]) { lead = TIP_LEAD[1]; [w, hh] = size(lines); }
@@ -1083,7 +1082,9 @@
     plate('tip', x, y, w, hh, { k: 0.45, grade: [1, 0.5, 0, 1.05], pad: 8 });
     // the name's rarity in a rule under it
     L.solid(x + 22, y + 26 + lines[0][2] * lead, w - 44, 2, D.RARITY[it.rar].col, 0, 0, 0, 0.8);
-    let yy = y + 22; lines.forEach(([s, col, z], i) => { if (i === 1) yy += 10; yy += z * lead / 2; lab('tt' + i, s, x + 30, yy, { size: z, col }); yy += z * lead / 2; });
+    let yy = y + 22; lines.forEach(([s, col, z, segs], i) => { if (i === 1) yy += 10; yy += z * lead / 2; lab('tt' + i, s, x + 30, yy, { size: z, col });
+      let sx = x + 30 + lw('tt' + i, s, { size: z }); (segs || []).forEach(([q, qc], j) => { lab('tt' + i + '_' + j, q, sx, yy, { size: z, col: qc }); sx += lw('tt' + i + '_' + j, q, { size: z }); });
+      yy += z * lead / 2; });
   }
   const TIP_LEAD = [1.45, 1.22];
   const SHOP_IDLE_W = 460;
