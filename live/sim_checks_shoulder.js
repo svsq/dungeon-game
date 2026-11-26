@@ -1,17 +1,9 @@
 // live/sim_checks_shoulder.js — selfCheck's part for the near shoulder (TASKS 2188, 2191), composited on the CPU from the sprites drawHero
 // lays down in the node sandbox and the textures' own pixels. Node only, like sim_checks.js.
 (function (root) {
-  const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX, { lab, HERO_ZOOM } = SIMX.checks.kit, fs = require('fs'), zlib = require('zlib'), path = require('path');
-  const TEX = {}, png = (n) => TEX[n] || (TEX[n] = (() => {
-    const buf = fs.readFileSync(path.join(__dirname, 'assets', n + '.png')), W = buf.readUInt32BE(16), H = buf.readUInt32BE(20);
-    if (buf[24] !== 8 || buf[25] !== 6) throw new Error(n + ': only 8-bit RGBA PNGs are read');
-    const idat = []; for (let o = 8; o < buf.length;) { const len = buf.readUInt32BE(o); if (buf.toString('ascii', o + 4, o + 8) === 'IDAT') idat.push(buf.subarray(o + 8, o + 8 + len)); o += 12 + len; }
-    const raw = zlib.inflateSync(Buffer.concat(idat)), st = W * 4, px = Buffer.alloc(H * st);
-    for (let y = 0; y < H; y++) { const f = raw[y * (st + 1)], r = y * (st + 1) + 1, o = y * st;
-      for (let x = 0; x < st; x++) { const a = x >= 4 ? px[o + x - 4] : 0, b = y ? px[o - st + x] : 0, c = x >= 4 && y ? px[o - st + x - 4] : 0, p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-        px[o + x] = (raw[r + x] + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f]) & 255; } }
-    return { W, H, P: px }; })());
-  const lstar = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, Y = 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX, { lab, linear, HERO_ZOOM, readPng } = SIMX.checks.kit;
+  const png = (n) => { const t = readPng(n); if (t.bpp !== 4) throw new Error(n + ': only 8-bit RGBA PNGs are read'); return t; };
+  const lstar = (r, g, b) => { const Y = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
     return Y > 0.008856 ? 116 * Math.cbrt(Y) - 16 : 903.3 * Y; };
   // the cape's cloth: the mean Lab of its texture's lit px (L* over CLOTH_L: not its outline and fold shade)
   const CLOTH_L = 15, CLOTH = {}, cloth = (n) => CLOTH[n] || (CLOTH[n] = (() => { const t = png(n), s = [0, 0, 0]; let k = 0;

@@ -1,16 +1,8 @@
 // live/sim_checks_grip.js — selfCheck's part for the warrior's grip on his weapons (TASKS 2170), counted on the textures' own pixels. Node only, like sim_checks.js.
 (function (root) {
-  const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX, { lab: cieLab, graded } = SIMX.checks.kit, fs = require('fs'), zlib = require('zlib'), path = require('path');
-  function png(n) {
-    const buf = fs.readFileSync(path.join(__dirname, 'assets', n + '.png')), W = buf.readUInt32BE(16), H = buf.readUInt32BE(20);
-    if (buf[24] !== 8 || buf[25] !== 6) throw new Error(n + ': only 8-bit RGBA PNGs are read');
-    const idat = []; for (let o = 8; o < buf.length;) { const len = buf.readUInt32BE(o); if (buf.toString('ascii', o + 4, o + 8) === 'IDAT') idat.push(buf.subarray(o + 8, o + 8 + len)); o += 12 + len; }
-    const raw = zlib.inflateSync(Buffer.concat(idat)), st = W * 4, px = Buffer.alloc(H * st);
-    for (let y = 0; y < H; y++) { const f = raw[y * (st + 1)], r = y * (st + 1) + 1, o = y * st;
-      for (let x = 0; x < st; x++) { const a = x >= 4 ? px[o + x - 4] : 0, b = y ? px[o - st + x] : 0, c = x >= 4 && y ? px[o - st + x - 4] : 0, p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-        px[o + x] = (raw[r + x] + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f]) & 255; } }
-    const A = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) A[i] = px[i * 4 + 3]; return { W, H, A, P: px };
-  }
+  const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX, { lab: cieLab, graded, linear, readPng } = SIMX.checks.kit;
+  const png = (n) => { const t = readPng(n); if (t.bpp !== 4) throw new Error(n + ': only 8-bit RGBA PNGs are read'); return t; };
+
   // a drawn sprite's opaque texels on the screen: (u w − pivot) through its matrix, one point per texel
   const TEX = {}, texelsOf = (L, q) => { const t = TEX[q.n] || (TEX[q.n] = png(q.n)), o = q.o, pts = [];
     for (let y = 0; y < t.H; y++) for (let x = 0; x < t.W; x++) if (t.A[y * t.W + x] > 127) pts.push(L.M.ap(o.m, [(x + 0.5) / t.W * o.w - o.pivot[0], (y + 0.5) / t.H * o.h - o.pivot[1]]));
@@ -462,7 +454,7 @@
   // under the back's hem by at most SKIRT world px in any column (a short cloak ended at the belt over a long robe of another tone: 9.5);
   // the robe's blue in the LOW world px over its hem is the cloth's above the hip (OKLab ΔE×100 of the shown, graded blue at most DE); and below the hip there is one trim
   // band, at the hem (within HEM world px of the cloth's bottom), across at least TRIM of the cloth's width (it had the cloak's and the skirt's; ΔE was 6.0, now 2.6)
-  const OKL = (r, g, b) => { const f = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }, R = f(r), G = f(g), B = f(b);
+  const OKL = (r, g, b) => { const R = linear(r), G = linear(g), B = linear(b);
     const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B), m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B), s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
     return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]; };
   function mageBackRobe(out) {

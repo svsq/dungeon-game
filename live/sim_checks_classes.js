@@ -884,18 +884,10 @@
   // centre, the wrist rising outward from the under-sleeve to the palm by WRIST degrees (2187: a level bar); and it turns with the forearm,
   // its turn off rest the forearm's within TURN_TOL rad up to TURN (it stood upright while the forearm went down on a cast)
   function heroFistCheck(out) {
-    const SB = require('./sandbox.cjs'), { drawHero, L } = SB.heroBox(D, root.SIM, SB.assets()), fs = require('fs'), zlib = require('zlib'), path = require('path');
+    const SB = require('./sandbox.cjs'), { drawHero, L } = SB.heroBox(D, root.SIM, SB.assets());
     const AXIS = 2, OVER = 4, PAST = 2, GRIP = 2.5, SHAFT = 0.75, BAND = 3, LEVEL = 50, HAND = 0.5, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     const RIM = 0.85, FACE = 0.85, TIP_LOW = 0.6, TIPS = 6, RIM_OUT = 1.35, PALM = [0.9, 2.2], WRIST = [5, 45], TURN = 0.44, TURN_TOL = 0.12;
-    const alphaCache = {}, alpha = (n) => alphaCache[n] || (alphaCache[n] = (() => {
-      const buf = fs.readFileSync(path.join(__dirname, 'assets', n + '.png')), W = buf.readUInt32BE(16), H = buf.readUInt32BE(20), ct = buf[25], bpp = { 6: 4, 2: 3, 4: 2, 0: 1 }[ct];
-      if (buf[24] !== 8 || !bpp) throw new Error(n + ': only 8-bit PNGs are read');
-      const idat = []; for (let o = 8; o < buf.length;) { const len = buf.readUInt32BE(o), type = buf.toString('ascii', o + 4, o + 8); if (type === 'IDAT') idat.push(buf.subarray(o + 8, o + 8 + len)); o += 12 + len; }
-      const raw = zlib.inflateSync(Buffer.concat(idat)), px = Buffer.alloc(W * H * bpp), st = W * bpp;
-      for (let y = 0; y < H; y++) { const f = raw[y * (st + 1)], r = raw.subarray(y * (st + 1) + 1, (y + 1) * (st + 1)), o = y * st;
-        for (let x = 0; x < st; x++) { const a = x >= bpp ? px[o + x - bpp] : 0, b = y ? px[o - st + x] : 0, c = x >= bpp && y ? px[o - st + x - bpp] : 0, p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-          px[o + x] = (r[x] + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f]) & 255; } }
-      const A = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) A[i] = bpp === 4 ? px[i * 4 + 3] : bpp === 2 ? px[i * 2 + 1] : 255; return { W, H, A, px, bpp }; })());
+    const alpha = (n) => { const t = SIMX.checks.kit.readPng(n); return Object.assign({ px: t.P }, t); };
     const rgb = (t, x, y) => { const i = (y * t.W + x) * t.bpp; return t.bpp >= 3 ? [t.px[i], t.px[i + 1], t.px[i + 2]] : [t.px[i], t.px[i], t.px[i]]; };
     const skinTx = (x, y, t) => { const [r, g, b] = rgb(t, x, y); return r > g && g > b && r - b > 40; };
     const creamTx = (x, y, t) => { const [r, g, b] = rgb(t, x, y); return r > 110 && b >= r - 10 && Math.abs(r - g) < 40; };
