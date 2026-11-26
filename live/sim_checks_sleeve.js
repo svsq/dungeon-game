@@ -1,10 +1,7 @@
 // live/sim_checks_sleeve.js — selfCheck's part for the mage's weapon sleeve (TASKS 2204), composited on the CPU from the sprites drawHero
 // lays down in the node sandbox (SIMX.heroLayers.compose) and the textures' own pixels. Node only, like sim_checks.js.
 (function (root) {
-  const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX;
-  const lab = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, R = f(r), G = f(g), B = f(b);
-    const h = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116), X = h((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047), Y = h(0.2126 * R + 0.7152 * G + 0.0722 * B), Z = h((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
-    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
+  const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX, { lab, HERO_ZOOM } = SIMX.checks.kit;
   // (TASKS 2204) the far arm holding the staff or the wand read as a prosthesis (author's frame 36, critics r5 item 11): beside the torso
   // only the upper arm's dark outline and shade showed (90-100 % of its px under L* 22), a 3 px seam between the torso and the arm, its
   // blue ΔE 7.6-10 under the robe's, and under it a pale grey funnel as big as the fist with no forearm. At rest (both facings, two
@@ -26,7 +23,7 @@
   for (const weapon of ['staff', 'wand']) for (const armor of ['robe', 'leather_armor', 'cloak']) KITS.push({ weapon, armor });
   const POSES = [['rest', 0, 10], ['rest', 0, 11.3], ['run', 150, 10], ['run', 150, 10.25]];
   function measure(spr, J, face, menu, robe) {
-    const { compose } = SIMX.heroLayers, H = J.ground[1] - J.top[1], sh = J.shR, el = J.elbowR, hd = J.handR, Z = menu ? 360 / 84 : 4;
+    const { compose } = SIMX.heroLayers, H = J.ground[1] - J.top[1], sh = J.shR, el = J.elbowR, hd = J.handR, Z = menu ? HERO_ZOOM.arch : HERO_ZOOM.world;
     const x0 = sh[0] - 0.24 * H, y0 = sh[1] - 0.2 * H, c = compose(spr, [x0, y0, sh[0] + 0.24 * H, hd[1] + 0.15 * H], Z);
     const nm = (i) => (c.top[i] >= 0 ? spr[c.top[i]].n : ''), q = (i) => lab(c.rgb[i * 3], c.rgb[i * 3 + 1], c.rgb[i * 3 + 2]);
     const isBody = (n) => /__body/.test(n) && !/back/.test(n), isArm = (n) => /__(uarmR|cuffR)/.test(n);

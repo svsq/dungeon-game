@@ -1,7 +1,7 @@
 // live/sim_checks_shoulder.js — selfCheck's part for the near shoulder (TASKS 2188, 2191), composited on the CPU from the sprites drawHero
 // lays down in the node sandbox and the textures' own pixels. Node only, like sim_checks.js.
 (function (root) {
-  const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX, fs = require('fs'), zlib = require('zlib'), path = require('path');
+  const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX, { lab, HERO_ZOOM } = SIMX.checks.kit, fs = require('fs'), zlib = require('zlib'), path = require('path');
   const TEX = {}, png = (n) => TEX[n] || (TEX[n] = (() => {
     const buf = fs.readFileSync(path.join(__dirname, 'assets', n + '.png')), W = buf.readUInt32BE(16), H = buf.readUInt32BE(20);
     if (buf[24] !== 8 || buf[25] !== 6) throw new Error(n + ': only 8-bit RGBA PNGs are read');
@@ -13,9 +13,6 @@
     return { W, H, P: px }; })());
   const lstar = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, Y = 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
     return Y > 0.008856 ? 116 * Math.cbrt(Y) - 16 : 903.3 * Y; };
-  const lab = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, R = f(r), G = f(g), B = f(b);
-    const h = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116), X = h((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047), Y = h(0.2126 * R + 0.7152 * G + 0.0722 * B), Z = h((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
-    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
   // (TASKS 2203) the cape's cloth: the mean Lab of its texture's lit px (L* over CLOTH_L: not its outline and fold shade)
   const CLOTH_L = 15, CLOTH = {}, cloth = (n) => CLOTH[n] || (CLOTH[n] = (() => { const t = png(n), s = [0, 0, 0]; let k = 0;
     for (let i = 0; i < t.W * t.H; i++) { if (t.P[i * 4 + 3] < 128) continue; const q = lab(t.P[i * 4], t.P[i * 4 + 1], t.P[i * 4 + 2]); if (q[0] < CLOTH_L) continue; for (let j = 0; j < 3; j++) s[j] += q[j]; k++; }
@@ -189,14 +186,14 @@
   // own blue by 2194). FLAT: the warrior's hood (cloak outfit) has up to 1.0 of its own flat shade in the band
   // (TASKS 2205) FLAT for the mage too (FLAT_CLS): 2194's strip of one robe tone was 4.9-13 world px² of it in the arch; mage_a_v4 draws
   // folds to the sleeve and the rest of the robe torso has 0.9 % of its px in a flat 3×3 (the strip 57 %); repainted, at most 1.1
-  const MAX = 2, ARCH = 0.3, ZA = 360 / 84, DARK = 1.5, SOCK = 1, SOCK_ACT = 25, WZ = 1, CAPE = 0.3, FLAT = 1.5, SIDE_CLS = ['warrior', 'archer'], FLAT_CLS = ['warrior', 'archer', 'mage'];
+  const MAX = 2, ARCH = 0.3, DARK = 1.5, SOCK = 1, SOCK_ACT = 25, WZ = 1, CAPE = 0.3, FLAT = 1.5, SIDE_CLS = ['warrior', 'archer'], FLAT_CLS = ['warrior', 'archer', 'mage'];
   const HELMS = { warrior: [{ weapon: 'sword', helm: 'knight_helm' }, { weapon: 'sword', armor: 'cloak', helm: 'leather_helm' }], archer: [{ weapon: 'shortbow', helm: 'leather_helm' }, { weapon: 'shortbow', armor: 'cloak', helm: 'leather_helm' }], mage: [] };
   const restPoses = (cls) => poses(cls).concat(...HELMS[cls].map((kit) => poses(cls, false).map((p) => Object.assign({}, p, { kit, tag: p.tag.replace(/^(\S+) \S+/, `$1 ${kit.weapon} ${kit.armor ? 'armor:' + kit.armor + ' ' : ''}helm:${kit.helm}`) }))));
   function heroShoulderCheck(out) {
     const SB = require('./sandbox.cjs'), { drawHero, L } = SB.heroBox(D, SIM, SB.assets()), seen = new Set();
     const say = (p, s) => { const k = p.tag.replace(/[\d./+-]+/g, '') + s.replace(/[\d.]+/g, ''); if (!seen.has(k)) { seen.add(k); out.push(`hero shoulder: ${p.tag}: ${s}`); } };
     for (const cls of Object.keys(KITS)) for (const p of restPoses(cls)) { const arch = !!p.o.menu;
-      const r = shoulderGap(drawHero, L, p, arch ? ZA : 4), lim = arch ? ARCH : MAX;
+      const r = shoulderGap(drawHero, L, p, arch ? HERO_ZOOM.arch : HERO_ZOOM.world), lim = arch ? ARCH : MAX;
       if (r.back) continue;
       if (r.gap > lim) say(p, `a gap of ${r.gap.toFixed(2)} world px² at the near shoulder (at most ${lim})`);
       if (!/rest/.test(p.tag)) { if (r.sockAll > SOCK_ACT) say(p, `the copy of the near arm shows over ${r.sockAll.toFixed(1)} world px² of the figure (at most ${SOCK_ACT})`); continue; }

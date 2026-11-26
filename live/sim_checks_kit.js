@@ -48,5 +48,14 @@
     return cs.reduce((w, ch) => w + T.adv(ch.codePointAt(0)) * f.px / T.upm, 0) + (bold ? f.unit * cs.length : 0); };
   // a label's size and text after the page's fit (lib.js L.fitText): steps down to 20, then the tail goes to «…»
   const fitW = (str, maxW, size, bold = false) => { let s = size; while (s > 20 && fontW(str, s, bold) > maxW) s -= 1; return { size: s, w: fontW(str, s, bold), cut: fontW(str, s, bold) > maxW }; };
-  Object.assign(SIMX.checks.kit, { noWelcome, plainRun, noQuests, swing, fight, stateJson, fontW, fitW });
+  // sRGB to CIELab (D65 white), for the checks that hold drawn colours to a ΔE76
+  const lab = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, R = f(r), G = f(g), B = f(b);
+    const h = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116), X = h((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047), Y = h(0.2126 * R + 0.7152 * G + 0.0722 * B), Z = h((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
+    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
+  // a texel as the sprite's grade uniform draws it: saturation about its luma, gain, then contrast about mid grey
+  const graded = (p, u) => { const g = (u && u.grade) || [1, 1, 0, 1], l = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
+    return p.map((v) => Math.min(255, Math.max(0, ((l + (v - l) * g[0]) * g[1] - 127.5) * g[3] + 127.5))); };
+  // the sandbox's zoom of the hero: the arch draws the 84 px hero 360 px tall, the world at the game's 4 px per world px
+  const HERO_ZOOM = { arch: 360 / 84, world: 4 };
+  Object.assign(SIMX.checks.kit, { noWelcome, plainRun, noQuests, swing, fight, stateJson, fontW, fitW, lab, graded, HERO_ZOOM });
 })(typeof window !== 'undefined' ? window : globalThis);

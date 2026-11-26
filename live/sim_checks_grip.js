@@ -1,6 +1,6 @@
 // live/sim_checks_grip.js — selfCheck's part for the warrior's grip on his weapons (TASKS 2170), counted on the textures' own pixels. Node only, like sim_checks.js.
 (function (root) {
-  const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX, fs = require('fs'), zlib = require('zlib'), path = require('path');
+  const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX, { lab: cieLab, graded } = SIMX.checks.kit, fs = require('fs'), zlib = require('zlib'), path = require('path');
   function png(n) {
     const buf = fs.readFileSync(path.join(__dirname, 'assets', n + '.png')), W = buf.readUInt32BE(16), H = buf.readUInt32BE(20);
     if (buf[24] !== 8 || buf[25] !== 6) throw new Error(n + ': only 8-bit RGBA PNGs are read');
@@ -369,10 +369,6 @@
   // colour is the whole front sprite's cloth texels, graded as drawn
   const TEX_REF = { archer: 1 }, TEXLAB = {};
   const CAPE_CLOTH = { hero: () => (q) => q[1] > 12, archer: (armor) => (armor === 'cloak' ? (q) => q[1] > 4 && q[2] > q[1] : (q) => q[1] < -1 && q[2] > 6) };
-  const LAB76 = (r, g, b) => { const f = (c) => { c /= 255; return c > 0.04045 ? ((c + 0.055) / 1.055) ** 2.4 : c / 12.92; }, R = f(r), G = f(g), B = f(b);
-    const X = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047, Y = R * 0.2126 + G * 0.7152 + B * 0.0722, Z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
-    const h = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116); return [116 * h(Y) - 16, 500 * (h(X) - h(Y)), 200 * (h(Y) - h(Z))]; };
-  const GRADED = (p, u) => { const g = (u && u.grade) || [1, 1, 0, 1], l = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]; return p.map((v) => Math.min(255, Math.max(0, ((l + (v - l) * g[0]) * g[1] - 127.5) * g[3] + 127.5))); };
   function capeBack(cls, outfits) {
     const T0 = 10, FPS = 60, RUN = root.SIM.K.RUN, SB = require('./sandbox.cjs'), { drawHero, L } = SB.heroBox(D, root.SIM, SB.assets()), rig = D.CLASSES[cls].look.rig;
     const front = new RegExp(`^${rig}__cape`), back = new RegExp(`^${rig}__body_back`), rows = [], it = (b, slot) => ({ id: 0, b, rar: 0, lvl: 1, mods: {}, [slot === 'weapon' ? 'atk' : 'def']: 3 });
@@ -388,11 +384,11 @@
         const c = compose(spr, [J.ground[0] - 50, J.ground[1] - 100, J.ground[0] + 50, J.ground[1] + 4]), y0 = J.ground[1] - 100, sh = Math.max(J.shL[1], J.shR[1]) - y0, H = J.ground[1] - J.top[1];
         let n = 0, lo = -1; const m = [0, 0, 0];
         for (let i = 0; i < c.W * c.H; i++) { const k = c.top[i]; if (k < 0) continue; const q = spr[k], y = Math.floor(i / c.W), isF = front.test(q.n), isB = back.test(q.n); if (!isF && !isB) continue;
-          const lab = LAB76(...GRADED([c.rgb[i * 3], c.rgb[i * 3 + 1], c.rgb[i * 3 + 2]], q.o.u)); if (isB && (y < sh || !cloth(lab))) continue;
+          const lab = cieLab(...graded([c.rgb[i * 3], c.rgb[i * 3 + 1], c.rgb[i * 3 + 2]], q.o.u)); if (isB && (y < sh || !cloth(lab))) continue;
           n++; lo = Math.max(lo, y); for (let j = 0; j < 3; j++) m[j] += lab[j]; }
         const view = V.back ? V.back[0] : 0, tip = view >= 0.5 ? J.capeBack : J.cape, fq = TEX_REF[rig] && spr.find((q) => front.test(q.n)), key = fq && fq.n + JSON.stringify(fq.o.u && fq.o.u.grade);
         if (fq && !TEXLAB[key]) { const t = png(fq.n), s = [0, 0, 0]; let k = 0;
-          for (let i = 0; i < t.W * t.H; i++) { if (t.A[i] < 128) continue; const q = LAB76(...GRADED([t.P[i * 4], t.P[i * 4 + 1], t.P[i * 4 + 2]], fq.o.u)); if (!cloth(q)) continue; k++; for (let j = 0; j < 3; j++) s[j] += q[j]; }
+          for (let i = 0; i < t.W * t.H; i++) { if (t.A[i] < 128) continue; const q = cieLab(...graded([t.P[i * 4], t.P[i * 4 + 1], t.P[i * 4 + 2]], fq.o.u)); if (!cloth(q)) continue; k++; for (let j = 0; j < 3; j++) s[j] += q[j]; }
           TEXLAB[key] = s.map((v) => v / Math.max(1, k)); }
         if (fq) more = Object.assign({ labTex: TEXLAB[key] }, more);
         rows.push(Object.assign({ outfit: tag0, view: view >= 0.5 ? 'back' : 'front', n, hem: n ? (J.ground[1] - (lo + y0 + 1)) / H : null, drop: n ? (lo + y0 + 1 - J.hip[1]) / H : null, lab: m.map((v) => v / Math.max(1, n)), tip }, more)); };
@@ -473,7 +469,6 @@
     const SKIRT = 2, DE = 4, LOW = 4, HEM = 1.5, TRIM = 0.75, T0 = 10, FPS = 60, RUN = root.SIM.K.RUN, SB = require('./sandbox.cjs'), { drawHero, L } = SB.heroBox(D, root.SIM, SB.assets());
     const it = (b, slot) => ({ id: 0, b, rar: 0, lvl: 1, mods: {}, [slot === 'weapon' ? 'atk' : 'def']: 3 }), cloth = /^mage__(body_back|thigh)/;
     const blue = (r, g, b) => b > r + 20 && b > g + 10, orange = (r, g, b) => r > b + 40 && r > g + 15, worst = { skirt: [0], de: [0], bands: [1], hem: [0], trim: [1] };
-    const graded = (p, u) => { const g = (u && u.grade) || [1, 1, 0, 1], l = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]; return p.map((v) => Math.min(255, Math.max(0, ((l + (v - l) * g[0]) * g[1] - 127.5) * g[3] + 127.5))); };
     const bad = (k, v, tag, more) => { if (more ? v > worst[k][0] : v < worst[k][0]) worst[k] = [v, tag]; };
     for (const armor of ['robe', 'leather_armor', 'cloak']) for (const helm of ['', 'circlet', 'leather_helm']) for (const run of [0, 1]) {
       const S = spawn(0, {}), R = newRun(S, 'campaign', 5, { cls: 'mage' }); S.run = R; Object.assign(R.hero.eq, { weapon: it('staff', 'weapon'), armor: it(armor, 'armor') });
