@@ -758,11 +758,15 @@
     states.push(['sanct', play((S) => { const R = S.run, r = R.map.rooms[R.map.start], h = R.hero; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1);
       h.x = (r.x + 1.5) * TILE; h.y = (r.y + r.h - 1.5) * TILE; R.cam = [(r.x + r.w / 2) * TILE - SCX.VW / 2, (r.y + r.h / 2) * TILE - SCX.VH / 2]; })]);
     // the shop: the room from its doorway side, the hero at the counter (the prompt), and the trade screen at its worst
+    // the item card against the worn piece: each stat line with its difference in brackets, a stat only the worn piece has as its own row
+    const compareKit = (S) => { const h = S.run.hero, w = h.eq.weapon; Object.assign(w, { lvl: 4, rar: 2, atk: 9, mods: { vit: 5, aspd: 4 } });
+      h.bag[0] = Object.assign({}, w, { id: 2001, lvl: 6, rar: 3, atk: 13, mods: { aspd: 9, crit: 3, str: 2 } }); };
     const shopS = (prep) => play((S) => { const R = S.run, sh = R.map.shop, r = R.map.rooms[sh.room], h = R.hero; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.rseen = R.rseen.map(() => 1);
       h.x = sh.front.x + 20; h.y = sh.front.y + 4; R.shop.away = 0; R.cam = [(r.x + r.w / 2) * TILE - SCX.VW / 2, (r.y + r.h / 2) * TILE - SCX.VH / 2 - 20]; if (prep) prep(S); });
     states.push(['shop', shopS()]);
     states.push(['shop_screen', shopS((S) => { worst(S); const R = S.run; for (let i = 0; i < 6; i++) R.shop.back.push({ it: Object.assign(SIM.rollItem(R, 8, 4), { id: 3000 + i }), price: 99999 });
       R.shop.back = R.shop.back.slice(-D.SHOP.buyback); for (const g of R.shop.goods) g.price = 99999; R.shop.line = 1; S.screen = 'shop'; S.hover = 'buy:0'; })]);
+    states.push(['shop_tip_compare', shopS((S) => { compareKit(S); S.screen = 'shop'; S.hover = 'sell:0'; })]);
     states.push(['long_names_shop', shopS((S) => { worst(S); const R = S.run, lb = Object.keys(D.BASES).filter((b) => D.LEGEND_NAMES[b]).sort((a, b) => D.LEGEND_NAMES[b].length - D.LEGEND_NAMES[a].length)[0];
       for (const g of R.shop.goods) if (!SIM.Q.isCons(g.it)) Object.assign(g.it, SIM.rollItem(R, 12, 4, D.BASES[lb].slot), { id: g.it.id, b: lb, rar: 4 }); S.screen = 'shop'; S.hover = 'buy:0'; })]);
     // the merchant's key poses: a coin onto the scales, a stroke of the beard (hero away), a wave, the nod on a trade
@@ -1685,6 +1689,7 @@
     // town_game_r10 2: the quantity window at its top a moment after «+» was pressed again: «+» dim, the count shaken, «из 8» red
     states.push(['inv_split_top', play((S) => { const h = S.run.hero; h.bag[0] = { id: 2000, b: 'hp_potion', n: 9, rar: 0, lvl: 1, mods: {} }; S.screen = 'inv';
       S.split = { id: 'bag:0', key: 2000, act: 'take', hi: 8, n: 8, bump: { t: S.t - 0.04, d: 1 } }; S.hover = 'spPlus'; })]);
+    states.push(['inv_tip_compare', play((S) => { compareKit(S); S.screen = 'inv'; tipOn(S, 'bag:0'); })]);
     states.push(['inv_tip_stat', play((S) => { const h = S.run.hero; h.pts = 3; S.screen = 'inv'; tipOn(S, 'stat:agi'); })]);
     // TASKS 1887 д: the free cells' badge on the bag's tab, with its note
     states.push(['inv_tip_free', play((S) => { const h = S.run.hero, q = D.UI.inv(D.clsOf(h).abs, h.bag.length, 0).r.find((b) => b.id === 'btab:0'); S.screen = 'inv'; S.hover = 'btab:0';
@@ -1891,6 +1896,12 @@
     states.push(['town_quest_offer_keys', keeperS((S, R) => { R.offers = [{ key: 'fetch', from: 'sweeper', q: 0 }]; const qt = SIM.questTalk(R, 'sweeper'); S.talk = { role: 'sweeper', i: 0, pages: qt.pages, p: qt.pages.length - 1, act: qt.act }; S.screen = 'talk'; S.hover = ''; S.focus = 'next'; })]);
     states.push(['town_talk_menu_keys', keeperS((S) => { S.talk = { role: 'keeper', i: 0, pages: [''], p: 0, act: null, topics: D.FOLK.keeper.topics, menu: 1 }; S.screen = 'talk'; S.hover = ''; S.focus = 'topic:1'; })]);
     states.push(['town_quest_smith', talkQ('smith', 'named', 1)]);
+    // the smith's fetch quest to turn in, before the press and after it: no workshop button beside the turn-in, the reward's things named
+    const smithFetch = (turned) => keeperS((S, R) => { const say = D.QUEST_SAY.smith; R.offers = [];
+      R.quests = [{ id: 900, key: 'fetch', f: 3, need: 1, n: 1, st: 'done', from: 'smith', thing: say.thing, ic: say.ic, rw: D.questReward(['scroll', 'xp'], 3) }];
+      const qt = SIM.questTalk(R, 'smith'), f = R.folk.find((q) => q.role === 'smith'); S.talk = { role: 'smith', i: f.i, pages: qt.pages, p: turned ? 0 : qt.pages.length - 1, act: qt.act, craft: 'forge' };
+      S.screen = 'talk'; S.hover = turned ? 'next' : 'act'; if (turned) SIMX.talkAct(S, R, S.talk); });
+    states.push(['town_quest_smith_turn', smithFetch(false)], ['town_quest_smith_turned', smithFetch(true)]);
     states.push(['town_quest_turn', keeperS((S, R) => { R.offers = []; R.quests = [{ id: 900, key: 'elites', f: 12, need: 5, n: 5, st: 'done', from: 'guard', rw: Object.assign(D.questReward(['scroll', 'item', 'shards', 'xp'], 12)) }];
       const qt = SIM.questTalk(R, 'guard'); S.talk = { role: 'guard', i: 0, pages: qt.pages, p: qt.pages.length - 1, act: qt.act }; S.screen = 'talk'; })]);
     // TASKS 1850: the same turn-in once «Сдать задание» is pressed: its words first, then the thanks and the reward
