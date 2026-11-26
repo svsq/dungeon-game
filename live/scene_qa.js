@@ -2,7 +2,10 @@
 // lootvis.mjs and the other checks render (references/engine.md §7). Built from the sim; reads the scene's inside through SCX.
 (function () {
   const SCX = window.SCX, { D, enemyDrawnSize, GLOW, SC, SZ, TILE, TOWN_FACE } = SCX;
-  const build = () => {
+  // keep(name): a build for a few names (qa.mjs --match / --part) drops every other transition and loop list as it is made, so its
+  // memory is what it keeps; everything is still built in the same order, so what it keeps is what a full build gives
+  const build = (keep = () => true) => {
+    const filtered = () => new Proxy({}, { set: (table, name, frames) => { if (keep(name)) table[name] = frames; return true; } });
     const mk = (fn) => { const S = SIM.spawn(0, {}); fn(S); return S; };
     const play = (fn) => mk((S) => { S.meta.shards = 9999; SIM.step(S, { keys: [] }); S.run = SIM.newRun(S, 'campaign', 1234); S.screen = 'play'; for (let i = 0; i < 30; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); if (fn) fn(S); });
     const worst = (S) => { const h = S.run.hero; h.lvl = 99; h.gold = 999999; h.xp = 1; h.pts = 99; h.sp = 99; S.meta.shards = 99999; h.ab = { whirl: 5, fireball: 5, shield: 5 };
@@ -1342,25 +1345,50 @@
       enCycles.crab_turning = frames;
     }
     // boss_slam_chain: the linked charge that missed (the hero stepped aside, as in the sim's own check) hands over to the slam
-    const transitions = { boss_combo: enemyT('boss', 1, 'charge', 1), boss_slam_chain: enemyT('boss', 1, 'charge', 1, (e, h) => { h.y += 70; }), queen_weave: enemyT('boss_spider', 1, 'weave'), queen_attack: enemyT('boss_spider', 1), necro_attack: enemyT('boss_necro', 1), forge_attack: enemyT('boss_forge', 1), colossus_fists: enemyT('boss_colossus', 1, 'fists'), colossus_stomp: enemyT('boss_colossus', 1, 'stomp'), colossus_crack: enemyT('boss_colossus', 1, 'crack'), colossus_boulder: enemyT('boss_colossus', 1, 'boulder', 1), colossus_charge: enemyT('boss_colossus', 1, 'charge'), colossus_call: enemyT('boss_colossus', 1, 'imps', 1), skeleton_attack: enemyT('skeleton', 0), drowned_attack: enemyT('drowned', 0), slime_attack: enemyT('slime', 0), slime_s_attack: enemyT('slime_s', 0),
-      // the grab from out of the blow's reach: it catches the hero and hauls him a step in
-      drowned_grab: enemyT('drowned', 0, 'slam', 0, (e, h) => ({ x: h.x + 34 + D.ENEMIES.drowned.r + 70, grab: 1 })),
-      // the crab (TASKS 309): the pinch at the hero before it; the rush at a hero off its right side (it faces right, the hero below)
-      crab_attack: enemyT('crab', 0), crab_rush: enemyT('crab', 0, 'slam', 0, (e, h, R) => { const r = R.map.rooms[e.room]; h.y = Math.max(h.y, (r.y + 0.6) * TILE + 110); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2];
-        return { x: h.x, y: h.y - 110, fa: 0, face: 1, aimA: Math.PI / 2, rush: 1 }; }), brute_attack: enemyT('brute', 1),
-      // the archer looses from range and the mage throws from behind (TASKS 311): the hero 6 cells off
-      skel_archer_attack: enemyT('skel_archer', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE })), skel_mage_attack: enemyT('skel_mage', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE })), spider_attack: enemyT('spider', 0), boss_attack: enemyT('boss', 0), cultist_attack: enemyT('cultist', 0),
-      // the smouldering skeleton (TASKS 411) comes up to the hero, lights its fuse, stands shaking and bursts
-      skel_ember_attack: enemyT('skel_ember', 0, 'slam', 0, { st: 'chase' }),
-      // the fire priest (TASKS 410) casts its ring from six cells off, and raises its staff to light its allies' weapons
-      // the imp (TASKS 407) throws its spark from five cells off, claws one beside it, and leaps over four cells
-      imp_attack: enemyT('imp', 0, 'slam', 0, (e, h) => ({ x: h.x + 5 * TILE, claw: 0, tx: h.x, ty: h.y })), imp_claw: enemyT('imp', 0, 'slam', 0, { claw: 1 }),
-      imp_leap: enemyT('imp', 0, 'slam', 0, (e, h) => ({ st: 'leap', x: h.x + 8 * TILE, lx: h.x + 8 * TILE, ly: h.y, ltx: h.x + 4 * TILE, lty: h.y + 30, ld: 0.16 + Math.hypot(4 * TILE, 30) / D.ENEMIES.imp.leap.spd, face: -1, leapT: 1e9, lookT: 1e9 })),
-      // the golem (TASKS 409) slams both fists down before it; the salamander (408) snaps at the hero beside it and breathes fire at one four cells off
-      // (a row lower than the hero, TASKS 490: level with him he stood over its slam in every frame of it)
-      golem_attack: enemyT('golem', 0, 'slam', 0, (e, h) => ({ y: h.y + 26 })), salamander_attack: enemyT('salamander', 0, 'slam', 0, { fa: Math.PI, br: 0 }),
-      salamander_breath: enemyT('salamander', 0, 'slam', 0, (e, h) => ({ x: h.x + 4 * TILE, fa: Math.PI, br: 1, brT: 0 })),
-      fire_priest_attack: enemyT('fire_priest', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE, kinT: 1e9 })), fire_priest_kindle: enemyT('fire_priest', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE, kin: 1, kinT: 1e9 })) };
+    // filled one by one, so a filtered build drops each unwanted list as soon as it is made; what later lists are built from is held apart
+    const transitions = filtered(), colossusFrames = {}, clearSource = {};
+    transitions.boss_combo = enemyT('boss', 1, 'charge', 1);
+    transitions.boss_slam_chain = enemyT('boss', 1, 'charge', 1, (e, h) => { h.y += 70; });
+    transitions.queen_weave = enemyT('boss_spider', 1, 'weave');
+    transitions.queen_attack = enemyT('boss_spider', 1);
+    transitions.necro_attack = enemyT('boss_necro', 1);
+    transitions.forge_attack = enemyT('boss_forge', 1);
+    transitions.colossus_fists = colossusFrames.fists = enemyT('boss_colossus', 1, 'fists');
+    transitions.colossus_stomp = enemyT('boss_colossus', 1, 'stomp');
+    transitions.colossus_crack = enemyT('boss_colossus', 1, 'crack');
+    transitions.colossus_boulder = colossusFrames.boulder = enemyT('boss_colossus', 1, 'boulder', 1);
+    transitions.colossus_charge = colossusFrames.charge = enemyT('boss_colossus', 1, 'charge');
+    transitions.colossus_call = colossusFrames.call = enemyT('boss_colossus', 1, 'imps', 1);
+    transitions.skeleton_attack = enemyT('skeleton', 0);
+    transitions.drowned_attack = enemyT('drowned', 0);
+    transitions.slime_attack = enemyT('slime', 0);
+    transitions.slime_s_attack = enemyT('slime_s', 0);
+    // the grab from out of the blow's reach: it catches the hero and hauls him a step in
+    transitions.drowned_grab = enemyT('drowned', 0, 'slam', 0, (e, h) => ({ x: h.x + 34 + D.ENEMIES.drowned.r + 70, grab: 1 }));
+    // the crab (TASKS 309): the pinch at the hero before it; the rush at a hero off its right side (it faces right, the hero below)
+    transitions.crab_attack = enemyT('crab', 0);
+    transitions.crab_rush = enemyT('crab', 0, 'slam', 0, (e, h, R) => { const r = R.map.rooms[e.room]; h.y = Math.max(h.y, (r.y + 0.6) * TILE + 110); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; return { x: h.x, y: h.y - 110, fa: 0, face: 1, aimA: Math.PI / 2, rush: 1 }; });
+    transitions.brute_attack = enemyT('brute', 1);
+    // the archer looses from range and the mage throws from behind (TASKS 311): the hero 6 cells off
+    transitions.skel_archer_attack = enemyT('skel_archer', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE }));
+    transitions.skel_mage_attack = enemyT('skel_mage', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE }));
+    transitions.spider_attack = enemyT('spider', 0);
+    transitions.boss_attack = enemyT('boss', 0);
+    transitions.cultist_attack = enemyT('cultist', 0);
+    // the smouldering skeleton (TASKS 411) comes up to the hero, lights its fuse, stands shaking and bursts
+    transitions.skel_ember_attack = enemyT('skel_ember', 0, 'slam', 0, { st: 'chase' });
+    // the fire priest (TASKS 410) casts its ring from six cells off, and raises its staff to light its allies' weapons
+    // the imp (TASKS 407) throws its spark from five cells off, claws one beside it, and leaps over four cells
+    transitions.imp_attack = enemyT('imp', 0, 'slam', 0, (e, h) => ({ x: h.x + 5 * TILE, claw: 0, tx: h.x, ty: h.y }));
+    transitions.imp_claw = clearSource.imp_claw = enemyT('imp', 0, 'slam', 0, { claw: 1 });
+    transitions.imp_leap = enemyT('imp', 0, 'slam', 0, (e, h) => ({ st: 'leap', x: h.x + 8 * TILE, lx: h.x + 8 * TILE, ly: h.y, ltx: h.x + 4 * TILE, lty: h.y + 30, ld: 0.16 + Math.hypot(4 * TILE, 30) / D.ENEMIES.imp.leap.spd, face: -1, leapT: 1e9, lookT: 1e9 }));
+    // the golem (TASKS 409) slams both fists down before it; the salamander (408) snaps at the hero beside it and breathes fire at one four cells off
+    // (a row lower than the hero, TASKS 490: level with him he stood over its slam in every frame of it)
+    transitions.golem_attack = enemyT('golem', 0, 'slam', 0, (e, h) => ({ y: h.y + 26 }));
+    transitions.salamander_attack = enemyT('salamander', 0, 'slam', 0, { fa: Math.PI, br: 0 });
+    transitions.salamander_breath = enemyT('salamander', 0, 'slam', 0, (e, h) => ({ x: h.x + 4 * TILE, fa: Math.PI, br: 1, brT: 0 }));
+    transitions.fire_priest_attack = enemyT('fire_priest', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE, kinT: 1e9 }));
+    transitions.fire_priest_kindle = enemyT('fire_priest', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE, kin: 1, kinT: 1e9 }));
     // a door's leaf turning on its hinge (TASKS 1683), from shut to open over half a second
     const doorSubj = {};
     for (const dir of ['u', 'l', 'r']) { const S0 = doorS(dir, 1, 0); if (!S0) continue; for (const d of S0.run.map.doors) if (d.open && !d.arena && d.dir === dir && d.kick) { d.kick = 0; d.openT = S0.t - 0.01; } transitions['door_' + dir + '_turn'] = Array.from({ length: 40 }, (_, k) => { const S = structuredClone(S0); S.t += k / 60; S.run.t = S.t; return S; });
@@ -1377,13 +1405,13 @@
       transitions.colossus_emerge = frames;
       transitions.colossus_phase_stuck = enemyT('boss_colossus', 1, 'fists', 0, { hp: D.ENEMIES.boss_colossus.hp * 0.55 });
       for (const move of ['fists', 'boulder', 'call', 'charge']) {
-        const source = transitions['colossus_' + move], start = structuredClone(source[move === 'charge' ? 65 : 40]), frames = [];
+        const source = colossusFrames[move], start = structuredClone(source[move === 'charge' ? 65 : 40]), frames = [];
         for (let i = 0; i < 180; i++) {
           const S = structuredClone(start), b = S.run.en[0]; S.t += i / 60; S.run.t = S.t;
           if (i >= 5) { b.deathPose = { ...b }; b.deadT = start.t + 5 / 60; b.hp = 0; }
           frames.push(S);
         }
-        transitions['colossus_death_' + move] = frames;
+        transitions['colossus_death_' + move] = frames; delete colossusFrames[move];
       }
     }
     const eventT = (prep, kill, ty) => { const fr = []; let S = playOf(ty)(prep); for (let i = 0; i < 75; i++) { if (i === 5) kill(S); fr.push(S); S = structuredClone(S); for (let k = 0; k < 2; k++) SIM.step(S, { px: 960, py: 540, keys: [] }); } return fr; };
@@ -1438,11 +1466,11 @@
       S.ev.push({ k: 'hit', t: S.t, x: e.x, y: e.y - D.ENEMIES.golem.h * 0.5 - 6, type: 'golem', n: 3, crit: 0, id: e.id, arm: 1, a: Math.atan2(h.y - e.y, h.x - e.x) }); }, 'golem');
     const roll = (S, n, at) => { const fr = []; for (let i = 0; i < n; i++) { if (at) at(S, i); fr.push(S); S = structuredClone(S); for (let k = 0; k < 2; k++) SIM.step(S, { px: 960, py: 540, keys: [] }); } return fr; };
     // the golem's crust struck off plate by plate, then grown back plate by plate once the hero has gone off (TASKS 454)
-    transitions.golem_crust_off = roll(playMg(lone('golem')), 150, (S, i) => { if (i < 5 || (i - 5) % 25 || i > 80) return; const e = S.run.en[0], h = S.run.hero;
+    transitions.golem_crust_off = clearSource.golem_crust_off = roll(playMg(lone('golem')), 150, (S, i) => { if (i < 5 || (i - 5) % 25 || i > 80) return; const e = S.run.en[0], h = S.run.hero;
       const n0 = e.crust ?? D.ENEMIES.golem.crust.n; e.crust = n0 - 1; e.hitT = e.armT = e.blowT = e.growT = S.t; (e.plateT = e.plateT || {})[n0] = S.t; (e.plateA = e.plateA || {})[n0] = Math.atan2(e.y - h.y, e.x - h.x);
       S.ev.push({ k: 'hit', t: S.t, x: e.x, y: e.y - D.ENEMIES.golem.h * 0.5 - 6, type: 'golem', n: 3, crit: 0, id: e.id, arm: 1, a: Math.atan2(h.y - e.y, h.x - e.x) }); });
     // (TASKS 1719: the hero stood over the claw's and the plates' contact; the same frames again with him hidden)
-    for (const k of ['imp_claw', 'golem_crust_off']) if (transitions[k]) transitions[k + '_clear'] = transitions[k].map((S) => { const C = structuredClone(S); C.run.hero.qaHide = 1; return C; });
+    for (const k of Object.keys(clearSource)) transitions[k + '_clear'] = clearSource[k].map((S) => { const C = structuredClone(S); C.run.hero.qaHide = 1; return C; });
     transitions.golem_crust_regrow = roll(playMg((S) => { lone('golem')(S); const h = S.run.hero, e = S.run.en[0], C = D.ENEMIES.golem.crust; h.x -= 400; S.run.cam = [h.x + 400 - SCX.VW / 2, h.y - SCX.VH / 2];
       Object.assign(e, { crust: 0, blowT: S.t - C.calm - 1, growT: S.t - C.regrow + 0.2 }); }), 300);
     // the salamander at the lava's bank of magma_salamander: down into the lava to heal, and up out of it once mended (TASKS 454)
@@ -1466,7 +1494,7 @@
     transitions.goblin_attack = enemyT('goblin', 0);
     transitions.goblin_hit = eventT((S) => { lone('goblin')(S); const h = S.run.hero; h.x -= 400; S.run.cam = [h.x + 400 - SCX.VW / 2, h.y - SCX.VH / 2]; }, (S) => { S.run.en[0].hitT = S.t; });
     // a monster at its post, 2 s at 1/60 s: breathing, a turn and a shift about the spot
-    const loops = {};
+    const loops = filtered();
     const serpentState = (fn) => play((S) => {
       S.run = SIM.newRun(S, 'cave', 71); SIM.enterFloor(S, S.run, 4); const R = S.run, m = R.map, h = R.hero, b = R.en.find((e) => e.type === 'boss_serpent'), r = m.rooms[b.room];
       h.x = (r.cx + 0.5) * TILE; h.y = (r.cy + 0.5) * TILE; h.ifr = 1e9; SIM.step(S, { px: 960, py: 540, keys: [] });
@@ -1478,7 +1506,7 @@
       for (let i = 0; i < n; i++) { frames.push(S); S = structuredClone(S); for (let j = 0; j < 2; j++) SIM.step(S, { px: 960, py: 540, keys: [] }); } return frames;
     };
     loops.serpent_idle = serpentFrames(undefined, 271);
-    transitions.serpent_rise = serpentFrames((S, b) => { b.st = 'stir'; b.t0 = S.t - 0.3; });
+    const riseFrames = (transitions.serpent_rise = serpentFrames((S, b) => { b.st = 'stir'; b.t0 = S.t - 0.3; }));
     transitions.serpent_dive = serpentFrames((S, b) => { b.st = 'dive'; b.t0 = S.t; });
     transitions.serpent_death = serpentFrames((S, b) => { b.hp = 0; b.deadT = S.t; }, 95);
     states.push(['serpent_arena', serpentState()]);
@@ -1490,10 +1518,10 @@
       const setup = (S, b) => { b.st = 'bwind'; b.mv = mv; b.t0 = S.t; b.fired = 0; b.hitDone = 0; b.tx = S.run.hero.x; b.ty = S.run.hero.y; b.face = b.tx >= b.x ? 1 : -1; b.aimA = Math.atan2(b.ty - b.y, b.tx - b.x);
         if (mv === 'fan') { const [x, y] = SIM.serpentMouth(b); b.aimA = Math.atan2(S.run.hero.y - 38 - y, S.run.hero.x - x); }
       };
-      transitions['serpent_' + mv] = serpentFrames(setup, 155);
-      states.push(['serpent_warn_' + mv, structuredClone(transitions['serpent_' + mv][Math.floor(D.BOSSES.boss_serpent.moves[mv].wind * 60 * 0.9)])]);
-      states.push(['serpent_attack_' + mv, structuredClone(transitions['serpent_' + mv][Math.floor((D.BOSSES.boss_serpent.moves[mv].wind + 0.12) * 60)])]);
-      if (mv === 'wave') states.push(['serpent_emit_wave', structuredClone(transitions.serpent_wave[52])]);
+      const moveFrames = (transitions['serpent_' + mv] = serpentFrames(setup, 155));
+      states.push(['serpent_warn_' + mv, structuredClone(moveFrames[Math.floor(D.BOSSES.boss_serpent.moves[mv].wind * 60 * 0.9)])]);
+      states.push(['serpent_attack_' + mv, structuredClone(moveFrames[Math.floor((D.BOSSES.boss_serpent.moves[mv].wind + 0.12) * 60)])]);
+      if (mv === 'wave') states.push(['serpent_emit_wave', structuredClone(moveFrames[52])]);
       if (mv === 'fan') for (const face of [-1, 1]) {
         const frames = serpentFrames((S, b) => { setup(S, b); b.face = face; const h = S.run.hero; h.x = b.x + face * 100; h.y = b.y;
           const [x, y] = SIM.serpentMouth(b); b.aimA = Math.atan2(h.y - 38 - y, h.x - x);
@@ -1506,7 +1534,7 @@
       const a = i * Math.PI / 4; b.st = 'bwind'; b.mv = 'bite'; b.t0 = S.t - D.BOSSES.boss_serpent.moves.bite.wind - 0.01; b.aimA = a; b.face = Math.cos(a) >= 0 ? 1 : -1;
       b.tx = b.x + Math.cos(a) * 100; b.ty = b.y + Math.sin(a) * 100; S.run.hero.x = b.tx; S.run.hero.y = b.ty;
     })]);
-    transitions.serpent_flood = serpentFrames((S, b) => {
+    const floodFrames = (transitions.serpent_flood = serpentFrames((S, b) => {
       const R = S.run, m = R.map, h = R.hero, threshold = D.BOSSES.boss_serpent.phases.find((p) => p.at < 1).at;
       b.hp = b.max * threshold + 1; b.cdT = S.t + 0.25;
       const floor = m.cells.flatMap((v, k) => v === 1 && !m.block.includes(k) ? [{ x: (k % m.W + 0.5) * TILE, y: (Math.floor(k / m.W) + 0.5) * TILE }] : [])
@@ -1515,9 +1543,9 @@
       h.x = floor[0].x; h.y = floor[0].y; h.mp = 999; h.ab.fireball = 1; h.cd.fireball = 0; h.cls = 'mage';
       const z = R.zoom || D.ZOOM || 1;
       SIM.step(S, { keys: [], rclick: 1, px: (b.x - R.cam[0]) * z, py: (b.y - D.ENEMIES.boss_serpent.h * 0.45 - R.cam[1]) * z });
-    }, 240);
+    }, 240));
     {
-      const frames = transitions.serpent_flood, complete = frames.find((S) => S.run.map.flood && S.run.map.flood.n === S.run.map.floodCells.length);
+      const frames = floodFrames, complete = frames.find((S) => S.run.map.flood && S.run.map.flood.n === S.run.map.floodCells.length);
       const attack = frames.find((S) => S.run.en[0].phase === 1 && S.run.proj.some((p) => p.src === S.run.en[0].id && (p.k === 'wave' || p.k === 'jet')));
       if (!complete || !attack || !complete.run.en.some((e) => e.type === 'drowned')) throw new Error('Incomplete live phase two QA');
       states.push(['cave_flood_complete', structuredClone(complete)], ['cave_phase2_attack', structuredClone(attack)]);
@@ -1529,9 +1557,9 @@
       if (F.n < F.cells.length) throw new Error('The arena\'s flood does not reach its end');
       mid.run.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; states.push(['cave_flood_grown', mid]);
     }
-    states.push(['serpent_flood_warning', structuredClone(transitions.serpent_flood[45])]);
-    states.push(['serpent_flood', structuredClone(transitions.serpent_flood[100])]);
-    states.push(['serpent_emerge_warning', structuredClone(transitions.serpent_rise[30])]);
+    states.push(['serpent_flood_warning', structuredClone(floodFrames[45])]);
+    states.push(['serpent_flood', structuredClone(floodFrames[100])]);
+    states.push(['serpent_emerge_warning', structuredClone(riseFrames[30])]);
     {
       const S = structuredClone(states.find(([name]) => name === 'win')[1]); S.result.mode = 'cave'; S.result.floor = 4;
       const R = SIM.newRun(S, 'cave', 71); S.result.hero = structuredClone(R.hero); S.result.heroStats = SIM.stats(R.hero, S.meta);
@@ -2363,7 +2391,9 @@
     Object.assign(out.subject, doorSubj);
     Object.assign(out.subject, folkSubj); Object.assign(out.cycleT, folkCycT); Object.assign(out.sprites, folkSpr);
     out.actors.push(...['smith', 'keeper', 'guard', 'enchanter', 'sweeper', 'child', 'porter', 'mason', 'hen', 'cart'].map((r) => 'folk_' + r));
+    for (const k of ['cycles', 'anim', 'attacks', 'blows']) if (out[k]) for (const n of Object.keys(out[k])) if (!keep(n)) delete out[k][n];
+    out.states = out.states.filter(([n]) => keep(n));
     calm(out); return out;
   };
-  SC.QA = () => SIM.genApart(build);
+  SC.QA = (keep) => SIM.genApart(() => build(keep));
 })();
