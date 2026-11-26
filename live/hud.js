@@ -1853,6 +1853,8 @@
   }
   let endErr = null;
   const END_SHADE = { x: 206, y: 230, w: 1508, h: 632, a: 0.88 };
+  // the end page's rows from its top, and the blocks under the rule from the rule
+  const END_PAGE = { rowTop: 94, rowStep: 40, ruleGap: 46, reward: 38, rewardStep: 42, donations: 124, totalRule: 156, total: 200, goal: 266 };
   function end(S, t) {
     const r = S.result || {}, win = S.screen === 'win', damage = (r.damage || []).slice(-3), last = damage[damage.length - 1];
     backdrop(t);
@@ -1889,26 +1891,28 @@
     const runRows = [r.record ? [TXT('hud.end.runRows'), (r.deepest || r.floor) + (r.record.fresh ? TXT('hud.end.runRows.2') : TXT('hud.end.runRows.3', { best: r.record.best }))] : [TXT('hud.end.runRows.4'), r.deepest || r.floor], ...(r.campaignWon ? [[TXT('hud.end.runRows.5'), TXT('hud.end.runRows.6')]] : []), [TXT('hud.end.runRows.7'), r.lvl], [TXT('hud.end.runRows.8'), fmtT(r.time || 0)], [TXT('hud.end.runRows.9'), r.gold], [TXT('hud.end.runRows.10'), r.kills]];
     const doneRows = [[TXT('hud.end.doneRows'), C2.foes ? C2.kills + '/' + C2.foes + ' · ' + pc(C2.kills, C2.foes) : '—'], [TXT('hud.end.doneRows.2'), C2.lootN ? C2.loot + '/' + C2.lootN + ' · ' + pc(C2.loot, C2.lootN) : '—'],
       [TXT('hud.end.doneRows.3'), C2.secN ? C2.sec + '/' + C2.secN + ' · ' + pc(C2.sec, C2.secN) : '—'], [TXT('hud.end.doneRows.4'), C2.passed ?? C2.floors], [TXT('hud.end.doneRows.5'), Math.round(100 * C2.pct) + '%']];
-    const bx = 650, by = 220, I = KIT.INK;
+    const bx = 650, by = 220, I = KIT.INK, E = END_PAGE, rowY = (i) => by + E.rowTop + i * E.rowStep;
+    // the rule follows the longer column, and all below it follows the rule
+    const ruleY = rowY(Math.max(runRows.length, doneRows.length) - 1) + E.ruleGap, below = (dy) => ruleY + dy;
     page('e_box', bx, by, 1070, 650);
     KIT.ink('e_h1', TXT('hud.end.15'), bx + 30, by + 46, { size: 28, col: I.r }); KIT.ink('e_h2', TXT('hud.end.16'), bx + 570, by + 46, { size: 28, col: I.r });
     // whose run it was (TASKS 1879), across from «Забег»
     if (r.hero) KIT.ink('e_who', r.hero.name ? TXT('hud.end.who', { name: r.hero.name, cls: D.clsOf(r.hero).name.toLowerCase() }) : D.clsOf(r.hero).name, bx + 480, by + 48, { size: 24, al: 1, fit: 300, col: I.d });
-    runRows.forEach(([n, v], i) => { const y = by + 94 + i * 40, tw = KIT.ink('e_n' + i, n, bx + 30, y, { size: 24, col: I.d }), vw = KIT.ink('e_v' + i, v, bx + 480, y, { size: 24, al: 1 }); KIT.leader(bx + 30 + tw + 12, bx + 480 - vw - 10, y + 6); });
-    doneRows.forEach(([n, v], i) => { const y = by + 94 + i * 40, tw = KIT.ink('e_cn' + i, n, bx + 570, y, { size: 24, col: I.d }), vw = KIT.ink('e_cv' + i, v, bx + 1040, y, { size: 24, al: 1, col: I.g }); KIT.leader(bx + 570 + tw + 12, bx + 1040 - vw - 10, y + 6); });
-    KIT.rule(bx + 30, by + (r.campaignWon ? 320 : 300), 1010, 0.7);
+    runRows.forEach(([n, v], i) => { const y = rowY(i), tw = KIT.ink('e_n' + i, n, bx + 30, y, { size: 24, col: I.d }), vw = KIT.ink('e_v' + i, v, bx + 480, y, { size: 24, al: 1 }); KIT.leader(bx + 30 + tw + 12, bx + 480 - vw - 10, y + 6); });
+    doneRows.forEach(([n, v], i) => { const y = rowY(i), tw = KIT.ink('e_cn' + i, n, bx + 570, y, { size: 24, col: I.d }), vw = KIT.ink('e_cv' + i, v, bx + 1040, y, { size: 24, al: 1, col: I.g }); KIT.leader(bx + 570 + tw + 12, bx + 1040 - vw - 10, y + 6); });
+    KIT.rule(bx + 30, ruleY, 1010, 0.7);
     const base = r.base ?? r.bonus ?? 0, sb = r.statBonus || 0;
     const rew = [[TXT('hud.end.rew'), '+' + (r.found ?? (r.shards - base - sb))],
       [TXT('hud.end.rew.2', { goldPer: SIM.REWARD.goldPer, p2: r.win ? TXT('hud.end.rew.3', { win: r.win }) : '' }), '+' + base]];
-    rew.forEach(([n, v], i) => { KIT.ink('e_rn' + i, n, bx + 30, by + 338 + i * 42, { size: 23, col: I.d }); KIT.ink('e_rv' + i, v, bx + 1040, by + 338 + i * 42, { size: 24, al: 1, col: SOUL }); });
-    if (r.donations) KIT.ink('e_donations', TXT('hud.end.17', { donations: r.donations }), bx + 30, by + 424, { size: 21, col: I.d });
-    KIT.rule(bx + 30, by + 456, 1010, 0.7);
-    KIT.ink('e_tn', TXT('hud.end.18'), bx + 30, by + 500, { size: 32 }); KIT.ink('e_tv', '+' + r.shards, bx + 1040, by + 500, { size: 32, al: 1, col: SOUL });
+    rew.forEach(([n, v], i) => { KIT.ink('e_rn' + i, n, bx + 30, below(E.reward + i * E.rewardStep), { size: 23, col: I.d }); KIT.ink('e_rv' + i, v, bx + 1040, below(E.reward + i * E.rewardStep), { size: 24, al: 1, col: SOUL }); });
+    if (r.donations) KIT.ink('e_donations', TXT('hud.end.17', { donations: r.donations }), bx + 30, below(E.donations), { size: 21, col: I.d });
+    KIT.rule(bx + 30, below(E.totalRule), 1010, 0.7);
+    KIT.ink('e_tn', TXT('hud.end.18'), bx + 30, below(E.total), { size: 32 }); KIT.ink('e_tv', '+' + r.shards, bx + 1040, below(E.total), { size: 32, al: 1, col: SOUL });
     const up = S.meta.up || {}, available = D.metaFor(S.meta.cls).filter((m) => (up[m.id] || 0) < m.max), affordable = available.find((m) => m.cost(up[m.id] || 0) <= S.meta.shards), next = affordable || available.slice().sort((a, b) => a.cost(up[a.id] || 0) - b.cost(up[b.id] || 0))[0];
     const rank = ['I', 'II', 'III', 'IV', 'V'], goal = next ? next.name + ' ' + rank[up[next.id] || 0] : '';
     const line = affordable ? TXT('hud.end.line', { goal }) : next ? TXT('hud.end.line.2', { goal, p2: next.cost(up[next.id] || 0) - S.meta.shards }) : TXT('hud.end.line.3');
-    const goalH = wrap('e_goal', line, bx + 30, by + 566, 1000, 25, I.g), unlockShortfall = D.nextUnlockShortfall(S.meta);
-    if (unlockShortfall) wrap('e_unlock', TXT('hud.end.unlock', { n: unlockShortfall }), bx + 30, by + 566 + goalH, 1000, 25, I.g);
+    const goalH = wrap('e_goal', line, bx + 30, below(E.goal), 1000, 25, I.g), unlockShortfall = D.nextUnlockShortfall(S.meta);
+    if (unlockShortfall) wrap('e_unlock', TXT('hud.end.unlock', { n: unlockShortfall }), bx + 30, below(E.goal) + goalH, 1000, 25, I.g);
     for (const b of D.UI.end(r.log, r.town)) KIT.button('eb_' + b.id, b, stN(S, b.id, b.on), b.id === 'again' ? 'wax' : 'parch');
     // what the journal button gives (TASKS 1863 и): a file, so the player knows where it went
     if (S.hover === 'log' && r.log) lab('eb_log_tip', TXT('hud.end.logTip'), W / 2, 1030, { size: 22, al: 0.5, col: C.dim });
