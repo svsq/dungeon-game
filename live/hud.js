@@ -1615,7 +1615,8 @@
   // opens a row leaves its «+» behind
   function gotLayout(parts, lead, size, width) { const B = TALK_GOT, bold = L.facePx(size, true) === L.facePx(size), cellSide = size * B.iconK, coinSide = size * B.coinK, w = (str, b) => lw('tk_got_m', str, { size, bold: b });
     const label = TXT('hud.talk.got'), plus = TXT('hud.talk.got.sep'), at = (k, dx, rest) => Object.assign({ k, dx }, rest), text = (str, b, dx = 0) => at('text', dx, { str, bold: b });
-    const unit = (p) => { if (p.ic) return { w: cellSide, items: [at('icon', 0, { ic: p.ic, n: p.n })] };
+    const unit = (p) => { if (p.ic) { const name = p.name || (p.n > 1 ? String(p.n) : ''), dx = cellSide + size * B.nameGapK;
+        return name ? { w: dx + w(name, bold), items: [at('icon', 0, { ic: p.ic }), text(name, bold, dx)] } : { w: cellSide, items: [at('icon', 0, { ic: p.ic })] }; }
       if (p.cur) { const str = String(p.n), dx = coinSide + size * B.coinGapK; return { w: dx + w(str, bold), items: [at('coin', 0, { ic: D.UI.purse.icons[p.cur] }), text(str, bold, dx)] }; }
       return { w: w(p.text, bold), items: [text(p.text, bold)] }; };
     const units = (lead ? [{ w: cellSide, items: [at('icon', 0, { ic: lead })] }] : []).concat(parts.length ? [{ w: w(label, false), items: [text(label, false)] }] : [], parts.map((p, i) => Object.assign(unit(p), { plus: i > 0 })));
@@ -1635,7 +1636,8 @@
       top = (pick.place === beside ? rowMid : row[0].y - B.stack - lay.rowHeight / 2) - lay.rowHeight / 2 - (lay.rows.length - 1) * pitch / 2;
     lay.rows.forEach((cells, r) => { const mid = top + r * pitch + lay.rowHeight / 2;
       cells.forEach((cell, c) => cell.items.forEach((it, i) => { const x = x0 + cell.x + it.dx, id = 'tk_got' + r + '_' + c + '_' + i;
-        if (it.k === 'icon') { const cy = mid - lay.cellSide / 2; KIT.cell(id, x, cy, lay.cellSide, CELL_IDLE); slotIcon(it.ic, x, cy, lay.cellSide); slotCount(id + 'n', it.n, x, cy, lay.cellSide); }
+        if (it.k === 'icon') { const cy = mid - lay.cellSide / 2, Wl = B.well, s = lay.cellSide; KIT.cell(id, x, cy, s, CELL_IDLE);
+          L.rrect(x + Wl.inset, cy + Wl.inset, s - 2 * Wl.inset, s - 2 * Wl.inset, 4, Wl.col, Wl.col, Wl.alpha); slotIcon(it.ic, x, cy, s); }
         else if (it.k === 'coin') icon(it.ic, x, mid - lay.coinSide / 2, lay.coinSide);
         else lab(id, it.str, x, mid, { size: lay.size, col: INK.g, bold: it.bold }); })); }); }
   function talk(S, R, t) {

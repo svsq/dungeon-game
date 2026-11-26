@@ -269,6 +269,16 @@
       if (R.quests.some((q) => q.st === 'done')) out.push(`turn-in all: seed ${sd} leaves ${R.quests.filter((q) => q.st === 'done').length} quests undone after a press at each giver`); }
     return out; }
   SIMX.checks.add('turnAllCheck', turnAllCheck);
+  // a reward's thing reads on a small screen: its count and name beside the icon (never on it), the same thing of two names two
+  // parts, and its cell at the smallest size no smaller than the layout's floor on the Steam Deck's screen
+  function rewardPartsCheck() { const out = [], G = UI.talkGot, scrolls = SIMX.rwParts({ scroll: 2, xp: 40, gold: 7 }).find((p) => p.ic);
+    if (!scrolls || scrolls.n !== 2 || !scrolls.name || !scrolls.name.includes('2')) out.push(`reward parts: two scrolls read ${JSON.stringify(scrolls)}, not an icon named with their count`);
+    const items = SIMX.rwParts({ item: 2, ics: ['it_ring', 'it_ring'], names: ['Кольцо А', 'Кольцо Б'] }).filter((p) => p.ic);
+    if (items.length !== 2 || !items.every((p, i) => p.name && p.name.includes(['Кольцо А', 'Кольцо Б'][i]))) out.push(`reward parts: two rings of two names read ${JSON.stringify(items)}`);
+    const screenCell = Math.min(...G.sizes) * G.iconK * G.screenW / root.SIM.VIEW.W;
+    if (screenCell < G.screenCell) out.push(`reward parts: the smallest reward cell is ${screenCell.toFixed(1)} px on a ${G.screenW} px screen, under ${G.screenCell}`);
+    return out; }
+  SIMX.checks.add('rewardPartsCheck', rewardPartsCheck);
   // every boss quest of a run's story chain has a name of its own, none the plain template's, so the journal tells them apart
   function bossQuestNamesCheck() { const out = [];
     for (const mode of Object.keys(D.RUNS)) { const L = D.storyChain(mode).filter((c) => D.QUESTS[c.key].type === 'boss'), names = L.map((c) => D.questName(c));

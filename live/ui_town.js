@@ -10,8 +10,11 @@
   const EVENT_BET = { over: 190, num: 300, btn: 56, gap: 14 };
   // the turn-in's reward line stands on the buttons' row, left of the leftmost button, centred on the row's middle line: its inset from the
   // page's left words, its gap to the button, the sizes tried from the largest, the rows the line holds before a smaller size is tried,
-  // the page's right inset and the gap above the buttons for a strip stacked over them, the row pitch's extra over the row height, a cell's side and the gap between the line's parts in the text size's shares
-  const TALK_GOT = { x: 300, gap: 20, sizes: [26, 22, 20], rows: 1, leading: 7, iconK: 1.9, partGapK: 0.5, coinK: 1.3, coinGapK: 0.2, right: 60, stack: 8 };
+  // the page's right inset and the gap above the buttons for a strip stacked over them, the row pitch's extra over the row height, a cell's side and the gap between the line's parts in the text size's shares.
+  // A thing's cell is lit inside (`well`: inset, colour, alpha) and its count and name stand beside it, so on the Steam Deck's 1280×800 the
+  // icon reads at a glance: its cell at the smallest size is at least `screenCell` px there (`screenW` the screen's width)
+  const TALK_GOT = { x: 300, gap: 20, sizes: [26, 22, 20], rows: 1, leading: 7, iconK: 2.4, partGapK: 0.5, coinK: 1.6, coinGapK: 0.2, nameGapK: 0.3, right: 60, stack: 8,
+    well: { inset: 5, col: [0.86, 0.72, 0.5], alpha: 0.32 }, screenW: 1280, screenCell: 32 };
   const GATE = { y: 190, top: 40, bottom: 1000, head: 200, foot: 90, row: 84, gap: 12, text: 108, end: 40 };
   // the journal and the notes are one book (TASKS 2176): its pages' writing areas as KIT.book lays them out, the tabs over the right
   // page, «Закрыть» under the book as the saves' «Назад»

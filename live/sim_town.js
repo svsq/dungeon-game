@@ -420,19 +420,23 @@
   const RW_TEXT = { scroll: (W) => W.scroll + ' ' + TXT.n('sim_town.rwLine', W.scroll), gold: (W) => TXT('sim_town.rwLine.2', { gold: W.gold }), xp: (W) => TXT('sim_town.rwLine.3', { xp: W.xp }),
     item: (W) => (W.got ? '«' + W.got + '»' : TXT('sim_town.rwLine.4')), shards: (W) => W.shards + ' ' + TXT.n('sim_town.rwLine.5', W.shards) };
   const rwLine = (W) => RW_ORDER.filter((k) => W[k]).map((k) => RW_TEXT[k](W)).join(' · ');
-  // the reward as the talk window draws it: what is a thing of the bag is an icon with its count, a currency its name and count, the rest (experience) a text part;
-  // the same icon of several things is one part with the count of them
+  // the reward as the talk window draws it: what is a thing of the bag is an icon with its count and its name beside it (the icon alone
+  // in its cell did not read on a small screen), a currency its icon and count, the rest (experience) a text part; the same icon of
+  // several things of one name is one part with the count of them
   const RW_CURRENCIES = ['gold', 'shards'];
-  const RW_ICONS = { scroll: (W) => [[D.CONSUMABLES.scroll.icon, W.scroll]], item: (W) => (W.ics && W.ics.length === W.item ? W.ics.map((ic) => [ic, 1]) : null) };
+  const RW_ICONS = { scroll: (W) => [[D.CONSUMABLES.scroll.icon, W.scroll, RW_TEXT.scroll(W)]],
+    item: (W) => (W.ics && W.ics.length === W.item ? W.ics.map((ic, i) => [ic, 1, W.names ? '«' + W.names[i] + '»' : RW_TEXT.item({})]) : null) };
   const RW_PARTS_ORDER = ['scroll', 'item', 'gold', 'xp', 'shards'];
   const rwParts = (W) => RW_PARTS_ORDER.filter((k) => W[k]).flatMap((k) => { const pics = RW_ICONS[k] && RW_ICONS[k](W);
     if (RW_CURRENCIES.includes(k)) return [{ cur: k, n: W[k] }];
-    if (!pics) return [{ text: RW_TEXT[k](W) }]; const sum = new Map(); for (const [ic, n] of pics) sum.set(ic, (sum.get(ic) || 0) + n); return [...sum].map(([ic, n]) => ({ ic, n })); });
+    if (!pics) return [{ text: RW_TEXT[k](W) }]; const sum = new Map();
+    for (const [ic, n, name] of pics) { const key = ic + '\n' + name, was = sum.get(key); sum.set(key, { ic, n: (was ? was.n : 0) + n, name }); }
+    return [...sum.values()]; });
   // a talk card holds about four lines of sixty letters (tools/measure/game/talk_stats.cjs)
   const TALK_PAGE = 260;
   // the rewards of several quests as one line: the counts summed, the items got by name
   const rwTotal = (L) => { const W = {}; for (const q of L) for (const k of ['scroll', 'gold', 'xp', 'shards']) if (q.rw[k]) W[k] = (W[k] || 0) + q.rw[k];
-    const got = L.filter((q) => q.rw.item); if (got.length) { W.item = got.length; if (got.every((q) => q.rw.got)) W.got = got.map((q) => q.rw.got).join('», «'); if (got.every((q) => q.rw.ic)) W.ics = got.map((q) => q.rw.ic); } return W; };
+    const got = L.filter((q) => q.rw.item); if (got.length) { W.item = got.length; if (got.every((q) => q.rw.got)) { W.names = got.map((q) => q.rw.got); W.got = W.names.join('», «'); } if (got.every((q) => q.rw.ic)) W.ics = got.map((q) => q.rw.ic); } return W; };
   const rwSum = (L) => rwLine(rwTotal(L));
   // the count of this giver's turned quests of the kind steps the pick, so the same words never come twice in a row (TASKS 1985)
   function turnSay(R, role, q) { const ty = D.QUESTS[q.key].type, L = D.QUEST_SAY[role].turnin[ty], n = (R.quests || []).filter((o) => o.st === 'turned' && o.from === role && D.QUESTS[o.key].type === ty).length;
