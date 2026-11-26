@@ -1,8 +1,8 @@
-// live/sim_checks_sleeve.js — selfCheck's part for the mage's weapon sleeve (TASKS 2204), composited on the CPU from the sprites drawHero
+// live/sim_checks_sleeve.js — selfCheck's part for the mage's weapon sleeve, composited on the CPU from the sprites drawHero
 // lays down in the node sandbox (SIMX.heroLayers.compose) and the textures' own pixels. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX, { lab, HERO_ZOOM } = SIMX.checks.kit;
-  // (TASKS 2204) the far arm holding the staff or the wand read as a prosthesis (author's frame 36, critics r5 item 11): beside the torso
+  // the far arm holding the staff or the wand read as a prosthesis (author's frame 36, critics r5 item 11): beside the torso
   // only the upper arm's dark outline and shade showed (90-100 % of its px under L* 22), a 3 px seam between the torso and the arm, its
   // blue ΔE 7.6-10 under the robe's, and under it a pale grey funnel as big as the fist with no forearm. At rest (both facings, two
   // moments of the breath) and on the run, in the arch and in the world, each outfit with the staff and the wand:

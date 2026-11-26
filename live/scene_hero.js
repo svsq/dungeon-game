@@ -22,7 +22,7 @@
   // (TASKS 2201) going sideways the skirt's half over the trailing leg follows its thigh by ROBE_SWING (not look.robe), and the swing's lift
   // leaves the trailing foot by ROBE_KICK while it is still behind: the shin stood out past the skirt's back edge to the knee, 20 px² of
   // boot above the hem
-  // (TASKS 2202) but never lower than SOLE_CLEAR world px while it swings: held to the floor the trailing foot slid along it (p95 3.9 px a frame)
+  // but never lower than SOLE_CLEAR world px while it swings: held to the floor the trailing foot slid along it (p95 3.9 px a frame)
   const SOLE_CLEAR = 2, BLADE_BACK = 0.3, ROBE_BACK = 0.09, ROBE_FOLD = 0.7, ROBE_SWING = 0.8, ROBE_KICK = 0.8, HEM_LAG = 0.6;
   // the hem's sway comes in over the thigh's first HEM_RAMP rad past plumb (switched on as it passed plumb, the hem jumped 1.5 px)
   const HEM_RAMP = 0.25;
@@ -59,7 +59,7 @@
   // chest, 0.12 H inside the shoulder at 0.54 H against the sheet's 0.09 H outside at 0.63 H
   // (TASKS 2190) menu: the arch's own hold, the hand a little lower and further out, the elbow nearer plumb: the orb overlapped the
   // shoulder's edge there (the sheet's orb clears the sleeve)
-  // (TASKS 2205) swing: the share of the run's arm swing the held arm turns by at the shoulder, whole: blending the hold's joints with the
+  // swing: the share of the run's arm swing the held arm turns by at the shoulder, whole: blending the hold's joints with the
   // swing's (0.15) unfolded the elbow and lengthened the forearm, a 1 px slot opened between the orb and the sleeve (2.13 world px², 54 of
   // 72 run frames over 1.5); 0.25 keeps the orb's span of about 1 px
   const ORB_HOLD = { hand: [-0.24, 0.5], elbow: 0.15, menu: { hand: [-0.3, 0.56], elbow: 0.08 }, swing: 0.25 };
@@ -439,7 +439,7 @@
       const r1 = Math.atan2(E[1], E[0]) - ang(A.S0, A.E0), r2 = Math.atan2(ty - E[1], tx - E[0]) - ang(A.E0, A.Hd0), k2 = Math.min(1, Math.hypot(tx - E[0], ty - E[1]) / l2), bend0 = A.r2 - A.r1;
       A.r1 += wrapPi(r1 - A.r1) * k; A.r2 = A.r1 + bend0 + wrapPi(r2 - r1 - bend0) * k; A.k2 += (k2 - A.k2) * k; A.r2h = r2; };
     const shieldHeld = !!GR.shield && !orbInPalm, held = orbInPalm ? (o.menu ? Object.assign({}, ORB_HOLD, ORB_HOLD.menu) : ORB_HOLD) : shieldHeld ? SHIELD_HOLD : null;
-    // (TASKS 2202) the orb's hand comes in to the body's axis through a turn inside its own hold, the elbow and the shortened forearm kept:
+    // the orb's hand comes in to the body's axis through a turn inside its own hold, the elbow and the shortened forearm kept:
     // the turn's reach blended the hold's joint angles with its own and lifted the orb 13 px toward the shoulder for a frame at each end
     const palmX = (k) => held.hand[0] * armLen(arms.L) + (gx - hipDx - arms.L.Sp[0] - held.hand[0] * armLen(arms.L)) * k;
     if (held) { const r10 = arms.L.r1; palm(arms.L, palmX(tuckL), held.hand[1] * armLen(arms.L), held.elbow, 1); const d = wrapPi(r10 - arms.L.r1) * held.swing * run; arms.L.r1 += d; arms.L.r2 += d; }
@@ -512,7 +512,7 @@
     // a cape's (the cape's 0.05 rad, about 2 px at the hem, read as a still back with the legs walking under it)
     // (TASKS 2195) 0.12 → 0.09 as the back grew to the ankles (its bone 183 → 246 px): the hem travels as far as it did
     const robeSw = (LK.robe || 0) * ROBE_BACK * run * Math.sin(P.p);
-    // (TASKS 2202) a cape to the calves from behind flaps with each step as the front cape does (look.back.swing on sin 2p, the front's 0.08):
+    // a cape to the calves from behind flaps with each step as the front cape does (look.back.swing on sin 2p, the front's 0.08):
     // on the stride's 0.05 alone its tip travelled 2 px a stride against the front cape's 5 and read as a board over the walking legs
     const capeB = wave + run * (0.1 * P.dirx + 0.05 * Math.sin(P.p) + (LK.back?.swing || 0) * Math.sin(2 * P.p)) + robeSw + 0.08 * (ring(atkT - 0.08, 2.2, 5) + (shooter ? ring(GT - h.patkT - 0.08, 2.2, 5) : 0)) + 0.1 * ring(GT - (h.backT ?? -9) - 0.05, 1.6, 4);
     // (a shooter fires again inside the ring: the last shot's ring rings on, or the hair snapped back, TASKS 1125)

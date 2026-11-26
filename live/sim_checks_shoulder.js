@@ -13,7 +13,7 @@
     return { W, H, P: px }; })());
   const lstar = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, Y = 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
     return Y > 0.008856 ? 116 * Math.cbrt(Y) - 16 : 903.3 * Y; };
-  // (TASKS 2203) the cape's cloth: the mean Lab of its texture's lit px (L* over CLOTH_L: not its outline and fold shade)
+  // the cape's cloth: the mean Lab of its texture's lit px (L* over CLOTH_L: not its outline and fold shade)
   const CLOTH_L = 15, CLOTH = {}, cloth = (n) => CLOTH[n] || (CLOTH[n] = (() => { const t = png(n), s = [0, 0, 0]; let k = 0;
     for (let i = 0; i < t.W * t.H; i++) { if (t.P[i * 4 + 3] < 128) continue; const q = lab(t.P[i * 4], t.P[i * 4 + 1], t.P[i * 4 + 2]); if (q[0] < CLOTH_L) continue; for (let j = 0; j < 3; j++) s[j] += q[j]; k++; }
     return s.map((v) => v / Math.max(k, 1)); })());
@@ -59,8 +59,8 @@
   // the shoulder down to the elbow, its dark run going on into the torso no more than LINE world px: the outline and armpit shade painted
   // into the torso along the sleeve, opaque, so no alpha test sees it (the 2191 seam), not a belt's or a plate's rim running across
   // sock: a pixel where the 2188 copy of the upper arm is on top at rest, its own skin and outline read as a second sleeve
-  // (TASKS 2203) the first GAP world px of dark from the sleeve are not the seam: the sheets draw a dark gap there (0.013 H, ~1 world px,
-  // L* ~12, outlined) and 2203 paints its visible half; the 2191 seam was 4-6 texels (1-1.4 world px) and still counts past it. The
+  // the first GAP world px of dark from the sleeve are not the seam: the sheets draw a dark gap there (0.013 H, ~1 world px,
+  // L* ~12, outlined) and the sheets paint its visible half; the old seam was 4-6 texels (1-1.4 world px) and still counts past it. The
   // world's torso is painted in cells of two world px (gridify_2155's grid of 42 rows), so there the gap is half a cell: GAP_WORLD
   const REACH = [0.08, 0.2], NEAR = 0.07, ABOVE = 0, UPPER = 1.4, SIDE = NEAR + 0.04, LOW = 0.2, INK = 20, SEAM = 2.5, LINE = 3, GAP = 0.5, GAP_WORLD = 1;
   function shoulderGap(drawHero, L, p, Z = 4, img = false, upper = UPPER) {
@@ -115,7 +115,7 @@
     const side = sideFill(spr, J, H, fX, x0, y0, W, Hh, Z, kind, col, rgba, !!p.o.menu);
     return { gap: n / Z / Z, dark: nd / Z / Z, capeFill: side.cape, flat: side.flat, sock: ns / Z / Z, sockOut: no / Z / Z, sockAll: nw / WZ / WZ, n, z: Z, turn, back, rigPts: pts.map(bi), img: rgba ? { W, H: Hh, rgba } : null };
   }
-  // (TASKS 2203) the side strip 2191 painted in the cape's tone (the warrior's red, the archer's olive) read in the arch as the cape seen
+  // the side strip once painted in the cape's tone (the warrior's red, the archer's olive) read in the arch as the cape seen
   // through a cut in the torso, and a flat fill as no cloth at all. In the band from the near arm (upper arm, forearm or their copy) BAND
   // of the height into the torso: cape, from CAPE_TOP of the upper arm under the shoulder (above it the archer's mantle and the warrior's
   // scarf hang by the sheets) to the elbow, the torso px (on top: the cape really showing behind the arm is the cape's own sprite, not
@@ -181,10 +181,10 @@
   // (TASKS 2201) and in every other pose the copy, upper arm and forearm, shows over at most SOCK_ACT world px² of the whole figure
   // (sampled WZ per px): in a dash, a charge, the whirl and the cry the forearm's copy hung from the trailing elbow under the arm flung
   // out, 100–130 px², and the upper arm's filled the open armpit, 35–40; the charge's first frames need ~20 of it to close a slot of 8
-  // (TASKS 2203) CAPE, FLAT: world px² of the side strip in the cape's colour and flat (sideFill) at rest, every outfit and, with the
+  // CAPE, FLAT: world px² of the side strip in the cape's colour and flat (sideFill) at rest, every outfit and, with the
   // HELMS, the bodies drawn without a head, for the classes with a cape (SIDE_CLS; the mage's side under the bell sleeve is the robe's
-  // own blue by 2194). FLAT: the warrior's hood (cloak outfit) has up to 1.0 of its own flat shade in the band
-  // (TASKS 2205) FLAT for the mage too (FLAT_CLS): 2194's strip of one robe tone was 4.9-13 world px² of it in the arch; mage_a_v4 draws
+  // own blue). FLAT: the warrior's hood (cloak outfit) has up to 1.0 of its own flat shade in the band
+  // FLAT for the mage too (FLAT_CLS): the old strip of one robe tone was 4.9-13 world px² of it in the arch; mage_a_v4 draws
   // folds to the sleeve and the rest of the robe torso has 0.9 % of its px in a flat 3×3 (the strip 57 %); repainted, at most 1.1
   const MAX = 2, ARCH = 0.3, DARK = 1.5, SOCK = 1, SOCK_ACT = 25, WZ = 1, CAPE = 0.3, FLAT = 1.5, SIDE_CLS = ['warrior', 'archer'], FLAT_CLS = ['warrior', 'archer', 'mage'];
   const HELMS = { warrior: [{ weapon: 'sword', helm: 'knight_helm' }, { weapon: 'sword', armor: 'cloak', helm: 'leather_helm' }], archer: [{ weapon: 'shortbow', helm: 'leather_helm' }, { weapon: 'shortbow', armor: 'cloak', helm: 'leather_helm' }], mage: [] };

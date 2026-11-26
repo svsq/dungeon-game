@@ -599,8 +599,8 @@
   const roomFor = (h, b) => { const cap = D.CONSUMABLES[b].stack; return h.bag.reduce((a, q) => a + (!q ? cap : q.b === b ? Math.max(0, cap - q.n) : 0), 0); };
   // the town's gate out (TASKS 1149): the run given up there, or ended won past the campaign's last boss
   const atExitGate = (R) => !!(R.town && R.map.town && R.map.town.svc.exitGate && Math.hypot(R.map.town.svc.exitGate.x - R.hero.x, R.map.town.svc.exitGate.y - R.hero.y) < 60);
-  // the ring's ways (TASKS 2104): the portal in hand, and with S given the halls of the bosses this hero has slain (R.slain, kept
-  // with the run: a new hero has none, 2213); a hardcore run starts from the first floor, so it gets no hall. A portal left by a hall's gate leads where that
+  // the ring's ways: the portal in hand, and with S given the halls of the bosses this hero has slain (R.slain, kept
+  // with the run: a new hero has none); a hardcore run starts from the first floor, so it gets no hall. A portal left by a hall's gate leads where that
   // hall's own way does, so it is shown only while the hall is not open (TASKS 2111)
   const atGate = (R, S) => !!(R.town && R.map.town && gateWays(R, S).length && Math.hypot(R.map.town.svc.portal.x - R.hero.x, R.map.town.svc.portal.y - R.hero.y) < 64);
   const hallsOf = (S, R) => (!S || SIMX.hardcore(R) || RUN(R) !== D.RUNS.campaign ? [] : [...new Set(R.slain || [])].filter((f) => f >= 1 && f <= RUN(R).floors).sort((a, b) => a - b));

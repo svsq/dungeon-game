@@ -706,7 +706,7 @@
     }
     // (TASKS 2192) the warrior's lowered weapon stays in sight through a plain turn: at least SEEN px of it on top in every frame (pointed
     // away from the camera and shortened to a tenth it was gone under the back view for 3 frames)
-    // (TASKS 2202) from behind it counts under the cape too: the cape to the calves hides the blade hanging at his front as his body would,
+    // from behind it counts under the cape too: the cape to the calves hides the blade hanging at his front as his body would,
     // and this guards its drawn length (seen from behind only its tip below the hem shows, 3-10 px)
     const SEEN = 20;
     for (const wb of ['sword', 'longsword', 'axe', 'hammer']) {

@@ -2005,7 +2005,7 @@
       R.msg = null; h.hp = hp0; R.cam = [E.x - SCX.VW / 2, E.y - SCX.VH / 2];
       if (stage < 0) { const g = E.gates[0], [vx, vy] = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] }[g.dir], [cx, cy] = g.cells[0]; h.x = (cx + 0.5 + vx * 2) * TILE; h.y = (cy + 0.5 + vy * 2) * TILE; R.cam = [g.x - SCX.VW / 2, g.y - SCX.VH / 2]; } });
     for (const [nm, mode, st] of [['trial_door', 'campaign', -1], ['trial_room', 'campaign', 0], ['trial_fight', 'campaign', 1], ['trial_won', 'campaign', 2], ['trial_fight_cave', 'cave', 1], ['trial_fight_magma', 'magma', 1]]) { const S = trialS(mode, st); if (S.run && (S.run.events || []).some((q) => q.id === 'trial')) states.push([nm, S]); }
-    // (TASKS 2021) its mark on the map and the legend's line, the legend opened by the pointer over the map in the pause
+    // its mark on the map and the legend's line, the legend opened by the pointer over the map in the pause
     { const S = trialS('campaign', 0); if (S.run && (S.run.events || []).length) { S.screen = 'pause'; S.ptr = [SIM.VIEW.W - 300, 200]; states.push(['trial_map', S]); } }
     // (TASKS 2132) the last wave up, its elite among it, the HUD's counter at its last wave and the call of it over the fight
     { const S = trialS('campaign', 1), R = S.run, E = R && (R.events || []).find((q) => q.id === 'trial');
@@ -2083,7 +2083,7 @@
     states.push(['town_gate_prompt', climbS(0, (S, R, m, h) => { R.offers = []; R.portal = { f: 3, x: 0, y: 0 }; h.x = m.town.svc.portal.x + 10; h.y = m.town.svc.portal.y + 44; })]);
     // past the campaign (PR #21 review): the portal of the descent
     states.push(['town_gate_descent', climbS(0, (S, R, m, h) => { R.campaignWon = 1; R.memo = Object.assign({}, R.memo, { 14: { mode: 'endless' }, 15: { mode: 'endless' }, 16: { mode: 'endless' } }); R.portal = { f: 15, x: 0, y: 0 }; h.x = m.town.svc.portal.x + 10; h.y = m.town.svc.portal.y + 44; S.screen = 'gate'; })]);
-    // the halls of the bosses this hero has slain (TASKS 2104, 2213): beside the scroll's portal, a few; then every hall of the campaign, the rows
+    // the halls of the bosses this hero has slain: beside the scroll's portal, a few; then every hall of the campaign, the rows
     // thinned to fit; the prompt by the ring with more than one way. A portal left by a shut hall's gate has its own label; one left by
     // an open hall's gate is not shown, as the hall's row leads there (TASKS 2111)
     { const halls = Array.from({ length: DATA.RUNS.campaign.floors }, (_, i) => i + 1).filter((f) => DATA.stageOf('campaign', f).boss);

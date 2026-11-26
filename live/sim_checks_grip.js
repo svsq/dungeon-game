@@ -357,15 +357,15 @@
       if (r < FAR_MIN[b]) out.push(`hero cape: ${r.toFixed(1)} on the far side of the legs in band ${b + 1} (at least ${FAR_MIN[b]})`);
       if (l > RATIO * r) out.push(`hero cape: the cape side ${l.toFixed(1)} against ${r.toFixed(1)} on the far side in band ${b + 1} (at most ${RATIO} times)`); });
   }
-  // (TASKS 2202) the cape from behind is the cape from the front: the hero in each outfit and helm, at rest and walking and running 12
+  // the cape from behind is the cape from the front: the hero in each outfit and helm, at rest and walking and running 12
   // frames of a stride in the 8 ways (the back view for the three ways up, as the sim sets it), through a turn and a whirl at 60 fps.
   // Cape px: the front cape's sprite, or the back view's below the shoulders in the cloth's colour (cloth, CIELab of the graded texel).
   // Per frame drawn from behind: the hem (lowest cape row) under the hip joint in shares of the height (ground to the head's top joint:
   // the hip's bob and the whirl's crouch move both capes alike) against the front's at the same pace (a turn's or a whirl's against its
   // own frames drawn from the front), and ΔE76 of the cape's mean graded colour against the front's; per pace, the cape-tip joint's
   // travel over a stride walking up against the front's walking right. rows: one per frame, for the check and tools/measure/fix2202/cape.cjs
-  // (TASKS 2205) the archer's cloak outfit wears a brown cape front and back (archer__cape_hd), not the olive
-  // (TASKS 2205) TEX_REF: the archer's front cape hangs behind him, only its shaded edges show (151 px, L* 14 against the back's lit 27): its
+  // the archer's cloak outfit wears a brown cape front and back (archer__cape_hd), not the olive
+  // TEX_REF: the archer's front cape hangs behind him, only its shaded edges show (151 px, L* 14 against the back's lit 27): its
   // colour is the whole front sprite's cloth texels, graded as drawn
   const TEX_REF = { archer: 1 }, TEXLAB = {};
   const CAPE_CLOTH = { hero: () => (q) => q[1] > 12, archer: (armor) => (armor === 'cloak' ? (q) => q[1] > 4 && q[2] > q[1] : (q) => q[1] < -1 && q[2] > 6) };
@@ -421,7 +421,7 @@
   SIMX.capeStats = capeStats;
   // the warrior's cape from behind ends within HEM of the height where the front's does (it ended 0.19-0.2 H higher, at the knee), within
   // ΔE76 DE of its colour (the back view's bodySat dulled it to ΔE 4-7), and its tip travels at least SWING of the front's over a stride
-  // (TASKS 2205) the archer too, hem and colour (its cape ended 0.05 H over the front's and the cloak's brown was looked for as olive);
+  // the archer too, hem and colour (its cape ended 0.05 H over the front's and the cloak's brown was looked for as olive);
   // its tip's swing is the front's stride swing alone, not counted
   function heroCapeBackCheck(out) {
     const HEM = 0.02, DE = 4, SWING = 0.5, OUTFITS = { warrior: [['leather_armor', ''], ['', ''], ['plate_armor', ''], ['cloak', ''], ['leather_armor', 'knight_helm'], ['plate_armor', 'knight_helm'], ['cloak', 'leather_helm']],
