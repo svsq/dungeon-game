@@ -1493,6 +1493,11 @@
     for (const ty of ['skeleton', 'spider', 'brute', 'cultist', 'ghost', 'boss', 'drowned', 'slime', 'crab', 'skel_archer', 'skel_mage', 'skel_ember', 'fire_priest', 'imp', 'salamander']) transitions['hit_' + ty] = eventT((S) => { lone(ty)(S); const h = S.run.hero; h.x -= 400; S.run.cam = [h.x + 400 - SCX.VW / 2, h.y - SCX.VH / 2]; }, (S) => { S.run.en[0].hitT = S.t; }, ty);
     transitions.goblin_attack = enemyT('goblin', 0);
     transitions.goblin_hit = eventT((S) => { lone('goblin')(S); const h = S.run.hero; h.x -= 400; S.run.cam = [h.x + 400 - SCX.VW / 2, h.y - SCX.VH / 2]; }, (S) => { S.run.en[0].hitT = S.t; });
+    // a boss's slam on the floor: the cracks hot and glowing a moment after, cooling a second later; the brute stands on their near
+    // half, so the glow must stay off its body, and the far half lies on open floor
+    const SLAM = { ages: { hot: 0.12, cool: 1 }, ahead: 60 };
+    for (const [n, age] of Object.entries(SLAM.ages)) states.push(['slam_cracks_' + n, play((S) => { lone('brute')(S); const R = S.run, e = R.en[0];
+      S.ev.push({ k: 'slam', t: S.t - age, x: e.x + SLAM.ahead, y: e.y, id: e.id, big: 1 }); })]);
     // a monster at its post, 2 s at 1/60 s: breathing, a turn and a shift about the spot
     const loops = filtered();
     const serpentState = (fn) => play((S) => {

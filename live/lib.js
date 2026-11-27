@@ -139,8 +139,8 @@ void main(){ float d = length(v_uv * 2.0 - 1.0); float a = smoothstep(1.0, 0.1, 
   // CRACK — ground impact fissures (a slam, a stomp, a meteor) on the ground ellipse of the quad (2R × R). Nine jagged main cracks race out from the
   // impact (tips first), each with two branches; the centre shatters into plates (cell edges) round a shallow crater.
   // u_mode 0 = the ground decal (dark fissures, a pale broken lip, scorch; lit like the ground), 1 = the emissive pass
-  // after the light (magma in the fissures cooling from the tips inward, a halo, late embers), hidden wherever a sprite
-  // covers the ground: u_mask = the frame before the light pass, whose alpha is 0 on the ground and 1 on sprites.
+  // after the light (magma in the fissures cooling from the tips inward, a halo, late embers), hidden wherever an actor
+  // stands over it: u_mask, the actors' silhouettes (alpha 1 on them, 0 on the ground).
   const CRACK = `
 uniform float u_seed, u_age, u_mode, u_amt; uniform sampler2D u_mask;
 float h1(float n){ return fract(sin(n * 127.1 + u_seed * 311.7) * 43758.5453); }
@@ -411,10 +411,13 @@ void main(){ if (at(vec2(0.0)) < 0.5 || at(vec2(0.0, 2.0)) < 0.5 || at(u_dir * 2
   L.star = (x, y, r, col, amt) => { G.blend('add'); G.draw(P.star, { u_col: col, u_amt: amt, u_fxpx: L.FXPX, u_fxq: [x - r, y - r, 2 * r, 2 * r] }, G.xf(x - r, y - r, 2 * r, 2 * r)); G.blend(); };
   // cracks(x, y, R, age, seed, mode): ground impact fissures centred on the impact point (screen px), R = radius on the ground
   // (the quad is 2R × R in a 2:1 view). mode 0 in the ground decal pass (under everything, lit with the ground), mode 1 after
-  // the light pass for the magma glow (additive; masked by T.bg = the frame before the light, whose alpha marks sprites).
+  // the light pass for the magma glow (additive; masked by `mask`, the actors' silhouettes: the frame before the light has alpha 1
+  // all over, so masked by it the glow never showed).
   // Over its life (age s): tips race out in 0.17 s, glow cools in ~0.4 s, embers to ~2 s, the scar fades at 3–4.6 s.
-  L.cracks = (x, y, R, age, seed = 0, mode = 0, amt = 1) => { if (mode) G.blend('add');
-    G.draw(P.crack, { u_seed: seed, u_age: age, u_mode: mode, u_amt: amt, u_mask: T.bg }, G.xf(x - R, y - R / 2, 2 * R, R)); if (mode) G.blend(); };
+  L.cracks = (x, y, R, age, seed = 0, mode = 0, amt = 1, mask = null) => { if (mode && !mask) throw new Error('L.cracks: the glow pass needs the actors\' mask');
+    if (mode) G.blend('add');
+    // the ground pass never reads the mask, but its sampler needs a texture bound
+    G.draw(P.crack, { u_seed: seed, u_age: age, u_mode: mode, u_amt: amt, u_mask: mask || T.bg }, G.xf(x - R, y - R / 2, 2 * R, R)); if (mode) G.blend(); };
   L.ring = (x, y, rx, ry, col, amt, w = 0.1) => G.draw(P.ring, { u_col: col, u_amt: amt, u_w: w, u_fxpx: L.FXPX, u_fxq: [x - rx, y - ry, 2 * rx, 2 * ry] }, G.xf(x - rx, y - ry, 2 * rx, 2 * ry));
 
   // ---------------- QA hooks (scripts/qa.mjs reads them after each render; reset by beginBG) ----------------
