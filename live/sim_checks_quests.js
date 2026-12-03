@@ -269,12 +269,12 @@
       if (R.quests.some((q) => q.st === 'done')) out.push(`turn-in all: seed ${sd} leaves ${R.quests.filter((q) => q.st === 'done').length} quests undone after a press at each giver`); }
     return out; }
   SIMX.checks.add('turnAllCheck', turnAllCheck);
-  // a reward's thing reads on a small screen: its count and name beside the icon (never on it), the same thing of two names two
-  // parts, and its cell at the smallest size no smaller than the layout's floor on the Steam Deck's screen
-  function rewardPartsCheck() { const out = [], G = UI.talkGot, scrolls = SIMX.rwParts({ scroll: 2, xp: 40, gold: 7 }).find((p) => p.ic);
-    if (!scrolls || scrolls.n !== 2 || !scrolls.name || !scrolls.name.includes('2')) out.push(`reward parts: two scrolls read ${JSON.stringify(scrolls)}, not an icon named with their count`);
+  // a reward's thing reads on a small screen: its icon with the count beside it, no name (the page's words name it), things of one
+  // icon one part, and its cell at the smallest size no smaller than the layout's floor on the Steam Deck's screen
+  function rewardPartsCheck() { const out = [], G = UI.talkGot, scrolls = SIMX.rwParts({ scroll: 2, xp: 40, gold: 7 }).filter((p) => p.ic);
+    if (scrolls.length !== 1 || scrolls[0].n !== 2 || 'name' in scrolls[0]) out.push(`reward parts: two scrolls read ${JSON.stringify(scrolls)}, not one icon counted twice`);
     const items = SIMX.rwParts({ item: 2, ics: ['it_ring', 'it_ring'], names: ['Кольцо А', 'Кольцо Б'] }).filter((p) => p.ic);
-    if (items.length !== 2 || !items.every((p, i) => p.name && p.name.includes(['Кольцо А', 'Кольцо Б'][i]))) out.push(`reward parts: two rings of two names read ${JSON.stringify(items)}`);
+    if (items.length !== 1 || items[0].n !== 2 || 'name' in items[0]) out.push(`reward parts: two rings of two names read ${JSON.stringify(items)}, not one icon counted twice`);
     const screenCell = Math.min(...G.sizes) * G.iconK * G.screenW / root.SIM.VIEW.W;
     if (screenCell < G.screenCell) out.push(`reward parts: the smallest reward cell is ${screenCell.toFixed(1)} px on a ${G.screenW} px screen, under ${G.screenCell}`);
     return out; }

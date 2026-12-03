@@ -1616,7 +1616,7 @@
   // opens a row leaves its «+» behind
   function gotLayout(parts, lead, size, width) { const B = TALK_GOT, bold = L.facePx(size, true) === L.facePx(size), cellSide = size * B.iconK, coinSide = size * B.coinK, w = (str, b) => lw('tk_got_m', str, { size, bold: b });
     const label = TXT('hud.talk.got'), plus = TXT('hud.talk.got.sep'), at = (k, dx, rest) => Object.assign({ k, dx }, rest), text = (str, b, dx = 0) => at('text', dx, { str, bold: b });
-    const unit = (p) => { if (p.ic) { const name = p.name || (p.n > 1 ? String(p.n) : ''), dx = cellSide + size * B.nameGapK;
+    const unit = (p) => { if (p.ic) { const name = p.n > 1 ? TXT('hud.talk.got.count', { n: p.n }) : '', dx = cellSide + size * B.nameGapK;
         return name ? { w: dx + w(name, bold), items: [at('icon', 0, { ic: p.ic }), text(name, bold, dx)] } : { w: cellSide, items: [at('icon', 0, { ic: p.ic })] }; }
       if (p.cur) { const str = String(p.n), dx = coinSide + size * B.coinGapK; return { w: dx + w(str, bold), items: [at('coin', 0, { ic: D.UI.purse.icons[p.cur] }), text(str, bold, dx)] }; }
       return { w: w(p.text, bold), items: [text(p.text, bold)] }; };

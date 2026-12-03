@@ -420,17 +420,16 @@
   const RW_TEXT = { scroll: (W) => W.scroll + ' ' + TXT.n('sim_town.rwLine', W.scroll), gold: (W) => TXT('sim_town.rwLine.2', { gold: W.gold }), xp: (W) => TXT('sim_town.rwLine.3', { xp: W.xp }),
     item: (W) => (W.got ? '«' + W.got + '»' : TXT('sim_town.rwLine.4')), shards: (W) => W.shards + ' ' + TXT.n('sim_town.rwLine.5', W.shards) };
   const rwLine = (W) => RW_ORDER.filter((k) => W[k]).map((k) => RW_TEXT[k](W)).join(' · ');
-  // the reward as the talk window draws it: what is a thing of the bag is an icon with its count and its name beside it (the icon alone
-  // in its cell did not read on a small screen), a currency its icon and count, the rest (experience) a text part; the same icon of
-  // several things of one name is one part with the count of them
+  // the reward as the talk window draws it: what is a thing of the bag is its icon with the count beside it, the name left to the page's
+  // words (the author's call: the name beside the icon crowded the row), a currency its icon and count, the rest (experience) a text
+  // part; several things of one icon are one part with the count of them
   const RW_CURRENCIES = ['gold', 'shards'];
-  const RW_ICONS = { scroll: (W) => [[D.CONSUMABLES.scroll.icon, W.scroll, RW_TEXT.scroll(W)]],
-    item: (W) => (W.ics && W.ics.length === W.item ? W.ics.map((ic, i) => [ic, 1, W.names ? '«' + W.names[i] + '»' : RW_TEXT.item({})]) : null) };
+  const RW_ICONS = { scroll: (W) => [[D.CONSUMABLES.scroll.icon, W.scroll]], item: (W) => (W.ics && W.ics.length === W.item ? W.ics.map((ic) => [ic, 1]) : null) };
   const RW_PARTS_ORDER = ['scroll', 'item', 'gold', 'xp', 'shards'];
   const rwParts = (W) => RW_PARTS_ORDER.filter((k) => W[k]).flatMap((k) => { const pics = RW_ICONS[k] && RW_ICONS[k](W);
     if (RW_CURRENCIES.includes(k)) return [{ cur: k, n: W[k] }];
     if (!pics) return [{ text: RW_TEXT[k](W) }]; const sum = new Map();
-    for (const [ic, n, name] of pics) { const key = ic + '\n' + name, was = sum.get(key); sum.set(key, { ic, n: (was ? was.n : 0) + n, name }); }
+    for (const [ic, n] of pics) { const was = sum.get(ic); sum.set(ic, { ic, n: (was ? was.n : 0) + n }); }
     return [...sum.values()]; });
   // a talk card holds about four lines of sixty letters (tools/measure/game/talk_stats.cjs)
   const TALK_PAGE = 260;
