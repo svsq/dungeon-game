@@ -44,6 +44,9 @@
   // (TASKS 2145) a bow at rest is held out a little from the hip and stands near upright, its lower tip by the near foot: at the hip's
   // height and canted 33° the lower limb crossed both legs to the floor
   const BOW_REST = { ba: -1.8, lean: 0.3 }, BOW_MEET = 0.4;
+  // the bow kept in the far hand from rest through the shot, against its pass from hand to hand, is the author's open choice: ?bow=far
+  // or SCENE.BOW_HELD.far shows it beside the pass
+  const BOW_HELD = { far: G.params.get('bow') === 'far' };
   // the charge's arms: the near one bent in before the chest (turn at the shoulder, rad, + is back; bend of the elbow), and the castT
   // span over which the dash's own arm pose comes back once the charge has let go of the arms
   const CHARGE_ARMS = { near: -0.25, nearBend: 0.6, release: [0.3, 0.55] };
@@ -208,7 +211,7 @@
   // cosine toward his facing past which the arm hangs under the torso as at ease (at 0 it switched over the chest across 185 px, at 0.8 130)
   const WHIRL_T = 0.4, WHIRL_BACK = 0.475, WHIRL_SIDE = 0.8, whirlP = (t) => { const a = 0.1, v = 1 / (WHIRL_T - a); t = Math.max(0, Math.min(WHIRL_T, t));
     return t < a ? v * t * t / (2 * a) : t < WHIRL_T - a ? v * (t - a / 2) : 1 - v * (WHIRL_T - t) ** 2 / (2 * a); };
-  SC.swingPose = swingPose; SC.SWING = SWING; SC.GUARD = GUARD; SC.hide = {};   // hide: QA-only switches (weapon, hero) for render-twice checks
+  SC.swingPose = swingPose; SC.SWING = SWING; SC.GUARD = GUARD; SC.BOW_HELD = BOW_HELD; SC.hide = {};   // hide: QA-only switches (weapon, hero) for render-twice checks
   // the hero's paint under the light: his own lantern lights him wherever he stands, so his paint is taken down, not lifted (at 1.3 he
   // read as a pink-white blot, TASKS 197), a little less by a fire; HSAT keeps his steel from taking the fire's orange.
   // k: how lit the hero already is (0 dark .. 1 by a fire), which takes his key light back off
@@ -372,7 +375,7 @@
     // (TASKS 2156) laid out for the facing he turns to: in the turn's first half, drawn the old way round, an arm aimed for the old
     // facing crossed the body to the target behind it and swung back across at the mirror
     const aimL = h.face > 0 ? h.aim : Math.PI - h.aim;                     // aim in rig space (mirrored for left)
-    let bladeA = null, armR = null, bowHand = 0;
+    let bladeA = null, armR = null, bowHand = bowArm && !xbow && BOW_HELD.far ? 1 : 0, bowString = null;
     let swingK = 0, bend = 0, bladeFs = 1, armA = 0, blowA = null;
     // the swing aims along shoulder → target (chest height at 0.8 reach), not along the raw aim from the feet, so the blade crosses
     // the body it hits even when the arm is raised for an uppercut
@@ -474,7 +477,7 @@
       if (xbow) { const dl = 14 / s / Math.hypot(Math.cos(aimS), Math.sin(aimS) / XBOW.depth); reach(arms.L, RG.shR[0] - RG.shL[0] + tx + Math.cos(aimS) * dl, RG.shR[1] - RG.shL[1] + ty + Math.sin(aimS) * dl, pe); }
       // (TASKS 2146) the far arm takes the bow out to the aim and the near hand draws the string to the cheek, as a right-handed archer
       // seen from his right does; both hands meet at the grip on the raise, where the bow passes from one to the other
-      else if (bowArm) { const dl = 0.72 * l * drawE; reach(arms.L, RG.shR[0] - RG.shL[0] + tx, RG.shR[1] - RG.shL[1] + ty, pe); reach(arms.R, tx - Math.cos(aimS) * dl, ty - Math.sin(aimS) * dl, pe); bowHand = SS(0, 0.9, pe); }
+      else if (bowArm) { const dl = 0.72 * l * drawE; reach(arms.L, RG.shR[0] - RG.shL[0] + tx, RG.shR[1] - RG.shL[1] + ty, pe); reach(arms.R, tx - Math.cos(aimS) * dl, ty - Math.sin(aimS) * dl, pe); bowHand = BOW_HELD.far ? 1 : SS(0, 0.9, pe); bowString = { dl, k: pe }; }
       else if (orbCast) { const lL = armLen(arms.L); reach(arms.L, RG.shR[0] - RG.shL[0] + 0.2 * lL + Math.cos(aimS) * 0.3 * lL, -0.85 * lL + Math.sin(aimS) * 0.2 * lL, pe); }
       else if (mageG === 'fireball') { const o = fbOpen, lL = armLen(arms.L), low = orbInPalm ? FB_RAISE.orbLow * SHIELD.orb[1] / s : 0, up = orbInPalm ? Math.max(-FB_RAISE.orbUp, Math.sin(aimS)) : Math.sin(aimS);
         reach(arms.L, 0.3 * lL + (Math.cos(aimS) * 0.7 * lL - 0.1 * lL) * o, 0.3 * lL + low + (up * 0.7 * lL - 0.35 * lL) * o, pe); }
@@ -525,6 +528,9 @@
     // back view: mirrored where they were, the weapon, bow, shield and orb crossed the body in one frame
     // (TASKS 2156) the bow passes from hand to hand where the hands meet: as they near each other they close on the point between them,
     // one on the other halfway, and the bow is in the near hand before and the far one after (lerped between them it hung 7–14 px from both)
+    // held in the far hand the bow lags the string hand on the raise and the fall, and the string hand left out at the aim held nothing:
+    // it draws from wherever the bow is
+    if (BOW_HELD.far && bowString) { const PL = armJ(arms.L).Hd, A = arms.R; reach(A, PL[0] - Math.cos(aimS) * bowString.dl - A.Sp[0], PL[1] - Math.sin(aimS) * bowString.dl - A.Sp[1], bowString.k); }
     if (bowArm && !xbow && bowHand > 0 && bowHand < 1) { const PR = armJ(arms.R).Hd, PL = armJ(arms.L).Hd, m = SS(0, BOW_MEET, bowHand) * (1 - SS(1 - BOW_MEET, 1, bowHand));
       const G0 = [PR[0] + (PL[0] - PR[0]) * bowHand, PR[1] + (PL[1] - PR[1]) * bowHand], SL = arms.L.Sp, gL = Math.min(1, 0.97 * armLen(arms.L) / dist2(G0, SL)), G = [SL[0] + (G0[0] - SL[0]) * gL, SL[1] + (G0[1] - SL[1]) * gL];   // within the far arm's reach
       for (const A of [arms.L, arms.R]) { const P = armJ(A).Hd; reach(A, P[0] + (G[0] - P[0]) * m - A.Sp[0], P[1] + (G[1] - P[1]) * m - A.Sp[1], SS(0, 0.3, m)); } }
@@ -603,7 +609,7 @@
       L.sprite(tex, 0, 0, { m: M.of(M.t(c[0], c[1]), M.r(fallR + bodyR + 0.25 * (A.r2 - 0.18)), M.s(fX * SHIELD_HOLD.squeeze, 1)), w: ww, h: hh, pivot: [ww / 2, hh / 2], u: back ? Object.assign({}, u, { grade: [0.35, 0.45, 0, 1] }) : tinted(u, GR.shieldTint) }); };
     const scroll = () => { const Hd = R2U(jL.Hd[0], jL.Hd[1]), w = 22, hh = w * 177 / 228;
       L.sprite('it_scroll', 0, 0, { m: M.of(M.t(Hd[0], Hd[1]), M.r(fallR + bodyR - 0.35 * fX), M.s(fX, 1)), w, h: hh, pivot: [w * 0.45, hh * 0.55], u: Object.assign({}, U, { alpha: alpha * SS(0.3, 0.5, readE) }) }); };
-    const weapon = (uw = U) => { if (!W || SC.hide.weapon) return; const [tex0, len] = W, bowH = window.ASSETS[tex0 + '_h'], tex = shooter && bowH ? tex0 + '_h' : window.ASSETS[tex0 + '_held'] ? tex0 + '_held' : tex0, HdR = R2U(jR.Hd[0], jR.Hd[1]), HdL = R2U(jL.Hd[0], jL.Hd[1]), Hd = [...(bowHand < 0.5 ? HdR : HdL)], b0 = xbow ? 0.5 + arms.R.r1 * 0.5 : bowArm ? BOW_REST.ba + arms.R.r1 * BOW_REST.lean : pole ? pole.rest + arms.R.r1 * pole.lean : (shooter ? -1.18 : restA) + arms.R.r1 * 0.5, ba0 = bladeA !== null && !clubSwing ? bladeA : b0 + (0.9 - b0) * (shooter ? 0 : castE),
+    const weapon = (uw = U) => { if (!W || SC.hide.weapon) return; const [tex0, len] = W, bowH = window.ASSETS[tex0 + '_h'], tex = shooter && bowH ? tex0 + '_h' : window.ASSETS[tex0 + '_held'] ? tex0 + '_held' : tex0, HdR = R2U(jR.Hd[0], jR.Hd[1]), HdL = R2U(jL.Hd[0], jL.Hd[1]), Hd = [...(bowHand < 0.5 ? HdR : HdL)], b0 = xbow ? 0.5 + arms.R.r1 * 0.5 : bowArm ? BOW_REST.ba + (BOW_HELD.far ? arms.L : arms.R).r1 * BOW_REST.lean : pole ? pole.rest + arms.R.r1 * pole.lean : (shooter ? -1.18 : restA) + arms.R.r1 * 0.5, ba0 = bladeA !== null && !clubSwing ? bladeA : b0 + (0.9 - b0) * (shooter ? 0 : castE),
         pk0 = Math.max(shootE, shooter ? castE : 0), pk = shotT > BT ? pk0 * pk0 * (3 - 2 * pk0) : pk0, rise = shooter ? 0.15 * SS(BT - 0.01, BT + 0.05, kickT) * (1 - SS(BT + 0.05, BT + 0.25, kickT)) : 0,
         bow = shooter && !xbow && !!(D.BASES[st.wtype] || {}).dex, ba1 = pk > 0 ? ba0 + wrapPi(aimG - (bow ? Math.PI / 2 : 0) - rise - ba0) * pk : ba0, ba2 = chargeE > 0 ? ba1 + wrapPi(aimL - ba1) * chargeE * (1 - swingK) : ba1, ba = clubSwing && pole ? bladeA + wrapPi(ba2 - pole.rest) * (1 - swingK) : cryE > 0 ? ba2 + wrapPi(-1.45 - ba2) * cryE : ba2;
       // (TASKS 2156) in a turn a raised weapon stands plumb at the mirror, so mirroring it does not swing its tip across
