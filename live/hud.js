@@ -1023,7 +1023,8 @@
     if (!it && empty) icon(SLOT_SIL[empty], b.x + 12, b.y + 12, s - 24, { grade: [0, hv ? 0.7 : 0.5, 0.6, 1], haze: hv ? [0.3, 0.26, 0.22] : [0.17, 0.15, 0.14], alpha: 0.8 });
   }
   // against the piece worn in the same slot: each stat line of the card carries its difference in brackets, a stat only the worn piece
-  // gives gets a row of its own, so an "upgrade" can't quietly cost a stat
+  // gives gets a row of its own, so an "upgrade" can't quietly cost a stat; only a difference is coloured
+  // (the bracket, or the whole row of such a stat), so green means better, not rolled
   const UP = '#8fd98a', DOWN = '#e0604f', STAT_DIFF_EPS = 0.05;
   const BASE_STAT_LINE = { atk: (v) => TXT('hud.tooltip.3', { atk: v, p2: '' }), def: (v) => TXT('hud.tooltip.5', { def: v }) };
   const signedDiff = (d) => (d > 0 ? '+' : '−') + nf(Math.abs(d));
@@ -1036,7 +1037,7 @@
     lines.push([cur ? TXT('hud.compare', { p1: SIM.Q.itemName(cur) + (cur.rar !== 4 && D.RARITY[cur.rar] ? ' · ' + D.RARITY[cur.rar].name : '') }) : TXT('hud.compare.2', { p1: D.SLOT_NAME[slot] }), C.dim, 19]);
     if (cur) lines.push(['   ' + TXT('hud.compare.lvl', { p1: it.lvl, p2: cur.lvl }), mute(it.lvl > cur.lvl ? UP : it.lvl < cur.lvl ? DOWN : C.dim), 19]);
     if (o.gap && !o.compact) {
-      for (const k in BASE_STAT_LINE) if (!it[k] && Math.abs(o.gap.base[k]) >= STAT_DIFF_EPS) lines.push(['   ' + BASE_STAT_LINE[k](0), mute(DOWN), 19, diffSegs(o.gap.base[k], o.dim)]);
+      for (const k in BASE_STAT_LINE) if (!it[k] && Math.abs(o.gap.base[k]) >= STAT_DIFF_EPS) lines.push(['   ' + BASE_STAT_LINE[k](0), mute(C.text), 19, diffSegs(o.gap.base[k], o.dim)]);
       for (const A of D.AFFIXES) { const d = o.gap.mods[A.k] || 0; if (o.noted.has(A.k) || Math.abs(d) < STAT_DIFF_EPS) continue;
         lines.push(['   ' + A.label.replace('+{v}', signedDiff(d)), mute(d > 0 ? UP : DOWN), 19]); }
     }
@@ -1057,8 +1058,8 @@
         if (rq > 1) lines.push([TXT('hud.tooltip.2', { rq }), dim ? '#ff6a5a' : C.dim, 20]);
         const atkNote = B.spell ? TXT('hud.tooltip.4', { p1: Math.round(B.spell * 100) }) : B.pierce ? TXT('hud.tooltip.pierce') : B.shotV ? TXT('hud.tooltip.far') : '';
         for (const k in BASE_STAT_LINE) if (it[k]) lines.push([BASE_STAT_LINE[k](it[k]), C.text, 22, [...(gap ? diffSegs(gap.base[k], dim) : []), ...(k === 'atk' && atkNote ? [[atkNote, C.text]] : [])]]);
-        const typed = SIM.Q.typeMods(it), mod = (m, col) => { for (const k in m) lines.push([D.AFFIXES.find((a) => a.k === k).label.replace('{v}', m[k]), col, 22, modDiff(k)]); };
-        mod(typed, C.text); mod(it.mods, '#8fd98a');
+        const typed = SIM.Q.typeMods(it), mod = (m) => { for (const k in m) lines.push([D.AFFIXES.find((a) => a.k === k).label.replace('{v}', m[k]), C.text, 22, modDiff(k)]); };
+        mod(typed); mod(it.mods);
         for (const e of it.ench || []) lines.push([TXT('hud.tooltip.6', { p1: D.AFFIXES.find((a) => a.k === e.k).label.replace('{v}', e.v) }), '#9cc8ff', 22, modDiff(e.k)]);
         if (UPW) { lines.push([TXT('hud.tooltip.power', { name: UPW.name }), '#ffb347', 22]); if (!compact) wrap(UPW.desc, '#ffd9a0', 19); }
         else if (D.POWERS[it.pw]) { const P = D.POWERS[it.pw]; lines.push([TXT('hud.tooltip.weak', { name: P.name }), '#ffb347', 22]);
