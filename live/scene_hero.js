@@ -198,7 +198,11 @@
   // a frame. Slower, the hip settles through the mage's fireball raise, where the orb's world offset in the cup, a hair deeper in the palm
   // (ORB_CUP.world.orb, was [0.4161, -0.1681]), keeps the slot between the orb and the sleeve under the shoulder check's 2 world px²)
   const STEP_OUT = 0.16;
-  const NEAR_OUT = 0.2, RUN_BEND = 0.4, HOLD_RUN = 0.1, SOCK = { span: 0.35, in: 0.04, wide: [0.4, 0.7], far: 0.4, fore: 0.5 };
+  // DEPTH_TILT: a step toward or away from the camera tilts the leg in depth by k of its travel (`robe` of k under a robe), its range set
+  // back by `back` half-steps. A robed walker's knee folds at the camera (ROBE_FOLD): on the full tilt his leg projected to 44 % of its
+  // length at the back of the step, past half; set forward instead (back 0.3) every walker's leg stretched 21–23 % at its front
+  const DEPTH_TILT = { k: 0.88, robe: 0.55, back: 0.5 };
+  const NEAR_OUT = 0.2, RUN_BEND = 0.4, SWING_FORE = 0.6, HOLD_RUN = 0.1, SOCK = { span: 0.35, in: 0.04, wide: [0.4, 0.7], far: 0.4, fore: 0.5 };
   const ARM_BEND = -0.06, STANCE = { half: 14, halfBy: { warrior: 8.5 }, frontFoot: 0.62, nearFoot: 0.78, fold: { L: -0.4, R: 0 }, depth: 9, reach: 1, sink: 0, breath: 0.2, shift: 4 };
   const BLADE_REST = -0.95, BACK_VIEW = { blade: -1.25, bladeFs: 0.8, armShade: 0.55, footFs: 0.6, bodySat: 0.8, bodyLift: 1, headLift: 1 };
   // the slash crescent's half-span about the aim, and where its brightness centroid sits along it (the ARC shader's taper and tail fade)
@@ -326,10 +330,11 @@
     const legs = {}, tg = {};
     for (const side of ['L', 'R']) {
       const A0 = RG['ankle' + side], u = ((P.u0 + (side === 'L' ? 0 : 0.5)) % 1), A = P.sl / 2 / s * run;   // half a step in rig px: stance slides back at body speed
-      // (TASKS 1802: the longer step tilts the leg in depth by 0.88 of its travel; at 1 the knee folded 29° a frame walking down)
+      // (TASKS 1802: the longer step tilts the leg in depth by DEPTH_TILT.k of its travel; at 1 the knee folded 29° a frame walking down)
       let off, lift = 0;
       if (u < 0.5) off = A * (1 - 4 * u); else { const w = (u - 0.5) * 2, e = SS(0.12, 0.95, w); off = -A + 2 * A * e; const full = Math.pow(Math.sin(Math.PI * w), 0.6) * (13 + 2 * Math.abs(pdx)) * run * LK.gait.lift; lift = Math.max(full * (1 - ROBE_KICK * (LK.robe ? 1 : 0) * Math.abs(pdx) * (1 - e)), Math.min(full, SOLE_CLEAR / s)); }
-      tg[side] = { tx: A0[0] + off * pdx + (side === 'L' ? -1 : 1) * (STANCE.halfBy[cls] ?? STANCE.half) * (1 - run * 0.6), ty: A0[1] - lift, lift, dz: 0.88 * (off * P.diry - 0.5 * A * Math.abs(P.diry)) };
+      const lat = (side === 'L' ? -1 : 1) * (STANCE.halfBy[cls] ?? STANCE.half) * (1 - run * 0.6);
+      tg[side] = { tx: A0[0] + off * pdx + lat, lat, ty: A0[1] - lift, lift, dd: off * P.diry, dz: DEPTH_TILT.k * (LK.robe ? DEPTH_TILT.robe : 1) * (off * P.diry - DEPTH_TILT.back * A * Math.abs(P.diry)) };
     }
     // the dash pose: the near leg reaches toward the dash, the far one trails with its knee bent (the gait does not run while dashing)
     if (dashE > 0) { tg.R.tx += 12 * dashE * dashF; tg.L.tx -= 16 * dashE * dashF; tg.L.ty -= 12 * dashE; tg.L.lift = Math.max(tg.L.lift, 12 * dashE); }
@@ -337,8 +342,11 @@
     if (hop > 0) { tg.L.ty -= 12 * hop; tg.R.ty -= 12 * hop; }
     if (rangedStep > 0) { const up = 16 * Math.sin(Math.PI * rangedStep); tg.L.tx -= 0.06 * HERO_H / s * rangedStep; tg.L.ty -= up; tg.L.lift = Math.max(tg.L.lift, up); }
     // the hip rides the legs: it drops as far as the farther-reaching foot needs to stay on its target
+    // (on the run the stance's spread is across the floor, square to the stride: added along it, the step that crossed the feet and the one
+    // that spread them dropped the hip unequally, the head's two dips 1.3 px apart); a step in depth reaches as far as one across and drops
+    // the hip as much (it did not: walking up or down the head bobbed 0.7 px, under the walk's 1 % of the height)
     let drop = 0;
-    for (const side of ['L', 'R']) { const H0 = RG['hip' + side], K0 = RG['knee' + side], A0 = RG['ankle' + side], Lm = (0.955 + (STANCE.reach - 0.955) * (1 - run)) * (dist2(H0, K0) + dist2(K0, A0)), dx = tg[side].tx - H0[0];
+    for (const side of ['L', 'R']) { const H0 = RG['hip' + side], K0 = RG['knee' + side], A0 = RG['ankle' + side], Lm = (0.955 + (STANCE.reach - 0.955) * (1 - run)) * (dist2(H0, K0) + dist2(K0, A0)), dx0 = tg[side].tx - H0[0], along = dx0 - tg[side].lat, dx = Math.hypot(dx0 + (Math.sign(dx0) * Math.hypot(along, tg[side].lat) - dx0) * run, tg[side].dd);
       drop = Math.max(drop, tg[side].ty - H0[1] - Math.sqrt(Math.max(0, Lm * Lm - dx * dx))); }
     const hipDy = Math.max(bodyDy / s, drop) + (STANCE.sink * (1 - run) + breath * STANCE.breath) / s + (48 + 70 * kneel) * buckle + 10 * dashE + 8 * hurtE + 7 * whirlE + DIP.charge.depth * crouch + DIP.cry.depth * cryPrep + 12 * landC;
     const Hc = [(RG.hipL[0] + RG.hipR[0]) / 2, RG.hipL[1]], hipS = R2S(Hc[0] + hipDx, Hc[1], hipDy * s), bc = Math.cos(bodyR), bs = Math.sin(bodyR);
@@ -362,7 +370,7 @@
       const alphaK = Math.acos(Math.max(-1, Math.min(1, cosA))), fold = (1 + (STANCE.fold[side] - 1) * (1 - run) * (1 - SS(0.15, 0.35, alphaK))) * (1 - ROBE_FOLD * (LK.robe ? 1 : 0) * run * (1 - Math.abs(pdx))), ka = base - alphaK * fold;
       const K1 = [Hp[0] + Math.cos(ka) * l1, Hp[1] + Math.sin(ka) * l1], sA = Math.atan2(ty - K1[1], tx - K1[0]), sL = Math.min(l2, Math.hypot(tx - K1[0], ty - K1[1])), T1 = [K1[0] + Math.cos(sA) * sL, K1[1] + Math.sin(sA) * sL];
       // a step toward or away from the camera tilts the leg in depth: it projects longer or shorter, the stance foot stays planted
-      // in world space. The range is biased back (−1.5..+0.5 half-steps) since a leg projects at most ~1.12× its standing length.
+      // in world space. The range is biased back (DEPTH_TILT.back) since a leg projects at most ~1.12× its standing length.
       const f = (T1[1] - Hp[1] + tg[side].dz) / (T1[1] - Hp[1]), Y = (p) => [p[0], Hp[1] + (p[1] - Hp[1]) * f], K = Y(K1), T = Y(T1);
       // (TASKS 2160) the other leg stands a little further back at ease: the whole leg moves up the screen, its hip under the body
       const dep = side === 'R' ? STANCE.depth * (1 - run) * (1 - backV) : 0; Hp[1] -= dep; K[1] -= dep; T[1] -= dep;
@@ -399,11 +407,16 @@
     const armPose = (side, swingA) => {
       const S0 = RG['sh' + side], E0 = RG['elbow' + side], Hd0 = RG['hand' + side];
       const Sp = [S0[0], S0[1] + shoulderDy];
-      let r1 = swingA + (side === 'L' ? NEAR_OUT * (1 - run) : 0), r2 = swingA * 0.6 + ARM_BEND - RUN_BEND * run;
+      let r1 = swingA + (side === 'L' ? NEAR_OUT * (1 - run) : 0), r2 = swingA * SWING_FORE + ARM_BEND - RUN_BEND * run;
       return { S0, E0, Hd0, Sp, r1, r2, k2: 1 };
     };
-    // a positive turn moves the hand (−dy, dx): the sign that carries it along the travel against its own leg
-    const legSwing = Math.cos(P.p) * 0.42 * run, sg = (side) => ((RG['hand' + side][0] - RG['sh' + side][0]) * P.diry - (RG['hand' + side][1] - RG['sh' + side][1]) * P.dirx >= 0 ? 1 : -1);
+    // a positive turn moves the hand (−dy, dx): the sign that carries it along the travel against its own leg, taken on the arm as it
+    // hangs in the walk, its forearm bent and turning SWING_FORE as far as the upper arm (on the rig's straight arm the mage's orb hand,
+    // walking up or down, swung with its own leg: across the screen the bent forearm turns the hand's along-travel motion round)
+    const sg = (side) => { const S0 = RG['sh' + side], E0 = RG['elbow' + side], H0 = RG['hand' + side], b = ARM_BEND - RUN_BEND * run, c = Math.cos(b), n = Math.sin(b);
+      const Fx = (H0[0] - E0[0]) * c - (H0[1] - E0[1]) * n, Fy = (H0[0] - E0[0]) * n + (H0[1] - E0[1]) * c, vx = -(E0[1] - S0[1]) - SWING_FORE * Fy, vy = E0[0] - S0[0] + SWING_FORE * Fx;
+      return vx * P.dirx + vy * P.diry >= 0 ? 1 : -1; };
+    const legSwing = Math.cos(P.p) * 0.42 * run;
     const arms = { L: armPose('L', -sg('L') * legSwing * 0.8 + breath * 0.06 - sway * 1.5), R: armPose('R', sg('R') * legSwing * 0.8 - breath * 0.05 - sway * 1.5) };
     const pose = (A, dr1, bend, k) => { A.r1 += dr1 * k; A.r2 += (A.r1 + bend - A.r2) * k; A.k2 += (1 - A.k2) * k; };   // blended by the effect's strength: no elbow snap at its start
     // two-bone reach of an arm to a rig-space target (relative to its shoulder), the elbow bending down: blended by k
