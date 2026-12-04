@@ -763,7 +763,8 @@
     // the shop: the room from its doorway side, the hero at the counter (the prompt), and the trade screen at its worst
     // the item card against the worn piece: each stat line with its difference in brackets, a stat only the worn piece has as its own row
     const compareKit = (S) => { const h = S.run.hero, w = h.eq.weapon; Object.assign(w, { lvl: 4, rar: 2, atk: 9, mods: { vit: 5, aspd: 4 } });
-      h.bag[0] = Object.assign({}, w, { id: 2001, lvl: 6, rar: 3, atk: 13, mods: { aspd: 9, crit: 3, str: 2 } }); };
+      h.bag[0] = Object.assign({}, w, { id: 2001, lvl: 6, rar: 3, atk: 13, mods: { aspd: 9, crit: 3, str: 2 } });
+      h.lvl = Math.max(h.lvl, D.reqLvl(h.bag[0])); };   // a piece he can wear: one he can't greys its brackets, and the card is about their colour
     const shopS = (prep) => play((S) => { const R = S.run, sh = R.map.shop, r = R.map.rooms[sh.room], h = R.hero; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.rseen = R.rseen.map(() => 1);
       h.x = sh.front.x + 20; h.y = sh.front.y + 4; R.shop.away = 0; R.cam = [(r.x + r.w / 2) * TILE - SCX.VW / 2, (r.y + r.h / 2) * TILE - SCX.VH / 2 - 20]; if (prep) prep(S); });
     states.push(['shop', shopS()]);
