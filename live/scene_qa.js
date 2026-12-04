@@ -1498,6 +1498,15 @@
     const SLAM = { ages: { hot: 0.12, cool: 1 }, ahead: 60 };
     for (const [n, age] of Object.entries(SLAM.ages)) states.push(['slam_cracks_' + n, play((S) => { lone('brute')(S); const R = S.run, e = R.en[0];
       S.ev.push({ k: 'slam', t: S.t - age, x: e.x + SLAM.ahead, y: e.y, id: e.id, big: 1 }); })]);
+    // the same slam by a room's south edge: its cracks and their glow stop where the floor does, none on the wall face below it.
+    // The spot is the middle of the longest run of floor along the bottom row with rock under it
+    states.push(['slam_cracks_edge', play((S) => { const R = S.run, m = R.map, h = R.hero, edgeAt = (r, x) => SIM.Q.cell(m, x, r.y + r.h - 1) === 1 && SIM.Q.cell(m, x, r.y + r.h) === 0;
+      const runs = m.rooms.flatMap((r) => { const out = []; let x0 = -1;
+        for (let x = r.x; x <= r.x + r.w; x++) { if (x < r.x + r.w && edgeAt(r, x)) { if (x0 < 0) x0 = x; } else if (x0 >= 0) { out.push({ r, x0, x1: x }); x0 = -1; } } return out; });
+      const { r, x0, x1 } = runs.reduce((a, q) => (q.x1 - q.x0 > a.x1 - a.x0 ? q : a)), x = (x0 + x1) / 2 * TILE, y = (r.y + r.h - 0.5) * TILE;
+      lone('brute')(S); const e = R.en[0]; h.x = x - 2 * SLAM.ahead; h.y = y - TILE; e.x = x - SLAM.ahead; e.y = y; e.room = r.id;
+      R.cam = [x - SCX.VW / 2, y - SCX.VH / 2]; R.seen.fill(1); R.rseen.fill(1);
+      S.ev.push({ k: 'slam', t: S.t - SLAM.ages.hot, x, y, id: e.id, big: 1 }); })]);
     // a monster at its post, 2 s at 1/60 s: breathing, a turn and a shift about the spot
     const loops = filtered();
     const serpentState = (fn) => play((S) => {

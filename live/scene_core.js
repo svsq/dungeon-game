@@ -11,11 +11,8 @@
   const TRAP_HOLE = { x: [0.29, 0.70], y: [0.255, 0.655] };
   // a spike per hole [dx, dy, w, h, tex] on the art grid's 2 px (tools/spike.py), the tall one from the back hole drawn first
   const TRAP_SPIKE = [[0, 0, 14, 24, 'trap_spike'], [-5, 6, 10, 18, 'trap_spike_s'], [5, 6, 10, 18, 'trap_spike_s']];
-  const SPELL_MASK = `
-uniform sampler2D u_floor; uniform vec2 u_map, u_cam, u_origin;
-float openAt(vec2 p){ ivec2 c = ivec2(floor(p / 32.0)), sz = textureSize(u_floor, 0);
-  if (c.x < 0 || c.y < 0 || c.x >= sz.x || c.y >= sz.y) return 0.0;
-  return texelFetch(u_floor, c, 0).r; }
+  const SPELL_MASK = L.FLOOR_CELL + `
+uniform vec2 u_map, u_cam, u_origin;
 float spellGate(vec2 p){ if (openAt(p) < 0.5) return 0.0;
   float n = ceil(length(p - u_origin) / 8.0);
   for (int i = 1; i <= 32; i++) { if (float(i) >= n) break; if (openAt(mix(u_origin, p, float(i) / n)) < 0.5) return 0.0; }

@@ -136,13 +136,23 @@ void main(){ float d = length(fxuv() * 2.0 - 1.0); float g = fxq(exp(-d * d * u_
   const SHADOW = `
 uniform float u_amt;
 void main(){ float d = length(v_uv * 2.0 - 1.0); float a = smoothstep(1.0, 0.1, d) * u_amt; o = vec4(vec3(0.02, 0.05, 0.03) * a, a); }`;
+  // the floor's cell under a world point: u_floor holds a texel a cell, 1 on floor the hero has seen. The spells and the cracks
+  // share it, so neither paints a wall face
+  const FLOOR_CELL = `
+uniform sampler2D u_floor;
+float openAt(vec2 p){ ivec2 c = ivec2(floor(p / 32.0)), sz = textureSize(u_floor, 0);
+  if (c.x < 0 || c.y < 0 || c.x >= sz.x || c.y >= sz.y) return 0.0;
+  return texelFetch(u_floor, c, 0).r; }
+`;
+  L.FLOOR_CELL = FLOOR_CELL;
   // CRACK — ground impact fissures (a slam, a stomp, a meteor) on the ground ellipse of the quad (2R × R). Nine jagged main cracks race out from the
   // impact (tips first), each with two branches; the centre shatters into plates (cell edges) round a shallow crater.
   // u_mode 0 = the ground decal (dark fissures, a pale broken lip, scorch; lit like the ground), 1 = the emissive pass
   // after the light (magma in the fissures cooling from the tips inward, a halo, late embers), hidden wherever an actor
-  // stands over it: u_mask, the actors' silhouettes (alpha 1 on them, 0 on the ground).
-  const CRACK = `
-uniform float u_seed, u_age, u_mode, u_amt; uniform sampler2D u_mask;
+  // stands over it: u_mask, the actors' silhouettes (alpha 1 on them, 0 on the ground). Both passes stop at the floor's cells
+  // (u_floor, u_cam: the view's top left in the world): the quad runs past a room's edge onto the wall face below it.
+  const CRACK = FLOOR_CELL + `
+uniform float u_seed, u_age, u_mode, u_amt; uniform sampler2D u_mask; uniform vec2 u_cam;
 float h1(float n){ return fract(sin(n * 127.1 + u_seed * 311.7) * 43758.5453); }
 float n1(float x, float k){ float i = floor(x), f = fract(x); return mix(h1(i + k * 17.0), h1(i + 1.0 + k * 17.0), f) * 2.0 - 1.0; }
 vec2 ray(vec2 q, vec2 p0, float th, float L, float k){ vec2 d = vec2(cos(th), sin(th)), n = vec2(-d.y, d.x), v = q - p0; float s = dot(v, d), t = dot(v, n), u = s / L;
@@ -155,7 +165,7 @@ float fissure(float w, float x){ return w > 0.0 ? 1.0 - smoothstep(0.3 * w, w, x
 float fissureLip(float w, float pad, float x){ return 1.0 - smoothstep(w, w * 2.8 + pad, x); }
 void main(){
   vec2 q = v_uv * 2.0 - 1.0; float r = length(q);
-  float grow = smoothstep(0.0, 0.17, u_age), fade = (1.0 - smoothstep(3.0, 4.6, u_age)) * u_amt;
+  float grow = smoothstep(0.0, 0.17, u_age), fade = (1.0 - smoothstep(3.0, 4.6, u_age)) * u_amt * openAt(v_px + u_cam);
   float core = 0.0, edge = 0.0, hot = 0.0;
   for (int k = 0; k < 9; k++) { float fk = float(k), th = (fk + 0.6 * h1(fk)) / 9.0 * 6.2832, L = 0.55 + 0.42 * h1(fk + 20.0), W = 0.03 + 0.016 * h1(fk + 40.0);
     vec2 a = ray(q, vec2(0.0), th, L, fk); float w = W * pow(max(0.0, 1.0 - a.y), 0.75), on = step(0.0, a.y) * step(a.y, grow);
@@ -409,15 +419,16 @@ void main(){ if (at(vec2(0.0)) < 0.5 || at(vec2(0.0, 2.0)) < 0.5 || at(u_dir * 2
   L.rrect = (x, y, w, h, r, c0, c1 = c0, a = 1) => G.draw(P.rrect, { u_sz: [w, h], u_r: r, u_a: a, u_c0: c0, u_c1: c1 }, G.xf(x, y, w, h));
   L.puff = (x, y, r, col, amt, seed) => G.draw(P.puff, { u_col: col, u_amt: amt, u_seed: seed, u_fxpx: L.FXPX, u_fxq: [x - r, y - r, 2 * r, 2 * r] }, G.xf(x - r, y - r, 2 * r, 2 * r));
   L.star = (x, y, r, col, amt) => { G.blend('add'); G.draw(P.star, { u_col: col, u_amt: amt, u_fxpx: L.FXPX, u_fxq: [x - r, y - r, 2 * r, 2 * r] }, G.xf(x - r, y - r, 2 * r, 2 * r)); G.blend(); };
-  // cracks(x, y, R, age, seed, mode): ground impact fissures centred on the impact point (screen px), R = radius on the ground
+  // cracks(x, y, R, age, seed, mode, clip): ground impact fissures centred on the impact point (screen px), R = radius on the ground
   // (the quad is 2R × R in a 2:1 view). mode 0 in the ground decal pass (under everything, lit with the ground), mode 1 after
-  // the light pass for the magma glow (additive; masked by `mask`, the actors' silhouettes: the frame before the light has alpha 1
-  // all over, so masked by it the glow never showed).
+  // the light pass for the magma glow (additive). clip: { floor, cam } keeps both on the floor's cells; the glow's also needs
+  // occ, the actors' silhouettes (the frame before the light has alpha 1 all over, so masked by it the glow never showed).
   // Over its life (age s): tips race out in 0.17 s, glow cools in ~0.4 s, embers to ~2 s, the scar fades at 3–4.6 s.
-  L.cracks = (x, y, R, age, seed = 0, mode = 0, amt = 1, mask = null) => { if (mode && !mask) throw new Error('L.cracks: the glow pass needs the actors\' mask');
+  L.cracks = (x, y, R, age, seed, mode, clip, amt = 1) => { if (!clip.floor || !clip.cam) throw new Error('L.cracks: no floor to clip to');
+    if (mode && !clip.occ) throw new Error('L.cracks: the glow pass needs the actors\' mask');
     if (mode) G.blend('add');
     // the ground pass never reads the mask, but its sampler needs a texture bound
-    G.draw(P.crack, { u_seed: seed, u_age: age, u_mode: mode, u_amt: amt, u_mask: mask || T.bg }, G.xf(x - R, y - R / 2, 2 * R, R)); if (mode) G.blend(); };
+    G.draw(P.crack, { u_seed: seed, u_age: age, u_mode: mode, u_amt: amt, u_mask: clip.occ || T.bg, u_floor: clip.floor, u_cam: clip.cam }, G.xf(x - R, y - R / 2, 2 * R, R)); if (mode) G.blend(); };
   L.ring = (x, y, rx, ry, col, amt, w = 0.1) => G.draw(P.ring, { u_col: col, u_amt: amt, u_w: w, u_fxpx: L.FXPX, u_fxq: [x - rx, y - ry, 2 * rx, 2 * ry] }, G.xf(x - rx, y - ry, 2 * rx, 2 * ry));
 
   // ---------------- QA hooks (scripts/qa.mjs reads them after each render; reset by beginBG) ----------------
