@@ -201,7 +201,7 @@
   // DEPTH_TILT: a step toward or away from the camera tilts the leg in depth by k of its travel (`robe` of k under a robe), its range set
   // back by `back` half-steps. A robed walker's knee folds at the camera (ROBE_FOLD): on the full tilt his leg projected to 44 % of its
   // length at the back of the step, past half; set forward instead (back 0.3) every walker's leg stretched 21–23 % at its front
-  const DEPTH_TILT = { k: 0.88, robe: 0.55, back: 0.5 };
+  const DEPTH_TILT = { k: 0.88, robe: 0.65, back: 0.5 };
   const NEAR_OUT = 0.2, RUN_BEND = 0.4, SWING_FORE = 0.6, HOLD_RUN = 0.1, SOCK = { span: 0.35, in: 0.04, wide: [0.4, 0.7], far: 0.4, fore: 0.5 };
   const ARM_BEND = -0.06, STANCE = { half: 14, halfBy: { warrior: 8.5 }, frontFoot: 0.62, nearFoot: 0.78, fold: { L: -0.4, R: 0 }, depth: 9, reach: 1, sink: 0, breath: 0.2, shift: 4 };
   const BLADE_REST = -0.95, BACK_VIEW = { blade: -1.25, bladeFs: 0.8, armShade: 0.55, footFs: 0.6, bodySat: 0.8, bodyLift: 1, headLift: 1 };
