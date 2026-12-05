@@ -25,7 +25,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await page.waitForFunction(() => window.__ready);
   const result = await page.evaluate(() => {
-    const qa = SCENE.QA(), cv = document.getElementById('c'), copy = document.createElement('canvas');
+    const qa = SCENE.QA((n) => n === 'arena_boss_spider_eggs'), cv = document.getElementById('c'), copy = document.createElement('canvas');
     copy.width = cv.width; copy.height = cv.height;
     const ctx = copy.getContext('2d', { willReadFrequently: true });
     const grab = (S) => { SCENE.state = S; SCENE.render(S.t + 0.01); ctx.drawImage(cv, 0, 0); return ctx.getImageData(0, 0, cv.width, cv.height).data; };

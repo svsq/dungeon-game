@@ -24,7 +24,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
   fails = await page.evaluate(() => {
-    const st = (SCENE.QA().states.find((q) => q[0] === 'buffs') || [])[1]; if (!st) return ['no QA state buffs'];
+    const st = (SCENE.QA((n) => n === 'buffs').states[0] || [])[1]; if (!st) return ['no QA state buffs'];
     SCENE.state = st; SCENE.render(st.t + 0.01);
     const chips = (window.__UI || []).filter((q) => /^bfv?_/.test(q.id || '')), out = [], rows = new Set(chips.map((q) => q.y >> 6));
     if (rows.size < 2) out.push(`the buffs state shows ${rows.size} row of effects, the check needs two`);
@@ -33,7 +33,7 @@ try {
     // TASKS 1025 by the same zone: a quest giver whose mark would sit on each part of the HUD (the effects' rows, the stats sheet, the
     // top bar, the minimap, the tracker, the bottom panel, the key hints) has it moved off every part, onto no body and no other mark,
     // and no farther than the part's nearest free side asks (review of PR 63)
-    const tq = (SCENE.QA().states.find((q) => q[0] === 'town_quest_marks') || [])[1]; if (!tq) return out.concat('no QA state town_quest_marks');
+    const tq = (SCENE.QA((n) => n === 'town_quest_marks').states[0] || [])[1]; if (!tq) return out.concat('no QA state town_quest_marks');
     const R = tq.run, h = R.hero, Z = window.SCX.Z, W = SIM.VIEW.W, Hh = SIM.VIEW.H, SZ = (n) => window.SIZES[n] || [0, 0];
     const givers = R.folk.filter((f) => SIM.Q.questMark(R, f.role)); if (givers.length < 2) return out.concat(`town_quest_marks has ${givers.length} quest givers, the check needs two`);
     const render = () => { SCENE.state = tq; SCENE.render(tq.t + 0.01); }, zone = (n) => HUD.zones().find((z) => z[4] === n), inZ = (z, x, y) => x > z[0] && x < z[2] && y > z[1] && y < z[3];

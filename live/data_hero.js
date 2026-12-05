@@ -81,7 +81,7 @@
   // the class screen of 1103 lists only those; `arm` (TASKS 2177): the weapon arm is the far one in the rig's 3/4 view, so at ease it hangs
   // `behind` the torso, only the forearm and fist past its edge, the fist at `hold` (arm lengths forward and down from the shoulder); `sat`: the paint's saturation under the light, the warrior's 0.8 kept his steel off the
   // fire's orange and greyed the mage's blue); `borrow`: the classes whose gear it wears while it has none of its own (1102). Mage and archer hold the warrior's kit until their tasks (1110–1124) give them theirs
-  // `back` (TASKS 2202): the back view's own saturation (BACK_VIEW.bodySat without it) and its cape's swing with the stride, rad: the
+  // `back`: the back view's own saturation (BACK_VIEW.bodySat without it) and its cape's swing with the stride, rad: the
   // warrior's cape from behind is the front cape's red, dulled to 0.8 it read browner (ΔE 6-8), and stood still over the walking legs
   // a look's walk: stride scales the step's length (the sim's footfalls keep to it), lift the swing foot's rise, bob the hip's rise and
   // fall, hem the skirt's sway after the step (rad). The armoured warrior walks on the defaults; a robe to the ankles keeps his step's

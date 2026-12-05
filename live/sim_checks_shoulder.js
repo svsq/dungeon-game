@@ -1,22 +1,11 @@
 // live/sim_checks_shoulder.js — selfCheck's part for the near shoulder (TASKS 2188, 2191), composited on the CPU from the sprites drawHero
 // lays down in the node sandbox and the textures' own pixels. Node only, like sim_checks.js.
 (function (root) {
-  const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX, fs = require('fs'), zlib = require('zlib'), path = require('path');
-  const TEX = {}, png = (n) => TEX[n] || (TEX[n] = (() => {
-    const buf = fs.readFileSync(path.join(__dirname, 'assets', n + '.png')), W = buf.readUInt32BE(16), H = buf.readUInt32BE(20);
-    if (buf[24] !== 8 || buf[25] !== 6) throw new Error(n + ': only 8-bit RGBA PNGs are read');
-    const idat = []; for (let o = 8; o < buf.length;) { const len = buf.readUInt32BE(o); if (buf.toString('ascii', o + 4, o + 8) === 'IDAT') idat.push(buf.subarray(o + 8, o + 8 + len)); o += 12 + len; }
-    const raw = zlib.inflateSync(Buffer.concat(idat)), st = W * 4, px = Buffer.alloc(H * st);
-    for (let y = 0; y < H; y++) { const f = raw[y * (st + 1)], r = y * (st + 1) + 1, o = y * st;
-      for (let x = 0; x < st; x++) { const a = x >= 4 ? px[o + x - 4] : 0, b = y ? px[o - st + x] : 0, c = x >= 4 && y ? px[o - st + x - 4] : 0, p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
-        px[o + x] = (raw[r + x] + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f]) & 255; } }
-    return { W, H, P: px }; })());
-  const lstar = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, Y = 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  const SIMX = root.SIMX, { D, heroSt, newRun, spawn } = SIMX, { lab, linear, HERO_ZOOM, readPng } = SIMX.checks.kit;
+  const png = (n) => { const t = readPng(n); if (t.bpp !== 4) throw new Error(n + ': only 8-bit RGBA PNGs are read'); return t; };
+  const lstar = (r, g, b) => { const Y = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
     return Y > 0.008856 ? 116 * Math.cbrt(Y) - 16 : 903.3 * Y; };
-  const lab = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, R = f(r), G = f(g), B = f(b);
-    const h = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116), X = h((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047), Y = h(0.2126 * R + 0.7152 * G + 0.0722 * B), Z = h((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
-    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
-  // (TASKS 2203) the cape's cloth: the mean Lab of its texture's lit px (L* over CLOTH_L: not its outline and fold shade)
+  // the cape's cloth: the mean Lab of its texture's lit px (L* over CLOTH_L: not its outline and fold shade)
   const CLOTH_L = 15, CLOTH = {}, cloth = (n) => CLOTH[n] || (CLOTH[n] = (() => { const t = png(n), s = [0, 0, 0]; let k = 0;
     for (let i = 0; i < t.W * t.H; i++) { if (t.P[i * 4 + 3] < 128) continue; const q = lab(t.P[i * 4], t.P[i * 4 + 1], t.P[i * 4 + 2]); if (q[0] < CLOTH_L) continue; for (let j = 0; j < 3; j++) s[j] += q[j]; k++; }
     return s.map((v) => v / Math.max(k, 1)); })());
@@ -62,8 +51,8 @@
   // the shoulder down to the elbow, its dark run going on into the torso no more than LINE world px: the outline and armpit shade painted
   // into the torso along the sleeve, opaque, so no alpha test sees it (the 2191 seam), not a belt's or a plate's rim running across
   // sock: a pixel where the 2188 copy of the upper arm is on top at rest, its own skin and outline read as a second sleeve
-  // (TASKS 2203) the first GAP world px of dark from the sleeve are not the seam: the sheets draw a dark gap there (0.013 H, ~1 world px,
-  // L* ~12, outlined) and 2203 paints its visible half; the 2191 seam was 4-6 texels (1-1.4 world px) and still counts past it. The
+  // the first GAP world px of dark from the sleeve are not the seam: the sheets draw a dark gap there (0.013 H, ~1 world px,
+  // L* ~12, outlined) and the sheets paint its visible half; the old seam was 4-6 texels (1-1.4 world px) and still counts past it. The
   // world's torso is painted in cells of two world px (gridify_2155's grid of 42 rows), so there the gap is half a cell: GAP_WORLD
   const REACH = [0.08, 0.2], NEAR = 0.07, ABOVE = 0, UPPER = 1.4, SIDE = NEAR + 0.04, LOW = 0.2, INK = 20, SEAM = 2.5, LINE = 3, GAP = 0.5, GAP_WORLD = 1;
   function shoulderGap(drawHero, L, p, Z = 4, img = false, upper = UPPER) {
@@ -118,7 +107,7 @@
     const side = sideFill(spr, J, H, fX, x0, y0, W, Hh, Z, kind, col, rgba, !!p.o.menu);
     return { gap: n / Z / Z, dark: nd / Z / Z, capeFill: side.cape, flat: side.flat, sock: ns / Z / Z, sockOut: no / Z / Z, sockAll: nw / WZ / WZ, n, z: Z, turn, back, rigPts: pts.map(bi), img: rgba ? { W, H: Hh, rgba } : null };
   }
-  // (TASKS 2203) the side strip 2191 painted in the cape's tone (the warrior's red, the archer's olive) read in the arch as the cape seen
+  // the side strip once painted in the cape's tone (the warrior's red, the archer's olive) read in the arch as the cape seen
   // through a cut in the torso, and a flat fill as no cloth at all. In the band from the near arm (upper arm, forearm or their copy) BAND
   // of the height into the torso: cape, from CAPE_TOP of the upper arm under the shoulder (above it the archer's mantle and the warrior's
   // scarf hang by the sheets) to the elbow, the torso px (on top: the cape really showing behind the arm is the cape's own sprite, not
@@ -184,19 +173,19 @@
   // (TASKS 2201) and in every other pose the copy, upper arm and forearm, shows over at most SOCK_ACT world px² of the whole figure
   // (sampled WZ per px): in a dash, a charge, the whirl and the cry the forearm's copy hung from the trailing elbow under the arm flung
   // out, 100–130 px², and the upper arm's filled the open armpit, 35–40; the charge's first frames need ~20 of it to close a slot of 8
-  // (TASKS 2203) CAPE, FLAT: world px² of the side strip in the cape's colour and flat (sideFill) at rest, every outfit and, with the
+  // CAPE, FLAT: world px² of the side strip in the cape's colour and flat (sideFill) at rest, every outfit and, with the
   // HELMS, the bodies drawn without a head, for the classes with a cape (SIDE_CLS; the mage's side under the bell sleeve is the robe's
-  // own blue by 2194). FLAT: the warrior's hood (cloak outfit) has up to 1.0 of its own flat shade in the band
-  // (TASKS 2205) FLAT for the mage too (FLAT_CLS): 2194's strip of one robe tone was 4.9-13 world px² of it in the arch; mage_a_v4 draws
+  // own blue). FLAT: the warrior's hood (cloak outfit) has up to 1.0 of its own flat shade in the band
+  // FLAT for the mage too (FLAT_CLS): the old strip of one robe tone was 4.9-13 world px² of it in the arch; mage_a_v4 draws
   // folds to the sleeve and the rest of the robe torso has 0.9 % of its px in a flat 3×3 (the strip 57 %); repainted, at most 1.1
-  const MAX = 2, ARCH = 0.3, ZA = 360 / 84, DARK = 1.5, SOCK = 1, SOCK_ACT = 25, WZ = 1, CAPE = 0.3, FLAT = 1.5, SIDE_CLS = ['warrior', 'archer'], FLAT_CLS = ['warrior', 'archer', 'mage'];
+  const MAX = 2, ARCH = 0.3, DARK = 1.5, SOCK = 1, SOCK_ACT = 25, WZ = 1, CAPE = 0.3, FLAT = 1.5, SIDE_CLS = ['warrior', 'archer'], FLAT_CLS = ['warrior', 'archer', 'mage'];
   const HELMS = { warrior: [{ weapon: 'sword', helm: 'knight_helm' }, { weapon: 'sword', armor: 'cloak', helm: 'leather_helm' }], archer: [{ weapon: 'shortbow', helm: 'leather_helm' }, { weapon: 'shortbow', armor: 'cloak', helm: 'leather_helm' }], mage: [] };
   const restPoses = (cls) => poses(cls).concat(...HELMS[cls].map((kit) => poses(cls, false).map((p) => Object.assign({}, p, { kit, tag: p.tag.replace(/^(\S+) \S+/, `$1 ${kit.weapon} ${kit.armor ? 'armor:' + kit.armor + ' ' : ''}helm:${kit.helm}`) }))));
   function heroShoulderCheck(out) {
     const SB = require('./sandbox.cjs'), { drawHero, L } = SB.heroBox(D, SIM, SB.assets()), seen = new Set();
     const say = (p, s) => { const k = p.tag.replace(/[\d./+-]+/g, '') + s.replace(/[\d.]+/g, ''); if (!seen.has(k)) { seen.add(k); out.push(`hero shoulder: ${p.tag}: ${s}`); } };
     for (const cls of Object.keys(KITS)) for (const p of restPoses(cls)) { const arch = !!p.o.menu;
-      const r = shoulderGap(drawHero, L, p, arch ? ZA : 4), lim = arch ? ARCH : MAX;
+      const r = shoulderGap(drawHero, L, p, arch ? HERO_ZOOM.arch : HERO_ZOOM.world), lim = arch ? ARCH : MAX;
       if (r.back) continue;
       if (r.gap > lim) say(p, `a gap of ${r.gap.toFixed(2)} world px² at the near shoulder (at most ${lim})`);
       if (!/rest/.test(p.tag)) { if (r.sockAll > SOCK_ACT) say(p, `the copy of the near arm shows over ${r.sockAll.toFixed(1)} world px² of the figure (at most ${SOCK_ACT})`); continue; }

@@ -20,7 +20,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await page.waitForFunction(() => window.__ready);
   const cycles = await page.evaluate(() => {
-    const Q = SCENE.QA(), out = {};
+    const Q = SCENE.QA((n) => n.startsWith('crab')), out = {};
     for (const [kind, name] of [...Object.keys(Q.cycles).map((n) => ['cycles', n]), ...Object.keys(Q.loops || {}).map((n) => ['loops', n]), ...Object.keys(Q.transitions || {}).filter((n) => n === 'crab_turning').map((n) => ['transitions', n])].filter(([, n]) => n.startsWith('crab'))) {
       const id = Q.subject[name], fr = [], sheet = name === 'crab_turning' ? document.createElement('canvas') : null;
       const sample = [0, 17, 18, 34, 49, 65, 90, 120, 150, 160, 170, 179];

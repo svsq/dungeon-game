@@ -24,8 +24,8 @@ try {
     await page.waitForFunction(() => window.__ready);
     const names = await page.evaluate((version) => {
       if (version === 'before') DGX.leaveOut.add('caveDensity');
-      window.lightQA = SCENE.QA();
-      return lightQA.states.filter(([n]) => n.startsWith('cave_light_bridge_') || n.startsWith('cave_light_camp_') || ['cave_arena_exit', 'serpent_arena', 'cave_phase2_attack', 'cave_water', 'cave_hall', 'cave_crossing', 'zone_cave'].includes(n)).map(([n]) => n);
+      window.lightQA = SCENE.QA((n) => n.startsWith('cave_light_bridge_') || n.startsWith('cave_light_camp_') || ['cave_arena_exit', 'serpent_arena', 'cave_phase2_attack', 'cave_water', 'cave_hall', 'cave_crossing', 'zone_cave'].includes(n));
+      return lightQA.states.map(([n]) => n);
     }, version);
     for (const name of names) {
       const r = await page.evaluate((name) => {

@@ -22,7 +22,7 @@
   // (TASKS 2201) going sideways the skirt's half over the trailing leg follows its thigh by ROBE_SWING (not look.robe), and the swing's lift
   // leaves the trailing foot by ROBE_KICK while it is still behind: the shin stood out past the skirt's back edge to the knee, 20 px² of
   // boot above the hem
-  // (TASKS 2202) but never lower than SOLE_CLEAR world px while it swings: held to the floor the trailing foot slid along it (p95 3.9 px a frame)
+  // but never lower than SOLE_CLEAR world px while it swings: held to the floor the trailing foot slid along it (p95 3.9 px a frame)
   const SOLE_CLEAR = 2, BLADE_BACK = 0.3, ROBE_BACK = 0.09, ROBE_FOLD = 0.7, ROBE_SWING = 0.8, ROBE_KICK = 0.8, HEM_LAG = 0.6;
   // the hem's sway comes in over the thigh's first HEM_RAMP rad past plumb (switched on as it passed plumb, the hem jumped 1.5 px)
   const HEM_RAMP = 0.25;
@@ -59,7 +59,7 @@
   // chest, 0.12 H inside the shoulder at 0.54 H against the sheet's 0.09 H outside at 0.63 H
   // (TASKS 2190) menu: the arch's own hold, the hand a little lower and further out, the elbow nearer plumb: the orb overlapped the
   // shoulder's edge there (the sheet's orb clears the sleeve)
-  // (TASKS 2205) swing: the share of the run's arm swing the held arm turns by at the shoulder, whole: blending the hold's joints with the
+  // swing: the share of the run's arm swing the held arm turns by at the shoulder, whole: blending the hold's joints with the
   // swing's (0.15) unfolded the elbow and lengthened the forearm, a 1 px slot opened between the orb and the sleeve (2.13 world px², 54 of
   // 72 run frames over 1.5); 0.25 keeps the orb's span of about 1 px
   const ORB_HOLD = { hand: [-0.24, 0.5], elbow: 0.15, menu: { hand: [-0.3, 0.56], elbow: 0.08 }, swing: 0.25 };
@@ -72,7 +72,9 @@
   // back: the back view's share past which the forearm is drawn whole with its own hand. world / menu: fractions of each texture where
   // the orb's centre sits and where the forearm meets the cup; menuK: the arch orb's share of SHIELD.orb (at 14 it stood 1.2 times the
   // sheet's beside the arch's hand)
-  const ORB_CUP = { cut: 0.13, turn: 0.44, back: 0.5, menuK: 0.84, world: { orb: [0.4161, -0.1681], arm: [0.7074, 0.4202] }, menu: { orb: [0.4459, -0.2683], arm: [0.8176, 0.3354] } };
+  // (ORB_CUP.turn bounds the cup's turn off its hold softly, on the turn's sine: clipped on the turn wrapped to ±π, the forearm raised past
+  // half a turn in the wand's orb cast flipped the cup from one bound to the other, the orb 9 px in a frame)
+  const ORB_CUP = { cut: 0.13, turn: 0.44, back: 0.5, menuK: 0.84, world: { orb: [0.43, -0.15], arm: [0.7074, 0.4202] }, menu: { orb: [0.4459, -0.2683], arm: [0.8176, 0.3354] } };
   // (TASKS 2156) the fireball's staff held overhead: its rig angle (up, a little forward) and the hand's reach along it in arm lengths
   // (TASKS 2192) orbLow: the free hand carrying the orb thrown that many orb heights lower, so the orb, which sits over the cup, goes out at
   // the chest; orbUp: aimed up, it rises no more than that sine of the aim. At the empty hand's height the orb passed over the beard and
@@ -162,7 +164,9 @@
   // (TASKS 2156) a turn the aim makes in a shot or a cast goes through the back view too; there the hands leave the body's axis over
   // TUCK_REL after the mirror, so the aimed arm is out again by the loose (released as fast as they came in, they jumped 13–20 px a frame)
   // TUCK_HOLD: the hands stay on the axis this long either side of the mirror, so the frames on both sides of it find them there
-  const TURN_T = 0.14, TUCK_REL = 0.1, TUCK_HOLD = 0.012, TURN_LOW = 0.9;
+  // (the hands come in and go out eased at both ends over TURN_T 0.2 and TUCK_REL 0.14: on a quarter cosine in 0.058 s and a quarter sine out
+  // they stopped dead on the axis and left it at full speed, the grip 5.6 px a frame)
+  const TURN_T = 0.2, TUCK_REL = 0.14, TUCK_HOLD = 0.012, TURN_LOW = 0.9;
   // (TASKS 2160) a hanging arm's elbow gives a little toward the front: the old +0.18 bent the cape-side arm's elbow backwards
   // (the hand 12 rig px behind the elbow), the arm turned the wrong way. STANCE: the feet a fifth of the height apart as on the class
   // refs, the cape-side foot at ease turned toward the camera (its length foreshortened): two feet in profile toe to heel read as one line.
@@ -186,7 +190,34 @@
   // (TASKS 2201) flung out past SOCK.wide (a dash, a charge, the whirl, the cry) the upper arm's copy trails by SOCK.far of span, and the
   // forearm's comes only up to SOCK.fore: a full span left the copy in the open armpit (35–40 world px²) and its forearm hanging from the
   // trailing elbow under the arm (100–130), a second arm, where the slot they close is 2–8 px²
-  const NEAR_OUT = 0.2, RUN_BEND = 0.4, HOLD_RUN = 0.1, SOCK = { span: 0.35, in: 0.04, wide: [0.4, 0.7], far: 0.4, fore: 0.5 };
+  // (DIP: the charge's crouch and the cry's breath, the hip's drop in rig px over `down` s and back over `up`: the charge's 22 px in 0.05 s
+  // and the cry's in 0.08 s threw the knee 7.2 and 5.1 px in a frame; the charge's rush leaves at 0.06 s, so its crouch is that long)
+  const DIP = { charge: { depth: 18, down: 0.06, up: [0.06, 0.14] }, cry: { depth: 18, down: 0.1, up: [0.12, 0.2] } };
+  // (BOWSTRING: the string hand takes the string from its rest line as the draw grows from take[0] to take[1]: switched to the hand at
+  // once it jumped 18–27 px in a frame. At the loose it snaps back and shivers for `shiver` s, and one frame on it is still settling;
+  // the emptied hand eases forward off the cheek over `release` s: in 0.08 s it flew 12–15 px a frame and flipped its elbow by the shoulder.
+  // The draw ends at the cheek, `cheek` arm lengths off the aim's line above it: drawn along the line the hand passed the shoulder by a
+  // few px, and the elbow, square to the shoulder → hand line, swung 7–12 px a frame on the draw and the release)
+  const BOWSTRING = { take: [0.05, 0.35], shiver: 0.05, frame: 1 / 60, release: 0.25, cheek: 0.2 };
+  // (STEP_OUT: in a shot or a cast the far foot steps back over this long; over 0.09 s its knee lifted and set down in five frames, 7–9 px
+  // a frame. Slower, the hip settles through the mage's fireball raise, where the orb's world offset in the cup, a hair deeper in the palm
+  // (ORB_CUP.world.orb, was [0.4161, -0.1681]), keeps the slot between the orb and the sleeve under the shoulder check's 2 world px²)
+  const STEP_OUT = 0.16;
+  // DEPTH_TILT: a step toward or away from the camera tilts the leg in depth by k of its travel (`robe` of k under a robe), its range set
+  // back by `back` half-steps. A robed walker's knee folds at the camera (ROBE_FOLD): on the full tilt his leg projected to 44 % of its
+  // length at the back of the step, past half; set forward instead (back 0.3) every walker's leg stretched 21–23 % at its front
+  const DEPTH_TILT = { k: 0.88, robe: 0.65, back: 0.5 };
+  // TUCK_CHEST: through a turn a raised hand comes to the body's axis no higher than `below` arm lengths under its shoulder, coming down
+  // ahead of coming in and rising back after it has gone out (eased on the power `lead`): at its own height an aimed hand crossed the
+  // shoulder on its way to the other side, and the elbow, set square to the shoulder → hand line, swung half a turn in a frame (12–34 px
+  // aiming behind in a shot, a cast or a charge); brought down at the pace it came in it still passed the shoulder close (25–54 px)
+  // BOW_PASS: the bow passing from hand to hand on the raise is a snap by the author's choice (the hands meet and part in 2–3 frames);
+  // the arms, the bow's grip and its ends are declared snapping over the pass
+  // CAPE_LAG: the cape trails the body's own envelopes for a dash and a blow taken (rise, fall start, fall end, s): on them its hem left
+  // at full speed in the rush's first frame (6.2 px) and in the flinch (5.2 px)
+  const CAPE_LAG = { dash: [0.26, 0.26, 0.5], hurt: [0.14, 0.14, 0.34] }, capeEnv = (t, [up, f0, f1]) => SS(0, up, t) * (1 - SS(f0, f1, t));
+  const TUCK_CHEST = { below: 0.45, lead: 3 }, BOW_PASS = { joints: ['handL', 'handR', 'elbowL', 'elbowR', 'grip', 'tip', 'nockA', 'nockB', 'stringMid'] };
+  const NEAR_OUT = 0.2, RUN_BEND = 0.4, SWING_FORE = 0.6, HOLD_RUN = 0.1, SOCK = { span: 0.35, in: 0.04, wide: [0.4, 0.7], far: 0.4, fore: 0.5 };
   const ARM_BEND = -0.06, STANCE = { half: 14, halfBy: { warrior: 8.5 }, frontFoot: 0.62, nearFoot: 0.78, fold: { L: -0.4, R: 0 }, depth: 9, reach: 1, sink: 0, breath: 0.2, shift: 4 };
   const BLADE_REST = -0.95, BACK_VIEW = { blade: -1.25, bladeFs: 0.8, armShade: 0.55, footFs: 0.6, bodySat: 0.8, bodyLift: 1, headLift: 1 };
   // the slash crescent's half-span about the aim, and where its brightness centroid sits along it (the ARC shader's taper and tail fade)
@@ -196,7 +227,7 @@
   // cosine toward his facing past which the arm hangs under the torso as at ease (at 0 it switched over the chest across 185 px, at 0.8 130)
   const WHIRL_T = 0.4, WHIRL_BACK = 0.475, WHIRL_SIDE = 0.8, whirlP = (t) => { const a = 0.1, v = 1 / (WHIRL_T - a); t = Math.max(0, Math.min(WHIRL_T, t));
     return t < a ? v * t * t / (2 * a) : t < WHIRL_T - a ? v * (t - a / 2) : 1 - v * (WHIRL_T - t) ** 2 / (2 * a); };
-  SC.swingPose = swingPose; SC.SWING = SWING; SC.hide = {};   // hide: QA-only switches (weapon, hero) for render-twice checks
+  SC.swingPose = swingPose; SC.SWING = SWING; SC.GUARD = GUARD; SC.hide = {};   // hide: QA-only switches (weapon, hero) for render-twice checks
   // the hero's paint under the light: his own lantern lights him wherever he stands, so his paint is taken down, not lifted (at 1.3 he
   // read as a pink-white blot, TASKS 197), a little less by a fire; HSAT keeps his steel from taking the fire's orange.
   // k: how lit the hero already is (0 dark .. 1 by a fire), which takes his key light back off
@@ -228,12 +259,12 @@
     const turnT = GT - fT, turnD = TURN_T, turning = !o.menu && h.deadT < 0 && !melee && turnT >= -0.05 && turnT < turnD, turnK = turning ? SS(0, 0.04, turnT) * (1 - SS(turnD - 0.04, turnD, turnT)) : 0;
     const face = clubSwing ? (Math.cos(h.atkA) >= 0 ? 1 : -1) : turning && turnT < turnD / 2 ? -h.face : h.face, fX = face;
     const tIn = turnD / 2 - TUCK_HOLD, tOut = turnD / 2 + TUCK_HOLD, tRel = inAct || whirlE > 0 ? TUCK_REL : tIn, tuckL = !o.menu && h.deadT < 0 && !melee && turnT >= 0 && turnT < tOut + tRel
-      ? (turnT < tIn ? 1 - Math.cos(Math.PI / 2 * turnT / tIn) : turnT < tOut ? 1 : 1 - Math.sin(Math.PI / 2 * (turnT - tOut) / tRel)) : 0;
+      ? (turnT < tIn ? SS(0, tIn, turnT) : turnT < tOut ? 1 : 1 - SS(tOut, tOut + tRel, turnT)) : 0;
     // (TASKS 2162) in a whirl the free hand and the shield come in as in any turn (posed in rig space they mirrored across the body, the
     // hand 31 px a frame); the blade's hand keeps its sweep as far as the whirl has eased in, its ellipse centred on the axis at the mirror
     const tuck = tuckL * (1 - whirlE);
     // the charge crouches through its 0.06 s before the rush, the cry draws breath before the shout (TASKS 1183); the leap is a hop, not a slide (TASKS 1160)
-    const crouch = h.castK === 'charge' ? SS(0, 0.05, castT) * (1 - SS(0.05, 0.12, castT)) : 0, cryPrep = h.castK === 'cry' ? SS(0, 0.08, castT) * (1 - SS(0.1, 0.18, castT)) : 0;
+    const dip = (k) => { const q = DIP[k]; return h.castK === k ? SS(0, q.down, castT) * (1 - SS(q.up[0], q.up[1], castT)) : 0; }, crouch = dip('charge'), cryPrep = dip('cry');
     // (the hop leaves and meets the floor at rest, a little after the dash: a sine left and landed at full speed, the whole body
     // jumped 9 % of the height in a frame at both ends, TASKS 1702)
     const HOP_T = 1.4 * SIM.K.DASH_T, leapQ = h.leapV && h.leapV[0] === h.dashT ? Math.max(0, Math.min(1, (GT - h.dashT) / HOP_T)) : 1, hop = Math.sin(Math.PI * leapQ) ** 2, landT = h.leapV && h.leapV[0] === h.dashT ? GT - h.dashT - HOP_T : -1, landC = landT >= 0 && landT < 0.12 ? Math.sin(Math.PI * landT / 0.12) : 0;
@@ -261,7 +292,7 @@
     const shooter = (D.clsOf(h).shoots || []).includes(st.wtype), BT = D.SHOTS[(D.BASES[st.wtype] || {}).shot || 'bolt'].t, rise0 = (T) => { const x = Math.max(0, Math.min(1, T / BT)); return 0.5 * x * (2 - x) + 0.5 * x * x * (3 - 2 * x); }, shotEnv = (T) => (T >= 0 && T < SWING.end ? rise0(T) * (1 - SS(BT + 0.06, SWING.end - 0.02, T)) : 0);
     // a crossbow is not drawn: it is shouldered, its stock along the shot, the far hand under the fore-stock (TASKS 1711)
     const xbow = shooter && st.wtype === 'crossbow' && !!window.ASSETS[W[0] + '_h'], pole = shooter && !xbow && W ? POLE[W[0]] : null;
-    const bowArm = shooter && !!(D.BASES[st.wtype] || {}).dex, drawE = bowArm && !xbow && swinging ? SS(0.02, BT, atkT) * (1 - SS(BT, BT + 0.08, atkT)) : 0;
+    const bowArm = shooter && !!(D.BASES[st.wtype] || {}).dex, drawE = bowArm && !xbow && swinging ? SS(0.02, BT, atkT) * (1 - SS(BT, BT + BOWSTRING.release, atkT)) : 0;
     const shooting = shooter && swinging && strikeShape.kind !== 'staffClub';
     // a club struck right after a bolt carries on from the bolt's raise: the shot's envelope and lean run out under the club's own pull
     const prevShotAge = h.patkClub ? -1 : GT - h.patkT, pShot = shooter && h.patkT < h.atkT ? prevShotAge : -1, afterShot = clubSwing && pShot >= 0 && pShot < SWING.end, shotT = afterShot ? pShot : atkT;
@@ -275,7 +306,7 @@
     const backBy = (rel, t1) => Math.min(rel + t1, SWING.end - 0.02);
     const rangedOf = (T, rel, b, f) => { if (!(T >= 0) || T > rel + 0.45) return 0; const out = SS(rel - 0.02, rel + 0.07, T), e1 = backBy(rel, 0.42);
       return (-b * SS(0, Math.max(0.06, rel), T) * (1 - out) + f * out) * (1 - SS(Math.min(rel + 0.12, e1 - 0.15), e1, T)); };
-    const stepOf = (T, rel) => { const e1 = backBy(rel, 0.45); return T >= 0 && T < e1 ? SS(0, 0.09, T) * (1 - SS(Math.min(rel + 0.2, e1 - 0.2), e1, T)) : 0; };
+    const stepOf = (T, rel) => { const e1 = backBy(rel, 0.45); return T >= 0 && T < e1 ? SS(0, STEP_OUT, T) * (1 - SS(Math.min(rel + 0.2, e1 - 0.2), e1, T)) : 0; };
     const RB = !shooter ? [0.08, 0.14] : xbow ? [-0.05, -0.12] : bowArm ? [0.12, 0.1] : [0.07, 0.13];
     const CK = { frost: [0.08, 0.16, 0.07], fireball: [shooter ? 0.14 : 0.18, 0.1, 0.14], volley: [D.VOLLEY.loose, 0.12, 0.08] }[h.castK];
     const shotLean = shooting ? rangedOf(atkT, BT, RB[0], RB[1]) + rangedOf(pShot, BT, RB[0], RB[1]) * (1 - SS(0, 0.08, atkT)) : afterShot ? rangedOf(pShot, BT, RB[0], RB[1]) : 0;
@@ -314,10 +345,11 @@
     const legs = {}, tg = {};
     for (const side of ['L', 'R']) {
       const A0 = RG['ankle' + side], u = ((P.u0 + (side === 'L' ? 0 : 0.5)) % 1), A = P.sl / 2 / s * run;   // half a step in rig px: stance slides back at body speed
-      // (TASKS 1802: the longer step tilts the leg in depth by 0.88 of its travel; at 1 the knee folded 29° a frame walking down)
+      // (TASKS 1802: the longer step tilts the leg in depth by DEPTH_TILT.k of its travel; at 1 the knee folded 29° a frame walking down)
       let off, lift = 0;
       if (u < 0.5) off = A * (1 - 4 * u); else { const w = (u - 0.5) * 2, e = SS(0.12, 0.95, w); off = -A + 2 * A * e; const full = Math.pow(Math.sin(Math.PI * w), 0.6) * (13 + 2 * Math.abs(pdx)) * run * LK.gait.lift; lift = Math.max(full * (1 - ROBE_KICK * (LK.robe ? 1 : 0) * Math.abs(pdx) * (1 - e)), Math.min(full, SOLE_CLEAR / s)); }
-      tg[side] = { tx: A0[0] + off * pdx + (side === 'L' ? -1 : 1) * (STANCE.halfBy[cls] ?? STANCE.half) * (1 - run * 0.6), ty: A0[1] - lift, lift, dz: 0.88 * (off * P.diry - 0.5 * A * Math.abs(P.diry)) };
+      const lat = (side === 'L' ? -1 : 1) * (STANCE.halfBy[cls] ?? STANCE.half) * (1 - run * 0.6);
+      tg[side] = { tx: A0[0] + off * pdx + lat, lat, ty: A0[1] - lift, lift, dd: off * P.diry, dz: DEPTH_TILT.k * (LK.robe ? DEPTH_TILT.robe : 1) * (off * P.diry - DEPTH_TILT.back * A * Math.abs(P.diry)) };
     }
     // the dash pose: the near leg reaches toward the dash, the far one trails with its knee bent (the gait does not run while dashing)
     if (dashE > 0) { tg.R.tx += 12 * dashE * dashF; tg.L.tx -= 16 * dashE * dashF; tg.L.ty -= 12 * dashE; tg.L.lift = Math.max(tg.L.lift, 12 * dashE); }
@@ -325,10 +357,13 @@
     if (hop > 0) { tg.L.ty -= 12 * hop; tg.R.ty -= 12 * hop; }
     if (rangedStep > 0) { const up = 16 * Math.sin(Math.PI * rangedStep); tg.L.tx -= 0.06 * HERO_H / s * rangedStep; tg.L.ty -= up; tg.L.lift = Math.max(tg.L.lift, up); }
     // the hip rides the legs: it drops as far as the farther-reaching foot needs to stay on its target
+    // (on the run the stance's spread is across the floor, square to the stride: added along it, the step that crossed the feet and the one
+    // that spread them dropped the hip unequally, the head's two dips 1.3 px apart); a step in depth reaches as far as one across and drops
+    // the hip as much (it did not: walking up or down the head bobbed 0.7 px, under the walk's 1 % of the height)
     let drop = 0;
-    for (const side of ['L', 'R']) { const H0 = RG['hip' + side], K0 = RG['knee' + side], A0 = RG['ankle' + side], Lm = (0.955 + (STANCE.reach - 0.955) * (1 - run)) * (dist2(H0, K0) + dist2(K0, A0)), dx = tg[side].tx - H0[0];
+    for (const side of ['L', 'R']) { const H0 = RG['hip' + side], K0 = RG['knee' + side], A0 = RG['ankle' + side], Lm = (0.955 + (STANCE.reach - 0.955) * (1 - run)) * (dist2(H0, K0) + dist2(K0, A0)), dx0 = tg[side].tx - H0[0], along = dx0 - tg[side].lat, dx = Math.hypot(dx0 + (Math.sign(dx0) * Math.hypot(along, tg[side].lat) - dx0) * run, tg[side].dd);
       drop = Math.max(drop, tg[side].ty - H0[1] - Math.sqrt(Math.max(0, Lm * Lm - dx * dx))); }
-    const hipDy = Math.max(bodyDy / s, drop) + (STANCE.sink * (1 - run) + breath * STANCE.breath) / s + (48 + 70 * kneel) * buckle + 10 * dashE + 8 * hurtE + 7 * whirlE + 22 * crouch + 18 * cryPrep + 12 * landC;
+    const hipDy = Math.max(bodyDy / s, drop) + (STANCE.sink * (1 - run) + breath * STANCE.breath) / s + (48 + 70 * kneel) * buckle + 10 * dashE + 8 * hurtE + 7 * whirlE + DIP.charge.depth * crouch + DIP.cry.depth * cryPrep + 12 * landC;
     const Hc = [(RG.hipL[0] + RG.hipR[0]) / 2, RG.hipL[1]], hipS = R2S(Hc[0] + hipDx, Hc[1], hipDy * s), bc = Math.cos(bodyR), bs = Math.sin(bodyR);
     // the face is painted on the world's art grid (one texture cell, RIGS.hero.h / 42 px, is one world pixel): the cell of the near
     // eye is kept on a world pixel through the torso's lean, or the one-cell eye lands across two pixels and drops out of the snap.
@@ -350,7 +385,7 @@
       const alphaK = Math.acos(Math.max(-1, Math.min(1, cosA))), fold = (1 + (STANCE.fold[side] - 1) * (1 - run) * (1 - SS(0.15, 0.35, alphaK))) * (1 - ROBE_FOLD * (LK.robe ? 1 : 0) * run * (1 - Math.abs(pdx))), ka = base - alphaK * fold;
       const K1 = [Hp[0] + Math.cos(ka) * l1, Hp[1] + Math.sin(ka) * l1], sA = Math.atan2(ty - K1[1], tx - K1[0]), sL = Math.min(l2, Math.hypot(tx - K1[0], ty - K1[1])), T1 = [K1[0] + Math.cos(sA) * sL, K1[1] + Math.sin(sA) * sL];
       // a step toward or away from the camera tilts the leg in depth: it projects longer or shorter, the stance foot stays planted
-      // in world space. The range is biased back (−1.5..+0.5 half-steps) since a leg projects at most ~1.12× its standing length.
+      // in world space. The range is biased back (DEPTH_TILT.back) since a leg projects at most ~1.12× its standing length.
       const f = (T1[1] - Hp[1] + tg[side].dz) / (T1[1] - Hp[1]), Y = (p) => [p[0], Hp[1] + (p[1] - Hp[1]) * f], K = Y(K1), T = Y(T1);
       // (TASKS 2160) the other leg stands a little further back at ease: the whole leg moves up the screen, its hip under the body
       const dep = side === 'R' ? STANCE.depth * (1 - run) * (1 - backV) : 0; Hp[1] -= dep; K[1] -= dep; T[1] -= dep;
@@ -387,13 +422,18 @@
     const armPose = (side, swingA) => {
       const S0 = RG['sh' + side], E0 = RG['elbow' + side], Hd0 = RG['hand' + side];
       const Sp = [S0[0], S0[1] + shoulderDy];
-      let r1 = swingA + (side === 'L' ? NEAR_OUT * (1 - run) : 0), r2 = swingA * 0.6 + ARM_BEND - RUN_BEND * run;
+      let r1 = swingA + (side === 'L' ? NEAR_OUT * (1 - run) : 0), r2 = swingA * SWING_FORE + ARM_BEND - RUN_BEND * run;
       return { S0, E0, Hd0, Sp, r1, r2, k2: 1 };
     };
-    // a positive turn moves the hand (−dy, dx): the sign that carries it along the travel against its own leg
-    const legSwing = Math.cos(P.p) * 0.42 * run, sg = (side) => ((RG['hand' + side][0] - RG['sh' + side][0]) * P.diry - (RG['hand' + side][1] - RG['sh' + side][1]) * P.dirx >= 0 ? 1 : -1);
+    // a positive turn moves the hand (−dy, dx): the sign that carries it along the travel against its own leg, taken on the arm as it
+    // hangs in the walk, its forearm bent and turning SWING_FORE as far as the upper arm (on the rig's straight arm the mage's orb hand,
+    // walking up or down, swung with its own leg: across the screen the bent forearm turns the hand's along-travel motion round)
+    const sg = (side) => { const S0 = RG['sh' + side], E0 = RG['elbow' + side], H0 = RG['hand' + side], b = ARM_BEND - RUN_BEND * run, c = Math.cos(b), n = Math.sin(b);
+      const Fx = (H0[0] - E0[0]) * c - (H0[1] - E0[1]) * n, Fy = (H0[0] - E0[0]) * n + (H0[1] - E0[1]) * c, vx = -(E0[1] - S0[1]) - SWING_FORE * Fy, vy = E0[0] - S0[0] + SWING_FORE * Fx;
+      return vx * P.dirx + vy * P.diry >= 0 ? 1 : -1; };
+    const legSwing = Math.cos(P.p) * 0.42 * run;
     const arms = { L: armPose('L', -sg('L') * legSwing * 0.8 + breath * 0.06 - sway * 1.5), R: armPose('R', sg('R') * legSwing * 0.8 - breath * 0.05 - sway * 1.5) };
-    const pose = (A, dr1, bend, k) => { A.r1 += dr1 * k; A.r2 += (A.r1 + bend - A.r2) * k; A.k2 += (1 - A.k2) * k; };   // blended by the effect's strength: no elbow snap at its start
+    const pose = (A, dr1, bend, k, stretch = true) => { A.r1 += dr1 * k; A.r2 += (A.r1 + bend - A.r2) * k; if (stretch) A.k2 += (1 - A.k2) * k; };   // blended by the effect's strength: no elbow snap at its start
     // two-bone reach of an arm to a rig-space target (relative to its shoulder), the elbow bending down: blended by k
     const reach = (A, tx, ty, k) => { const l1 = dist2(A.S0, A.E0), l2 = dist2(A.E0, A.Hd0), d = Math.min(Math.hypot(tx, ty), l1 + l2 - 0.5), b = Math.atan2(ty, tx);
       const a1 = b + Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))), E = [Math.cos(a1) * l1, Math.sin(a1) * l1];
@@ -427,7 +467,7 @@
       const r1 = Math.atan2(E[1], E[0]) - ang(A.S0, A.E0), r2 = Math.atan2(ty - E[1], tx - E[0]) - ang(A.E0, A.Hd0), k2 = Math.min(1, Math.hypot(tx - E[0], ty - E[1]) / l2), bend0 = A.r2 - A.r1;
       A.r1 += wrapPi(r1 - A.r1) * k; A.r2 = A.r1 + bend0 + wrapPi(r2 - r1 - bend0) * k; A.k2 += (k2 - A.k2) * k; A.r2h = r2; };
     const shieldHeld = !!GR.shield && !orbInPalm, held = orbInPalm ? (o.menu ? Object.assign({}, ORB_HOLD, ORB_HOLD.menu) : ORB_HOLD) : shieldHeld ? SHIELD_HOLD : null;
-    // (TASKS 2202) the orb's hand comes in to the body's axis through a turn inside its own hold, the elbow and the shortened forearm kept:
+    // the orb's hand comes in to the body's axis through a turn inside its own hold, the elbow and the shortened forearm kept:
     // the turn's reach blended the hold's joint angles with its own and lifted the orb 13 px toward the shoulder for a frame at each end
     const palmX = (k) => held.hand[0] * armLen(arms.L) + (gx - hipDx - arms.L.Sp[0] - held.hand[0] * armLen(arms.L)) * k;
     if (held) { const r10 = arms.L.r1; palm(arms.L, palmX(tuckL), held.hand[1] * armLen(arms.L), held.elbow, 1); const d = wrapPi(r10 - arms.L.r1) * held.swing * run; arms.L.r1 += d; arms.L.r2 += d; }
@@ -462,7 +502,7 @@
       if (xbow) { const dl = 14 / s / Math.hypot(Math.cos(aimS), Math.sin(aimS) / XBOW.depth); reach(arms.L, RG.shR[0] - RG.shL[0] + tx + Math.cos(aimS) * dl, RG.shR[1] - RG.shL[1] + ty + Math.sin(aimS) * dl, pe); }
       // (TASKS 2146) the far arm takes the bow out to the aim and the near hand draws the string to the cheek, as a right-handed archer
       // seen from his right does; both hands meet at the grip on the raise, where the bow passes from one to the other
-      else if (bowArm) { const dl = 0.72 * l * drawE; reach(arms.L, RG.shR[0] - RG.shL[0] + tx, RG.shR[1] - RG.shL[1] + ty, pe); reach(arms.R, tx - Math.cos(aimS) * dl, ty - Math.sin(aimS) * dl, pe); bowHand = SS(0, 0.9, pe); }
+      else if (bowArm) { const dl = 0.72 * l * drawE; reach(arms.L, RG.shR[0] - RG.shL[0] + tx, RG.shR[1] - RG.shL[1] + ty, pe); const ck = BOWSTRING.cheek * l * drawE; reach(arms.R, tx - Math.cos(aimS) * dl + Math.sin(aimS) * ck, ty - Math.sin(aimS) * dl - Math.cos(aimS) * ck, pe); bowHand = SS(0, 0.9, pe); }
       else if (orbCast) { const lL = armLen(arms.L); reach(arms.L, RG.shR[0] - RG.shL[0] + 0.2 * lL + Math.cos(aimS) * 0.3 * lL, -0.85 * lL + Math.sin(aimS) * 0.2 * lL, pe); }
       else if (mageG === 'fireball') { const o = fbOpen, lL = armLen(arms.L), low = orbInPalm ? FB_RAISE.orbLow * SHIELD.orb[1] / s : 0, up = orbInPalm ? Math.max(-FB_RAISE.orbUp, Math.sin(aimS)) : Math.sin(aimS);
         reach(arms.L, 0.3 * lL + (Math.cos(aimS) * 0.7 * lL - 0.1 * lL) * o, 0.3 * lL + low + (up * 0.7 * lL - 0.35 * lL) * o, pe); }
@@ -479,9 +519,10 @@
     // left both spread and the blade hanging back in the far hand
     const dashArmE = dashE * (h.castK === 'charge' ? SS(CHARGE_ARMS.release[0], CHARGE_ARMS.release[1], castT) : 1);
     if (dashArmE > 0 && Math.max(shootE, shooter ? castE : 0) < 0.05) { pose(arms.L, 0.55 * dashF, 0.45, dashArmE); pose(arms.R, 0.55 * dashF, 0.45, dashArmE); takePalm(dashArmE); }   // (a leap's shot keeps its bow arm, TASKS 1125, and so does the leap's own raised bow: both at once jerked the hands, TASKS 1702)
+    // (the orb's palm keeps its shortened forearm through a flinch: stretched to full in the flinch's 0.07 s the orb hand jumped 6 px)
     // (TASKS 2192) the mage's staff or wand arm keeps its elbow's bend as the blow throws it back: unbent from the fist at the chest (2181)
     // the grip swung 7.6 px a frame, five times the warrior's
-    if (hurtE > 0 && swingK === 0) { pose(arms.L, -0.45, 0.5, hurtE); takePalm(hurtE); pose(arms.R, -0.3, shooter && !bowArm ? arms.R.r2 - arms.R.r1 : 0.45, hurtE); }
+    if (hurtE > 0 && swingK === 0) { pose(arms.L, -0.45, 0.5, hurtE, !orbInPalm); takePalm(hurtE); pose(arms.R, -0.3, shooter && !bowArm ? arms.R.r2 - arms.R.r1 : 0.45, hurtE); }
     if (o.victory) { takePalm(1); reach(arms.R, armLen(arms.R) * 0.32, -armLen(arms.R) * 0.88, 1); pose(arms.L, -0.25, 0.2, 1); bladeA = -Math.PI / 2 + 0.08; }
     if (o.armsUp > 0) { takePalm(o.armsUp); reach(arms.R, armLen(arms.R) * 0.2, -armLen(arms.R) * 0.9, o.armsUp); reach(arms.L, -armLen(arms.L) * 0.1, -armLen(arms.L) * 0.9, o.armsUp); }
     // the arms fling as the knees go, then come down with the body and lie along the floor by its sides (TASKS 1803: the near hand stayed
@@ -494,13 +535,13 @@
     // springs: every event (swing, turn, hurt) rings out as a damped wave from its timestamp, the run trails them back
     const ring = (x, f, k) => x > 0 ? Math.exp(-k * x) * Math.sin(TAU * f * x) : 0, fwd = Math.abs(P.dirx);
     const wave = (1 - run) * (0.06 * Math.sin(GT * 1.1 + 0.4) + 0.035 * Math.sin(GT * 1.9));
-    const capeA = Math.max(-0.04, wave + run * (0.12 + 0.12 * fwd + 0.08 * Math.sin(2 * P.p)) + 0.35 * dashE * (dashF > 0 ? 1 : 0) + 0.12 * (ring(atkT - 0.08, 2.2, 5) + (shooter ? ring(GT - h.patkT - 0.08, 2.2, 5) : 0))
-      + 0.25 * ring(GT - (h.faceT ?? -9), 1.6, 4) + 0.15 * hurtE + 0.25 * buckle);
+    const capeA = Math.max(-0.04, wave + run * (0.12 + 0.12 * fwd + 0.08 * Math.sin(2 * P.p)) + 0.35 * capeEnv(dA, CAPE_LAG.dash) * (dashF > 0 ? 1 : 0) + 0.12 * (ring(atkT - 0.08, 2.2, 5) + (shooter ? ring(GT - h.patkT - 0.08, 2.2, 5) : 0))
+      + 0.25 * ring(GT - (h.faceT ?? -9), 1.6, 4) + 0.15 * (h.deadT >= 0 ? 0 : capeEnv(hA, CAPE_LAG.hurt)) + 0.25 * buckle);
     // (TASKS 2162) a robe's back is one painted piece: on the run its hem swings with the stride, look.robe of ROBE_BACK rad more than
     // a cape's (the cape's 0.05 rad, about 2 px at the hem, read as a still back with the legs walking under it)
     // (TASKS 2195) 0.12 → 0.09 as the back grew to the ankles (its bone 183 → 246 px): the hem travels as far as it did
     const robeSw = (LK.robe || 0) * ROBE_BACK * run * Math.sin(P.p);
-    // (TASKS 2202) a cape to the calves from behind flaps with each step as the front cape does (look.back.swing on sin 2p, the front's 0.08):
+    // a cape to the calves from behind flaps with each step as the front cape does (look.back.swing on sin 2p, the front's 0.08):
     // on the stride's 0.05 alone its tip travelled 2 px a stride against the front cape's 5 and read as a board over the walking legs
     const capeB = wave + run * (0.1 * P.dirx + 0.05 * Math.sin(P.p) + (LK.back?.swing || 0) * Math.sin(2 * P.p)) + robeSw + 0.08 * (ring(atkT - 0.08, 2.2, 5) + (shooter ? ring(GT - h.patkT - 0.08, 2.2, 5) : 0)) + 0.1 * ring(GT - (h.backT ?? -9) - 0.05, 1.6, 4);
     // (a shooter fires again inside the ring: the last shot's ring rings on, or the hair snapped back, TASKS 1125)
@@ -513,10 +554,12 @@
     // back view: mirrored where they were, the weapon, bow, shield and orb crossed the body in one frame
     // (TASKS 2156) the bow passes from hand to hand where the hands meet: as they near each other they close on the point between them,
     // one on the other halfway, and the bow is in the near hand before and the far one after (lerped between them it hung 7–14 px from both)
-    if (bowArm && !xbow && bowHand > 0 && bowHand < 1) { const PR = armJ(arms.R).Hd, PL = armJ(arms.L).Hd, m = SS(0, BOW_MEET, bowHand) * (1 - SS(1 - BOW_MEET, 1, bowHand));
+    let bowPass = false;
+    if (bowArm && !xbow && bowHand > 0 && bowHand < 1) { const PR = armJ(arms.R).Hd, PL = armJ(arms.L).Hd, m = SS(0, BOW_MEET, bowHand) * (1 - SS(1 - BOW_MEET, 1, bowHand)); bowPass = true;
       const G0 = [PR[0] + (PL[0] - PR[0]) * bowHand, PR[1] + (PL[1] - PR[1]) * bowHand], SL = arms.L.Sp, gL = Math.min(1, 0.97 * armLen(arms.L) / dist2(G0, SL)), G = [SL[0] + (G0[0] - SL[0]) * gL, SL[1] + (G0[1] - SL[1]) * gL];   // within the far arm's reach
       for (const A of [arms.L, arms.R]) { const P = armJ(A).Hd; reach(A, P[0] + (G[0] - P[0]) * m - A.Sp[0], P[1] + (G[1] - P[1]) * m - A.Sp[1], SS(0, 0.3, m)); } }
-    for (const [A, k] of [[arms.L, held ? tuckL * (1 - palmShare) : tuckL], [arms.R, tuck]]) if (k > 0) { const Hd = armJ(A).Hd; reach(A, Hd[0] + (gx - hipDx - Hd[0]) * k - A.Sp[0], Hd[1] - A.Sp[1], SS(0, 0.3, k)); }
+    for (const [A, k] of [[arms.L, held ? tuckL * (1 - palmShare) : tuckL], [arms.R, tuck]]) if (k > 0) { const Hd = armJ(A).Hd, low = A.Sp[1] + TUCK_CHEST.below * armLen(A), ty = Hd[1] < low ? Hd[1] + (low - Hd[1]) * (1 - (1 - k) ** TUCK_CHEST.lead) : Hd[1];
+      reach(A, Hd[0] + (gx - hipDx - Hd[0]) * k - A.Sp[0], ty - A.Sp[1], k); }
     const jL = armJ(arms.L), jR = armJ(arms.R);
     // (TASKS 2180) each action's share of the arm over the body is eased in over FRONT_IN s from its start as well: a shot's or a blow's
     // envelope rises in 2–3 frames, and on its share alone the arm came over the chest in one or two; a blow or a shot that follows the
@@ -577,7 +620,7 @@
     const shield = (u) => { if (!GR.shield) return; const [tex, hh] = GR.shield, A = arms.L, E = R2U(jL.E[0], jL.E[1]), Hd = R2U(jL.Hd[0], jL.Hd[1]), ww = hh * G.tex(tex).w / G.tex(tex).h;
       // (TASKS 2146) the orb is not strapped on: it rests in the open far palm, as on the mage's reference
       if (tex === SHIELD.orb[0]) { const cup = fine(pn + 'cupL'), T = orbCup && G.tex(cup), cw = orbCup ? T.w * s : 0, ch = orbCup ? T.h * s : 0, Wr = [E[0] + (ORB_CUP.cut + (1 - ORB_CUP.cut) * backV) * (Hd[0] - E[0]), E[1] + (ORB_CUP.cut + (1 - ORB_CUP.cut) * backV) * (Hd[1] - E[1])];
-        const C = o.menu ? ORB_CUP.menu : ORB_CUP.world, ok = orbCup && o.menu ? ORB_CUP.menuK : 1, turn = A.r2h === undefined ? 0 : Math.max(-ORB_CUP.turn, Math.min(ORB_CUP.turn, wrapPi(A.r2 - A.r2h)));
+        const C = o.menu ? ORB_CUP.menu : ORB_CUP.world, ok = orbCup && o.menu ? ORB_CUP.menuK : 1, turn = A.r2h === undefined ? 0 : ORB_CUP.turn * Math.tanh(Math.sin(A.r2 - A.r2h) / ORB_CUP.turn);
         // the cup's orb sits beside the hand toward the facing: from behind it comes onto the hand, or it jumped across the body on the turn's flip
         // (TASKS 2190) the cup narrows to its forearm and slides along it to the hand as the body turns away instead, and past ORB_CUP.back of
         // the back view the forearm is drawn whole with its own hand: the cup alone left the forearm's end bare beside the torso (8 world
@@ -597,7 +640,9 @@
       // (TASKS 2156) in a turn a raised weapon stands plumb at the mirror, so mirroring it does not swing its tip across
       // (TASKS 2192) and a lowered one hangs plumb under the hand, shortened to TURN_LOW so it clears the soles and the floor never tips
       // it to one side: pointed away from the camera it was cut to a tenth and hidden under the back view, gone for 3–4 frames
-      const up = Math.sin(b0) < 0, bt = tuck > 0 ? ba + wrapPi((up ? -1 : 1) * Math.PI / 2 - ba) * tuck : ba;
+      // (a bow stands plumb the way it points: on the drawing arm's rest the tuck's sweep of the upper arm turned its rest over and the
+      // bow half a turn in a frame, the nocks 44–49 px)
+      const up = Math.sin(bowArm ? ba : b0) < 0, bt = tuck > 0 ? ba + wrapPi((up ? -1 : 1) * Math.PI / 2 - ba) * tuck : ba;
       // a blow's lean carries the arm, not the blade: it keeps the angle its sweep is laid out on, aimed at the target
       let sa = Math.atan2(Math.sin(bt), fX * Math.cos(bt)) + fallR + bodyR - (bladeA !== null && !shooter ? meleeLean * h.face : 0);         // screen angle of the blade, squeezed with the rig
       // a slash sweeps flat around the body: on the floor plane the camera squeezes depth to DEPTH_K, so a blade pointing up or down
@@ -648,7 +693,8 @@
       if (!bow && !pole && drop === 0 && backK < 0.5 && guard >= 0.5 && !fistOver) L.solid(Hd[0] - 3, Hd[1] - 1, 6, 2, LK.fist || [0.85, 0.62, 0.48], 0, 0, 0, alpha);
       if (bow && drop === 0 && (bowH || drawE > 0.05)) { const Hs = bowHand < 0.5 ? HdL : HdR, flip = fX > 0 ? -1 : 1, nock = ([fx, fy]) => { const lx = (fx - bg[0]) * tw, ly = (fy - bg[1]) * th, c = Math.SQRT1_2, ux = (lx - ly) * c * fsD, uy = (lx + ly) * c * flip; return [Hd[0] + ux * Math.cos(sa) - uy * Math.sin(sa), Hd[1] + ux * Math.sin(sa) + uy * Math.cos(sa)]; }, [n1, n2] = NOCKS[tex0] || [[0.9, 0.15], [0.2, 0.87]], e1 = nock(n1), e2 = nock(n2);
         // the string is always drawn (TASKS 1160): straight at rest, a wedge to the hand on the draw, a shiver for three frames at the loose
-        const quiver = atkT > BT && atkT < BT + 0.05 ? 2 * Math.sin(atkT * 190) : 0, Mid = drawE > 0.05 && atkT <= BT ? Hs : [(e1[0] + e2[0]) / 2 - Math.sin(sa) * quiver, (e1[1] + e2[1]) / 2 + Math.cos(sa) * quiver];
+        const loose = atkT > BT && atkT < BT + BOWSTRING.shiver, quiver = loose ? 2 * Math.sin(atkT * 190) : 0, restMid = [(e1[0] + e2[0]) / 2 - Math.sin(sa) * quiver, (e1[1] + e2[1]) / 2 + Math.cos(sa) * quiver];
+        const take = drawE > BOWSTRING.take[0] && atkT <= BT ? SS(BOWSTRING.take[0], BOWSTRING.take[1], drawE) : 0, Mid = take > 0 ? [restMid[0] + (Hs[0] - restMid[0]) * take, restMid[1] + (Hs[1] - restMid[1]) * take] : restMid;
         // (TASKS 2146) under the arch's ×3.2 a 2 px string grew into a 6 px grey band: there it is drawn about 1.5 screen px thick
         const preK = L.pre ? Math.hypot(L.pre[0], L.pre[1]) : 1, sw = preK > 1 ? Math.max(0.5, 1.5 / preK) : 2;
         // (TASKS 2189) each piece centred on its line (the quad turns about its pivot, which lands at (x + px, y + py)): turned about a
@@ -659,8 +705,8 @@
         // a torch lights the hero about ×1.8, so 0.5 came out L 83 on screen, the brightest line of the figure over his face (L 80)
         const scol = o.id === 'occ' && L.sp && L.sp.ink ? L.sp.ink : preK > 1 ? [0.66, 0.6, 0.5] : STRING_WORLD, line = (a, b, over = 0) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
           L.solid(a[0], a[1] - sw / 2, l + over, sw, scol, Math.atan2(b[1] - a[1], b[0] - a[0]), 0, sw / 2, alpha); };
-        if (Mid === Hs || quiver) for (const E of [e1, e2]) line(E, Mid, sw / 2); else line(e1, e2);
-        L.joint(id, 'nockA', e1); L.joint(id, 'nockB', e2); L.joint(id, 'stringMid', Mid);
+        if (take > 0 || quiver) for (const E of [e1, e2]) line(E, Mid, sw / 2); else line(e1, e2);
+        L.joint(id, 'nockA', e1); L.joint(id, 'nockB', e2); L.joint(id, 'stringMid', Mid); if (atkT > BT && atkT <= BT + BOWSTRING.shiver + BOWSTRING.frame) L.joint(id + '_snap', 'stringMid', [1, 1]);
         if (drawE > 0.05 && atkT < BT) {
         // the nocked arrow drawn in code, light on the dark bow and brick: a pale shaft from the string hand along the aim, a steel head,
         // cream fletching at the nock (the painted arrow sprite was lost against them)
@@ -742,10 +788,14 @@
     all();
     // joint trace (animation.md §14)
     const J = (n, p) => L.joint(id, n, p);
+    if (bowPass) for (const k of BOW_PASS.joints) L.joint(id + '_snap', k, [1, 1]);
     if (h.qaTgt) { const tx = hx + h.qaTgt[0] - h.x, ty = hy + h.qaTgt[1] - h.y; J('target', [tx, ty - 34]); J('targetLo', [tx, ty]); J('targetHi', [tx, ty - 68]); }
     // the bent cape hem and hair tip: rig px turned about their roots as the shader turns them, then placed like the body
+    // the tips hang off the hip before the eye's pixel snap, as every other joint is traced (R2U): off the snapped hip the cape's and the
+    // hair's tips stepped 2 px with it while the body's joints glided, and read as a 5.5 px jolt where a rush began
+    const hip0 = R2S(Hc[0] + hipDx, Hc[1], hipDy * s);
     const tipJ = (n, b, a) => { const r = RIGS[n].bones[b], q = rotP(RIGS[n].tips[b], r, a), x = fX * (q[0] - Hc[0]) * s, y = (q[1] - Hc[1]) * s, c = Math.cos(fallR + bodyR), sn = Math.sin(fallR + bodyR);
-      return [hipS[0] + x * c - y * sn, hipS[1] + x * sn + y * c]; };
+      return [hip0[0] + x * c - y * sn, hip0[1] + x * sn + y * c]; };
     // one point per view while that view is drawn: the two views cross-fade, their hems are far apart and never travel between them
     if (backK < 1 && RIGS[pn + 'cape']) { J('cape', tipJ(pn + 'cape', 0, capeA)); J('hairTip', tipJ(pn + 'body', 0, hairA)); }
     if (backK > 0 && RIGS[pn + 'body_back']) { J('capeBack', tipJ(pn + 'body_back', 0, capeB)); J('hairTipBack', tipJ(pn + 'body_back', 1, hairA)); }

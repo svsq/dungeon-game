@@ -150,7 +150,7 @@ function play({ seed = 1, profile = 'average', runs = 1, diff = 'normal', mode =
       let past = 0; if (!best && inProp) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = F[(ty + ay) * m.W + tx + ax]; if (v >= 0 && (!best || v < best[0])) { best = [v, ax, ay]; past = 1; } }
       if (!best && inProp && S.t - lt > 1) {
         if (backT <= S.t) { const side = Math.sign(h.x - (tx + 0.5) * T) || 1;
-          const [ax, ay] = [[side, 0], [-side, 0], [0, -1], [0, 1]].find(([dx, dy]) => SIM.cell(m, tx + dx, ty + dy) === 1 && !B.has((ty + dy) * m.W + tx + dx)) || [0, 0];
+          const [ax, ay] = [[side, 0], [-side, 0], [0, -1], [0, 1]].find(([dx, dy]) => SIM.cell(m, tx + dx, ty + dy) === 1 && !B.has((ty + dy) * m.W + tx + dx) && !SIM.wallPropCells(m).includes((ty + dy) * m.W + tx + dx)) || [0, 0];
           backT = S.t + 0.7; backX = ax; backY = ay;
         }
         return;

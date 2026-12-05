@@ -19,7 +19,7 @@ const only = opt('states', '').split(',').filter(Boolean), names = only.length ?
 const [VW, VH] = opt('view', '1920x1080').split('x').map(Number), G = await openGame({ width: VW, height: VH }), { page, errors } = G, fails = [], looks = [];
 const style = (p, t) => JSON.stringify({ h: p.h, icon: p.icon.slice(1), plate: p.plate, col: p.col, font: t && Math.round(t.h) });
 try {
-  await page.evaluate(() => { window.__Q = SCENE.QA(); });
+  await page.evaluate((names) => { window.__Q = SCENE.QA((n) => names.includes(n)); }, names);
   for (const name of names) {
     const want = SCREENS[name] || [];
     const shot = (mark) => page.evaluate(([name, mark]) => { const st = (__Q.states.find((q) => q[0] === name) || [])[1]; if (!st) return null;

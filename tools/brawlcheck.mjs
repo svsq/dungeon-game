@@ -19,7 +19,7 @@ try {
   await p.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await p.waitForFunction(() => window.__ready, null, { timeout: 30000 });
   const cases = await p.evaluate(() => {
-    window.__BRAWL = SCENE.QA().states.filter(([name]) => name.startsWith('elite_brawl') || name.startsWith('elite_hit_'));
+    window.__BRAWL = SCENE.QA((name) => name.startsWith('elite_brawl') || name.startsWith('elite_hit_')).states;
     return window.__BRAWL.map(([name]) => name);
   });
   const zooms = await p.evaluate(() => DATA.ZOOMS);
@@ -30,7 +30,7 @@ try {
       const labels = [], grades = [], bars = [], label = LIB.label, draw = MONSTERS.draw, rect = LIB.rrect;
       LIB.label = (id, s, x, y, o) => { labels.push({ id, s, x, y, ...o }); return label(id, s, x, y, o); };
       LIB.rrect = (x, y, w, hh, ...rest) => { if (w === 84 && hh === 16) bars.push({ x, y, w, h: hh }); return rect(x, y, w, hh, ...rest); };
-      MONSTERS.draw = (e, E, x, y, t, o) => { if (e.elite) grades.push(o.U.grade); return draw(e, E, x, y, t, o); };
+      MONSTERS.draw = (e, E, x, y, t, o) => { if (e.elite && o.id !== 'occ') grades.push(o.U.grade); return draw(e, E, x, y, t, o); };   // (the light pass draws it again as a silhouette, ungraded)
       try { SCENE.state = S; SCENE.render(S.t + 0.01); } finally { LIB.label = label; MONSTERS.draw = draw; LIB.rrect = rect; }
       const texts = window.__UI.filter((u) => u.k === 'text'), issues = [];
       for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {

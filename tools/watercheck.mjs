@@ -22,7 +22,7 @@ try {
   await p.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await p.waitForFunction(() => window.__ready, null, { timeout: 30000 });
   const names = await p.evaluate(() => {
-    window.__WATER = SCENE.QA().states.filter(([name]) => /^water_(fountain|stream)_/.test(name) || ['water_crossing', 'cave_water', 'cave_waterfall'].includes(name));
+    window.__WATER = SCENE.QA((name) => /^water_(fountain|stream)_/.test(name) || ['water_crossing', 'cave_water', 'cave_waterfall'].includes(name)).states;
     return window.__WATER.map(([name]) => name);
   });
   if (names.length !== 9) failures.push(`expected nine water states, got ${names.length}`);

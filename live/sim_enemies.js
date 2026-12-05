@@ -5,7 +5,7 @@
   const {
     BAL, D, DG, DT, EEL_MOUTH, ELITE_MODS, ENEMIES, GOO, K, STAGE, TILE, WADE, WEB, angDiff, boxHit, cell, chasm, crustAt, dep, dif,
     eliteK, ev, flow, gift, golemCrust, gooAt, homeFlow, inWater, kinOf, kindle, losClear, move, onLava, pinch, pyre, rnd, shove,
-    mapw, rev, solidAt, solidC, under, webAt, who, windOf } = SIMX;
+    mapw, rev, solidAt, solidC, under, wallPropCells, webAt, who, windOf } = SIMX;
   // ---------------- elite powers ----------------
   const MOD = Object.fromEntries(ELITE_MODS.map((m) => [m.id, m])), has = (e, id) => !!(e.mods && e.mods.includes(id));
   function rollMods(R, f, e) { const [a, b] = D.eliteMods(f), n = a + (b > a && rnd(R) < 0.5 ? 1 : 0), pool = D.modPool(R.mode, R.floor, ENEMIES[e.type].kind), out = [];
@@ -263,7 +263,7 @@
   const LFLOW = { key: '', d: null };
   function lavaFlow(m, tx, ty) {
     const key = rev(m) + ':' + tx + ',' + ty; if (LFLOW.key === key) return LFLOW.d;
-    const d = new Int16Array(m.W * m.H).fill(-1), q = [ty * m.W + tx]; d[q[0]] = 0; const blk = new Set(m.block || []);
+    const d = new Int16Array(m.W * m.H).fill(-1), q = [ty * m.W + tx]; d[q[0]] = 0; const blk = new Set([...(m.block || []), ...wallPropCells(m)]);
     for (let i = 0; i < q.length; i++) { const k = q[i]; if (d[k] > 60) continue; for (const o of [1, -1, m.W, -m.W]) { const j = k + o; if (d[j] >= 0 || blk.has(j) || (m.cells[j] !== 1 && m.cells[j] !== 3)) continue; d[j] = d[k] + 1; q.push(j); } }
     LFLOW.key = key; LFLOW.d = d; return d;
   }

@@ -103,10 +103,17 @@ if [ $win7 = 1 ]; then
 fi
 echo "== done"
 ls -lh release/ | grep -E "TheElderDeep-$CRYPT_REV-(mac|win|linux)" || true
-# this build's files and the feeds that name them: a feed left from another build or version is not uploaded
-files=(); for f in release/TheElderDeep-"$CRYPT_REV"-{mac,win,win7,linux}*; do [ -f "$f" ] && files+=("$f"); done
-for f in release/latest*.yml release/win7.yml; do [ -f "$f" ] && grep -q "TheElderDeep-$CRYPT_REV-" "$f" && files+=("$f"); done
-printf '  %s\n' "${files[@]}"
+# this build's files and the feeds that name them: a feed left from another build or version is not uploaded.
+# Each name goes once: the win* pattern also matches win7, and GitHub answers a second asset of one name with 404, leaving no release
+files=()
+add_file() { local f="$1" g; [ -f "$f" ] || return 0
+  for g in ${files[@]+"${files[@]}"}; do [ "$(basename "$g")" = "$(basename "$f")" ] && return 0; done
+  files+=("$f"); }
+for f in release/TheElderDeep-"$CRYPT_REV"-{mac,win,win7,linux}*; do add_file "$f"; done
+for f in release/latest*.yml release/win7.yml; do if [ -f "$f" ] && grep -q "TheElderDeep-$CRYPT_REV-" "$f"; then add_file "$f"; fi; done
+dupes="$(for f in ${files[@]+"${files[@]}"}; do basename "$f"; done | sort | uniq -d)"
+if [ -n "$dupes" ]; then echo "the upload list names a file twice:" >&2; printf '  %s\n' $dupes >&2; exit 1; fi
+printf '  %s\n' ${files[@]+"${files[@]}"}
 if [ $publish = 1 ]; then
   echo "== publish v$ver"
   if gh release view "v$ver" >/dev/null 2>&1; then gh release upload "v$ver" "${files[@]}" --clobber

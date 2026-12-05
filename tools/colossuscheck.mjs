@@ -22,7 +22,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
-  await page.evaluate(() => { window.__Q = SCENE.QA(); });
+  await page.evaluate(() => { window.__Q = SCENE.QA((n) => n.startsWith('colossus_') || n.startsWith('boss_colossus_')); });
   const report = await page.evaluate(() => {
     const failures = [], results = {}, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     const trace = (name) => { const fr = __Q.transitions[name].map((S) => {

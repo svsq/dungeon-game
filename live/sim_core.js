@@ -140,15 +140,23 @@
   const ORB = ENEMIES.skel_mage.orb, soaked = (S, h) => S.t < (h.slowT ?? -9);
   const gooAt = (m, o) => (m.goo || []).find((g) => g.rNow > 4 && Math.abs(o.x - g.x) < g.rNow && Math.abs(o.y - g.y) < g.rNow * 0.6);
   const WALL_PROP_SPANS = new WeakMap();
-  function backWallPropHit(m, left, top, right, bottom) {
-    let wallProps = WALL_PROP_SPANS.get(m);
+  function wallProps(m) {
+    let props = WALL_PROP_SPANS.get(m);
     const revision = rev(m);
-    if (!wallProps || wallProps.revision !== revision) {
-      wallProps = { revision, rows: DG.backWallPropSpans(m) };
-      WALL_PROP_SPANS.set(m, wallProps);
+    if (!props || props.revision !== revision) {
+      const rows = DG.backWallPropSpans(m), cells = [];
+      rows.forEach((spans, y) => { if (spans) for (const [lo] of spans) cells.push(y * m.W + Math.floor(lo / TILE)); });
+      props = { revision, rows, cells };
+      WALL_PROP_SPANS.set(m, props);
     }
+    return props;
+  }
+  // the strip between a prop and the wall behind it: nobody walks there, so the path fields close its cells too
+  const wallPropCells = (m) => wallProps(m).cells;
+  function backWallPropHit(m, left, top, right, bottom) {
+    const { rows } = wallProps(m);
     for (let y = Math.floor(top / TILE); y <= Math.floor(bottom / TILE); y++) {
-      if (wallProps.rows[y]?.some(([lo, hi, base]) => left < hi && right > lo && top < base)) return true;
+      if (rows[y]?.some(([lo, hi, base]) => left < hi && right > lo && top < base)) return true;
     }
     return false;
   }
@@ -158,7 +166,7 @@
     return solidAt(m, left, top, mon, lavaOk) || solidAt(m, right, top, mon, lavaOk) ||
       solidAt(m, left, bottom, mon, lavaOk) || solidAt(m, right, bottom, mon, lavaOk) ||
       solidAt(m, x, top, mon, lavaOk) || solidAt(m, x, bottom, mon, lavaOk) ||
-      (!mon && backWallPropHit(m, left, top, right, bottom));
+      backWallPropHit(m, left, top, right, bottom);
   }
   function move(m, o, dx, dy, r, mon, lavaOk = (!mon && !m.cliff) || onLava(m, o)) {
     // steps of at most 8 px: the boss's roar shoved the hero 150 px in one move, through a shut door (TASKS 219)
@@ -215,6 +223,7 @@
     for (let i = 0; i < N; i++) if (cs[i] === 1) pass[i] = 1;
     if (doors) for (const o of m.doors || []) if (!o.open && !o.arena && !doorLock(m, o)) for (const [x, y] of o.cells) pass[y * W + x] = 1;
     for (const i of m.block || []) pass[i] = 0;
+    for (const i of wallPropCells(m)) pass[i] = 0;
     if (cell(m, tx, ty) === 1) { d[ty * W + tx] = 0; q[qt++] = ty * W + tx; }
     while (qh < qt) { const i = q[qh++], dv = d[i]; if (dv > lim) continue; const x = i % W, y = (i / W) | 0, nd = dv + 1; let j;
       if (x + 1 < W) { j = i + 1; if (d[j] < 0 && pass[j]) { d[j] = nd; q[qt++] = j; } }
@@ -327,5 +336,5 @@
     zoomOf, WIN, toPx, K, EEL_MOUTH, rnd, ri, pick, ev, queueMsg, msgChain, showQueuedMsg, FROM, sealOf, RUN, STAGE, dep, lastFloor, exitKind, campaignDone, dif, who, statsOf, initStats, tally, deathOf, hardcore,
     logFloor, add, potCount, angDiff, cell, inRoom1, inStart, CRUST, thinSet, crustSet, crustAt, chasm, solidAt, dropCell, pushable,
     brinkOf, atBrink, onLava, WADE, inWater, onPlate, WEB, webAt, GOO, ORB, soaked, gooAt, boxHit, move, shove, inSolid, solidC, pinch,
-    losClear, nearOnSegment, overLava, doorLock, doorTwin, flow, homeFlow, reveal, clampCam, snapCam, camAimY, camEdges, CAM_FEET, CAM_LOOK });
+    losClear, nearOnSegment, overLava, doorLock, doorTwin, flow, homeFlow, wallPropCells, reveal, clampCam, snapCam, camAimY, camEdges, CAM_FEET, CAM_LOOK });
 })(typeof window !== 'undefined' ? window : globalThis);

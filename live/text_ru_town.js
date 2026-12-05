@@ -169,6 +169,7 @@
     'hud.shop.11': 'Продать за {p1} золота',
     'hud.talk.got': 'Награда:',
     'hud.talk.got.sep': '+',
+    'hud.talk.got.count': '× {n}',
     'hud.talk.label': 'Дальше',
     'hud.talk.label.2': 'Не сейчас',
     'hud.talk.label.3': 'Уйти',

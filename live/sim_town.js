@@ -420,14 +420,17 @@
   const RW_TEXT = { scroll: (W) => W.scroll + ' ' + TXT.n('sim_town.rwLine', W.scroll), gold: (W) => TXT('sim_town.rwLine.2', { gold: W.gold }), xp: (W) => TXT('sim_town.rwLine.3', { xp: W.xp }),
     item: (W) => (W.got ? '«' + W.got + '»' : TXT('sim_town.rwLine.4')), shards: (W) => W.shards + ' ' + TXT.n('sim_town.rwLine.5', W.shards) };
   const rwLine = (W) => RW_ORDER.filter((k) => W[k]).map((k) => RW_TEXT[k](W)).join(' · ');
-  // the reward as the talk window draws it: what is a thing of the bag is an icon with its count, a currency its name and count, the rest (experience) a text part;
-  // the same icon of several things is one part with the count of them
+  // the reward as the talk window draws it: what is a thing of the bag is its icon with the count beside it, the name left to the page's
+  // words (the author's call: the name beside the icon crowded the row), a currency its icon and count, the rest (experience) a text
+  // part; several things of one icon are one part with the count of them
   const RW_CURRENCIES = ['gold', 'shards'];
   const RW_ICONS = { scroll: (W) => [[D.CONSUMABLES.scroll.icon, W.scroll]], item: (W) => (W.ics && W.ics.length === W.item ? W.ics.map((ic) => [ic, 1]) : null) };
   const RW_PARTS_ORDER = ['scroll', 'item', 'gold', 'xp', 'shards'];
   const rwParts = (W) => RW_PARTS_ORDER.filter((k) => W[k]).flatMap((k) => { const pics = RW_ICONS[k] && RW_ICONS[k](W);
     if (RW_CURRENCIES.includes(k)) return [{ cur: k, n: W[k] }];
-    if (!pics) return [{ text: RW_TEXT[k](W) }]; const sum = new Map(); for (const [ic, n] of pics) sum.set(ic, (sum.get(ic) || 0) + n); return [...sum].map(([ic, n]) => ({ ic, n })); });
+    if (!pics) return [{ text: RW_TEXT[k](W) }]; const sum = new Map();
+    for (const [ic, n] of pics) { const was = sum.get(ic); sum.set(ic, { ic, n: (was ? was.n : 0) + n }); }
+    return [...sum.values()]; });
   // a talk card holds about four lines of sixty letters (tools/measure/game/talk_stats.cjs)
   const TALK_PAGE = 260;
   // the rewards of several quests as one line: the counts summed, the items got by name
@@ -599,8 +602,8 @@
   const roomFor = (h, b) => { const cap = D.CONSUMABLES[b].stack; return h.bag.reduce((a, q) => a + (!q ? cap : q.b === b ? Math.max(0, cap - q.n) : 0), 0); };
   // the town's gate out (TASKS 1149): the run given up there, or ended won past the campaign's last boss
   const atExitGate = (R) => !!(R.town && R.map.town && R.map.town.svc.exitGate && Math.hypot(R.map.town.svc.exitGate.x - R.hero.x, R.map.town.svc.exitGate.y - R.hero.y) < 60);
-  // the ring's ways (TASKS 2104): the portal in hand, and with S given the halls of the bosses this hero has slain (R.slain, kept
-  // with the run: a new hero has none, 2213); a hardcore run starts from the first floor, so it gets no hall. A portal left by a hall's gate leads where that
+  // the ring's ways: the portal in hand, and with S given the halls of the bosses this hero has slain (R.slain, kept
+  // with the run: a new hero has none); a hardcore run starts from the first floor, so it gets no hall. A portal left by a hall's gate leads where that
   // hall's own way does, so it is shown only while the hall is not open (TASKS 2111)
   const atGate = (R, S) => !!(R.town && R.map.town && gateWays(R, S).length && Math.hypot(R.map.town.svc.portal.x - R.hero.x, R.map.town.svc.portal.y - R.hero.y) < 64);
   const hallsOf = (S, R) => (!S || SIMX.hardcore(R) || RUN(R) !== D.RUNS.campaign ? [] : [...new Set(R.slain || [])].filter((f) => f >= 1 && f <= RUN(R).floors).sort((a, b) => a - b));

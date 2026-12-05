@@ -21,9 +21,10 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await page.waitForFunction(() => window.__ready);
   const results = [];
-  for (const name of ['cave_water', 'cave_crossing', 'cave_hall', 'serpent_arena']) {
-    const result = await page.evaluate((name) => {
-      window.bankQA ||= SCENE.QA();
+  const BANK_STATES = ['cave_water', 'cave_crossing', 'cave_hall', 'serpent_arena'];
+  for (const name of BANK_STATES) {
+    const result = await page.evaluate(([name, all]) => {
+      window.bankQA ||= SCENE.QA((n) => all.includes(n));
       const S = structuredClone(window.bankQA.states.find(([n]) => n === name)[1]), m = S.run.map, gl = G.gl, shader = gl.getAttachedShaders(LIB.P.cave.p).find((s) => gl.getShaderParameter(s, gl.SHADER_TYPE) === gl.FRAGMENT_SHADER);
       let source = gl.getShaderSource(shader); source = source.slice(source.indexOf('uniform sampler2D u_open'));
       source = source.replace('float op = openAt(w); vec3 col;', 'float op = openAt(w); vec3 col; float bank = 0.0;').replace('if (ld < 99.0) { float h', 'if (ld < 99.0) { bank = 1.0; float h').replace('o = vec4(col, 1.0);', 'o = vec4(bank, op > 0.47 && waterAt(w) <= 0.5 ? 1.0 : 0.0, waterAt(w) > 0.5 ? 1.0 : 0.0, 1.0);');
@@ -52,7 +53,7 @@ try {
       for (let y = 0; y < h; y++) im.data.set(pixels.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4); ctx.putImageData(im, 0, 0);
       const url = canvas.toDataURL(); G.bind(null); G.free(target);
       return { name, runs, url, seed: m.seed - 10000000, floor: S.run.floor };
-    }, name);
+    }, [name, BANK_STATES]);
     fs.writeFileSync(path.join(out, name + '_mask.png'), Buffer.from(result.url.split(',')[1], 'base64')); delete result.url;
     const hist = {}; for (const r of result.runs) hist[r.height] = (hist[r.height] || 0) + 1;
     const full = result.runs.filter((r) => r.height >= 10 && r.height <= 14);

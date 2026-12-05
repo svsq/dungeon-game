@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TASKS 2202: the warrior seen from behind (walking up, mid-turn, mid-whirl) wore a stump of a cape: the cape painted into
 hero__body_back* ended at the knee, 0.33 H above the soles against the front cape's 0.13-0.15 H, and browner (ΔE 6-8 in the game,
-with the back view's bodySat dulling, which the warrior's look now leaves out: live/data_hero.js look.backSat).
+with the back view's bodySat dulling, which the warrior's look now leaves out: live/data_hero.js look.back.sat).
   hem   every hero__body_back{,_nh,_cl,_cl_nh,_pw,_pw_nh,_hd,_hd_nh}: from world row START down the cape is the plain back's (the
         outfits' plates and hood end above it), DROP world rows longer: the cloth cells of FOLD rows over START stretched down per
         column (the folds run on), the edges flared FLARE px to the hem; the torn hem is the front cape's own (TASKS 2205): per grid
@@ -92,7 +92,7 @@ def profile(n):
 
 def hem(a, cloth, teeth, olive=False):
     H, W = a.shape[:2]; C = H / ROWS; nc = int(np.ceil(W / C)); y0 = int(np.ceil(START * C)); out = a.copy(); out[y0:] = 0
-    v = G.snapvote(cloth); col = np.round(v[..., :3] * 255); L = lab(col); red = (v[..., 3] > 0) & (L[..., 1] > CLOTH_A) & (L[..., 0] > CLOTH_L) & (((L[..., 1] < -1) & (L[..., 2] > 6)) if olive else True)
+    v = G.snapvote(cloth); col = np.round(v[..., :3] * 255); L = lab(col); red = (v[..., 3] > 0) & (L[..., 1] > CLOTH_A) & (L[..., 0] > CLOTH_L) & (cape_mask(L, False) if olive else True)
     cols = [c for c in range(nc) if red[START - 1, c]]; hem_row = HEM0 + DROP
     yb = int(np.ceil((hem_row + 1) * C)) - 1 - UP; xl0, xr0 = span(cloth, y0 - 1)
     for y in range(y0, yb + 1):
