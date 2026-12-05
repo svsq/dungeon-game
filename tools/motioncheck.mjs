@@ -71,9 +71,10 @@ const errors = []; p.on('pageerror', (e) => errors.push(e.message));
 await p.goto(`http://127.0.0.1:${srv.address().port}/live/index.html?render=1`);
 await p.waitForFunction(() => window.__ready, null, { timeout: 30000 });
 // --part k/n: the k-th of n slices of the QA set, so a run holds a slice's frames, not all of them (the whole set swapped the
-// author's machine). A check that compares names with each other gets them in one slice: every monster's attack, every hero entry;
+// author's machine). A check that compares names with each other gets them in one slice: every monster's attack, every hero entry,
+// a captive's run with his talk at the cage;
 // the states the checks look up by name ride with slice 0, where a missing one is a failure; the other slices don't look for them
-await p.evaluate(([k, n, FIXED]) => { const family = (nm) => (/_attack$/.test(nm) && !nm.startsWith('hero') ? 'attack' : nm.startsWith('hero') ? 'hero' : nm);
+await p.evaluate(([k, n, FIXED]) => { const family = (nm) => (/_attack$/.test(nm) && !nm.startsWith('hero') ? 'attack' : nm.startsWith('hero') ? 'hero' : nm.startsWith('captive_') ? 'captive' : nm);
   const slice = (nm) => { if (FIXED.names.includes(nm) || new RegExp(FIXED.re).test(nm)) return 0; const f = family(nm); let h = 0; for (let i = 0; i < f.length; i++) h = (h * 31 + f.charCodeAt(i)) >>> 0; return h % n; };
   window.__QA = n > 1 ? SCENE.QA((nm) => slice(nm) === k) : SCENE.QA(); }, [PART_K, PART_N, PART_FIXED]);
 const meta = await p.evaluate(() => ({ tr: Object.keys(window.__QA.transitions), loops: Object.keys(window.__QA.loops), K: { R: SIM.K.R, HIT: SIM.K.HIT }, r: Object.fromEntries(Object.entries(DATA.ENEMIES).map(([k, v]) => [k, v.r])) }));
@@ -443,7 +444,8 @@ if (meta.tr.includes('imp_claw')) {
     report('captivePlant', nm, !stretch.length || planted / stretch.length >= PLANTED, stretch.length ? `across the screen a foot stands on the floor (drifts under ${PLANT_PX} px over ${PLANT_N} frames) on ${planted} of ${stretch.length} frames (${(100 * planted / stretch.length).toFixed(0)} %, ≥ ${100 * PLANTED} %)` : 'no straight stretch of the way across the screen');
     let faced = 0, m = 0; for (let i = STEADY; i + FACE_N < fr.length; i++) { const dx = W(fr[i + FACE_N], 'ground')[0] - W(fr[i], 'ground')[0]; if (fr[i + FACE_N].done || Math.abs(dx) < FACE_MIN) continue; m++; if (Math.sign(dx) === Math.sign(fr[i].face)) faced++; }
     report('captiveFace', nm, faced === m, m ? `he faces the way he goes on ${faced} of ${m} frames` : 'no frame to judge');
-    const run0 = dist(W(fr[0], 'ground'), W(fr[Math.round(0.1 * 60)], 'ground')), pop = talk && talk.j ? dist(W(fr[0], 'ground'), W(talk, 'ground')) : 0;
+    const run0 = dist(W(fr[0], 'ground'), W(fr[Math.round(0.1 * 60)], 'ground')), pop = talk && talk.j ? dist(W(fr[0], 'ground'), W(talk, 'ground')) : null;
+    if (pop === null) { report('captiveStart', nm, false, `no captive_talk_${who} frame to start from`); continue; }
     report('captiveStart', nm, pop <= POP && run0 <= EASE * 0.1 * speed, `${pop.toFixed(1)} px from his place at the cage to the first frame of the run (≤ ${POP}), ${run0.toFixed(1)} px in the first tenth of a second (≤ ${(EASE * 0.1 * speed).toFixed(1)}, full speed ${(0.1 * speed).toFixed(1)})`); } }
 if (errors.length) { console.log('page errors:', errors.slice(0, 3).join(' | ')); fails++; }
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(res, null, 1));
