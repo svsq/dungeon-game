@@ -2388,7 +2388,7 @@
     // the author's call (no eased blow fits the time to the hit), so the pop check takes the blow from the swing's end through the guard's
     // hold and the blade sinking back to rest; the whole blow, BLOW.lean frames as before, is in `blows` for motioncheck's lean of the body
     const BLOW = { press: 5, lean: 75, settle: 0.15 }, blows = out.blows = out.blows || {};
-    const blow = (name, a, wb) => { const fr = warT(a, 0, 0, BLOW.press, BLOW.press + Math.ceil((SC.GUARD.down + BLOW.settle) * 60), wb);
+    const blow = (name, a, wb) => { const fr = warT(a, 0, 0, BLOW.press, BLOW.press + framesOf(SC.GUARD.down + BLOW.settle), wb);
       blows[name] = fr.slice(0, BLOW.lean); transitions[name] = fr.slice(BLOW.press + framesOf(SC.SWING.end)); out.subject[name] = 'hero'; };
     blow('hero_attack_r', 0); blow('hero_attack_d', Math.PI / 2);
     // (TASKS 2156) a shot, a cast and a blow loosed behind him: the aim turns him round in the action
