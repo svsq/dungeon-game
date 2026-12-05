@@ -435,7 +435,7 @@
   const TALK_PAGE = 260;
   // the rewards of several quests as one line: the counts summed, the items got by name
   const rwTotal = (L) => { const W = {}; for (const q of L) for (const k of ['scroll', 'gold', 'xp', 'shards']) if (q.rw[k]) W[k] = (W[k] || 0) + q.rw[k];
-    const got = L.filter((q) => q.rw.item); if (got.length) { W.item = got.length; if (got.every((q) => q.rw.got)) { W.names = got.map((q) => q.rw.got); W.got = W.names.join('», «'); } if (got.every((q) => q.rw.ic)) W.ics = got.map((q) => q.rw.ic); } return W; };
+    const got = L.filter((q) => q.rw.item); if (got.length) { W.item = got.length; if (got.every((q) => q.rw.got)) W.got = got.map((q) => q.rw.got).join('», «'); if (got.every((q) => q.rw.ic)) W.ics = got.map((q) => q.rw.ic); } return W; };
   const rwSum = (L) => rwLine(rwTotal(L));
   // the count of this giver's turned quests of the kind steps the pick, so the same words never come twice in a row (TASKS 1985)
   function turnSay(R, role, q) { const ty = D.QUESTS[q.key].type, L = D.QUEST_SAY[role].turnin[ty], n = (R.quests || []).filter((o) => o.st === 'turned' && o.from === role && D.QUESTS[o.key].type === ty).length;
