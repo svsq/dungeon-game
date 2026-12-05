@@ -67,7 +67,8 @@ if (only.includes('frames')) {
       r.setHeader('Content-Type', f.endsWith('.js') ? 'application/javascript' : f.endsWith('.png') ? 'image/png' : 'text/html'); r.end(bytes); });
   });
   await new Promise((res) => server.listen(0, '127.0.0.1', res));
-  // SCENE.QA() keeps every transition's frames: past V8's default heap on the Steam Deck it stalls for good (TASKS 1373)
+  // SCENE.QA() keeps every transition's frames: past V8's default heap on the Steam Deck it stalls for good (TASKS 1373); this
+  // check hashes the states only, so it keeps no frame lists
   const browser = await chromium.launch({ args: ['--use-angle=' + (process.platform === 'darwin' ? 'metal' : 'default'), '--enable-gpu', '--ignore-gpu-blocklist', '--js-flags=--max-old-space-size=8192'] });
   const errors = [];
   try {
@@ -75,7 +76,7 @@ if (only.includes('frames')) {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1${query ? '&' + query : ''}`);
     await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
-    const names = await page.evaluate(() => { window.__Q = SCENE.QA(); return __Q.states.map((s) => s[0]); });
+    const names = await page.evaluate(() => { window.__Q = SCENE.QA((n, kind) => kind === 'states'); return __Q.states.map((s) => s[0]); });
     const base = save || !fs.existsSync(file) ? {} : JSON.parse(fs.readFileSync(file, 'utf8')), shot = async (name) => {
       await page.evaluate((name) => { const st = __Q.states.find((q) => q[0] === name)[1]; SCENE.state = st; SCENE.render(st.t + 0.01); }, name);
       return sha(await page.locator('#c').screenshot()); };

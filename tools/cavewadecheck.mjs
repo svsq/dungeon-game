@@ -21,7 +21,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await page.waitForFunction(() => window.__ready);
   const results = await page.evaluate(() => {
-    const qa = SCENE.QA(), cv = document.getElementById('c'), c = document.createElement('canvas'); c.width = 1920; c.height = 1080;
+    const qa = SCENE.QA((n) => n.startsWith('cave_wade_') || ['cave_bridge', 'cave_bridge_v', 'cave_ford'].includes(n)), cv = document.getElementById('c'), c = document.createElement('canvas'); c.width = 1920; c.height = 1080;
     const ctx = c.getContext('2d', { willReadFrequently: true }), solid = LIB.solid, ring = LIB.ring;
     const eq = (c, v) => c && c.length === 3 && c.every((x, i) => x === v[i]);
     let skip = false, waterCalls = 0;
@@ -31,7 +31,7 @@ try {
     };
     LIB.ring = (...a) => { if (skip && eq(a[4], [0.62, 0.86, 0.88])) return; return ring(...a); };
     const results = [];
-    const cases = qa.states.filter(([n]) => n.startsWith('cave_wade_') || ['cave_bridge', 'cave_bridge_v', 'cave_ford'].includes(n)).flatMap(([name, S]) => {
+    const cases = qa.states.flatMap(([name, S]) => {
       if (name.startsWith('cave_wade_')) return [[name, S]];
       const overlap = structuredClone(S), { map: m, hero: h } = overlap.run;
       const cell = Math.floor(h.y / DATA.TILE) * m.W + Math.floor(h.x / DATA.TILE);

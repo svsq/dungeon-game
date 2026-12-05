@@ -21,7 +21,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await page.waitForFunction(() => window.__ready);
   const result = await page.evaluate(({ clearComp, drawPixels }) => {
-    const S = structuredClone(SCENE.QA().states.find(([n]) => n === 'cave_fireball_deep_0')[1]), before = JSON.stringify(S), gl = G.gl, bind = G.bind;
+    const S = structuredClone(SCENE.QA((n) => n === 'cave_fireball_deep_0').states[0][1]), before = JSON.stringify(S), gl = G.gl, bind = G.bind;
     const beginComp = LIB.beginComp;
     if (clearComp) LIB.beginComp = () => { G.bind(LIB.T.comp, [0, 0, 0, 0]); beginComp(); };
     const targets = new Map(), labels = new Map(Object.entries(LIB.T).map(([n, t]) => [t, n])), draw = G.draw, traces = [], pixelTraces = [];

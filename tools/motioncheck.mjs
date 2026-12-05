@@ -1,4 +1,4 @@
-// node tools/motioncheck.mjs [--json frames/motion.json] — this game's motion checks on the joint trace of SCENE.QA() transitions and
+// node tools/motioncheck.mjs [--json frames/motion.json] [--part k/n] — this game's motion checks on the joint trace of SCENE.QA() transitions and
 // loops (states 1/60 s apart), the defects the generic qa.mjs measures pass:
 //   corpse    — *_death: on the last frame the head lies on the far side of the ground point from the hero who killed it, and the
 //               body's box overlaps the hero's no more than it did standing (a body that fell the way it faced landed on its killer)
@@ -57,6 +57,9 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 const skill = path.join(os.homedir(), '.claude/skills/ref2game/scripts');
 const { chromium } = createRequire(path.join(skill, 'qa.mjs'))(path.join(skill, 'node_modules/playwright'));
 const args = process.argv.slice(2), jsonOut = args.includes('--json') ? args[args.indexOf('--json') + 1] : null;
+const [PART_K, PART_N] = args.includes('--part') ? args[args.indexOf('--part') + 1].split('/').map(Number) : [0, 1];
+if (!(PART_N >= 1 && PART_K >= 0 && PART_K < PART_N)) throw new Error('--part k/n: 0 ≤ k < n');
+const PART_FIXED = { names: ['magma_crustclimb', 'magma_chasm', 'magma_priest', 'magma_vent_warn', 'magma_surge_warn', 'magma_ember'], re: 'prompt|^secret_' };
 const AMB = 2, AMB_V = 0.5, BREATH = 0.15, ARM_UP = 1.5 * Math.PI, SPAN = 1.2 * Math.PI, FLINCH = 0.04, FLAT = 0.25, HIP = 0.008, HEAD = 0.012, STIFF_BREATH = { hero_idle: { hip: 0.003, head: 0.003 } }, CAST = 0.15, PHASE = -0.3, AIM_R = 0.25, AIM = 75, WORK = 0.12, CRUST = 0.05;
 const root = process.cwd(), types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json' };
 const srv = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]));
@@ -67,7 +70,12 @@ const p = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = []; p.on('pageerror', (e) => errors.push(e.message));
 await p.goto(`http://127.0.0.1:${srv.address().port}/live/index.html?render=1`);
 await p.waitForFunction(() => window.__ready, null, { timeout: 30000 });
-await p.evaluate(() => { window.__QA = SCENE.QA(); });
+// --part k/n: the k-th of n slices of the QA set, so a run holds a slice's frames, not all of them (the whole set swapped the
+// author's machine). A check that compares names with each other gets them in one slice: every monster's attack, every hero entry;
+// the states the checks look up by name ride with slice 0, where a missing one is a failure; the other slices don't look for them
+await p.evaluate(([k, n, FIXED]) => { const family = (nm) => (/_attack$/.test(nm) && !nm.startsWith('hero') ? 'attack' : nm.startsWith('hero') ? 'hero' : nm);
+  const slice = (nm) => { if (FIXED.names.includes(nm) || new RegExp(FIXED.re).test(nm)) return 0; const f = family(nm); let h = 0; for (let i = 0; i < f.length; i++) h = (h * 31 + f.charCodeAt(i)) >>> 0; return h % n; };
+  window.__QA = n > 1 ? SCENE.QA((nm) => slice(nm) === k) : SCENE.QA(); }, [PART_K, PART_N, PART_FIXED]);
 const meta = await p.evaluate(() => ({ tr: Object.keys(window.__QA.transitions), loops: Object.keys(window.__QA.loops), K: { R: SIM.K.R, HIT: SIM.K.HIT }, r: Object.fromEntries(Object.entries(DATA.ENEMIES).map(([k, v]) => [k, v.r])) }));
 // the subject's and the hero's joints on every frame, plus when each frame is (s) and the monster's id
 const trace = (kind, nm) => p.evaluate(([kind, nm]) => { const Q = window.__QA, id = Q.subject[nm]; return Q[kind][nm].map((st) => { LIB.TRACE = {}; SCENE.state = st; SCENE.render(st.t + 0.01);
@@ -266,12 +274,12 @@ if (meta.tr.includes('imp_claw')) {
     for (let i = 0; i <= 36; i++) { const S = structuredClone(st0[1]); S.run.hero.climbT = S.t - i / 60; const shot = () => { SCENE.state = S; SCENE.render(S.t + 0.01); gx.drawImage(c, 0, 0); return gx.getImageData(560, 240, 800, 600).data; };
       const a = shot(); SCENE.hide.hero = true; const b = shot(); SCENE.hide.hero = false; let n = 0; for (let k = 0; k < a.length; k += 4) if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 40) n++; out.push(n); }
     return out; });
-  if (!climb) report('crustFall', 'magma_crustclimb', false, 'no state'); else { const jumps = climb.slice(1).map((v, i) => v - climb[i]), mx = Math.max(...jumps); report('crustFall', 'magma_crustclimb', mx <= CLIMB_POP, `at most ${mx} of the hero's pixels show in one frame of the climb (≤ ${CLIMB_POP}); first frame ${climb[0]}`); }
+  if (!climb) { if (PART_K === 0) report('crustFall', 'magma_crustclimb', false, 'no state'); } else { const jumps = climb.slice(1).map((v, i) => v - climb[i]), mx = Math.max(...jumps); report('crustFall', 'magma_crustclimb', mx <= CLIMB_POP, `at most ${mx} of the hero's pixels show in one frame of the climb (≤ ${CLIMB_POP}); first frame ${climb[0]}`); }
   const deck = await p.evaluate(() => { const st0 = window.__QA.states.find((q) => q[0] === 'magma_chasm'); if (!st0) return null; const out = [];
     for (let i = -40; i <= 40; i++) { const S = structuredClone(st0[1]), h = S.run.hero, m = S.run.map, c = m.crossings.filter((q) => q.chasm).sort((a, b) => b.cells.length - a.cells.length)[0], hor = c.axis === 'x';
       if (hor) h.x += i * 4; else h.y += i * 4; h.vx = hor ? 175 : 0; h.vy = hor ? 0 : 175; h.dist = (h.dist || 0) + i * 4; SCENE.state = S; SCENE.render(S.t + 0.01); out.push([SCENE.deckDy(), SCENE.deckTgt()]); }
     return out; });
-  if (!deck) report('bridgeStep', 'magma_chasm', false, 'no state'); else { const dy = deck.map((q) => q[0]), d = dy.slice(1).map((v, i) => Math.abs(v - dy[i])), mx = Math.max(...d), lag = Math.max(...deck.map((q) => Math.abs(q[0] - q[1]))); report('bridgeStep', 'magma_chasm', mx <= STEP_POP && lag <= STEP_LAG, `the hero's drop with the deck changes at most ${mx} px a frame walking across it (≤ ${STEP_POP}), stays within ${lag} px of the deck's sag (≤ ${STEP_LAG}); range ${Math.min(...dy)}–${Math.max(...dy)}`); } }
+  if (!deck) { if (PART_K === 0) report('bridgeStep', 'magma_chasm', false, 'no state'); } else { const dy = deck.map((q) => q[0]), d = dy.slice(1).map((v, i) => Math.abs(v - dy[i])), mx = Math.max(...d), lag = Math.max(...deck.map((q) => Math.abs(q[0] - q[1]))); report('bridgeStep', 'magma_chasm', mx <= STEP_POP && lag <= STEP_LAG, `the hero's drop with the deck changes at most ${mx} px a frame walking across it (≤ ${STEP_POP}), stays within ${lag} px of the deck's sag (≤ ${STEP_LAG}); range ${Math.min(...dy)}–${Math.max(...dy)}`); } }
 // flicker (TASKS 1688): a beat that quickens over a warning takes its phase from the integral of the rate. Built as the clock times the rate it
 // raced thousands of rad/s deep into a run and the ring, the sparks and the flames strobed. In QA states set 40-200 s into a run, the
 // alpha (or the flame's width) of the fire priest's ring, a vent's and a surge's warning, and the smouldering skeleton's tongues, and its
@@ -290,7 +298,7 @@ if (meta.tr.includes('imp_claw')) {
           if (wind) { const j = LIB.TRACE['en' + wind.id]; if (j && j.handL && j.shL) { const v = [j.handL[0] - j.shL[0], j.handL[1] - j.shL[1]]; if (ph) hand = Math.max(hand, Math.hypot(v[0] - ph[0], v[1] - ph[1])); ph = v; } } }
         out[name] = { frames, draws, jump, hand }; } } finally { LIB.ring = ring; LIB.glow = glow; G.draw = draw; LIB.TRACE = null; }
     return out; }, [FRAMES]);
-  for (const [name, o] of Object.entries(r)) { if (!o) { report('flicker', name, false, 'no state'); continue; } const lim = name === 'magma_ember' ? WIDE : ALPHA;
+  for (const [name, o] of Object.entries(r)) { if (!o) { if (PART_K === 0) report('flicker', name, false, 'no state'); continue; } const lim = name === 'magma_ember' ? WIDE : ALPHA;
     report('flicker', name, o.frames >= 8 && o.draws > 0 && o.jump <= lim && o.hand <= HAND, `${o.draws} draws, ${o.frames} frames, largest ${name === 'magma_ember' ? 'width' : 'alpha'} jump ${o.jump.toFixed(3)} (≤ ${lim})${name === 'magma_ember' ? `, hand against shoulder ${o.hand.toFixed(1)} px a frame (≤ ${HAND})` : ''}`); } }
 // body (TASKS 1800): a shot, a cast, a whirl or an attack moves the body, not the arm alone: the head against the hip leaves its first
 // frame's place by at least BODY of the height (the mage's and archer's shots and casts and the whirl moved it 0.00–0.01). A rig with no

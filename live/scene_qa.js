@@ -2,10 +2,11 @@
 // lootvis.mjs and the other checks render (references/engine.md §7). Built from the sim; reads the scene's inside through SCX.
 (function () {
   const SCX = window.SCX, { D, enemyDrawnSize, GLOW, SC, SZ, TILE, TOWN_FACE } = SCX;
-  // keep(name): a build for a few names (qa.mjs --match / --part) drops every other transition and loop list as it is made, so its
-  // memory is what it keeps; everything is still built in the same order, so what it keeps is what a full build gives
+  // keep(name, table): a build for a few names (qa.mjs --match / --part) drops every other transition and loop list as it is made, so
+  // its memory is what it keeps; everything is still built in the same order, so what it keeps is what a full build gives. table is the
+  // list's kind (states, transitions, loops, cycles, anim, attacks, blows): a tool that wants every state and no frames says so
   const build = (keep = () => true) => {
-    const filtered = () => new Proxy({}, { set: (table, name, frames) => { if (keep(name)) table[name] = frames; return true; } });
+    const filtered = (kind) => new Proxy({}, { set: (table, name, frames) => { if (keep(name, kind)) table[name] = frames; return true; } });
     const mk = (fn) => { const S = SIM.spawn(0, {}); fn(S); return S; };
     const play = (fn) => mk((S) => { S.meta.shards = 9999; SIM.step(S, { keys: [] }); S.run = SIM.newRun(S, 'campaign', 1234); S.screen = 'play'; for (let i = 0; i < 30; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); if (fn) fn(S); });
     const worst = (S) => { const h = S.run.hero; h.lvl = 99; h.gold = 999999; h.xp = 1; h.pts = 99; h.sp = 99; S.meta.shards = 99999; h.ab = { whirl: 5, fireball: 5, shield: 5 };
@@ -1347,7 +1348,7 @@
     }
     // boss_slam_chain: the linked charge that missed (the hero stepped aside, as in the sim's own check) hands over to the slam
     // filled one by one, so a filtered build drops each unwanted list as soon as it is made; what later lists are built from is held apart
-    const transitions = filtered(), colossusFrames = {}, clearSource = {};
+    const transitions = filtered('transitions'), colossusFrames = {}, clearSource = {};
     transitions.boss_combo = enemyT('boss', 1, 'charge', 1);
     transitions.boss_slam_chain = enemyT('boss', 1, 'charge', 1, (e, h) => { h.y += 70; });
     transitions.queen_weave = enemyT('boss_spider', 1, 'weave');
@@ -1509,7 +1510,7 @@
       R.cam = [x - SCX.VW / 2, y - SCX.VH / 2]; R.seen.fill(1); R.rseen.fill(1);
       S.ev.push({ k: 'slam', t: S.t - SLAM.ages.hot, x, y, id: e.id, big: 1 }); })]);
     // a monster at its post, 2 s at 1/60 s: breathing, a turn and a shift about the spot
-    const loops = filtered();
+    const loops = filtered('loops');
     const serpentState = (fn) => play((S) => {
       S.run = SIM.newRun(S, 'cave', 71); SIM.enterFloor(S, S.run, 4); const R = S.run, m = R.map, h = R.hero, b = R.en.find((e) => e.type === 'boss_serpent'), r = m.rooms[b.room];
       h.x = (r.cx + 0.5) * TILE; h.y = (r.cy + 0.5) * TILE; h.ifr = 1e9; SIM.step(S, { px: 960, py: 540, keys: [] });
@@ -2406,8 +2407,8 @@
     Object.assign(out.subject, doorSubj);
     Object.assign(out.subject, folkSubj); Object.assign(out.cycleT, folkCycT); Object.assign(out.sprites, folkSpr);
     out.actors.push(...['smith', 'keeper', 'guard', 'enchanter', 'sweeper', 'child', 'porter', 'mason', 'hen', 'cart'].map((r) => 'folk_' + r));
-    for (const k of ['cycles', 'anim', 'attacks', 'blows']) if (out[k]) for (const n of Object.keys(out[k])) if (!keep(n)) delete out[k][n];
-    out.states = out.states.filter(([n]) => keep(n));
+    for (const k of ['cycles', 'anim', 'attacks', 'blows']) if (out[k]) for (const n of Object.keys(out[k])) if (!keep(n, k)) delete out[k][n];
+    out.states = out.states.filter(([n]) => keep(n, 'states'));
     calm(out); return out;
   };
   SC.QA = (keep) => SIM.genApart(() => build(keep));

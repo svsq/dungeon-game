@@ -13,7 +13,7 @@ const G = await openGame(), fails = [];
 let n = 0;
 try {
   const cases = await G.page.evaluate((floors) => {
-    const QA = SCENE.QA().states, st = (name) => { const q = QA.find((s) => s[0] === name); if (!q) throw new Error('no QA state ' + name); return structuredClone(q[1]); };
+    const QA = SCENE.QA((n) => ['town_quest_marks', 'play_zoom05'].includes(n)).states, st = (name) => { const q = QA.find((s) => s[0] === name); if (!q) throw new Error('no QA state ' + name); return structuredClone(q[1]); };
     // the floor fades in from black on arrival: the frames are taken once it is up, the floor's card still on
     const arrive = (window.__ARRIVE = (S) => { for (let i = 0; i < 30; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); return S; });
     const runs = [['town', st('town_quest_marks'), (m) => DUNGEON.townWalk(m)]].concat(floors.map((f) => { const S = st('play_zoom05'); SIM.enterFloor(S, S.run, f); arrive(S); return ['floor ' + f, S, (m) => m.cells.map((c) => c === 1)]; }));

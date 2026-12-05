@@ -26,7 +26,7 @@ let rows = [];
 try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`); await page.waitForFunction(() => window.__ready);
   rows = await page.evaluate(async ([seed, frames]) => {
-    const gl = G.gl, base = SCENE.QA().states.find(([n]) => n === 'zone_magma')[1], VW = SIM.VIEW.W, VH = SIM.VIEW.H, T = DATA.TILE, res = [];
+    const gl = G.gl, base = SCENE.QA((n) => n === 'zone_magma').states[0][1], VW = SIM.VIEW.W, VH = SIM.VIEW.H, T = DATA.TILE, res = [];
     const shot = (S) => { SCENE.render(S.t + 0.01); return document.getElementById('c').toDataURL(); };
     const time = (S, n) => { gl.finish(); const t0 = performance.now(); for (let i = 0; i < n; i++) SCENE.render(S.t + 0.01 + i / 60); const ms = (performance.now() - t0) / n; gl.finish(); return ms; };
     // (20 frames to warm up first: the first frames after a floor's bake upload and compile)

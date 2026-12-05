@@ -21,7 +21,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await page.waitForFunction(() => window.__ready);
   const names = await page.evaluate(() => {
-    const Q = SCENE.QA(); window.serpentQA = Q;
+    const Q = SCENE.QA((n) => n.startsWith('serpent')); window.serpentQA = Q;
     const frames = Q.states.filter(([n]) => n.startsWith('serpent')).map(([, s]) => s).concat(...Object.entries(Q.transitions).filter(([n]) => n.startsWith('serpent')).map(([, s]) => s));
     if (frames.some((s) => !s.run.cam.every(Number.isFinite))) throw new Error('serpent QA has a non-finite camera');
     return Q.states.filter(([n]) => n.startsWith('serpent')).map(([n]) => n);

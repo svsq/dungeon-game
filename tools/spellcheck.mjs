@@ -19,7 +19,7 @@ try {
   await p.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await p.waitForFunction(() => window.__ready, null, { timeout: 30000 });
   const names = await p.evaluate(() => {
-    window.__SPELLS = SCENE.QA().states.filter(([n]) => n.startsWith('spell_'));
+    window.__SPELLS = SCENE.QA((n) => n.startsWith('spell_')).states;
     window.__SPELL_SHEETS = {};
     return window.__SPELLS.map(([n]) => n);
   });

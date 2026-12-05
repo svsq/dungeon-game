@@ -12,8 +12,8 @@ const CAVE_EXTRA = ['zone_cave', 'zone_magma', 'completion_85', 'win_cave', 'win
 fs.mkdirSync(out, { recursive: true });
 const G = await openGame({ args: opt('--js') ? ['--js-flags=' + opt('--js')] : [] }), { page } = G, found = [];
 try {
-  const names = await page.evaluate(([only, extra]) => { window.caveQA = SCENE.QA(); const all = window.caveQA.states.map(([n]) => n);
-    return only ? all.filter((n) => only.includes(n)) : all.filter((n) => /^(cave|serpent|magma)_/.test(n) || extra.includes(n)); }, [only && only.split(','), CAVE_EXTRA]);
+  const names = await page.evaluate(([only, extra]) => { window.caveQA = SCENE.QA(only ? (n) => only.includes(n) : (n) => /^(cave|serpent|magma)_/.test(n) || extra.includes(n));
+    return window.caveQA.states.map(([n]) => n); }, [only && only.split(','), CAVE_EXTRA]);
   if (hide) await page.evaluate((hide) => { for (const k of hide.split(',')) SCENE.hide[k] = 1; }, hide);
   if (finish) await page.evaluate(() => { const gl = G.gl; for (const k of ['texImage2D', 'texSubImage2D']) { const f = gl[k].bind(gl); gl[k] = (...a) => { gl.finish(); return f(...a); }; } });
   for (let pass = 0; pass < passes; pass++) {

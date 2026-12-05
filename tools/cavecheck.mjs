@@ -10,6 +10,7 @@ const args = process.argv.slice(2), out = args.includes('--out') ? args[args.ind
 // a frame pair left from an earlier run would read as this run's failure
 const PAIR = ['_first.png', '_repeat.png'];
 for (const f of fs.readdirSync(out)) if (PAIR.some((e) => f.endsWith(e))) fs.rmSync(path.join(out, f));
+const CAVE = { prefixes: ['cave_', 'serpent_', 'magma_'], names: ['zone_cave', 'zone_magma', 'completion_85', 'win_cave', 'win_cave_worst', 'crab_facings', 'skel_ranged', 'eel_states'] };
 const BOX = { color: '#ff00ff', line: 2, pad: 3 };
 // the GPU's own rounding: on the first frame after a state change the same draw calls with the same textures left a few pixels one
 // level off the repeat (1–4 px, measured with tools/measure/caverepeat.mjs); anything wider or deeper is the render carrying state
@@ -41,15 +42,16 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await page.waitForFunction(() => window.__ready);
   let names;
+  const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null;
   if (args.includes('--input')) {
     const states = JSON.parse(fs.readFileSync(args[args.indexOf('--input') + 1], 'utf8'));
     names = await page.evaluate((states) => { window.caveQA = { states }; return states.map(([n]) => n); }, states);
-  } else names = await page.evaluate(() => {
-    window.caveQA = SCENE.QA();
+    if (only) names = names.filter((n) => only.includes(n));
+  } else names = await page.evaluate(({ only, CAVE }) => {
+    // only the named states are built: the whole QA set held ~6 GB
+    window.caveQA = SCENE.QA(only ? (n) => only.includes(n) : (n) => CAVE.prefixes.some((p) => n.startsWith(p)) || CAVE.names.includes(n));
     return window.caveQA.states.map(([n]) => n);
-  });
-  if (args.includes('--only')) names = names.filter((n) => args[args.indexOf('--only') + 1].split(',').includes(n));
-  else if (!args.includes('--input')) names = names.filter((n) => n.startsWith('cave_') || n.startsWith('serpent_') || n.startsWith('magma_') || ['zone_cave', 'zone_magma', 'completion_85', 'win_cave', 'win_cave_worst', 'crab_facings', 'skel_ranged', 'eel_states'].includes(n));
+  }, { only, CAVE });
   if (new Set(names).size !== names.length) errors.push('duplicate QA state names');
   if (!names.length) errors.push('no requested QA states found');
   if (args.includes('--only')) for (const name of args[args.indexOf('--only') + 1].split(',')) if (!names.includes(name)) errors.push('missing requested QA state ' + name);

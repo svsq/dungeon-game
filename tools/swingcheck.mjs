@@ -21,7 +21,7 @@ const p = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = []; p.on('pageerror', (e) => errors.push(e.message));
 await p.goto(`http://127.0.0.1:${srv.address().port}/live/index.html?render=1`);
 await p.waitForFunction(() => window.__ready, null, { timeout: 30000 });
-await p.evaluate(() => { window.__QA = SCENE.QA(); });
+await p.evaluate(() => { window.__QA = SCENE.QA((n) => /^hero_(right|left|down|up)$/.test(n)); });
 const names = await p.evaluate(() => Object.keys(window.__QA.swings || {})), PULL = await p.evaluate(() => SCENE.SWING.pull);
 let fails = 0; const rep = {};
 for (const name of names) {

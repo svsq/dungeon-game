@@ -9,7 +9,7 @@ const re = new RegExp(args.find((a, i) => !a.startsWith('--') && !(i && args[i -
 const from = +(opt('--from') || 0), detail = +(opt('--top') || 0), POP_MAX = 0.06;   // qa.mjs: a pop past 6 % of the subject's height breaks the motion
 const G = await openGame({ timeout: 600000 });
 try {
-  const names = await G.page.evaluate((src) => { window.__QA = SCENE.QA(); return Object.keys(window.__QA.transitions || {}).filter((n) => new RegExp(src).test(n)); }, re.source);
+  const names = await G.page.evaluate((src) => { const re = new RegExp(src); window.__QA = SCENE.QA((n) => re.test(n)); return Object.keys(window.__QA.transitions || {}); }, re.source);
   console.log(`${names.length} transitions`);
   for (const name of names) {
     const r = await G.page.evaluate((nm) => { const Q = window.__QA, id = (Q.subject || {})[nm], fr = [];

@@ -27,7 +27,7 @@ const url = `http://127.0.0.1:${server.address().port}/live/index.html`;
 try {
   await page.goto(url + '?render=1'); await page.waitForFunction(() => window.__ready);
   const result = await page.evaluate(() => {
-    const Q = SCENE.QA(), S = structuredClone(Q.states.find(([n]) => n === 'cave_known_boundary')[1]);
+    const Q = SCENE.QA((n) => ['cave_known_dark', 'cave_known_boundary'].includes(n) || n.startsWith('cave_map_')), S = structuredClone(Q.states.find(([n]) => n === 'cave_known_boundary')[1]);
     const read = (name) => {
       const gl = G.gl, tex = G.tex(name), old = gl.getParameter(gl.FRAMEBUFFER_BINDING), fb = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex.t, 0);
