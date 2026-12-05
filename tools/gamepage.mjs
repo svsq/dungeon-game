@@ -9,14 +9,14 @@ import { createRequire } from 'node:module';
 const skill = path.join(os.homedir(), '.claude/skills/ref2game/scripts');
 const TYPES = { '.js': 'application/javascript', '.png': 'image/png', '.json': 'application/json', '.html': 'text/html' };
 
-export async function openGame({ width = 1920, height = 1080, timeout = 120000 } = {}) {
+export async function openGame({ width = 1920, height = 1080, timeout = 120000, args = [] } = {}) {
   const { chromium } = createRequire(path.join(skill, 'qa.mjs'))(process.env.PLAYWRIGHT || path.join(skill, 'node_modules/playwright'));
   const server = http.createServer((q, r) => {
     const file = path.join(process.cwd(), decodeURIComponent(q.url.split('?')[0]));
     fs.readFile(file, (err, bytes) => { if (err) { r.writeHead(404); r.end(); return; } r.setHeader('Content-Type', TYPES[path.extname(file)] || 'text/html'); r.end(bytes); });
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch({ args: ['--use-angle=' + (process.platform === 'darwin' ? 'metal' : 'default'), '--enable-gpu', '--ignore-gpu-blocklist'] });
+  const browser = await chromium.launch({ args: ['--use-angle=' + (process.platform === 'darwin' ? 'metal' : 'default'), '--enable-gpu', '--ignore-gpu-blocklist', ...args] });
   const page = await browser.newPage({ viewport: { width, height } }), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const close = async () => { await browser.close(); server.close(); };

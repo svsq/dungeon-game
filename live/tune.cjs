@@ -9,7 +9,15 @@ const SIM = require('./sim.js');
 const SLOW = SIM.slowChecks || [];
 const serial = process.argv.includes('--serial') || !!process.env.TUNE_SERIAL || !SIM.selfChecks;
 const live = new Set(); let down = false;
-const stop = (e, self) => { if (down) return; down = true; for (const w of live) w.terminate(); console.error(e); console.log('FAIL', (e && e.message) || String(e)); if (self) console.log('selfCheck 1 failure(s)'); process.exitCode = 1; };
+// each worker reads the sources when it starts, so a file edited mid-run can fail a part that passes on a still tree
+const began = Date.now(), SOURCE_DIRS = ['.', '../tools'], SOURCE_EXT = /\.(c|m)?js$/;
+const treeNote = () => { const fs = require('fs'), pth = require('path'), root = pth.join(__dirname, '..');
+  const git = (...a) => { try { return require('child_process').execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim(); } catch (e) { return '?'; } };
+  const moved = SOURCE_DIRS.flatMap((d) => { const at = pth.join(__dirname, d);
+    return fs.readdirSync(at).filter((f) => SOURCE_EXT.test(f) && fs.statSync(pth.join(at, f)).mtimeMs >= began).map((f) => pth.relative(root, pth.join(at, f))); });
+  const dirty = git('status', '--porcelain', '--untracked-files=no');
+  return `tree: HEAD ${git('rev-parse', 'HEAD')}${dirty && dirty !== '?' ? `, ${dirty.split('\n').length} tracked file(s) edited` : ''}; changed while running: ${moved.join(' ') || 'none'}`; };
+const stop = (e, self) => { if (down) return; down = true; for (const w of live) w.terminate(); console.error(e); console.log('FAIL', (e && e.message) || String(e)); if (self) console.log('selfCheck 1 failure(s)'); console.log(treeNote()); process.exitCode = 1; };
 // no process.exit: on a slow pipe it cut the FAIL line off unwritten
 process.on('uncaughtException', (e) => stop(e));
 const parts = serial ? null : new Promise((done, fail) => { const names = SIM.selfChecks, res = [], rank = (n) => (SLOW.indexOf(n) + 1 || 99);
@@ -45,4 +53,5 @@ catch (e) { more.push(t + ': ' + String(e.stdout).trim().split('\n').slice(-4).j
 (parts || Promise.resolve().then(() => (SIM.selfCheck ? SIM.selfCheck() : [])).catch((e) => stop(e, true))).then((got) => { const self = got.concat(more);
   for (const f of self) console.log('FAIL', f);
   if (SIM.selfCheck) console.log(`selfCheck ${self.length ? self.length + ' failure(s)' : 'ok'}`);
+  if (self.length) console.log(treeNote());
   process.exitCode = !self.length && !down ? 0 : 1; }).catch((e) => stop(e));

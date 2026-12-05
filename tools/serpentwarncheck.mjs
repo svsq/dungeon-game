@@ -21,7 +21,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await page.waitForFunction(() => window.__ready);
   const result = await page.evaluate(() => {
-    const Q = SCENE.QA(), cv = document.getElementById('c'), read = document.createElement('canvas'); read.width = cv.width; read.height = cv.height;
+    const Q = SCENE.QA((n) => n.startsWith('serpent_warn_') || n === 'serpent_emerge_warning'), cv = document.getElementById('c'), read = document.createElement('canvas'); read.width = cv.width; read.height = cv.height;
     const ctx = read.getContext('2d', {willReadFrequently:true}), report = {}, sheets = {};
     const pixels = (S, skip) => {
       const draw = G.draw, drawN = G.drawN;   // (an outline's copies go through G.drawN, TASKS 2031: skipped with their part)

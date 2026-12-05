@@ -8,6 +8,13 @@
   // the ring's window: a row's step and the gap under it, and the height the rows may take at most (a campaign's halls and two ways more)
   // the stake row of an event window: its top this far over the window's bottom, the number's width, the − and + buttons' size
   const EVENT_BET = { over: 190, num: 300, btn: 56, gap: 14 };
+  // the turn-in's reward line stands on the buttons' row, left of the leftmost button, centred on the row's middle line: its inset from the
+  // page's left words, its gap to the button, the sizes tried from the largest, the rows the line holds before a smaller size is tried,
+  // the page's right inset and the gap above the buttons for a strip stacked over them, the row pitch's extra over the row height, a cell's side and the gap between the line's parts in the text size's shares.
+  // A thing's cell is lit inside (`well`: inset, colour, alpha) and its count and name stand beside it, so on the Steam Deck's 1280×800 the
+  // icon reads at a glance: its cell at the smallest size is at least `screenCell` px there (`screenW` the screen's width)
+  const TALK_GOT = { x: 300, gap: 20, sizes: [26, 22, 20], rows: 1, leading: 7, iconK: 2.4, partGapK: 0.5, coinK: 1.6, coinGapK: 0.2, nameGapK: 0.3, right: 60, stack: 8,
+    well: { inset: 5, col: [0.86, 0.72, 0.5], alpha: 0.32 }, screenW: 1280, screenCell: 32 };
   const GATE = { y: 190, top: 40, bottom: 1000, head: 200, foot: 90, row: 84, gap: 12, text: 108, end: 40 };
   // the journal and the notes are one book (TASKS 2176): its pages' writing areas as KIT.book lays them out, the tabs over the right
   // page, «Закрыть» under the book as the saves' «Назад»
@@ -19,6 +26,7 @@
     return list.map(([id, label], i) => ({ id, label, on: true, tab: 1, x: x0 + i * (TAB.w + TAB.gap), y: B.y + TAB.y, w: TAB.w, h: TAB.h })); };
   const bookClose = (B) => ({ id: 'close', label: TXT('UI.paper.close'), on: true, x: 960 - 150, y: B.y + B.h + 6, w: 300, h: 60 });
   UI.add('town', {
+    talkGot: TALK_GOT,
     // a town workshop (TASKS 1013): the worn gear in a row and the bag under it on the left, the chosen piece, its affixes, the price
     // and the work's button on the right
     craft: (len, tab) => { const P = { x: 190, y: 110, w: 1540, h: 860 }, r = [];
@@ -29,8 +37,9 @@
     // a word with a townsman (TASKS 1016, 1023): a panel over the bottom of the screen, his likeness on the left, his words, a button
     // a quest's page (TASKS 1018) puts its take or turn-in button left of it; a master's talk keeps a way into his workshop; «Поговорить»
     // is on every page of a talk that carries topics, outside them: the row narrows to fit them all right of the likeness (PR 49 review)
-    talk: (T) => { const P = { x: 330, y: 540, w: 1260, h: 430 }, last = T && T.p + 1 >= T.pages.length, ids = ['next'];
-      if (T && T.act && last) ids.push('act'); if (T && T.craft && !T.menu && !T.inTopic) ids.push('craft'); if (T && T.topics && !T.menu && !T.inTopic) ids.push('talk');
+    // while a quest waits to be turned in, the master's way into his workshop stays off the row: the turn-in's reward needs its room
+    talk: (T) => { const P = { x: 330, y: 540, w: 1260, h: 430 }, last = T && T.p + 1 >= T.pages.length, ids = ['next'], turning = !!(T && T.act && T.act.k === 'turn');
+      if (T && T.act && last) ids.push('act'); if (T && T.craft && !T.menu && !T.inTopic && !turning) ids.push('craft'); if (T && T.topics && !T.menu && !T.inTopic) ids.push('talk');
       const gap = 20, w = Math.min(290, Math.floor((P.w - 340 - gap * (ids.length - 1)) / ids.length)), label = { craft: TXT('UI.talk.label'), talk: TXT('UI.talk.talk') };
       const r = ids.map((id, i) => ({ id, label: label[id] || '', on: true, x: P.x + P.w - 40 - w - i * (w + gap), y: P.y + P.h - 92, w, h: 64 }));
       if (T && T.menu) T.topics.forEach((q, i) => r.push({ id: 'topic:' + i, i, label: q.q, on: true, x: P.x + 300, y: P.y + 118 + i * 54, w: 610, h: 48 }));

@@ -20,14 +20,24 @@
   // floors are) must be the floor first laid, with its event and without; the probe must land, or the event half proves nothing
   const REPEAT_FLOORS = new Set(['magma 4/4', 'cave 4/3', 'campaign 3/4', 'campaign (town) 2/2']);
   const printOf = (m) => require('crypto').createHash('sha1').update(JSON.stringify(m)).digest('hex');
+  // a failure that never came back on a still tree (24.11.2026) must carry what is needed to tell a moved floor from an unsteady one
+  const PRINT_SHOWN = 10, shortPrint = (m) => printOf(m).slice(0, PRINT_SHOWN);
+  const firstDiff = (a, b, at = '') => { if (a === b) return null;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return at || '(root)';
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const d = firstDiff(a[k], b[k], `${at}${Array.isArray(a) ? `[${k}]` : `.${k}`}`); if (d) return d; }
+    return null; };
+  const seedOf = (q) => `seed ${q.seed}, floor ${q.floor}, opts ${JSON.stringify(q.opts)}`;
+  const movedNote = (q, marked, plain) => { const again = layPlain(q);
+    return `first at ${firstDiff(...eventStripped(marked, plain).map((t) => JSON.parse(t)))}; plain ${shortPrint(plain)}, marked ${shortPrint(marked)}, plain laid again ${printOf(again) === printOf(plain) ? 'the same' : `${shortPrint(again)} at ${firstDiff(plain, again)}`}; ${seedOf(q)}`; };
+  const repeatNote = (q, first, now, lay) => `${first.slice(0, PRINT_SHOWN)} then ${shortPrint(now)}; ${seedOf(q)}; laid a third time ${printOf(lay(q)) === printOf(now) ? 'as the second' : 'otherwise again'}`;
   function checkEventGen(out) {
     let floors = 0, marked = 0; const firstPrints = new Map();
     for (const q of eventFloors()) { const tag = `events ${q.tag}`;
       const plain = layPlain(q), m = layProbed(q), again = q.runSeed <= 2 ? layProbed(q) : m;
       if (plain.events || plain.rooms.some((r) => r.event)) out.push(`${tag}: an event on a floor whose pool draws none`);
-      if (JSON.stringify(m) !== JSON.stringify(again)) out.push(`${tag}: the same seed marks its events otherwise`);
+      if (JSON.stringify(m) !== JSON.stringify(again)) out.push(`${tag}: the same seed marks its events otherwise (first at ${firstDiff(m, again)}; ${shortPrint(m)} then ${shortPrint(again)}; ${seedOf(q)})`);
       const [strippedMarked, strippedPlain] = eventStripped(m, plain);
-      if (strippedMarked !== strippedPlain) out.push(`${tag}: marking an event moved something else on the floor`);
+      if (strippedMarked !== strippedPlain) out.push(`${tag}: marking an event moved something else on the floor (${movedNote(q, m, plain)})`);
       if (REPEAT_FLOORS.has(q.tag)) { if (!(m.events || []).some((e) => e.id === 'probe')) out.push(`${tag}: the probe does not land on a floor the repeat check needs it on`); firstPrints.set(q.tag, [q, printOf(plain), printOf(m)]); }
       floors++; if (!m.events) continue; marked++; const evR = new Set(m.events.map((e) => e.room));
       const W = m.W, s = m.rooms[m.start], way = DG.wayRooms(m.cells, W, m.H, m.rooms, s.cy * W + s.cx, m.exit.ty * W + m.exit.tx), sp = DG.specials(m);
@@ -45,9 +55,9 @@
     // (0.7 since TASKS 362: a room with an elite is no treasure event's, as the elite is the room's reward)
     if (marked < floors * 0.7) out.push(`events: only ${marked} of ${floors} floors find a room for the probe`);
     if (firstPrints.size !== REPEAT_FLOORS.size) out.push(`gen repeat: only ${firstPrints.size} of ${REPEAT_FLOORS.size} repeat floors are among the event check's floors`);
-    for (const [tag, [q, plainPrint, markedPrint]] of firstPrints) {
-      if (printOf(layPlain(q)) !== plainPrint) out.push(`gen repeat: ${tag} is laid otherwise the second time`);
-      if (printOf(layProbed(q)) !== markedPrint) out.push(`gen repeat: ${tag} with an event is laid otherwise the second time`); }
+    for (const [tag, [q, plainPrint, markedPrint]] of firstPrints) { const plain = layPlain(q), m = layProbed(q);
+      if (printOf(plain) !== plainPrint) out.push(`gen repeat: ${tag} is laid otherwise the second time (${repeatNote(q, plainPrint, plain, layPlain)})`);
+      if (printOf(m) !== markedPrint) out.push(`gen repeat: ${tag} with an event is laid otherwise the second time (${repeatNote(q, markedPrint, m, layProbed)})`); }
     checkTrialGen(out);
     // (TASKS 363, 364) every event the pool draws comes on its own on some floor of each run it is for
     // (12 seeds since TASKS 366: with seven events in the pool the cave's fountain fell on none of the first 6 seeds' floors)

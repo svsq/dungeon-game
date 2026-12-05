@@ -11,11 +11,8 @@
   const TRAP_HOLE = { x: [0.29, 0.70], y: [0.255, 0.655] };
   // a spike per hole [dx, dy, w, h, tex] on the art grid's 2 px (tools/spike.py), the tall one from the back hole drawn first
   const TRAP_SPIKE = [[0, 0, 14, 24, 'trap_spike'], [-5, 6, 10, 18, 'trap_spike_s'], [5, 6, 10, 18, 'trap_spike_s']];
-  const SPELL_MASK = `
-uniform sampler2D u_floor; uniform vec2 u_map, u_cam, u_origin;
-float openAt(vec2 p){ ivec2 c = ivec2(floor(p / 32.0)), sz = textureSize(u_floor, 0);
-  if (c.x < 0 || c.y < 0 || c.x >= sz.x || c.y >= sz.y) return 0.0;
-  return texelFetch(u_floor, c, 0).r; }
+  const SPELL_MASK = L.FLOOR_CELL + `
+uniform vec2 u_map, u_cam, u_origin;
 float spellGate(vec2 p){ if (openAt(p) < 0.5) return 0.0;
   float n = ceil(length(p - u_origin) / 8.0);
   for (int i = 1; i <= 32; i++) { if (float(i) >= n) break; if (openAt(mix(u_origin, p, float(i) / n)) < 0.5) return 0.0; }
@@ -31,7 +28,7 @@ void main(){ vec2 p = artPoint(), q = (p - u_center) * vec2(1.0, 1.3); float r =
   if (u_mode > 0.5) { float dust = 0.0;
     for (int j = 0; j < 12; j++) { float k = float(j), th = k * 0.5236 + u_age * (0.6 + hash(vec2(k, u_radius))), rr = u_radius + u_age * (9.0 + 12.0 * hash(vec2(k, 3.0)));
       vec2 d = q - vec2(cos(th), sin(th)) * rr; float sz = 7.0 + u_age * 22.0;
-      dust = max(dust, smoothstep(sz, sz * 0.2, length(d)) * (0.55 + 0.45 * vnoise(p * 0.17 + k)) * (0.4 + 0.6 * hash(vec2(k, 7.0)))); }
+      dust = max(dust, (1.0 - smoothstep(sz * 0.2, sz, length(d))) * (0.55 + 0.45 * vnoise(p * 0.17 + k)) * (0.4 + 0.6 * hash(vec2(k, 7.0)))); }
     float al = stepped(dust * (1.0 - smoothstep(0.12, 0.5, u_age))) * 0.6;
     vec3 col = dust > 0.5 ? vec3(0.58, 0.50, 0.38) : vec3(0.25, 0.21, 0.17);
     o = vec4(col * al, al); return; }

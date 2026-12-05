@@ -786,6 +786,16 @@
   // TASKS 1977: attack speed per floor of the campaign, the hero a level ahead of it in rare gear of his level: the typical kit (attack speed on
   // the weapon and the gloves at a mid roll, the leather pieces' own, a haste gift from floor 4) never passes the cap and nears it only by the
   // campaign's end; a stacked one (the best roll on every slot, three haste gifts, every point in agility) is held at the cap
+  // the item card's bracketed differences: a shared stat by its gap, a stat only the worn piece has as its loss, the base attack apart
+  function itemStatDifferenceCheck() {
+    const out = [], worn = { b: 'boots', lvl: 4, rar: 2, def: 3, mods: { vit: 5, aspd: 4 } }, candidate = { b: 'boots', lvl: 4, rar: 2, def: 5, mods: { aspd: 9, crit: 2 } };
+    const gap = SIMX.itemStatDifference(candidate, worn), expect = { aspd: 5, crit: 2, vit: -5, mspd: 0 };
+    for (const k in expect) if ((gap.mods[k] || 0) !== expect[k]) out.push('itemStatDifference: ' + k + ' is ' + gap.mods[k] + ', expected ' + expect[k]);
+    if (gap.base.def !== 2 || gap.base.atk !== 0) out.push('itemStatDifference: base stats ' + JSON.stringify(gap.base) + ', expected def 2 and atk 0');
+    const alone = SIMX.itemStatDifference(candidate, null);
+    if (alone.base.def !== candidate.def || alone.mods.crit !== candidate.mods.crit) out.push('itemStatDifference: against an empty slot the gap is not the piece itself');
+    return out;
+  }
   function aspdCheck() {
     const out = [], cap = D.ASPD.cap, A = D.AFFIXES.find((a) => a.k === 'aspd'), N = D.RUNS.campaign.floors;
     for (const cls of ['warrior', 'mage', 'archer']) { const S = spawn(0, {}); S.run = newRun(S, 'campaign', 7, { cls }); const h = S.run.hero, C = D.CLASSES[cls], top = {};
@@ -811,6 +821,7 @@
   SIMX.checks.add('hazardCheck', hazardCheck, { slow: true });
   SIMX.checks.add('heroDeathCheck', heroDeathCheck);
   SIMX.checks.add('aspdCheck', aspdCheck);
+  SIMX.checks.add('itemStatDifferenceCheck', itemStatDifferenceCheck);
   // every prop of the breakable registry is struck alike by a blow (hitProps) and stops a bolt (boltPropAt) while it stands, and
   // neither once broken; a bolt passes a plain prop of the same place
   function breakableCheck() { const out = [], S = spawn(0, {}); S.run = newRun(S, 'campaign', 41); S.screen = 'play'; const R = S.run, m = R.map, h = R.hero, GAP = 40, BOLT_R = 4, BLOW_R = 30;

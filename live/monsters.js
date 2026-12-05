@@ -26,7 +26,7 @@
   const plantDz = (off, A, diry, strideK) => { const d = Math.abs(diry), c = DATA.STEP_DEPTH.ahead / Math.pow(Math.max(1, strideK || 1), 0.75), k = Math.min(1, c / Math.max(d * DATA.stepPace(diry), 1e-6));
     return k * off * diry - DATA.STEP_DEPTH.back * A * d / Math.pow(Math.max(1, strideK || 1), 0.75); };
   const bipedSL = (RG, s, k) => 0.4 * (d2(RG.hipL, RG.kneeL) + d2(RG.kneeL, RG.ankleL)) * s * (k || 1);
-  const STOP_EASE = 0.14;
+  const STOP_EASE = 0.14, ARM_SIGN_SOFT = 0.05;
   const easedVelocity = (o) => { const k0 = o.spd0 != null ? SS(0, STOP_EASE, Math.max(0, o.t - o.t0)) : 1;
     return { k0, vx: k0 < 1 ? lerp(o.vxn0 * o.spd0, o.vx, k0) : o.vx, vy: k0 < 1 ? lerp(o.vyn0 * o.spd0, o.vy, k0) : o.vy }; };
   function biped(o) {
@@ -90,9 +90,11 @@
     const Hc = [(RG.hipL[0] + RG.hipR[0]) / 2, RG.hipL[1]], hipS = R2S(Hc[0], Hc[1], hipDy * s), bc = Math.cos(lean), bs = Math.sin(lean);
     const R2U = (px, py, dy = 0) => { const p = R2S(px, py, dy), x = p[0] - hipS[0], y = p[1] - hipS[1]; return [hipS[0] + x * bc - y * bs, hipS[1] + x * bs + y * bc]; };
     const legSwing = Math.cos(ph) * 0.4 * run * (o.swingK ?? 1), arms = {};   // swingK: how far the arms swing (an imp runs with its claws held out)
-    // arms swing against the same-side leg along the travel: the sign comes from where the drawn hand sits relative to its shoulder
+    // arms swing against the same-side leg along the travel: the sign comes from where the drawn hand sits relative to its shoulder,
+    // turned over softly across ARM_SIGN_SOFT of the arm's length where the heading carries the hand square to the travel (as a sign
+    // a freed captive's arm reversed its swing in a frame at a bend of his way, the hand 5.7 px)
     const vxn = sp > 1 ? vxE / sp : 1, vyn = sp > 1 ? vyE / sp : 0;
-    for (const side of ['L', 'R']) { const S0 = RG['sh' + side], Hd0 = RG['hand' + side], Jt = (Hd0[0] - S0[0]) * vyn - face * (Hd0[1] - S0[1]) * vxn, sg = Jt > 0 ? 1 : -1;
+    for (const side of ['L', 'R']) { const S0 = RG['sh' + side], Hd0 = RG['hand' + side], Jt = (Hd0[0] - S0[0]) * vyn - face * (Hd0[1] - S0[1]) * vxn, sg = Math.tanh(Jt / (ARM_SIGN_SOFT * d2(S0, Hd0)));
       const rs = (o.rest && o.rest[side]) || [0, 0.18], base = rs[0] + sg * (side === 'L' ? -1 : 1) * legSwing * 0.8 + (o.breathK ? (1 - run) * Math.sin(o.t * 2.1 + (o.seed || 0) - 0.7) : breath) * 0.04 * (o.breathK || 1) * (side === 'L' ? 1 : -1);
       // o.armLag: the forearm follows the upper arm a beat late, so the hand whips through instead of the arm swinging stiff (TASKS 1718);
       // only walking across: walking down it put the hand in step with its own leg

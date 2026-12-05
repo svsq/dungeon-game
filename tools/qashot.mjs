@@ -29,7 +29,9 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
-  const all = await page.evaluate(() => { window.__Q = SCENE.QA(); return __Q.states.map((q) => q[0]); });
+  // named states and sheets only: the scene builds just those (the whole QA set holds every frame of every transition)
+  const named = states[0] === 'all' ? null : [...states, ...sheets];
+  const all = await page.evaluate((named) => { window.__Q = SCENE.QA(named ? (n) => named.includes(n) : undefined); return __Q.states.map((q) => q[0]); }, named);
   let over = 0;
   for (const name of states[0] === 'all' ? all : states) {
     const ok = await page.evaluate(([name, tweak]) => { const st = (__Q.states.find((q) => q[0] === name) || [])[1]; if (!st) return false; if (tweak) new Function('S', tweak)(st); SCENE.state = st; SCENE.render(st.t + 0.01); return true; }, [name, tweak]);

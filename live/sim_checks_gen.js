@@ -744,10 +744,14 @@
     const side = shelf.x + TILE, behind = (room.y + 0.5) * TILE;
     const blocked = () => boxHit(m, side, behind, K.R, false);
     if (!blocked()) out.push('back wall prop: the outer part of a bookshelf leaves a gap');
-    const sideCol = Math.floor(side / TILE);
+    if (!boxHit(m, side, behind, K.R, true)) out.push('back wall prop: a monster walks behind a bookshelf');
+    const sideCol = Math.floor(side / TILE), field = flow(m, sideCol, room.y + 1, true);
+    if (field[room.y * W + sideCol] >= 0) out.push('back wall prop: the path fields lead behind a bookshelf');
+    if (!(field[(room.y + 1) * W + sideCol + 1] >= 0)) out.push('back wall prop: the path fields lose the floor in front of a bookshelf');
     mapw.setCell(m, (room.y - 1) * W + sideCol, 1);
     const passageX = (sideCol + 0.5) * TILE;
     if (boxHit(m, passageX, behind, K.R, false)) out.push('back wall prop: a shelf blocks the neighbouring passage');
+    if (!(flow(m, sideCol, room.y + 1, true)[room.y * W + sideCol] >= 0)) out.push('back wall prop: the path fields close a passage beside a shelf');
     mapw.setCell(m, (room.y - 1) * W + sideCol, 0);
     if (!blocked()) out.push('back wall prop: closing the passage leaves a gap behind the shelf');
     shelf.solid = 0;

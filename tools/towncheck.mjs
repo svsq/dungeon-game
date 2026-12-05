@@ -163,7 +163,7 @@ if (!args.includes('--sim-only')) {
     await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
     await page.waitForFunction(() => window.__ready, null, { timeout: 30000 });
     if (pageErr.length) errors.push('page errors on load: ' + pageErr.splice(0).join(' | '));
-    const all = await page.evaluate(() => { window.townQA = SCENE.QA(); return window.townQA.states.map(([n]) => n); });
+    const all = await page.evaluate(() => { window.townQA = SCENE.QA((n, kind) => kind === 'states'); return window.townQA.states.map(([n]) => n); });
     const only = opt('--only', null), names = all.filter(only ? (n) => only.split(',').includes(n) : townState); report.states = {};
     for (const n of only ? only.split(',') : REQUIRED) if (!all.includes(n)) errors.push('missing QA state ' + n);
     if (new Set(names).size !== names.length) errors.push('duplicate town QA state names');

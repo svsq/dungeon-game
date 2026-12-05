@@ -20,7 +20,7 @@ const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await page.waitForFunction(() => window.__ready);
-  await page.evaluate(() => { window.motionQA = SCENE.QA(); });
+  await page.evaluate(() => { window.motionQA = SCENE.QA((n) => n.startsWith('serpent_bite_aim_')); });
   const records = [];
   for (let direction = 0; direction < 8; direction++) {
     const frames = await page.evaluate((direction) => {

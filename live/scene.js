@@ -28,6 +28,7 @@
     const MW = m.W * TILE, MH = m.H * TILE;
     const known = (x, y) => R.seen[Math.floor(y / TILE) * m.W + Math.floor(x / TILE)] || R.seen[Math.floor((y + 40) / TILE) * m.W + Math.floor(x / TILE)];
     const spellU = { u_floor: spellFloor(R), u_map: [MW, MH], u_cam: [cx, cy] };
+    const crackClip = { floor: spellU.u_floor, cam: spellU.u_cam };
     const spell = (program, x, y, rx, ry, u) => G.draw(L.P[program], { ...spellU, ...(program === 'fireball' ? { u_floor: spellFloor(R, true) } : {}), ...u }, G.xf(sx(x) - rx, sy(y) - ry, rx * 2, ry * 2));
     const weaponCol = (rar) => rar ? D.RARITY[rar].col : [0.55, 0.72, 0.9];
     const whirlFx = (e, a, mode) => {
@@ -111,7 +112,7 @@
       return t; };
     HERO.k = HERO.kAt(h.x, h.y); HERO.lift = 0.85 + 0.1 * HERO.k;
     const F = {
-      B, GL, GT, MH, MW, R, ST, TL, blastFx, cx, cy, fireFx, flick, fuseAt, h, hid, known, m, seen, spell, st, sx, sy, t, vis, weaponCol,
+      B, GL, GT, MH, MW, R, ST, TL, blastFx, crackClip, cx, cy, fireFx, flick, fuseAt, h, hid, known, m, seen, spell, st, sx, sy, t, vis, weaponCol,
       whirlFx };
     SCX.worldPass(F);
     SCX.lightPass(F);

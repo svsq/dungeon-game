@@ -21,7 +21,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/live/index.html?render=1`);
   await page.waitForFunction(() => window.__ready);
   const result = await page.evaluate(() => {
-    const S = SCENE.QA().states.find(([n]) => n === 'cave_water')[1], gl = G.gl;
+    const S = SCENE.QA((n) => n === 'cave_water').states[0][1], gl = G.gl;
     const shader = gl.getAttachedShaders(LIB.P.cave.p).find((s) => gl.getShaderParameter(s, gl.SHADER_TYPE) === gl.FRAGMENT_SHADER);
     let source = gl.getShaderSource(shader);
     source = source.slice(source.indexOf('uniform sampler2D u_open'), source.indexOf('void main()'));

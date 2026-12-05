@@ -2,7 +2,11 @@
 // lootvis.mjs and the other checks render (references/engine.md §7). Built from the sim; reads the scene's inside through SCX.
 (function () {
   const SCX = window.SCX, { D, enemyDrawnSize, GLOW, SC, SZ, TILE, TOWN_FACE } = SCX;
-  const build = () => {
+  // keep(name, table): a build for a few names (qa.mjs --match / --part) drops every other transition and loop list as it is made, so
+  // its memory is what it keeps; everything is still built in the same order, so what it keeps is what a full build gives. table is the
+  // list's kind (states, transitions, loops, cycles, anim, attacks, blows): a tool that wants every state and no frames says so
+  const build = (keep = () => true) => {
+    const filtered = (kind) => new Proxy({}, { set: (table, name, frames) => { if (keep(name, kind)) table[name] = frames; return true; } });
     const mk = (fn) => { const S = SIM.spawn(0, {}); fn(S); return S; };
     const play = (fn) => mk((S) => { S.meta.shards = 9999; SIM.step(S, { keys: [] }); S.run = SIM.newRun(S, 'campaign', 1234); S.screen = 'play'; for (let i = 0; i < 30; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); if (fn) fn(S); });
     const worst = (S) => { const h = S.run.hero; h.lvl = 99; h.gold = 999999; h.xp = 1; h.pts = 99; h.sp = 99; S.meta.shards = 99999; h.ab = { whirl: 5, fireball: 5, shield: 5 };
@@ -758,11 +762,16 @@
     states.push(['sanct', play((S) => { const R = S.run, r = R.map.rooms[R.map.start], h = R.hero; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1);
       h.x = (r.x + 1.5) * TILE; h.y = (r.y + r.h - 1.5) * TILE; R.cam = [(r.x + r.w / 2) * TILE - SCX.VW / 2, (r.y + r.h / 2) * TILE - SCX.VH / 2]; })]);
     // the shop: the room from its doorway side, the hero at the counter (the prompt), and the trade screen at its worst
+    // the item card against the worn piece: each stat line with its difference in brackets, a stat only the worn piece has as its own row
+    const compareKit = (S) => { const h = S.run.hero, w = h.eq.weapon; Object.assign(w, { lvl: 4, rar: 2, atk: 9, mods: { vit: 5, aspd: 4 } });
+      h.bag[0] = Object.assign({}, w, { id: 2001, lvl: 6, rar: 3, atk: 13, mods: { aspd: 9, crit: 3, str: 2 } });
+      h.lvl = Math.max(h.lvl, D.reqLvl(h.bag[0])); };   // a piece he can wear: one he can't greys its brackets, and the card is about their colour
     const shopS = (prep) => play((S) => { const R = S.run, sh = R.map.shop, r = R.map.rooms[sh.room], h = R.hero; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.rseen = R.rseen.map(() => 1);
       h.x = sh.front.x + 20; h.y = sh.front.y + 4; R.shop.away = 0; R.cam = [(r.x + r.w / 2) * TILE - SCX.VW / 2, (r.y + r.h / 2) * TILE - SCX.VH / 2 - 20]; if (prep) prep(S); });
     states.push(['shop', shopS()]);
     states.push(['shop_screen', shopS((S) => { worst(S); const R = S.run; for (let i = 0; i < 6; i++) R.shop.back.push({ it: Object.assign(SIM.rollItem(R, 8, 4), { id: 3000 + i }), price: 99999 });
       R.shop.back = R.shop.back.slice(-D.SHOP.buyback); for (const g of R.shop.goods) g.price = 99999; R.shop.line = 1; S.screen = 'shop'; S.hover = 'buy:0'; })]);
+    states.push(['shop_tip_compare', shopS((S) => { compareKit(S); S.screen = 'shop'; S.hover = 'sell:0'; })]);
     states.push(['long_names_shop', shopS((S) => { worst(S); const R = S.run, lb = Object.keys(D.BASES).filter((b) => D.LEGEND_NAMES[b]).sort((a, b) => D.LEGEND_NAMES[b].length - D.LEGEND_NAMES[a].length)[0];
       for (const g of R.shop.goods) if (!SIM.Q.isCons(g.it)) Object.assign(g.it, SIM.rollItem(R, 12, 4, D.BASES[lb].slot), { id: g.it.id, b: lb, rar: 4 }); S.screen = 'shop'; S.hover = 'buy:0'; })]);
     // the merchant's key poses: a coin onto the scales, a stroke of the beard (hero away), a wave, the nod on a trade
@@ -1338,25 +1347,50 @@
       enCycles.crab_turning = frames;
     }
     // boss_slam_chain: the linked charge that missed (the hero stepped aside, as in the sim's own check) hands over to the slam
-    const transitions = { boss_combo: enemyT('boss', 1, 'charge', 1), boss_slam_chain: enemyT('boss', 1, 'charge', 1, (e, h) => { h.y += 70; }), queen_weave: enemyT('boss_spider', 1, 'weave'), queen_attack: enemyT('boss_spider', 1), necro_attack: enemyT('boss_necro', 1), forge_attack: enemyT('boss_forge', 1), colossus_fists: enemyT('boss_colossus', 1, 'fists'), colossus_stomp: enemyT('boss_colossus', 1, 'stomp'), colossus_crack: enemyT('boss_colossus', 1, 'crack'), colossus_boulder: enemyT('boss_colossus', 1, 'boulder', 1), colossus_charge: enemyT('boss_colossus', 1, 'charge'), colossus_call: enemyT('boss_colossus', 1, 'imps', 1), skeleton_attack: enemyT('skeleton', 0), drowned_attack: enemyT('drowned', 0), slime_attack: enemyT('slime', 0), slime_s_attack: enemyT('slime_s', 0),
-      // the grab from out of the blow's reach: it catches the hero and hauls him a step in
-      drowned_grab: enemyT('drowned', 0, 'slam', 0, (e, h) => ({ x: h.x + 34 + D.ENEMIES.drowned.r + 70, grab: 1 })),
-      // the crab (TASKS 309): the pinch at the hero before it; the rush at a hero off its right side (it faces right, the hero below)
-      crab_attack: enemyT('crab', 0), crab_rush: enemyT('crab', 0, 'slam', 0, (e, h, R) => { const r = R.map.rooms[e.room]; h.y = Math.max(h.y, (r.y + 0.6) * TILE + 110); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2];
-        return { x: h.x, y: h.y - 110, fa: 0, face: 1, aimA: Math.PI / 2, rush: 1 }; }), brute_attack: enemyT('brute', 1),
-      // the archer looses from range and the mage throws from behind (TASKS 311): the hero 6 cells off
-      skel_archer_attack: enemyT('skel_archer', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE })), skel_mage_attack: enemyT('skel_mage', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE })), spider_attack: enemyT('spider', 0), boss_attack: enemyT('boss', 0), cultist_attack: enemyT('cultist', 0),
-      // the smouldering skeleton (TASKS 411) comes up to the hero, lights its fuse, stands shaking and bursts
-      skel_ember_attack: enemyT('skel_ember', 0, 'slam', 0, { st: 'chase' }),
-      // the fire priest (TASKS 410) casts its ring from six cells off, and raises its staff to light its allies' weapons
-      // the imp (TASKS 407) throws its spark from five cells off, claws one beside it, and leaps over four cells
-      imp_attack: enemyT('imp', 0, 'slam', 0, (e, h) => ({ x: h.x + 5 * TILE, claw: 0, tx: h.x, ty: h.y })), imp_claw: enemyT('imp', 0, 'slam', 0, { claw: 1 }),
-      imp_leap: enemyT('imp', 0, 'slam', 0, (e, h) => ({ st: 'leap', x: h.x + 8 * TILE, lx: h.x + 8 * TILE, ly: h.y, ltx: h.x + 4 * TILE, lty: h.y + 30, ld: 0.16 + Math.hypot(4 * TILE, 30) / D.ENEMIES.imp.leap.spd, face: -1, leapT: 1e9, lookT: 1e9 })),
-      // the golem (TASKS 409) slams both fists down before it; the salamander (408) snaps at the hero beside it and breathes fire at one four cells off
-      // (a row lower than the hero, TASKS 490: level with him he stood over its slam in every frame of it)
-      golem_attack: enemyT('golem', 0, 'slam', 0, (e, h) => ({ y: h.y + 26 })), salamander_attack: enemyT('salamander', 0, 'slam', 0, { fa: Math.PI, br: 0 }),
-      salamander_breath: enemyT('salamander', 0, 'slam', 0, (e, h) => ({ x: h.x + 4 * TILE, fa: Math.PI, br: 1, brT: 0 })),
-      fire_priest_attack: enemyT('fire_priest', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE, kinT: 1e9 })), fire_priest_kindle: enemyT('fire_priest', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE, kin: 1, kinT: 1e9 })) };
+    // filled one by one, so a filtered build drops each unwanted list as soon as it is made; what later lists are built from is held apart
+    const transitions = filtered('transitions'), colossusFrames = {}, clearSource = {};
+    transitions.boss_combo = enemyT('boss', 1, 'charge', 1);
+    transitions.boss_slam_chain = enemyT('boss', 1, 'charge', 1, (e, h) => { h.y += 70; });
+    transitions.queen_weave = enemyT('boss_spider', 1, 'weave');
+    transitions.queen_attack = enemyT('boss_spider', 1);
+    transitions.necro_attack = enemyT('boss_necro', 1);
+    transitions.forge_attack = enemyT('boss_forge', 1);
+    transitions.colossus_fists = colossusFrames.fists = enemyT('boss_colossus', 1, 'fists');
+    transitions.colossus_stomp = enemyT('boss_colossus', 1, 'stomp');
+    transitions.colossus_crack = enemyT('boss_colossus', 1, 'crack');
+    transitions.colossus_boulder = colossusFrames.boulder = enemyT('boss_colossus', 1, 'boulder', 1);
+    transitions.colossus_charge = colossusFrames.charge = enemyT('boss_colossus', 1, 'charge');
+    transitions.colossus_call = colossusFrames.call = enemyT('boss_colossus', 1, 'imps', 1);
+    transitions.skeleton_attack = enemyT('skeleton', 0);
+    transitions.drowned_attack = enemyT('drowned', 0);
+    transitions.slime_attack = enemyT('slime', 0);
+    transitions.slime_s_attack = enemyT('slime_s', 0);
+    // the grab from out of the blow's reach: it catches the hero and hauls him a step in
+    transitions.drowned_grab = enemyT('drowned', 0, 'slam', 0, (e, h) => ({ x: h.x + 34 + D.ENEMIES.drowned.r + 70, grab: 1 }));
+    // the crab (TASKS 309): the pinch at the hero before it; the rush at a hero off its right side (it faces right, the hero below)
+    transitions.crab_attack = enemyT('crab', 0);
+    transitions.crab_rush = enemyT('crab', 0, 'slam', 0, (e, h, R) => { const r = R.map.rooms[e.room]; h.y = Math.max(h.y, (r.y + 0.6) * TILE + 110); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; return { x: h.x, y: h.y - 110, fa: 0, face: 1, aimA: Math.PI / 2, rush: 1 }; });
+    transitions.brute_attack = enemyT('brute', 1);
+    // the archer looses from range and the mage throws from behind (TASKS 311): the hero 6 cells off
+    transitions.skel_archer_attack = enemyT('skel_archer', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE }));
+    transitions.skel_mage_attack = enemyT('skel_mage', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE }));
+    transitions.spider_attack = enemyT('spider', 0);
+    transitions.boss_attack = enemyT('boss', 0);
+    transitions.cultist_attack = enemyT('cultist', 0);
+    // the smouldering skeleton (TASKS 411) comes up to the hero, lights its fuse, stands shaking and bursts
+    transitions.skel_ember_attack = enemyT('skel_ember', 0, 'slam', 0, { st: 'chase' });
+    // the fire priest (TASKS 410) casts its ring from six cells off, and raises its staff to light its allies' weapons
+    // the imp (TASKS 407) throws its spark from five cells off, claws one beside it, and leaps over four cells
+    transitions.imp_attack = enemyT('imp', 0, 'slam', 0, (e, h) => ({ x: h.x + 5 * TILE, claw: 0, tx: h.x, ty: h.y }));
+    transitions.imp_claw = clearSource.imp_claw = enemyT('imp', 0, 'slam', 0, { claw: 1 });
+    transitions.imp_leap = enemyT('imp', 0, 'slam', 0, (e, h) => ({ st: 'leap', x: h.x + 8 * TILE, lx: h.x + 8 * TILE, ly: h.y, ltx: h.x + 4 * TILE, lty: h.y + 30, ld: 0.16 + Math.hypot(4 * TILE, 30) / D.ENEMIES.imp.leap.spd, face: -1, leapT: 1e9, lookT: 1e9 }));
+    // the golem (TASKS 409) slams both fists down before it; the salamander (408) snaps at the hero beside it and breathes fire at one four cells off
+    // (a row lower than the hero, TASKS 490: level with him he stood over its slam in every frame of it)
+    transitions.golem_attack = enemyT('golem', 0, 'slam', 0, (e, h) => ({ y: h.y + 26 }));
+    transitions.salamander_attack = enemyT('salamander', 0, 'slam', 0, { fa: Math.PI, br: 0 });
+    transitions.salamander_breath = enemyT('salamander', 0, 'slam', 0, (e, h) => ({ x: h.x + 4 * TILE, fa: Math.PI, br: 1, brT: 0 }));
+    transitions.fire_priest_attack = enemyT('fire_priest', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE, kinT: 1e9 }));
+    transitions.fire_priest_kindle = enemyT('fire_priest', 0, 'slam', 0, (e, h) => ({ x: h.x + 6 * TILE, kin: 1, kinT: 1e9 }));
     // a door's leaf turning on its hinge (TASKS 1683), from shut to open over half a second
     const doorSubj = {};
     for (const dir of ['u', 'l', 'r']) { const S0 = doorS(dir, 1, 0); if (!S0) continue; for (const d of S0.run.map.doors) if (d.open && !d.arena && d.dir === dir && d.kick) { d.kick = 0; d.openT = S0.t - 0.01; } transitions['door_' + dir + '_turn'] = Array.from({ length: 40 }, (_, k) => { const S = structuredClone(S0); S.t += k / 60; S.run.t = S.t; return S; });
@@ -1373,13 +1407,13 @@
       transitions.colossus_emerge = frames;
       transitions.colossus_phase_stuck = enemyT('boss_colossus', 1, 'fists', 0, { hp: D.ENEMIES.boss_colossus.hp * 0.55 });
       for (const move of ['fists', 'boulder', 'call', 'charge']) {
-        const source = transitions['colossus_' + move], start = structuredClone(source[move === 'charge' ? 65 : 40]), frames = [];
+        const source = colossusFrames[move], start = structuredClone(source[move === 'charge' ? 65 : 40]), frames = [];
         for (let i = 0; i < 180; i++) {
           const S = structuredClone(start), b = S.run.en[0]; S.t += i / 60; S.run.t = S.t;
           if (i >= 5) { b.deathPose = { ...b }; b.deadT = start.t + 5 / 60; b.hp = 0; }
           frames.push(S);
         }
-        transitions['colossus_death_' + move] = frames;
+        transitions['colossus_death_' + move] = frames; delete colossusFrames[move];
       }
     }
     const eventT = (prep, kill, ty) => { const fr = []; let S = playOf(ty)(prep); for (let i = 0; i < 75; i++) { if (i === 5) kill(S); fr.push(S); S = structuredClone(S); for (let k = 0; k < 2; k++) SIM.step(S, { px: 960, py: 540, keys: [] }); } return fr; };
@@ -1434,11 +1468,11 @@
       S.ev.push({ k: 'hit', t: S.t, x: e.x, y: e.y - D.ENEMIES.golem.h * 0.5 - 6, type: 'golem', n: 3, crit: 0, id: e.id, arm: 1, a: Math.atan2(h.y - e.y, h.x - e.x) }); }, 'golem');
     const roll = (S, n, at) => { const fr = []; for (let i = 0; i < n; i++) { if (at) at(S, i); fr.push(S); S = structuredClone(S); for (let k = 0; k < 2; k++) SIM.step(S, { px: 960, py: 540, keys: [] }); } return fr; };
     // the golem's crust struck off plate by plate, then grown back plate by plate once the hero has gone off (TASKS 454)
-    transitions.golem_crust_off = roll(playMg(lone('golem')), 150, (S, i) => { if (i < 5 || (i - 5) % 25 || i > 80) return; const e = S.run.en[0], h = S.run.hero;
+    transitions.golem_crust_off = clearSource.golem_crust_off = roll(playMg(lone('golem')), 150, (S, i) => { if (i < 5 || (i - 5) % 25 || i > 80) return; const e = S.run.en[0], h = S.run.hero;
       const n0 = e.crust ?? D.ENEMIES.golem.crust.n; e.crust = n0 - 1; e.hitT = e.armT = e.blowT = e.growT = S.t; (e.plateT = e.plateT || {})[n0] = S.t; (e.plateA = e.plateA || {})[n0] = Math.atan2(e.y - h.y, e.x - h.x);
       S.ev.push({ k: 'hit', t: S.t, x: e.x, y: e.y - D.ENEMIES.golem.h * 0.5 - 6, type: 'golem', n: 3, crit: 0, id: e.id, arm: 1, a: Math.atan2(h.y - e.y, h.x - e.x) }); });
     // (TASKS 1719: the hero stood over the claw's and the plates' contact; the same frames again with him hidden)
-    for (const k of ['imp_claw', 'golem_crust_off']) if (transitions[k]) transitions[k + '_clear'] = transitions[k].map((S) => { const C = structuredClone(S); C.run.hero.qaHide = 1; return C; });
+    for (const k of Object.keys(clearSource)) transitions[k + '_clear'] = clearSource[k].map((S) => { const C = structuredClone(S); C.run.hero.qaHide = 1; return C; });
     transitions.golem_crust_regrow = roll(playMg((S) => { lone('golem')(S); const h = S.run.hero, e = S.run.en[0], C = D.ENEMIES.golem.crust; h.x -= 400; S.run.cam = [h.x + 400 - SCX.VW / 2, h.y - SCX.VH / 2];
       Object.assign(e, { crust: 0, blowT: S.t - C.calm - 1, growT: S.t - C.regrow + 0.2 }); }), 300);
     // the salamander at the lava's bank of magma_salamander: down into the lava to heal, and up out of it once mended (TASKS 454)
@@ -1461,8 +1495,22 @@
     for (const ty of ['skeleton', 'spider', 'brute', 'cultist', 'ghost', 'boss', 'drowned', 'slime', 'crab', 'skel_archer', 'skel_mage', 'skel_ember', 'fire_priest', 'imp', 'salamander']) transitions['hit_' + ty] = eventT((S) => { lone(ty)(S); const h = S.run.hero; h.x -= 400; S.run.cam = [h.x + 400 - SCX.VW / 2, h.y - SCX.VH / 2]; }, (S) => { S.run.en[0].hitT = S.t; }, ty);
     transitions.goblin_attack = enemyT('goblin', 0);
     transitions.goblin_hit = eventT((S) => { lone('goblin')(S); const h = S.run.hero; h.x -= 400; S.run.cam = [h.x + 400 - SCX.VW / 2, h.y - SCX.VH / 2]; }, (S) => { S.run.en[0].hitT = S.t; });
+    // a boss's slam on the floor: the cracks hot and glowing a moment after, cooling a second later; the brute stands on their near
+    // half, so the glow must stay off its body, and the far half lies on open floor
+    const SLAM = { ages: { hot: 0.12, cool: 1 }, ahead: 60 };
+    for (const [n, age] of Object.entries(SLAM.ages)) states.push(['slam_cracks_' + n, play((S) => { lone('brute')(S); const R = S.run, e = R.en[0];
+      S.ev.push({ k: 'slam', t: S.t - age, x: e.x + SLAM.ahead, y: e.y, id: e.id, big: 1 }); })]);
+    // the same slam by a room's south edge: its cracks and their glow stop where the floor does, none on the wall face below it.
+    // The spot is the middle of the longest run of floor along the bottom row with rock under it
+    states.push(['slam_cracks_edge', play((S) => { const R = S.run, m = R.map, h = R.hero, edgeAt = (r, x) => SIM.Q.cell(m, x, r.y + r.h - 1) === 1 && SIM.Q.cell(m, x, r.y + r.h) === 0;
+      const runs = m.rooms.flatMap((r) => { const out = []; let x0 = -1;
+        for (let x = r.x; x <= r.x + r.w; x++) { if (x < r.x + r.w && edgeAt(r, x)) { if (x0 < 0) x0 = x; } else if (x0 >= 0) { out.push({ r, x0, x1: x }); x0 = -1; } } return out; });
+      const { r, x0, x1 } = runs.reduce((a, q) => (q.x1 - q.x0 > a.x1 - a.x0 ? q : a)), x = (x0 + x1) / 2 * TILE, y = (r.y + r.h - 0.5) * TILE;
+      lone('brute')(S); const e = R.en[0]; h.x = x - 2 * SLAM.ahead; h.y = y - TILE; e.x = x - SLAM.ahead; e.y = y; e.room = r.id;
+      R.cam = [x - SCX.VW / 2, y - SCX.VH / 2]; R.seen.fill(1); R.rseen.fill(1);
+      S.ev.push({ k: 'slam', t: S.t - SLAM.ages.hot, x, y, id: e.id, big: 1 }); })]);
     // a monster at its post, 2 s at 1/60 s: breathing, a turn and a shift about the spot
-    const loops = {};
+    const loops = filtered('loops');
     const serpentState = (fn) => play((S) => {
       S.run = SIM.newRun(S, 'cave', 71); SIM.enterFloor(S, S.run, 4); const R = S.run, m = R.map, h = R.hero, b = R.en.find((e) => e.type === 'boss_serpent'), r = m.rooms[b.room];
       h.x = (r.cx + 0.5) * TILE; h.y = (r.cy + 0.5) * TILE; h.ifr = 1e9; SIM.step(S, { px: 960, py: 540, keys: [] });
@@ -1474,7 +1522,7 @@
       for (let i = 0; i < n; i++) { frames.push(S); S = structuredClone(S); for (let j = 0; j < 2; j++) SIM.step(S, { px: 960, py: 540, keys: [] }); } return frames;
     };
     loops.serpent_idle = serpentFrames(undefined, 271);
-    transitions.serpent_rise = serpentFrames((S, b) => { b.st = 'stir'; b.t0 = S.t - 0.3; });
+    const riseFrames = (transitions.serpent_rise = serpentFrames((S, b) => { b.st = 'stir'; b.t0 = S.t - 0.3; }));
     transitions.serpent_dive = serpentFrames((S, b) => { b.st = 'dive'; b.t0 = S.t; });
     transitions.serpent_death = serpentFrames((S, b) => { b.hp = 0; b.deadT = S.t; }, 95);
     states.push(['serpent_arena', serpentState()]);
@@ -1486,10 +1534,10 @@
       const setup = (S, b) => { b.st = 'bwind'; b.mv = mv; b.t0 = S.t; b.fired = 0; b.hitDone = 0; b.tx = S.run.hero.x; b.ty = S.run.hero.y; b.face = b.tx >= b.x ? 1 : -1; b.aimA = Math.atan2(b.ty - b.y, b.tx - b.x);
         if (mv === 'fan') { const [x, y] = SIM.serpentMouth(b); b.aimA = Math.atan2(S.run.hero.y - 38 - y, S.run.hero.x - x); }
       };
-      transitions['serpent_' + mv] = serpentFrames(setup, 155);
-      states.push(['serpent_warn_' + mv, structuredClone(transitions['serpent_' + mv][Math.floor(D.BOSSES.boss_serpent.moves[mv].wind * 60 * 0.9)])]);
-      states.push(['serpent_attack_' + mv, structuredClone(transitions['serpent_' + mv][Math.floor((D.BOSSES.boss_serpent.moves[mv].wind + 0.12) * 60)])]);
-      if (mv === 'wave') states.push(['serpent_emit_wave', structuredClone(transitions.serpent_wave[52])]);
+      const moveFrames = (transitions['serpent_' + mv] = serpentFrames(setup, 155));
+      states.push(['serpent_warn_' + mv, structuredClone(moveFrames[Math.floor(D.BOSSES.boss_serpent.moves[mv].wind * 60 * 0.9)])]);
+      states.push(['serpent_attack_' + mv, structuredClone(moveFrames[Math.floor((D.BOSSES.boss_serpent.moves[mv].wind + 0.12) * 60)])]);
+      if (mv === 'wave') states.push(['serpent_emit_wave', structuredClone(moveFrames[52])]);
       if (mv === 'fan') for (const face of [-1, 1]) {
         const frames = serpentFrames((S, b) => { setup(S, b); b.face = face; const h = S.run.hero; h.x = b.x + face * 100; h.y = b.y;
           const [x, y] = SIM.serpentMouth(b); b.aimA = Math.atan2(h.y - 38 - y, h.x - x);
@@ -1502,7 +1550,7 @@
       const a = i * Math.PI / 4; b.st = 'bwind'; b.mv = 'bite'; b.t0 = S.t - D.BOSSES.boss_serpent.moves.bite.wind - 0.01; b.aimA = a; b.face = Math.cos(a) >= 0 ? 1 : -1;
       b.tx = b.x + Math.cos(a) * 100; b.ty = b.y + Math.sin(a) * 100; S.run.hero.x = b.tx; S.run.hero.y = b.ty;
     })]);
-    transitions.serpent_flood = serpentFrames((S, b) => {
+    const floodFrames = (transitions.serpent_flood = serpentFrames((S, b) => {
       const R = S.run, m = R.map, h = R.hero, threshold = D.BOSSES.boss_serpent.phases.find((p) => p.at < 1).at;
       b.hp = b.max * threshold + 1; b.cdT = S.t + 0.25;
       const floor = m.cells.flatMap((v, k) => v === 1 && !m.block.includes(k) ? [{ x: (k % m.W + 0.5) * TILE, y: (Math.floor(k / m.W) + 0.5) * TILE }] : [])
@@ -1511,9 +1559,9 @@
       h.x = floor[0].x; h.y = floor[0].y; h.mp = 999; h.ab.fireball = 1; h.cd.fireball = 0; h.cls = 'mage';
       const z = R.zoom || D.ZOOM || 1;
       SIM.step(S, { keys: [], rclick: 1, px: (b.x - R.cam[0]) * z, py: (b.y - D.ENEMIES.boss_serpent.h * 0.45 - R.cam[1]) * z });
-    }, 240);
+    }, 240));
     {
-      const frames = transitions.serpent_flood, complete = frames.find((S) => S.run.map.flood && S.run.map.flood.n === S.run.map.floodCells.length);
+      const frames = floodFrames, complete = frames.find((S) => S.run.map.flood && S.run.map.flood.n === S.run.map.floodCells.length);
       const attack = frames.find((S) => S.run.en[0].phase === 1 && S.run.proj.some((p) => p.src === S.run.en[0].id && (p.k === 'wave' || p.k === 'jet')));
       if (!complete || !attack || !complete.run.en.some((e) => e.type === 'drowned')) throw new Error('Incomplete live phase two QA');
       states.push(['cave_flood_complete', structuredClone(complete)], ['cave_phase2_attack', structuredClone(attack)]);
@@ -1525,9 +1573,9 @@
       if (F.n < F.cells.length) throw new Error('The arena\'s flood does not reach its end');
       mid.run.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; states.push(['cave_flood_grown', mid]);
     }
-    states.push(['serpent_flood_warning', structuredClone(transitions.serpent_flood[45])]);
-    states.push(['serpent_flood', structuredClone(transitions.serpent_flood[100])]);
-    states.push(['serpent_emerge_warning', structuredClone(transitions.serpent_rise[30])]);
+    states.push(['serpent_flood_warning', structuredClone(floodFrames[45])]);
+    states.push(['serpent_flood', structuredClone(floodFrames[100])]);
+    states.push(['serpent_emerge_warning', structuredClone(riseFrames[30])]);
     {
       const S = structuredClone(states.find(([name]) => name === 'win')[1]); S.result.mode = 'cave'; S.result.floor = 4;
       const R = SIM.newRun(S, 'cave', 71); S.result.hero = structuredClone(R.hero); S.result.heroStats = SIM.stats(R.hero, S.meta);
@@ -1685,6 +1733,7 @@
     // town_game_r10 2: the quantity window at its top a moment after «+» was pressed again: «+» dim, the count shaken, «из 8» red
     states.push(['inv_split_top', play((S) => { const h = S.run.hero; h.bag[0] = { id: 2000, b: 'hp_potion', n: 9, rar: 0, lvl: 1, mods: {} }; S.screen = 'inv';
       S.split = { id: 'bag:0', key: 2000, act: 'take', hi: 8, n: 8, bump: { t: S.t - 0.04, d: 1 } }; S.hover = 'spPlus'; })]);
+    states.push(['inv_tip_compare', play((S) => { compareKit(S); S.screen = 'inv'; tipOn(S, 'bag:0'); })]);
     states.push(['inv_tip_stat', play((S) => { const h = S.run.hero; h.pts = 3; S.screen = 'inv'; tipOn(S, 'stat:agi'); })]);
     // TASKS 1887 д: the free cells' badge on the bag's tab, with its note
     states.push(['inv_tip_free', play((S) => { const h = S.run.hero, q = D.UI.inv(D.clsOf(h).abs, h.bag.length, 0).r.find((b) => b.id === 'btab:0'); S.screen = 'inv'; S.hover = 'btab:0';
@@ -1891,6 +1940,12 @@
     states.push(['town_quest_offer_keys', keeperS((S, R) => { R.offers = [{ key: 'fetch', from: 'sweeper', q: 0 }]; const qt = SIM.questTalk(R, 'sweeper'); S.talk = { role: 'sweeper', i: 0, pages: qt.pages, p: qt.pages.length - 1, act: qt.act }; S.screen = 'talk'; S.hover = ''; S.focus = 'next'; })]);
     states.push(['town_talk_menu_keys', keeperS((S) => { S.talk = { role: 'keeper', i: 0, pages: [''], p: 0, act: null, topics: D.FOLK.keeper.topics, menu: 1 }; S.screen = 'talk'; S.hover = ''; S.focus = 'topic:1'; })]);
     states.push(['town_quest_smith', talkQ('smith', 'named', 1)]);
+    // the smith's fetch quest to turn in, before the press and after it: no workshop button beside the turn-in, the reward's things named
+    const smithFetch = (turned) => keeperS((S, R) => { const say = D.QUEST_SAY.smith; R.offers = [];
+      R.quests = [{ id: 900, key: 'fetch', f: 3, need: 1, n: 1, st: 'done', from: 'smith', thing: say.thing, ic: say.ic, rw: D.questReward(['scroll', 'xp'], 3) }];
+      const qt = SIM.questTalk(R, 'smith'), f = R.folk.find((q) => q.role === 'smith'); S.talk = { role: 'smith', i: f.i, pages: qt.pages, p: turned ? 0 : qt.pages.length - 1, act: qt.act, craft: 'forge' };
+      S.screen = 'talk'; S.hover = turned ? 'next' : 'act'; if (turned) SIMX.talkAct(S, R, S.talk); });
+    states.push(['town_quest_smith_turn', smithFetch(false)], ['town_quest_smith_turned', smithFetch(true)]);
     states.push(['town_quest_turn', keeperS((S, R) => { R.offers = []; R.quests = [{ id: 900, key: 'elites', f: 12, need: 5, n: 5, st: 'done', from: 'guard', rw: Object.assign(D.questReward(['scroll', 'item', 'shards', 'xp'], 12)) }];
       const qt = SIM.questTalk(R, 'guard'); S.talk = { role: 'guard', i: 0, pages: qt.pages, p: qt.pages.length - 1, act: qt.act }; S.screen = 'talk'; })]);
     // TASKS 1850: the same turn-in once «Сдать задание» is pressed: its words first, then the thanks and the reward
@@ -2005,7 +2060,7 @@
       R.msg = null; h.hp = hp0; R.cam = [E.x - SCX.VW / 2, E.y - SCX.VH / 2];
       if (stage < 0) { const g = E.gates[0], [vx, vy] = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] }[g.dir], [cx, cy] = g.cells[0]; h.x = (cx + 0.5 + vx * 2) * TILE; h.y = (cy + 0.5 + vy * 2) * TILE; R.cam = [g.x - SCX.VW / 2, g.y - SCX.VH / 2]; } });
     for (const [nm, mode, st] of [['trial_door', 'campaign', -1], ['trial_room', 'campaign', 0], ['trial_fight', 'campaign', 1], ['trial_won', 'campaign', 2], ['trial_fight_cave', 'cave', 1], ['trial_fight_magma', 'magma', 1]]) { const S = trialS(mode, st); if (S.run && (S.run.events || []).some((q) => q.id === 'trial')) states.push([nm, S]); }
-    // (TASKS 2021) its mark on the map and the legend's line, the legend opened by the pointer over the map in the pause
+    // its mark on the map and the legend's line, the legend opened by the pointer over the map in the pause
     { const S = trialS('campaign', 0); if (S.run && (S.run.events || []).length) { S.screen = 'pause'; S.ptr = [SIM.VIEW.W - 300, 200]; states.push(['trial_map', S]); } }
     // (TASKS 2132) the last wave up, its elite among it, the HUD's counter at its last wave and the call of it over the fight
     { const S = trialS('campaign', 1), R = S.run, E = R && (R.events || []).find((q) => q.id === 'trial');
@@ -2083,7 +2138,7 @@
     states.push(['town_gate_prompt', climbS(0, (S, R, m, h) => { R.offers = []; R.portal = { f: 3, x: 0, y: 0 }; h.x = m.town.svc.portal.x + 10; h.y = m.town.svc.portal.y + 44; })]);
     // past the campaign (PR #21 review): the portal of the descent
     states.push(['town_gate_descent', climbS(0, (S, R, m, h) => { R.campaignWon = 1; R.memo = Object.assign({}, R.memo, { 14: { mode: 'endless' }, 15: { mode: 'endless' }, 16: { mode: 'endless' } }); R.portal = { f: 15, x: 0, y: 0 }; h.x = m.town.svc.portal.x + 10; h.y = m.town.svc.portal.y + 44; S.screen = 'gate'; })]);
-    // the halls of the bosses this hero has slain (TASKS 2104, 2213): beside the scroll's portal, a few; then every hall of the campaign, the rows
+    // the halls of the bosses this hero has slain: beside the scroll's portal, a few; then every hall of the campaign, the rows
     // thinned to fit; the prompt by the ring with more than one way. A portal left by a shut hall's gate has its own label; one left by
     // an open hall's gate is not shown, as the hall's row leads there (TASKS 2111)
     { const halls = Array.from({ length: DATA.RUNS.campaign.floors }, (_, i) => i + 1).filter((f) => DATA.stageOf('campaign', f).boss);
@@ -2278,25 +2333,30 @@
       const sx = (h.x - R.cam[0]) * (D.ZOOM || 1), sy = (h.y - 30 - R.cam[1]) * (D.ZOOM || 1); for (let k = 0; k < 2; k++) SIM.step(S, { px: sx + Math.cos(a) * 300, py: sy + Math.sin(a) * 300, press: press && [].concat(press === 1 ? [MAGE_FIRST_PRESS] : press).some((q) => i >= q && i < q + 2) ? 1 : 0, keys: [] }); } return fr; };
     const frost = (S, h) => { h.castT = S.t; h.castK = 'frost'; S.ev.push({ k: 'frost', t: S.t, x: h.x, y: h.y, a: h.aim, r: D.abRank('frost', 1).r, arc: D.FROST.arc }); };
     for (const [n, a] of [['r', 0], ['d', Math.PI / 2], ['ul', -2.3]]) { transitions['hero_mage_shoot_' + n] = mageT(a, null, 1); transitions['hero_mage_frost_' + n] = mageT(a, frost); transitions['hero_mage_cast_' + n] = mageT(a, cast); }
-    transitions.hero_mage_staff_club = mageT(0, (S, h) => {
+    // the club's wind-up and strike are as sharp as the warrior's blow (the same 0.13 s to the hit, the same call of the author's): the pop
+    // check takes the club from its follow-through on, the whole club stays in `blows`
+    const clubFrom = (press) => press + framesOf(D.BASES.staff.club.windup + SC.SWING.follow);
+    const club = (name, fr, press) => { (out.blows = out.blows || {})[name] = fr; transitions[name] = fr.slice(clubFrom(press)); out.subject[name] = 'hero'; };
+    club('hero_mage_staff_club', mageT(0, (S, h) => {
       lone('skeleton')(S);
       S.run.en[0].x = h.x + D.BASES.staff.club.trigger - D.ENEMIES.skeleton.r;
-    }, 1);
+    }, 1), MAGE_FIRST_PRESS);
     // two shots one staff cooldown apart: the second press comes once the first one's cooldown has run out
     transitions.hero_mage_shoot2_r = mageT(0, null, [MAGE_FIRST_PRESS, MAGE_FIRST_PRESS + framesOf(D.BASES.staff.spd) + 1]);
     // a bolt, then a foe steps into the club's reach as the bolt's frame passes: the club carries on from the raised staff
     const clubPress = MAGE_FIRST_PRESS + framesOf(D.SHOTS[D.BASES.staff.shot || 'bolt'].t) + 1, staffClub = D.BASES.staff.club;
-    transitions.hero_mage_bolt_then_club = mageT(0, lone('skeleton'), [MAGE_FIRST_PRESS, clubPress], null, (S, h, i) => {
+    club('hero_mage_bolt_then_club', mageT(0, lone('skeleton'), [MAGE_FIRST_PRESS, clubPress], null, (S, h, i) => {
       if (i < MAGE_FIRST_PRESS) return;
-      const foe = S.run.en[0]; foe.x = h.x + (i < clubPress ? FOE_FAR_TRIGGERS * staffClub.trigger : staffClub.trigger - D.ENEMIES.skeleton.r); foe.y = h.y; foe.vx = foe.vy = 0; });
+      const foe = S.run.en[0]; foe.x = h.x + (i < clubPress ? FOE_FAR_TRIGGERS * staffClub.trigger : staffClub.trigger - D.ENEMIES.skeleton.r); foe.y = h.y; foe.vx = foe.vy = 0; }), clubPress);
     // (TASKS 1153: the pointer turned in the wind-up; a wand's shots 0.36 s apart with the aim flipped)
     transitions.hero_mage_shoot_turn = mageT(0, null, 1, [7, 1.2]); transitions.hero_mage_wand_flip = mageT(0, (S, h) => { h.eq.weapon = Object.assign({}, h.eq.weapon, { b: 'wand' }); }, [5, 30], [20, Math.PI]);
     transitions.hero_mage_hurt = mageT(0, (S, h) => { h.hurtT = S.t; h.hurtX = 1; });
     transitions.hero_mage_death = mageT(0, heroDies);
     const orbOn = (wb) => (S, h) => { h.eq.offhand = { id: 0, b: 'orb', rar: 0, lvl: 1, mods: {}, def: 4 }; if (wb) h.eq.weapon = Object.assign({}, h.eq.weapon, { b: wb }); };
-    transitions.hero_mage_orb_cast_r = mageT(0, (S, h) => { orbOn()(S, h); cast(S, h); }); transitions.hero_mage_orb_shoot_r = mageT(0, orbOn(), 1);
-    transitions.hero_mage_wand_orb_cast_r = mageT(0, (S, h) => { orbOn('wand')(S, h); cast(S, h); }); transitions.hero_mage_orb_hurt = mageT(0, (S, h) => { orbOn()(S, h); h.hurtT = S.t; h.hurtX = 1; });
-    transitions.hero_mage_orb_death = mageT(0, (S, h) => { orbOn()(S, h); heroDies(S, h); });
+    // the orb is in his palm from the first frame: put in at the action's frame, the hand switched to its hold in one frame (12–14 px)
+    transitions.hero_mage_orb_cast_r = mageT(0, cast, 0, null, orbOn()); transitions.hero_mage_orb_shoot_r = mageT(0, null, 1, null, orbOn());
+    transitions.hero_mage_wand_orb_cast_r = mageT(0, cast, 0, null, orbOn('wand')); transitions.hero_mage_orb_hurt = mageT(0, (S, h) => { h.hurtT = S.t; h.hurtX = 1; }, 0, null, orbOn());
+    transitions.hero_mage_orb_death = mageT(0, heroDies, 0, null, orbOn());
     // the archer (TASKS 1125): the same sequences with his bow; the volley and the leap through the sim
     const asArcher = (S, b = 'shortbow') => { const h = S.run.hero; h.cls = 'archer'; h.eq.weapon = { id: 0, b, rar: 0, lvl: 1, mods: {}, atk: 6 }; h.eq.armor = { id: 0, b: 'leather_armor', rar: 0, lvl: 1, mods: {}, def: 3 }; };
     const archerSpr = Object.keys(ASSETS).filter((a) => a.startsWith('archer__') || /^it_(bow_[sl]|crossbow)(_h)?$/.test(a)).concat(['skel_arrow']);
@@ -2324,12 +2384,17 @@
     // hero_charge_strike: the charge up to the press that starts the swing; the swing, pull and strike, stays sharp (the player's call,
     // TASKS 1774: no eased blow fits the 0.13 s to the hit: the strike popped the grip 12.9 px, the pull 5.4), its path the attack checks' to judge
     transitions.hero_charge_r = warT(0, 2); transitions.hero_charge_hit = warT(0, 2, 1); transitions.hero_charge_ul = warT(-2.3, 2); transitions.hero_charge_d = warT(Math.PI / 2, 2); transitions.hero_charge_l = warT(Math.PI, 2); transitions.hero_charge_strike = warT(0, 2, 1, 28, 30); transitions.hero_cry = warT(0, 3);
-    // (TASKS 2146) a plain blow from rest through the sim, right and down: the blade rises from its lowered rest to the guard and back
-    transitions.hero_attack_r = warT(0, 0, 0, 5); transitions.hero_attack_d = warT(Math.PI / 2, 0, 0, 5);
+    // a plain blow from rest through the sim: the blade rises from its lowered rest to the guard and back. Its pull and strike are sharp by
+    // the author's call (no eased blow fits the time to the hit), so the pop check takes the blow from the swing's end through the guard's
+    // hold and the blade sinking back to rest; the whole blow, BLOW.lean frames as before, is in `blows` for motioncheck's lean of the body
+    const BLOW = { press: 5, lean: 75, settle: 0.15 }, blows = out.blows = out.blows || {};
+    const blow = (name, a, wb) => { const fr = warT(a, 0, 0, BLOW.press, BLOW.press + framesOf(SC.GUARD.down + BLOW.settle), wb);
+      blows[name] = fr.slice(0, BLOW.lean); transitions[name] = fr.slice(BLOW.press + framesOf(SC.SWING.end)); out.subject[name] = 'hero'; };
+    blow('hero_attack_r', 0); blow('hero_attack_d', Math.PI / 2);
     // (TASKS 2156) a shot, a cast and a blow loosed behind him: the aim turns him round in the action
-    transitions.hero_attack_l = warT(Math.PI, 0, 0, 5); transitions.hero_mage_shoot_l = mageT(Math.PI, null, 1); transitions.hero_mage_cast_l = mageT(Math.PI, cast);
+    blow('hero_attack_l', Math.PI); transitions.hero_mage_shoot_l = mageT(Math.PI, null, 1); transitions.hero_mage_cast_l = mageT(Math.PI, cast);
     // (TASKS 2153) the heavy weapons' blow from their own rest
-    for (const wb of ['longsword', 'axe', 'hammer']) transitions['hero_attack_' + wb + '_r'] = warT(0, 0, 0, 5, 75, wb);
+    for (const wb of ['longsword', 'axe', 'hammer']) blow('hero_attack_' + wb + '_r', 0, wb);
     transitions.hero_archer_hurt = archerT(0, (S, h) => { h.hurtT = S.t; h.hurtX = 1; }); transitions.hero_archer_death = archerT(0, heroDies);
     // (TASKS 2146) a turn at rest: it passes through the back view
     const turnAt = (S, h) => { h.face = -h.face; h.faceT = S.t; }; transitions.hero_mage_turn = mageT(0, turnAt); transitions.hero_archer_turn = archerT(0, turnAt);
@@ -2342,7 +2407,9 @@
     Object.assign(out.subject, doorSubj);
     Object.assign(out.subject, folkSubj); Object.assign(out.cycleT, folkCycT); Object.assign(out.sprites, folkSpr);
     out.actors.push(...['smith', 'keeper', 'guard', 'enchanter', 'sweeper', 'child', 'porter', 'mason', 'hen', 'cart'].map((r) => 'folk_' + r));
+    for (const k of ['cycles', 'anim', 'attacks', 'blows']) if (out[k]) for (const n of Object.keys(out[k])) if (!keep(n, k)) delete out[k][n];
+    out.states = out.states.filter(([n]) => keep(n, 'states'));
     calm(out); return out;
   };
-  SC.QA = () => SIM.genApart(build);
+  SC.QA = (keep) => SIM.genApart(() => build(keep));
 })();

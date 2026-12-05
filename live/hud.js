@@ -1022,30 +1022,27 @@
       else if (hr && hr.lvl < D.reqLvl(it)) { L.rrect(b.x + 4, b.y + 4, s - 8, s - 8, 4, [0.9, 0.15, 0.1], [0.4, 0.02, 0.02], 0.22); chip('slr_' + b.id, String(D.reqLvl(it)), b.x + s - 4, b.y + 4, { right: 1, size: 20, col: '#ff6a5a' }); } }
     if (!it && empty) icon(SLOT_SIL[empty], b.x + 12, b.y + 12, s - 24, { grade: [0, hv ? 0.7 : 0.5, 0.6, 1], haze: hv ? [0.3, 0.26, 0.22] : [0.17, 0.15, 0.14], alpha: 0.8 });
   }
-  // against the piece worn in the same slot: every stat it adds or takes away, the worn piece's own affixes included, then the
-  // hero's max health, attack and defence before and after the swap, so an "upgrade" can't quietly cost health (TASKS 182)
-  const UP = '#8fd98a', DOWN = '#e0604f';
-  const EQUIPMENT_TOTAL_LABEL = {
-    maxHp: () => TXT('hud.compare.tot'),
-    atk: () => TXT('hud.compare.tot.2'),
-    def: () => TXT('hud.compare.tot.3'),
-  };
-  // a worn piece that adds nothing to a stat leaves the card's own line as the whole difference, so only stats the worn piece
-  // also gives are listed; `dim` mutes the comparison of a piece that can't be worn yet, `compact` drops the stat rows
+  // against the piece worn in the same slot: each stat line of the card carries its difference in brackets, a stat only the worn piece
+  // gives gets a row of its own, so an "upgrade" can't quietly cost a stat; only a difference is coloured
+  // (the bracket, or the whole row of such a stat), so green means better, not rolled
+  const UP = '#8fd98a', DOWN = '#e0604f', STAT_DIFF_EPS = 0.05;
+  const BASE_STAT_LINE = { atk: (v) => TXT('hud.tooltip.3', { atk: v, p2: '' }), def: (v) => TXT('hud.tooltip.5', { def: v }) };
+  const signedDiff = (d) => (d > 0 ? '+' : '−') + nf(Math.abs(d));
+  const diffSegs = (d, dim) => (Math.abs(d) < STAT_DIFF_EPS ? [] : [[' ' + TXT('hud.compare.diff', { p1: signedDiff(d) }), dim ? C.dim : d > 0 ? UP : DOWN]]);
+  // `gap` is the stat difference, `noted` the stats whose card line already shows it; `dim` mutes a piece that can't be worn yet,
+  // `compact` drops the rows of stats the new piece lacks
   function compare(S, it, slot, h, lines, o) {
-    const cur = h.eq[slot], of = (x) => { const m = { atk: (x && x.atk) || 0, def: (x && x.def) || 0 }; if (x) { const q = SIM.Q.itemMods(x); for (const k in q) m[k] = (m[k] || 0) + q[k]; } return m; };
-    const a = of(it), c = of(cur), num = (v) => nf(Math.abs(v)), mute = (col) => (o.dim ? C.dim : col);
+    const cur = h.eq[slot], mute = (col) => (o.dim ? C.dim : col);
     // a plain piece is named by its base, «Амулет», which read as the slot's name: its rarity says it is the piece worn (TASKS 1887 ж)
     lines.push([cur ? TXT('hud.compare', { p1: SIM.Q.itemName(cur) + (cur.rar !== 4 && D.RARITY[cur.rar] ? ' · ' + D.RARITY[cur.rar].name : '') }) : TXT('hud.compare.2', { p1: D.SLOT_NAME[slot] }), C.dim, 19]);
     if (cur) lines.push(['   ' + TXT('hud.compare.lvl', { p1: it.lvl, p2: cur.lvl }), mute(it.lvl > cur.lvl ? UP : it.lvl < cur.lvl ? DOWN : C.dim), 19]);
-    if (!o.compact) for (const k of D.AFFIXES.map((q) => q.k)) { const d = (a[k] || 0) - (c[k] || 0); if (Math.abs(d) < 0.05 || !c[k]) continue;
-      lines.push(['   ' + D.AFFIXES.find((q) => q.k === k).label.replace('+{v}', (d > 0 ? '+' : '−') + num(d)), mute(d > 0 ? UP : DOWN), 19]); }
+    if (o.gap && !o.compact) {
+      for (const k in BASE_STAT_LINE) if (!it[k] && Math.abs(o.gap.base[k]) >= STAT_DIFF_EPS) lines.push(['   ' + BASE_STAT_LINE[k](0), mute(C.text), 19, diffSegs(o.gap.base[k], o.dim)]);
+      for (const A of D.AFFIXES) { const d = o.gap.mods[A.k] || 0; if (o.noted.has(A.k) || Math.abs(d) < STAT_DIFF_EPS) continue;
+        lines.push(['   ' + A.label.replace('+{v}', signedDiff(d)), mute(d > 0 ? UP : DOWN), 19]); }
+    }
     const pw = (x) => { const U = x && D.UNIQUES[x.u]; return U ? D.POWERS[U.power].name : x && D.POWERS[x.pw] ? TXT('hud.compare.weak', { name: D.POWERS[x.pw].name }) : TXT('hud.compare.none'); };
     if (pw(it) !== pw(cur)) lines.push(['   ' + TXT('hud.compare.power', { p1: pw(cur), p2: pw(it) }), mute(C.gold), 19]);
-    for (const { key, before, after, direction } of SIM.Q.equipmentComparison(h, S.meta, slot, it)) {
-      if (!direction) continue;
-      lines.push([TXT('hud.compare.3', { p1: EQUIPMENT_TOTAL_LABEL[key]() + ' ' + before + ' → ' + after }), mute(direction > 0 ? UP : DOWN), 20]);
-    }
   }
   function tooltip(S, it, b, h, deal, at, box) {
     const bx = box || [10, 10, W - 10, H - 10], cons = SIM.Q.isCons(it), B = cons ? null : D.BASES[it.b];
@@ -1054,18 +1051,20 @@
       const wrap = (txt, col, z) => { let ln = ''; for (const w of txt.split(' ')) { if ((ln + ' ' + w).length > 40) { lines.push([ln, col, z]); ln = w; } else ln = ln ? ln + ' ' + w : w; } if (ln) lines.push([ln, col, z]); };
       lines.push([SIM.Q.itemName(it), hex(D.RARITY[it.rar].col), 28]);
       if (!cons) { lines.push([TXT('hud.tooltip', { name: D.RARITY[it.rar].name, p2: D.SLOT_NAME[B.slot], lvl: it.lvl }), C.dim, 20]);
-        if (B.cls) lines.push([TXT('hud.tooltip.cls', { p1: D.clsNames(it.b) }), D.wears(D.clsOf(h).id, it.b) ? C.dim : '#ff6a5a', 20]);
-        const rq = D.reqLvl(it); if (rq > 1) lines.push([TXT('hud.tooltip.2', { rq }), h.lvl < rq ? '#ff6a5a' : C.dim, 20]);
-        if (it.atk) lines.push([TXT('hud.tooltip.3', { atk: it.atk, p2: B.spell ? TXT('hud.tooltip.4', { p1: Math.round(B.spell * 100) }) : B.pierce ? TXT('hud.tooltip.pierce') : B.shotV ? TXT('hud.tooltip.far') : '' }), C.text, 22]);
-        if (it.def) lines.push([TXT('hud.tooltip.5', { def: it.def }), C.text, 22]);
-        const typed = SIM.Q.typeMods(it), mod = (m, col) => { for (const k in m) lines.push([D.AFFIXES.find((a) => a.k === k).label.replace('{v}', m[k]), col, 22]); };
-        mod(typed, C.text); mod(it.mods, '#8fd98a');
-        for (const e of it.ench || []) lines.push([TXT('hud.tooltip.6', { p1: D.AFFIXES.find((a) => a.k === e.k).label.replace('{v}', e.v) }), '#9cc8ff', 22]);
+        const own = D.wears(D.clsOf(h).id, it.b), rq = D.reqLvl(it), worn = own && h.eq[B.slot] !== it ? h.eq[B.slot] : null;
+        const gap = worn ? SIM.Q.itemStatDifference(it, worn) : null, noted = new Set(), dim = h.lvl < rq;
+        const modDiff = (k) => { if (!gap || noted.has(k)) return []; noted.add(k); return diffSegs(gap.mods[k] || 0, dim); };
+        if (B.cls) lines.push([TXT('hud.tooltip.cls', { p1: D.clsNames(it.b) }), own ? C.dim : '#ff6a5a', 20]);
+        if (rq > 1) lines.push([TXT('hud.tooltip.2', { rq }), dim ? '#ff6a5a' : C.dim, 20]);
+        const atkNote = B.spell ? TXT('hud.tooltip.4', { p1: Math.round(B.spell * 100) }) : B.pierce ? TXT('hud.tooltip.pierce') : B.shotV ? TXT('hud.tooltip.far') : '';
+        for (const k in BASE_STAT_LINE) if (it[k]) lines.push([BASE_STAT_LINE[k](it[k]), C.text, 22, [...(gap ? diffSegs(gap.base[k], dim) : []), ...(k === 'atk' && atkNote ? [[atkNote, C.text]] : [])]]);
+        const typed = SIM.Q.typeMods(it), mod = (m) => { for (const k in m) lines.push([D.AFFIXES.find((a) => a.k === k).label.replace('{v}', m[k]), C.text, 22, modDiff(k)]); };
+        mod(typed); mod(it.mods);
+        for (const e of it.ench || []) lines.push([TXT('hud.tooltip.6', { p1: D.AFFIXES.find((a) => a.k === e.k).label.replace('{v}', e.v) }), '#9cc8ff', 22, modDiff(e.k)]);
         if (UPW) { lines.push([TXT('hud.tooltip.power', { name: UPW.name }), '#ffb347', 22]); if (!compact) wrap(UPW.desc, '#ffd9a0', 19); }
         else if (D.POWERS[it.pw]) { const P = D.POWERS[it.pw]; lines.push([TXT('hud.tooltip.weak', { name: P.name }), '#ffb347', 22]);
           if (!compact) { wrap(P.desc, '#ffd9a0', 19); wrap(TXT('hud.tooltip.weak.k', { p: Math.round(D.EPIC_POWER.k * 100) }), '#c9b79c', 18); } }
-        const own = D.wears(D.clsOf(h).id, it.b);
-        if (h.eq[B.slot] !== it && own) compare(S, it, B.slot, h, lines, { dim: h.lvl < rq, compact });
+        if (h.eq[B.slot] !== it && own) compare(S, it, B.slot, h, lines, { dim, compact, gap, noted });
         if (!deal) lines.push([b.id.startsWith('eq:') ? TXT('hud.tooltip.7') : !own ? TXT('hud.tooltip.cls2') : h.lvl < rq ? TXT('hud.tooltip.8', { rq }) : TXT('hud.tooltip.9'), '#8a7d6c', 18]); }
       else { lines.push([it.b === 'hp_potion' ? TXT('hud.tooltip.10') : it.b === 'mp_potion' ? TXT('hud.tooltip.11') : S.run && S.run.viaTown ? TXT('hud.tooltip.12') : TXT('hud.tooltip.13'), C.text, 20]); if (!deal) lines.push([TXT('hud.tooltip.14'), '#8a7d6c', 18]); }
       if (!cons && !compact && it.rar === 4) { const L0 = TXT.talk('legends'), lore = U && it.b === U.b ? U.lore : L0[it.b] || L0[B.slot]; if (lore) wrap(lore, '#c9b79c', 18); }
@@ -1073,7 +1072,8 @@
       return lines; };
     // a box too short for the compact card too closes its lines up (TASKS 2171: the shop's pane ran 45 px past the window)
     let lead = TIP_LEAD[0];
-    const size = (lines) => [Math.max(...lines.map(([s, , z], i) => lw('tt' + i, s, { size: z }))) + 60, lines.reduce((a, l) => a + l[2] * lead, 0) + 56];
+    const lineW = ([s, , z, segs], i) => lw('tt' + i, s, { size: z }) + (segs || []).reduce((a, [q], j) => a + lw('tt' + i + '_' + j, q, { size: z }), 0);
+    const size = (lines) => [Math.max(...lines.map(lineW)) + 60, lines.reduce((a, l) => a + l[2] * lead, 0) + 56];
     let lines = make(false), [w, hh] = size(lines);
     if (hh > bx[3] - bx[1]) { lines = make(true); [w, hh] = size(lines); }
     if (hh > bx[3] - bx[1]) { lead = TIP_LEAD[1]; [w, hh] = size(lines); }
@@ -1083,7 +1083,9 @@
     plate('tip', x, y, w, hh, { k: 0.45, grade: [1, 0.5, 0, 1.05], pad: 8 });
     // the name's rarity in a rule under it
     L.solid(x + 22, y + 26 + lines[0][2] * lead, w - 44, 2, D.RARITY[it.rar].col, 0, 0, 0, 0.8);
-    let yy = y + 22; lines.forEach(([s, col, z], i) => { if (i === 1) yy += 10; yy += z * lead / 2; lab('tt' + i, s, x + 30, yy, { size: z, col }); yy += z * lead / 2; });
+    let yy = y + 22; lines.forEach(([s, col, z, segs], i) => { if (i === 1) yy += 10; yy += z * lead / 2; lab('tt' + i, s, x + 30, yy, { size: z, col });
+      let sx = x + 30 + lw('tt' + i, s, { size: z }); (segs || []).forEach(([q, qc], j) => { lab('tt' + i + '_' + j, q, sx, yy, { size: z, col: qc }); sx += lw('tt' + i + '_' + j, q, { size: z }); });
+      yy += z * lead / 2; });
   }
   const TIP_LEAD = [1.45, 1.22];
   const SHOP_IDLE_W = 460;
@@ -1608,16 +1610,14 @@
     KIT.light('al_help', sh.used ? TXT('hud.altar.8') : TXT('hud.altar.9'), W / 2, P.y + P.h + 34, { size: 26, al: 0.5, col: '#a89880' });
   }
   // ---------------- a word with a townsman (TASKS 1016, 1023): his likeness, his name, a page of his words ----------------
-  // the turn-in's reward line stands on the buttons' row, left of the leftmost button, centred on the row's middle line: its inset from the
-  // page's left words, its gap to the button, the sizes tried from the largest, the rows the line holds before a smaller size is tried,
-  // the page's right inset and the gap above the buttons for a strip stacked over them, the row pitch's extra over the row height, a cell's side and the gap between the line's parts in the text size's shares
-  const TALK_GOT = { x: 300, gap: 20, sizes: [26, 22, 20], rows: 1, leading: 7, iconK: 1.9, partGapK: 0.5, coinK: 1.3, coinGapK: 0.2, right: 60, stack: 8 };
+  const TALK_GOT = D.UI.talkGot;
   // the reward's parts (sim: rwParts) laid out in rows of at most `width` px: the keepsake the quest asks for (`lead`), the label, then each part
   // after a «+»: an item in its cell with its count as in the bag, a currency as its purse icon and the count, or a text; a part that
   // opens a row leaves its «+» behind
   function gotLayout(parts, lead, size, width) { const B = TALK_GOT, bold = L.facePx(size, true) === L.facePx(size), cellSide = size * B.iconK, coinSide = size * B.coinK, w = (str, b) => lw('tk_got_m', str, { size, bold: b });
     const label = TXT('hud.talk.got'), plus = TXT('hud.talk.got.sep'), at = (k, dx, rest) => Object.assign({ k, dx }, rest), text = (str, b, dx = 0) => at('text', dx, { str, bold: b });
-    const unit = (p) => { if (p.ic) return { w: cellSide, items: [at('icon', 0, { ic: p.ic, n: p.n })] };
+    const unit = (p) => { if (p.ic) { const name = p.n > 1 ? TXT('hud.talk.got.count', { n: p.n }) : '', dx = cellSide + size * B.nameGapK;
+        return name ? { w: dx + w(name, bold), items: [at('icon', 0, { ic: p.ic }), text(name, bold, dx)] } : { w: cellSide, items: [at('icon', 0, { ic: p.ic })] }; }
       if (p.cur) { const str = String(p.n), dx = coinSide + size * B.coinGapK; return { w: dx + w(str, bold), items: [at('coin', 0, { ic: D.UI.purse.icons[p.cur] }), text(str, bold, dx)] }; }
       return { w: w(p.text, bold), items: [text(p.text, bold)] }; };
     const units = (lead ? [{ w: cellSide, items: [at('icon', 0, { ic: lead })] }] : []).concat(parts.length ? [{ w: w(label, false), items: [text(label, false)] }] : [], parts.map((p, i) => Object.assign(unit(p), { plus: i > 0 })));
@@ -1632,11 +1632,13 @@
   function rewardStrip(U, P, parts, lead) { const B = TALK_GOT, row = U.r.filter((q) => q.id === 'next' || q.id === 'act' || q.id === 'craft' || q.id === 'talk'), left = Math.min(...row.map((q) => q.x)), x0 = P.x + B.x,
       rowMid = row[0].y + row[0].h / 2, beside = { width: left - B.gap - x0 }, above = { width: P.x + P.w - B.right - x0 };
     const sized = (place) => B.sizes.map((z) => ({ place, lay: gotLayout(parts, lead, z, place.width) })), tries = sized(beside).concat(sized(above)),
-      pick = tries.find((q) => q.lay.rows.length <= B.rows) || tries[tries.length - 1], lay = pick.lay, pitch = lay.rowHeight + B.leading,
+      fits = (q) => q.lay.rows.length <= B.rows && q.lay.rows.every((cells) => !cells.length || cells[cells.length - 1].x + cells[cells.length - 1].w <= q.place.width),
+      pick = tries.find(fits) || tries[tries.length - 1], lay = pick.lay, pitch = lay.rowHeight + B.leading,
       top = (pick.place === beside ? rowMid : row[0].y - B.stack - lay.rowHeight / 2) - lay.rowHeight / 2 - (lay.rows.length - 1) * pitch / 2;
     lay.rows.forEach((cells, r) => { const mid = top + r * pitch + lay.rowHeight / 2;
       cells.forEach((cell, c) => cell.items.forEach((it, i) => { const x = x0 + cell.x + it.dx, id = 'tk_got' + r + '_' + c + '_' + i;
-        if (it.k === 'icon') { const cy = mid - lay.cellSide / 2; KIT.cell(id, x, cy, lay.cellSide, CELL_IDLE); slotIcon(it.ic, x, cy, lay.cellSide); slotCount(id + 'n', it.n, x, cy, lay.cellSide); }
+        if (it.k === 'icon') { const cy = mid - lay.cellSide / 2, Wl = B.well, s = lay.cellSide; KIT.cell(id, x, cy, s, CELL_IDLE);
+          L.rrect(x + Wl.inset, cy + Wl.inset, s - 2 * Wl.inset, s - 2 * Wl.inset, 4, Wl.col, Wl.col, Wl.alpha); slotIcon(it.ic, x, cy, s); }
         else if (it.k === 'coin') icon(it.ic, x, mid - lay.coinSide / 2, lay.coinSide);
         else lab(id, it.str, x, mid, { size: lay.size, col: INK.g, bold: it.bold }); })); }); }
   function talk(S, R, t) {
@@ -1852,6 +1854,8 @@
   }
   let endErr = null;
   const END_SHADE = { x: 206, y: 230, w: 1508, h: 632, a: 0.88 };
+  // the end page's rows from its top, and the blocks under the rule from the rule
+  const END_PAGE = { rowTop: 94, rowStep: 40, ruleGap: 46, reward: 38, rewardStep: 42, donations: 124, totalRule: 156, total: 200, goal: 266 };
   function end(S, t) {
     const r = S.result || {}, win = S.screen === 'win', damage = (r.damage || []).slice(-3), last = damage[damage.length - 1];
     backdrop(t);
@@ -1888,26 +1892,28 @@
     const runRows = [r.record ? [TXT('hud.end.runRows'), (r.deepest || r.floor) + (r.record.fresh ? TXT('hud.end.runRows.2') : TXT('hud.end.runRows.3', { best: r.record.best }))] : [TXT('hud.end.runRows.4'), r.deepest || r.floor], ...(r.campaignWon ? [[TXT('hud.end.runRows.5'), TXT('hud.end.runRows.6')]] : []), [TXT('hud.end.runRows.7'), r.lvl], [TXT('hud.end.runRows.8'), fmtT(r.time || 0)], [TXT('hud.end.runRows.9'), r.gold], [TXT('hud.end.runRows.10'), r.kills]];
     const doneRows = [[TXT('hud.end.doneRows'), C2.foes ? C2.kills + '/' + C2.foes + ' · ' + pc(C2.kills, C2.foes) : '—'], [TXT('hud.end.doneRows.2'), C2.lootN ? C2.loot + '/' + C2.lootN + ' · ' + pc(C2.loot, C2.lootN) : '—'],
       [TXT('hud.end.doneRows.3'), C2.secN ? C2.sec + '/' + C2.secN + ' · ' + pc(C2.sec, C2.secN) : '—'], [TXT('hud.end.doneRows.4'), C2.passed ?? C2.floors], [TXT('hud.end.doneRows.5'), Math.round(100 * C2.pct) + '%']];
-    const bx = 650, by = 220, I = KIT.INK;
+    const bx = 650, by = 220, I = KIT.INK, E = END_PAGE, rowY = (i) => by + E.rowTop + i * E.rowStep;
+    // the rule follows the longer column, and all below it follows the rule
+    const ruleY = rowY(Math.max(runRows.length, doneRows.length) - 1) + E.ruleGap, below = (dy) => ruleY + dy;
     page('e_box', bx, by, 1070, 650);
     KIT.ink('e_h1', TXT('hud.end.15'), bx + 30, by + 46, { size: 28, col: I.r }); KIT.ink('e_h2', TXT('hud.end.16'), bx + 570, by + 46, { size: 28, col: I.r });
     // whose run it was (TASKS 1879), across from «Забег»
     if (r.hero) KIT.ink('e_who', r.hero.name ? TXT('hud.end.who', { name: r.hero.name, cls: D.clsOf(r.hero).name.toLowerCase() }) : D.clsOf(r.hero).name, bx + 480, by + 48, { size: 24, al: 1, fit: 300, col: I.d });
-    runRows.forEach(([n, v], i) => { const y = by + 94 + i * 40, tw = KIT.ink('e_n' + i, n, bx + 30, y, { size: 24, col: I.d }), vw = KIT.ink('e_v' + i, v, bx + 480, y, { size: 24, al: 1 }); KIT.leader(bx + 30 + tw + 12, bx + 480 - vw - 10, y + 6); });
-    doneRows.forEach(([n, v], i) => { const y = by + 94 + i * 40, tw = KIT.ink('e_cn' + i, n, bx + 570, y, { size: 24, col: I.d }), vw = KIT.ink('e_cv' + i, v, bx + 1040, y, { size: 24, al: 1, col: I.g }); KIT.leader(bx + 570 + tw + 12, bx + 1040 - vw - 10, y + 6); });
-    KIT.rule(bx + 30, by + (r.campaignWon ? 320 : 300), 1010, 0.7);
+    runRows.forEach(([n, v], i) => { const y = rowY(i), tw = KIT.ink('e_n' + i, n, bx + 30, y, { size: 24, col: I.d }), vw = KIT.ink('e_v' + i, v, bx + 480, y, { size: 24, al: 1 }); KIT.leader(bx + 30 + tw + 12, bx + 480 - vw - 10, y + 6); });
+    doneRows.forEach(([n, v], i) => { const y = rowY(i), tw = KIT.ink('e_cn' + i, n, bx + 570, y, { size: 24, col: I.d }), vw = KIT.ink('e_cv' + i, v, bx + 1040, y, { size: 24, al: 1, col: I.g }); KIT.leader(bx + 570 + tw + 12, bx + 1040 - vw - 10, y + 6); });
+    KIT.rule(bx + 30, ruleY, 1010, 0.7);
     const base = r.base ?? r.bonus ?? 0, sb = r.statBonus || 0;
     const rew = [[TXT('hud.end.rew'), '+' + (r.found ?? (r.shards - base - sb))],
       [TXT('hud.end.rew.2', { goldPer: SIM.REWARD.goldPer, p2: r.win ? TXT('hud.end.rew.3', { win: r.win }) : '' }), '+' + base]];
-    rew.forEach(([n, v], i) => { KIT.ink('e_rn' + i, n, bx + 30, by + 338 + i * 42, { size: 23, col: I.d }); KIT.ink('e_rv' + i, v, bx + 1040, by + 338 + i * 42, { size: 24, al: 1, col: SOUL }); });
-    if (r.donations) KIT.ink('e_donations', TXT('hud.end.17', { donations: r.donations }), bx + 30, by + 424, { size: 21, col: I.d });
-    KIT.rule(bx + 30, by + 456, 1010, 0.7);
-    KIT.ink('e_tn', TXT('hud.end.18'), bx + 30, by + 500, { size: 32 }); KIT.ink('e_tv', '+' + r.shards, bx + 1040, by + 500, { size: 32, al: 1, col: SOUL });
+    rew.forEach(([n, v], i) => { KIT.ink('e_rn' + i, n, bx + 30, below(E.reward + i * E.rewardStep), { size: 23, col: I.d }); KIT.ink('e_rv' + i, v, bx + 1040, below(E.reward + i * E.rewardStep), { size: 24, al: 1, col: SOUL }); });
+    if (r.donations) KIT.ink('e_donations', TXT('hud.end.17', { donations: r.donations }), bx + 30, below(E.donations), { size: 21, col: I.d });
+    KIT.rule(bx + 30, below(E.totalRule), 1010, 0.7);
+    KIT.ink('e_tn', TXT('hud.end.18'), bx + 30, below(E.total), { size: 32 }); KIT.ink('e_tv', '+' + r.shards, bx + 1040, below(E.total), { size: 32, al: 1, col: SOUL });
     const up = S.meta.up || {}, available = D.metaFor(S.meta.cls).filter((m) => (up[m.id] || 0) < m.max), affordable = available.find((m) => m.cost(up[m.id] || 0) <= S.meta.shards), next = affordable || available.slice().sort((a, b) => a.cost(up[a.id] || 0) - b.cost(up[b.id] || 0))[0];
     const rank = ['I', 'II', 'III', 'IV', 'V'], goal = next ? next.name + ' ' + rank[up[next.id] || 0] : '';
     const line = affordable ? TXT('hud.end.line', { goal }) : next ? TXT('hud.end.line.2', { goal, p2: next.cost(up[next.id] || 0) - S.meta.shards }) : TXT('hud.end.line.3');
-    const goalH = wrap('e_goal', line, bx + 30, by + 566, 1000, 25, I.g), unlockShortfall = D.nextUnlockShortfall(S.meta);
-    if (unlockShortfall) wrap('e_unlock', TXT('hud.end.unlock', { n: unlockShortfall }), bx + 30, by + 566 + goalH, 1000, 25, I.g);
+    const goalH = wrap('e_goal', line, bx + 30, below(E.goal), 1000, 25, I.g), unlockShortfall = D.nextUnlockShortfall(S.meta);
+    if (unlockShortfall) wrap('e_unlock', TXT('hud.end.unlock', { n: unlockShortfall }), bx + 30, below(E.goal) + goalH, 1000, 25, I.g);
     for (const b of D.UI.end(r.log, r.town)) KIT.button('eb_' + b.id, b, stN(S, b.id, b.on), b.id === 'again' ? 'wax' : 'parch');
     // what the journal button gives (TASKS 1863 и): a file, so the player knows where it went
     if (S.hover === 'log' && r.log) lab('eb_log_tip', TXT('hud.end.logTip'), W / 2, 1030, { size: 22, al: 0.5, col: C.dim });

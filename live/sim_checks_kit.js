@@ -48,5 +48,29 @@
     return cs.reduce((w, ch) => w + T.adv(ch.codePointAt(0)) * f.px / T.upm, 0) + (bold ? f.unit * cs.length : 0); };
   // a label's size and text after the page's fit (lib.js L.fitText): steps down to 20, then the tail goes to «…»
   const fitW = (str, maxW, size, bold = false) => { let s = size; while (s > 20 && fontW(str, s, bold) > maxW) s -= 1; return { size: s, w: fontW(str, s, bold), cut: fontW(str, s, bold) > maxW }; };
-  Object.assign(SIMX.checks.kit, { noWelcome, plainRun, noQuests, swing, fight, stateJson, fontW, fitW });
+  // an 8-bit sRGB channel as linear light
+  const linear = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  // sRGB to CIELab (D65 white), for the checks that hold drawn colours to a ΔE76
+  const lab = (r, g, b) => { const R = linear(r), G = linear(g), B = linear(b);
+    const h = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116), X = h((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047), Y = h(0.2126 * R + 0.7152 * G + 0.0722 * B), Z = h((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
+    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
+  // a texel as the sprite's grade uniform draws it: saturation about its luma, gain, then contrast about mid grey
+  const graded = (p, u) => { const g = (u && u.grade) || [1, 1, 0, 1], l = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
+    return p.map((v) => Math.min(255, Math.max(0, ((l + (v - l) * g[0]) * g[1] - 127.5) * g[3] + 127.5))); };
+  // the sandbox's zoom of the hero: the arch draws the 84 px hero 360 px tall, the world at the game's 4 px per world px
+  const HERO_ZOOM = { arch: 360 / 84, world: 4 };
+  // a texture of live/assets as its own pixels, read once: any 8-bit PNG (RGBA, RGB, grey with alpha, grey), its channels per texel
+  // (`bpp`), the pixels row by row (`P`) and the alpha (`A`, 255 where the PNG has none)
+  const PNG_BPP = { 6: 4, 2: 3, 4: 2, 0: 1 }, TEXELS = {};
+  const readPng = (n) => TEXELS[n] || (TEXELS[n] = (() => { const fs = require('fs'), zlib = require('zlib'), path = require('path');
+    const buf = fs.readFileSync(path.join(__dirname, 'assets', n + '.png')), W = buf.readUInt32BE(16), H = buf.readUInt32BE(20), bpp = PNG_BPP[buf[25]];
+    if (buf[24] !== 8 || !bpp) throw new Error(n + ': only 8-bit PNGs are read');
+    const idat = []; for (let o = 8; o < buf.length;) { const len = buf.readUInt32BE(o); if (buf.toString('ascii', o + 4, o + 8) === 'IDAT') idat.push(buf.subarray(o + 8, o + 8 + len)); o += 12 + len; }
+    const raw = zlib.inflateSync(Buffer.concat(idat)), st = W * bpp, P = Buffer.alloc(H * st);
+    for (let y = 0; y < H; y++) { const f = raw[y * (st + 1)], r = y * (st + 1) + 1, o = y * st;
+      for (let x = 0; x < st; x++) { const a = x >= bpp ? P[o + x - bpp] : 0, b = y ? P[o - st + x] : 0, c = x >= bpp && y ? P[o - st + x - bpp] : 0, p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        P[o + x] = (raw[r + x] + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f]) & 255; } }
+    const A = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) A[i] = bpp === 4 ? P[i * 4 + 3] : bpp === 2 ? P[i * 2 + 1] : 255;
+    return { W, H, bpp, P, A }; })());
+  Object.assign(SIMX.checks.kit, { noWelcome, plainRun, noQuests, swing, fight, stateJson, fontW, fitW, linear, lab, graded, HERO_ZOOM, readPng });
 })(typeof window !== 'undefined' ? window : globalThis);

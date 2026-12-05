@@ -230,7 +230,7 @@ const failScreen = (title, line) => { LOADING.classList.remove('fade'); LOADING.
     const now = performance.now(), wall = Math.min(0.1, (now - last) / 1000); frameStat(now, now - last); last = now;
     fpsAcc += wall; fpsN++; if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
     // (the first frame starts no compile of its own: it is the start's last step)
-    // a program the driver cannot build (2215) is a failed start, not a frozen frame: the loop stops on the error screen
+    // a program the driver cannot build is a failed start, not a frozen frame: the loop stops on the error screen
     let wait; try { const warm = frameN++ > 0; if (warm) G.pump(); wait = SCENE.ready(play.run); } catch (e) { return loopFail(e); }
     if (pad) pad.poll(wall);                           // in real time, not scaled by the dev speed
     if (pad && !!pad.state.active !== padCursor) { padCursor = !!pad.state.active; cv.style.cursor = padCursor ? 'none' : 'crosshair'; }   // the HUD draws the pad's pointer
