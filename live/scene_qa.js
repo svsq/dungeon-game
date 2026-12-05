@@ -2335,7 +2335,7 @@
     for (const [n, a] of [['r', 0], ['d', Math.PI / 2], ['ul', -2.3]]) { transitions['hero_mage_shoot_' + n] = mageT(a, null, 1); transitions['hero_mage_frost_' + n] = mageT(a, frost); transitions['hero_mage_cast_' + n] = mageT(a, cast); }
     // the club's wind-up and strike are as sharp as the warrior's blow (the same 0.13 s to the hit, the same call of the author's): the pop
     // check takes the club from its follow-through on, the whole club stays in `blows`
-    const clubFrom = (press) => press + Math.ceil((D.BASES.staff.club.windup + SC.SWING.follow) * 60);
+    const clubFrom = (press) => press + framesOf(D.BASES.staff.club.windup + SC.SWING.follow);
     const club = (name, fr, press) => { (out.blows = out.blows || {})[name] = fr; transitions[name] = fr.slice(clubFrom(press)); out.subject[name] = 'hero'; };
     club('hero_mage_staff_club', mageT(0, (S, h) => {
       lone('skeleton')(S);
@@ -2389,7 +2389,7 @@
     // hold and the blade sinking back to rest; the whole blow, BLOW.lean frames as before, is in `blows` for motioncheck's lean of the body
     const BLOW = { press: 5, lean: 75, settle: 0.15 }, blows = out.blows = out.blows || {};
     const blow = (name, a, wb) => { const fr = warT(a, 0, 0, BLOW.press, BLOW.press + Math.ceil((SC.GUARD.down + BLOW.settle) * 60), wb);
-      blows[name] = fr.slice(0, BLOW.lean); transitions[name] = fr.slice(BLOW.press + Math.ceil(SC.SWING.end * 60)); out.subject[name] = 'hero'; };
+      blows[name] = fr.slice(0, BLOW.lean); transitions[name] = fr.slice(BLOW.press + framesOf(SC.SWING.end)); out.subject[name] = 'hero'; };
     blow('hero_attack_r', 0); blow('hero_attack_d', Math.PI / 2);
     // (TASKS 2156) a shot, a cast and a blow loosed behind him: the aim turns him round in the action
     blow('hero_attack_l', Math.PI); transitions.hero_mage_shoot_l = mageT(Math.PI, null, 1); transitions.hero_mage_cast_l = mageT(Math.PI, cast);
