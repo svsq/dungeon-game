@@ -314,7 +314,7 @@ const METRICS = [
     measure: ({ map }) => featuresOfKind(map, (kind) => kind === 'room:islet') },
   { id: 'channels', section: 'Рельеф', label: 'Каналов и русел (ручьи, родники, реки лавы) на этаж', digits: 1, scope: 'floor',
     measure: ({ map }) => featuresOfKind(map, (kind) => WATER_CHANNEL_KINDS.has(kindName(kind)) || kind === 'body:river' || kind.startsWith('stream:')) },
-  { id: 'shoreEdgesPer100Tiles', section: 'Рельеф', label: 'Длина берега (края пола у воды, лавы, пропасти) на 100 клеток пола, клеток', digits: 1, scope: 'floor',
+  { id: 'shoreEdgesPer100Tiles', section: 'Рельеф', label: 'Длина берега (края пола у глубокой воды, лавы, пропасти) на 100 клеток пола, клеток', digits: 1, scope: 'floor',
     measure: ({ map, floorCells }) => 100 * shoreEdgeCount(map, floorCells) / floorCells.length },
   { id: 'terrainFeatures', section: 'Рельеф', label: 'Деталей рельефа всего на этаж', digits: 1, scope: 'floor',
     measure: ({ map }) => terrainFeatureKinds(map).length },
