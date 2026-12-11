@@ -1,0 +1,53 @@
+This is a CONCEPT FRAME of one MAN-MADE location of a top-down dungeon crawler, not a game asset. The two attached images have narrow jobs.
+
+IMAGE 1 IS ONLY A FLOOR PLAN, NOT A PICTURE TO REPAINT. It happens to show a natural cave. Use only the SHAPE of its map: the ragged uneven outline against black void, halls of very different shapes and sizes, bays and notches in their edges, passages that bend and pinch, a crossing over a gap, small changes of level. Read it as a flat two-tone silhouette and then forget the picture. Nothing seen inside it may appear in your image: not its rock, boulders, water, waterfalls, plants, mushrooms, crystals, tent, campfire, treasure, colours or lighting. Your location is built by masons and carpenters: every wall and floor is made by hand from the materials named below. The built walls follow that irregular shape in short straight stretches at changing angles, with stepped corners, niches, buttresses and collapsed bits.
+
+IMAGE 2 IS ONLY THE HERO, shown at his exact final size on an empty canvas as large as your image. Take from it his look, his height and the pixel size. Its empty background is not part of the scene.
+
+CAMERA. A flat top-down 3/4 view of a 16-bit action RPG. The camera looks steeply down: the floor is seen almost from straight above and fills most of every room; of walls and objects you see the top and a short front face. Vertical edges stay vertical. No horizon, no vanishing point, no isometric diamond grid, no tilt.
+
+SCALE. The hero (red cape, steel armour, a sword in his hand) is 72 pixels tall in the 1536x1024 image, 7 percent of the image height: small against the map. The image is about 21 hero heights wide and 14 tall. One floor tile is 27 pixels. A skeleton is 65 pixels, a goblin 61, a spider 45. Do not zoom in.
+
+WALLS ARE VERY LOW. Every wall is 26 pixels from the floor to its top, one low course that reaches the hero's thigh. This includes the FAR wall at the top edge of each room: it is exactly as low as the near wall. Never paint a tall wall as a backdrop behind a room. Beyond a wall there is only its narrow flat top and then black void. Image 1 has tall rock behind its rooms: do not copy that. A change of level is a few steps, its drop no higher than a wall.
+
+OBJECTS ARE LOW. Nothing static is taller than 54 pixels: the tallest object reaches the hero's chest, and the hero is taller than everything in the location. Furniture is squat and wide. No tall cupboards, bookcases, chimneys, pillars, statues, lamp posts, banners, hanging things, arches, canopies or anything else that covers floor.
+
+PLAN. EXACTLY 5 ROOMS, the five listed below, and no other room or side chamber. Passages 55 to 80 pixels wide (2 to 3 tiles) join them, with black void between the rooms. Room 1 is the largest, at least 430 by 290 pixels, and its middle is completely empty so a fight can happen. Rooms 2 to 5 are each at least 300 by 260 pixels. In the middle of EVERY room lies an empty square of bare floor at least 220 by 220 pixels (8 by 8 tiles). Objects stand only along the walls, 3 to 5 per room, with gaps between them. The plan is lopsided and wandering: no round or octagonal room, no circular floor pattern, no rooms set in a ring around a central one. Every room can be reached on foot.
+
+EVERY ROOM HAS AN OBVIOUS JOB. A player understands at first glance what each room was for and why it is down here, from two or three big unmistakable objects. Nothing domestic or cheerful: no bedroom, nursery or living room, no plants or crops, no farm animals or pets, no party decorations.
+
+DARK. The image is dark and low-key. At least half of all floor lies in deep shadow, nearly black yet still readable. Light comes only from small sources, each a visible low object with a tight pool of light no wider than two hero heights; between the pools the floor sinks into darkness. No overall ambient light, no evenly lit room. The void around the location is pure black.
+
+ACTORS. In room 1 stand the hero, one skeleton, one goblin and one spider, well apart. The spider is dark violet with red eyes. No floor is violet or purple, and under each monster the floor differs strongly from it in brightness, so every silhouette reads at once.
+
+RENDERING. Crisp pixel art: every pixel a hard square of one flat colour on one even grid, one art pixel about 1.6 image pixels, a 1-pixel dark outline around characters and objects, no smooth gradients, no painterly blur.
+
+READABLE FOR CUTTING INTO ELEMENTS. Each room shows a clean patch of its floor. At least one straight wall stretch of 8 tiles, an outer corner, an inner corner and a doorway are unobstructed. At least 10 different objects in all, at least 4 kinds of light, a few kinds of floor decals, at least 3 kinds of ground detail besides floor and wall.
+
+NOT ALLOWED. No text, letters, numbers, UI, HUD, panels, minimap, health bars, logos or watermark.
+
+ROUND 3 CORRECTIONS. These override anything above that sounds looser, and they fix the usual mistakes of this kind of picture.
+HERO. The hero is the tallest living figure in the image: exactly 72 pixels, taller than the skeleton (65), the goblin (61) and the spider (45). Never draw him smaller than in image 2.
+WALL FACES. No wall face anywhere is taller than 26 pixels, no higher than the hero's thigh. The far wall of every room is the same single low course as the near wall, with a thin top and a short face: no tall back wall, ever.
+OBJECT HEIGHT. Everything static stands below the hero's chest, at most 54 pixels, and most things below his waist: tables, benches, biers, crates and chests 25 to 35 pixels, barrels, racks, tanks and stoves 35 to 45 pixels. Nothing in the image comes up to the hero's head. Anything that is normally tall (a press, a cage, a stove, a dummy, a pump, a rack of weapons) is drawn squat and wide, or left out.
+PASSAGES. Every passage is a straight-sided corridor 70 pixels wide, about as wide as the hero is tall, with no pinch narrower than 55 pixels. Every doorway is at least 55 pixels wide. Every passage joins two rooms, there are no dead-end corridors, and every room is open to at least one passage: no room is walled in on all sides.
+EMPTY FLOOR. Objects hug the walls, at most 4 in each of rooms 2 to 5. The middle of every room, including the small side rooms, is a bare square of floor at least 220 by 220 pixels (about three hero heights each way) with no object, no decal and no light pool on it; a light pool may only touch its edge.
+SHADOW. About half of all floor is deep shadow, almost black but readable. Each room has no more than two small pools of light, both at its walls; the middle of the rooms and the passages between the pools are dark. The actors in room 1 stand inside two of these pools, on floor clearly lighter or darker than their own bodies. Blood stains are darker or redder than the floor and never the colour of the floor.
+HATCHES AND GRATES. Set flush into the floor, as flat objects of about 30 pixels, there are several hatches and grates, spread over at least three different rooms and the passages, never on the empty middle square. Their kind is named below.
+
+LOCATION: the sewers and drains, floors 1 to 8, an alternative look of the descent: the stinking works under the fortress that carry its waste away. Wardens maintain it, smugglers hide in it, and spiders have started to take one of the rooms.
+THIS CANDIDATE: the old brick sewer of pale yellow stock brick.
+WALLS: one low course of pale sulphur-yellow brick, soot-streaked and chipped, capped with a flat dark stone coping.
+FLOOR: wet black-grey slate setts with a dull wet sheen, worn into paths.
+PALETTE: sulphur yellow, wet slate black, lantern orange, with the dark brown sludge of the channels.
+LIGHT: yellow oil lanterns in iron cages standing on the floor, an orange coal brazier in the workshop, a pale lemon glow from a glass lamp at the pump, a candle stub in a bottle.
+SEWER CHANNELS. The sewage runs in narrow built channels of straight brick, about 30 to 40 pixels wide, dark brown sludge with a dull sheen, along the edges of the rooms and beside the passages: at most one quarter of the floor. They are no pools, no lakes, no flooded halls and have no shores or waterfalls; the water of image 1 is the one thing not to copy. At least two thirds of every room is dry walkable floor. Every channel is crossed by visible flat stone slab bridges or short plank bridges every few tiles, so the whole location is clearly walkable.
+PLAN OF THIS CANDIDATE: a lopsided fork: room 1 sits in the middle left, one wide passage leaves it to the upper left to room 2, a longer passage runs from its right side down along the bottom to room 3, a third climbs from room 1 to room 4 at the upper right, and room 5 hangs off room 3 at the far lower right.
+THE FIVE ROOMS:
+1. JUNCTION HALL: three channels meet along its edges, low iron sluice gates stand in the channel mouths; the middle of the hall is dry and bare.
+2. WARDENS' WORKSHOP: a long low workbench with tools, tar barrels, coils of rope, a spare iron grate leaning flat, a hand cart.
+3. PUMP ROOM: a squat brass and iron pump with a lever, thick pipes laid along the floor, valve wheels no taller than the pump, a bucket.
+4. OUTFALL: heavy iron bar grates set in the walls where the channels run out, a drift of rubbish and a rake.
+5. SMUGGLERS' CACHE, behind a broken hole in a wall: crates, barrels, bundles of cloth, a flat skiff pulled up on a dry shelf, a bottle with a candle; webs and egg sacs on the far side.
+HATCHES AND GRATES: three round iron manhole covers of 30 pixels, each a single small object and not a pattern, three square iron grates over drains.
+GROUND DETAILS: wet footprints, scraps of rubbish, damp stains and fallen bricks.
