@@ -1,93 +1,97 @@
 # Скелет промпта рефа этажей 1–8 (задача 2311)
 
-Скелет для 2312–2315: общая шапка (камера, масштаб, правила) одна на все четыре типа, у каждого типа свой открытый слот. Числа
-сняты с `ref.png` (замеры и источники — `study/floors18/brief.md`, раздел «Общая рамка»). Промпты пишутся на английском, как все
-`art/prompts/ref_*.txt`; из этого файла в `art/prompts/ref_<тип>_v<N>.txt` кладутся блок «ШАПКА» без изменений и заполненный
-блок «СЛОТ ТИПА». Шапку не переписывать по типам: если число надо поправить, правится здесь и во всех промптах разом.
+Скелет для 2312–2315: общая шапка (входные картинки, камера, масштаб, правила) одна на все четыре типа, у каждого кандидата свой слот.
+Числа сняты с `ref.png` (замеры и источники — `study/floors18/brief.md`, раздел «Общая рамка»). Промпты пишутся на английском; в
+`art/prompts/ref_<тип>_v<N>.txt` кладутся блок «ШАПКА» без изменений и заполненный блок «СЛОТ ТИПА». Шапку не переписывать по типам:
+если число надо поправить, правится здесь и во всех промптах раунда разом.
 
-Подача в генератор: `python3 <skill>/scripts/gen.py one ref_<тип>_v<N> art/prompts/ref_<тип>_v<N>.txt --provider codex_without_style_bible --size 1536x1024 --alpha none --no-style-ref --ref "ref.png=guidance for the camera, the scale and the pixel rendering only; do not copy its rooms, props, colours, lighting or composition"`.
-Ключи не убирать: они не дают подмешать в промпт библию стиля. Единственный вход-картинка — `ref.png`, он передаётся через `--ref`
-с этой ролью. Не добавлять `--ref` с пещерами, магмой, старыми рефами 212 и кандидатами других типов: они тянут облик за собой.
+**Порядок второго раунда (решение автора 11.12.2026).** `ref.png` на вход не подаётся. Картинок две, порядок важен:
+
+1. `study/refs/ref_cave_water_camera_v2.png` — только геометрия карты: рваные края, извилистые ходы, разные залы, перепады. Материалы,
+   цвета, свет, вода и скала пещеры не берутся.
+2. `study/floors18/hero_scale.png` — только герой (`art/gen/hero.png` высотой 72 px в центре прозрачного холста 1536×1024): облик,
+   масштаб, пиксель. Камера и масштаб заданы в шапке словами.
+
+Материалы, палитру, свет и комнаты каждому кандидату назначает автор промпта, и кандидаты заметно различаются между собой. Каждая
+комната с первого взгляда объясняет, зачем она в подземелье; детских, жилых комнат, грядок, животных, праздников, круглого зала и
+круговой планировки нет. Сюжет «последнего города» отменён.
+
+Подача в генератор (из корня проекта):
+
+```sh
+python3 ~/.claude/skills/ref2game/scripts/gen.py one ref_<тип>_v<N> art/prompts/ref_<тип>_v<N>.txt --provider codex_without_style_bible --size 1536x1024 --alpha none --no-style-ref --ref "study/refs/ref_cave_water_camera_v2.png=floor plan shape only: the ragged outline of the map, the different hall shapes and the bending passages; take no material, colour, light, water or rock from it" --ref "study/floors18/hero_scale.png=the hero only, at his exact size on an empty canvas as large as the output: his look, his height and the pixel size; the empty background is not a scene"
+```
+
+Ключи не убирать: они не дают подмешать в промпт библию стиля и `ref.png`.
 
 ## ШАПКА (одинаковая у всех типов)
 
 ```
-This is a CONCEPT FRAME of one location type of the same game as Image 1, not a game asset. Image 1 is guidance for the CAMERA,
-the SCALE and the pixel RENDERING only. Do not copy its rooms, architecture, props, colours, lighting or composition: the
-location below is new and must look different from Image 1.
+This is a CONCEPT FRAME of one MAN-MADE location of a top-down dungeon crawler, not a game asset. The two attached images have narrow jobs.
 
-CAMERA. Exactly the camera of Image 1: a flat top-down 3/4 dungeon-crawler view. The floor is seen almost straight from above
-and fills most of the frame. Only the front face of walls and props is visible. No horizon, no perspective convergence, no
-isometric relief, no tilt.
+IMAGE 1 IS ONLY A FLOOR PLAN, NOT A PICTURE TO REPAINT. It happens to show a natural cave. Use only the SHAPE of its map: the ragged uneven outline against black void, halls of very different shapes and sizes, bays and notches in their edges, passages that bend and pinch, a crossing over a gap, small changes of level. Read it as a flat two-tone silhouette and then forget the picture. Nothing seen inside it may appear in your image: not its rock, boulders, water, waterfalls, plants, mushrooms, crystals, tent, campfire, treasure, colours or lighting. Your location is built by masons and carpenters: every wall and floor is made by hand from the materials named below. The built walls follow that irregular shape in short straight stretches at changing angles, with stepped corners, niches, buttresses and collapsed bits.
 
-SCALE. The hero (red cape, steel breastplate, sword) is about 72 pixels tall in the 1536x1024 image (about 7 percent of the
-image height) and is the tallest thing standing in the frame. One floor tile is about 27 pixels. Skeleton about 65 pixels,
-goblin about 61, spider about 45. The frame is therefore about 21 hero heights wide and 14 tall.
+IMAGE 2 IS ONLY THE HERO, shown at his exact final size on an empty canvas as large as your image. Take from it his look, his height and the pixel size. Its empty background is not part of the scene.
 
-RENDERING. As Image 1: pixel art, every pixel a hard square of one flat colour on one even grid, one pixel is about 1.6 image
-pixels, a 1-pixel dark outline around characters and props, no smooth gradients or painterly blur. Low-key: deep shadow, strong
-falloff of light, saturated colour only in light sources and in the location's own accent. Unlit rock beyond the rooms is pure
-black void.
+CAMERA. A flat top-down 3/4 view of a 16-bit action RPG. The camera looks steeply down: the floor is seen almost from straight above and fills most of every room; of walls and objects you see the top and a short front face. Vertical edges stay vertical. No horizon, no vanishing point, no isometric diamond grid, no tilt.
 
-PLAN. One continuous play area made of several halls and passages, not one room: 4 to 6 halls of different size and shape joined
-by 2 to 3 tile wide passages and doorways, cut out of black void and filling the frame edge to edge. The central hall is at least
-6 hero heights wide and 4 deep and is free of props, so a fight can happen: the hero stands in it with 2 or 3 monsters
-(skeleton, goblin, spider). Every walkable place is reachable: any hazard, gap or deep surface is crossed by a visible path,
-bridge or stepping stones. At least two thirds of the interior is plain walkable floor.
+SCALE. The hero (red cape, steel armour, a sword in his hand) is 72 pixels tall in the 1536x1024 image, 7 percent of the image height: small against the map. The image is about 21 hero heights wide and 14 tall. One floor tile is 27 pixels. A skeleton is 65 pixels, a goblin 61, a spider 45. Do not zoom in.
 
-HEIGHT LIMITS. Walls are LOW: only a short front face, one row of blocks, at most 26 pixels, along the edge of each hall. No
-tall walls or cliffs. Nothing static (prop, statue, pillar, obelisk, column, stalagmite, tree, machine) rises above two tiles,
-about 54 pixels: the hero is taller than every static object. Nothing covers the floor: no roofs, ceilings, overhangs, arches
-or bridges that hide floor, no hanging objects, no mist or smoke sheet over the floor, no foreground that blocks the view of a
-hall. The floor of every hall is visible in full.
+WALLS ARE VERY LOW. Every wall is 26 pixels from the floor to its top, one low course that reaches the hero's thigh. This includes the FAR wall at the top edge of each room: it is exactly as low as the near wall. Never paint a tall wall as a backdrop behind a room. Beyond a wall there is only its narrow flat top and then black void. Image 1 has tall rock behind its rooms: do not copy that. A change of level is a few steps, its drop no higher than a wall.
 
-READABLE FOR CUTTING INTO ELEMENTS. Every hall has a clear patch of open floor of at least 3 by 3 hero heights without props,
-lights or decals, to cut a floor texture from it; where the floor material changes, the edge is visible. At least one straight
-wall run of 8 tiles or more, an outer corner, an inner corner and a doorway are visible and not hidden by actors. At least
-10 different props stand apart from each other and from the walls, each with about one hero height of free floor around it, none
-overlapping an actor. Every light source is a visible object with its own pool of light on the floor around it; at least 4 kinds
-of light or glow. A few kinds of floor decals (stains, litter, cracks) lie in the open floor. At least 3 kinds of ground detail
-other than plain floor and wall (the location chooses which). The whole 1536x1024 image is the play area.
+OBJECTS ARE LOW. Nothing static is taller than 54 pixels: the tallest object reaches the hero's chest, and the hero is taller than everything in the location. Furniture is squat and wide. No tall cupboards, bookcases, chimneys, pillars, statues, lamp posts, banners, hanging things, arches, canopies or anything else that covers floor.
 
-NOT ALLOWED. No text, no letters, no numbers, no UI, no HUD, no panels, no minimap, no health bars, no logos, no watermark.
+PLAN. EXACTLY 5 ROOMS, the five listed below, and no other room or side chamber. Passages 55 to 80 pixels wide (2 to 3 tiles) join them, with black void between the rooms. Room 1 is the largest, at least 430 by 290 pixels, and its middle is completely empty so a fight can happen. Rooms 2 to 5 are each at least 300 by 260 pixels. In the middle of EVERY room lies an empty square of bare floor at least 220 by 220 pixels (8 by 8 tiles). Objects stand only along the walls, 3 to 5 per room, with gaps between them. The plan is lopsided and wandering: no round or octagonal room, no circular floor pattern, no rooms set in a ring around a central one. Every room can be reached on foot.
+
+EVERY ROOM HAS AN OBVIOUS JOB. A player understands at first glance what each room was for and why it is down here, from two or three big unmistakable objects. Nothing domestic or cheerful: no bedroom, nursery or living room, no plants or crops, no farm animals or pets, no party decorations.
+
+DARK. The image is dark and low-key. At least half of all floor lies in deep shadow, nearly black yet still readable. Light comes only from small sources, each a visible low object with a tight pool of light no wider than two hero heights; between the pools the floor sinks into darkness. No overall ambient light, no evenly lit room. The void around the location is pure black.
+
+ACTORS. In room 1 stand the hero, one skeleton, one goblin and one spider, well apart. The spider is dark violet with red eyes. No floor is violet or purple, and under each monster the floor differs strongly from it in brightness, so every silhouette reads at once.
+
+RENDERING. Crisp pixel art: every pixel a hard square of one flat colour on one even grid, one art pixel about 1.6 image pixels, a 1-pixel dark outline around characters and objects, no smooth gradients, no painterly blur.
+
+READABLE FOR CUTTING INTO ELEMENTS. Each room shows a clean patch of its floor. At least one straight wall stretch of 8 tiles, an outer corner, an inner corner and a doorway are unobstructed. At least 10 different objects in all, at least 4 kinds of light, a few kinds of floor decals, at least 3 kinds of ground detail besides floor and wall.
+
+NOT ALLOWED. No text, letters, numbers, UI, HUD, panels, minimap, health bars, logos or watermark.
 ```
 
 ## СЛОТ ТИПА (заполняется на каждый кандидат)
 
-Слот ничего не говорит о материалах, поверхностях, рельефе, цвете и свете: их кандидат придумывает сам. Строка ANGLE необязательна
-и идёт от автора промпта, не от брифа.
-
 ```
-LOCATION: <name of the type and its floors>.
-PLACE IN THE STORY: <one or two lines of mood and position in the descent, kept open>.
-POSSIBLE BOSS HALL: <the boss of the last floor, as a hint only: one hall of the plan may be the place of this boss; the look is
-yours>.
-MUST NOT RESEMBLE: <the list of the other types and places, by their role names only>.
-OPEN: Invent the location yourself: its materials, its surfaces, its terrain, its light sources and its colours, its props and
-the signature features that make it one clearly recognisable place. Nothing in this prompt limits these choices except the
-camera, scale, height and plan rules above.
-ANGLE: <optional: one sentence about the PLAN or the idea of the place, chosen per candidate by the prompt author; never a
-material, a colour or a prop list>.
+LOCATION: <the type, its floors, its place in the descent; the boss of the last floor as a hint in one sentence>.
+THIS CANDIDATE: <short name of the idea>.
+WALLS: <material>.
+FLOOR: <material>.
+PALETTE: <dominant colours>.
+LIGHT: <at least 4 kinds of light sources, each a low object>.
+PLAN OF THIS CANDIDATE: <how the 5 rooms are strung together; asymmetric, never a ring>.
+THE FIVE ROOMS:
+1. <MAIN HALL and its job; empty in the middle>
+2. <ROOM and its job: two or three big unmistakable objects>
+3. <...>
+4. <...>
+5. <...>
+GROUND DETAILS: <at least 3 kinds besides floor and wall>.
 ```
 
 ## Заполнение по типам
 
 | Слот | Подземелье (2312) | Крипты (2313) | Огненные глубины (2314) | Чертоги (2315) |
 |---|---|---|---|---|
-| LOCATION | the first descent below the town, floors 1 and 2 | the second descent, floors 3 and 4 | the third descent, floors 5 and 6 | the last descent of the chapter, floors 7 and 8 |
-| PLACE IN THE STORY | the cellars of the last city; the first thing seen after the town; a place the hero is still strong enough for | the ancestors' burial quarter; deeper, older and quieter than the first descent | the craftsmen's quarter; a place where something was made and still works | the town hall and the scholars' halls; the finale of the chapter, the grandest place so far |
-| POSSIBLE BOSS HALL | queen of the spiders, floor 2 | high necromancer, floor 4 | master of the forge, floor 6 | demon lord, floor 8 |
-| MUST NOT RESEMBLE | the crypts, the fiery depths, the halls of floors 7-8, a flooded natural cave, a magma cavern | the dungeon, the fiery depths, the halls of floors 7-8, a flooded natural cave, a magma cavern | the dungeon, the crypts, the halls of floors 7-8, a flooded natural cave, a magma cavern | the dungeon, the crypts, the fiery depths, a flooded natural cave, a magma cavern |
+| LOCATION | the dungeon, floors 1 and 2: the first descent | the crypts, floors 3 and 4: deeper, older and quieter | the fiery depths, floors 5 and 6: a place where something was made and still works | the halls, floors 7 and 8: the finale of the chapter, the grandest place so far |
+| Босс (намёк) | queen of the spiders, floor 2 | high necromancer, floor 4 | master of the forge, floor 6 | demon lord, floor 8 |
+| Комнаты | столовая и винный погреб у всех кандидатов (понравились автору) | выбирает автор промпта | выбирает автор промпта | выбирает автор промпта |
 
-Строки PLACE IN THE STORY и POSSIBLE BOSS HALL взяты из `docs/WORLD_BIBLE.md` (раздел «Эпохи и боссы кампании») и сказаны так, чтобы не
-подсказывать вид. Автор пишет свои строки вместо них, если захочет.
+Материалы не повторяют целиком затопленную пещеру, магму и соседние типы.
 
 ## Проверка кандидата
 
-Критик 2312–2315 меряет по этому списку и пишет числа, не оценки на глаз: рост героя 66–80 px; передняя грань стены не выше 26 px;
-ни один неподвижный предмет не выше 54 px; центральный зал не меньше 6×4 ростов героя и без пропсов; 4–6 залов и 2–3 ходов шириной
-2–3 плитки; ровного пола не меньше двух третей; чистые участки пола 3×3 роста в каждом зале; прямой отрезок стены от 8 плиток, оба
-угла и дверной проём; не меньше 10 видов пропсов, не меньше 4 видов света, не меньше 3 видов деталей земли; нет текста и панелей.
-Отдельно — на непохожесть: кандидат рядом с `ref.png`, `ref_cave_water.png`, `ref_cave_lava.png`, рефом 212 того же типа и кандидатами других
-типов на одном листе (`sheet.py`). Меряется вид в целом: отдельный общий элемент не в счёт, отклоняется кандидат, который целиком читается
-как та же локация.
+Критик 2312–2315 меряет по этому списку и пишет числа, не оценки на глаз: рост героя 66–80 px; грань любой стены, в том числе дальней,
+не выше 26 px; ни один неподвижный предмет не выше 54 px; ровно 5 комнат; главный зал не меньше 430×290 px с пустой серединой; в каждой
+комнате пустой квадрат пола не меньше 220×220 px; ходы 55–80 px; ровного пола не меньше двух третей; не меньше половины пола в глубокой
+тени; прямой отрезок стены от 8 плиток, оба угла и дверной проём; не меньше 10 видов пропсов, 4 видов света, 3 видов деталей земли;
+монстры читаются на полу; нет текста и панелей. По решению автора: назначение каждой комнаты понятно с первого взгляда; нет жилых и
+детских комнат, грядок, животных, праздника, круглого зала и круговой планировки; из пещеры взята только геометрия. Отдельно — на
+непохожесть: кандидат рядом с `ref.png`, `ref_cave_water.png`, `ref_cave_lava.png`, рефом 212 того же типа и остальными кандидатами на
+одном листе (`sheet.py`). Кандидаты одного раунда различаются материалом стен и пола, палитрой и светом.
