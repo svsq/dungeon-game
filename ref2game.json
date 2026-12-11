@@ -81,7 +81,8 @@
    "en_golem_core",
    "golem__corelit*",
    "golemE__core",
-   "golemE__plate*"
+   "golemE__plate*",
+   "ref_*"
   ],
   "max": 2048,
   "walk": {

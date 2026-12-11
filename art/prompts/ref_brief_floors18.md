@@ -5,9 +5,9 @@
 `art/prompts/ref_*.txt`; из этого файла в `art/prompts/ref_<тип>_v<N>.txt` кладутся блок «ШАПКА» без изменений и заполненный
 блок «СЛОТ ТИПА». Шапку не переписывать по типам: если число надо поправить, правится здесь и во всех промптах разом.
 
-Подача в генератор: `python3 <skill>/scripts/gen.py one ref_<тип>_v<N> art/prompts/ref_<тип>_v<N>.txt --size 1536x1024`. Единственный
-вход-картинка — `ref.png` (стилевой реф из `ref2game.json`). Не передавать `--ref` с пещерами, магмой, старыми рефами 212 и
-кандидатами других типов: они тянут облик за собой.
+Подача в генератор: `python3 <skill>/scripts/gen.py one ref_<тип>_v<N> art/prompts/ref_<тип>_v<N>.txt --provider codex_without_style_bible --size 1536x1024 --alpha none --no-style-ref --ref "ref.png=guidance for the camera, the scale and the pixel rendering only; do not copy its rooms, props, colours, lighting or composition"`.
+Ключи не убирать: они не дают подмешать в промпт библию стиля. Единственный вход-картинка — `ref.png`, он передаётся через `--ref`
+с этой ролью. Не добавлять `--ref` с пещерами, магмой, старыми рефами 212 и кандидатами других типов: они тянут облик за собой.
 
 ## ШАПКА (одинаковая у всех типов)
 
