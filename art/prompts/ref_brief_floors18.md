@@ -95,3 +95,16 @@ GROUND DETAILS: <at least 3 kinds besides floor and wall>.
 детских комнат, грядок, животных, праздника, круглого зала и круговой планировки; из пещеры взята только геометрия. Отдельно — на
 непохожесть: кандидат рядом с `ref.png`, `ref_cave_water.png`, `ref_cave_lava.png`, рефом 212 того же типа и остальными кандидатами на
 одном листе (`sheet.py`). Кандидаты одного раунда различаются материалом стен и пола, палитрой и светом.
+
+## Детали обязательны (решение автора 12.12.2026, раунд 4)
+
+Все рефы 2313 и следующих получают блок требований по деталям в конце промпта (текст в `art/prompts/ref_dungeon_v27.txt` и `v28.txt`, от слов «DETAIL ROUND»). Цели в числах и разбор разрыва с пещерами: `study/floors18/detail_gap.md`; замеры: `python3 tools/measure/detail_gap.py <имена кадров>`.
+Правка блока идёт во все промпты раунда разом. Блок не отменяет ничего из шапки: счёт крупных предметов (3–5 на комнату), пустые середины, высоты и темнота остаются; мелочь считается отдельно и мельче крупных предметов.
+
+Доработка готового кадра (`ref_dungeon_v19` … `v26`, из v7–v13 и v17): на вход идёт только сам кадр, реф пещеры не подаётся (он тянет генератор нарисовать пещеру).
+
+```sh
+python3 ~/.claude/skills/ref2game/scripts/gen.py one ref_dungeon_v19 art/prompts/ref_dungeon_v19.txt --provider codex_without_style_bible --size 1536x1024 --alpha none --no-style-ref --ref "art/gen/ref_dungeon_v7.png=the frame to redraw with more fine detail: keep its map outline, every room, every large object, the hero and the monsters at the same places and poses, its palette and its light; only small detail is added"
+```
+
+Соответствие: v19 из v7, v20 из v8, v21 из v9, v22 из v10, v23 из v11, v24 из v12, v25 из v13, v26 из v17. Новый кадр по богатому описанию: v27 (облик v13) и v28 (облик v17), подача как в разделе выше (реф пещеры и `hero_scale.png`).
