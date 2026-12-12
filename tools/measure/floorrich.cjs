@@ -468,4 +468,5 @@ function main(argv) {
   console.log(argv.includes('--markdown') ? renderMarkdown(columns) : renderText(columns));
 }
 
-main(process.argv.slice(2));
+if (require.main === module) main(process.argv.slice(2));
+module.exports = { METRICS, SEED_RUNS, LOOKS_MODE, LOOKS_FLOORS, generateFloors, measureAll };

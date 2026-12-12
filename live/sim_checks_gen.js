@@ -721,8 +721,8 @@
   }
   function backWallPropCheck() {
     const out = [];
-    for (const runSeed of [1, 77]) for (let f = 1; f <= D.RUNS.campaign.chapter; f++) {
-      const m = DG.genFloor(runSeed * 31 + f * 1013, f, { mode: 'campaign', runSeed, town: 1 });
+    for (const [mode, floors] of [['campaign', D.RUNS.campaign.chapter], ['looks', D.RUNS.looks.floors]]) for (const runSeed of [1, 77]) for (let f = 1; f <= floors; f++) {
+      const m = DG.genFloor(runSeed * 31 + f * 1013, f, { mode, runSeed, town: 1 });
       for (const d of m.decor) {
         const room = m.rooms[d.r], width = D.backPropWidth(d.n);
         if (!d.solid || d.wall || !width || !room || d.secret !== undefined) continue;
@@ -732,7 +732,7 @@
         for (let col = Math.floor(left / TILE); col * TILE < right; col++) {
           if (cell(m, col, row - 1) !== 0 || cell(m, col, row) !== 1) continue;
           const x = (Math.max(left, col * TILE) + Math.min(right, (col + 1) * TILE)) / 2;
-          if (!boxHit(m, x, y, K.R, false)) out.push(`back wall prop: seed ${runSeed} f${f}, ${d.n} leaves ${col},${row} open`);
+          if (!boxHit(m, x, y, K.R, false)) out.push(`back wall prop: ${mode} seed ${runSeed} f${f}, ${d.n} leaves ${col},${row} open`);
         }
       }
     }
