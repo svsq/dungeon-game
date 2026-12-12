@@ -3,11 +3,13 @@
 (function (root) {
   const SCX = root.SCX;
   const {
-    BAKE, D, L, M, SEEN, SS, SZ, TILE, VOID, rnd, zoneAt } = SCX;
+    BAKE, D, L, M, SEEN, SS, SZ, TILE, VOID, decalSize, rnd, zoneAt } = SCX;
   // ---------------- the floor map, baked once per floor into a world-size texture ----------------
   // the wall-top slate is painted dark (raw L≈14): lifted so unlit masses read as cold blue-grey stone, not a black hole
   // the fire biome's tops are dark basalt instead (its seams smoulder in LIT), so it no longer reads as the dungeon gone brown
   const TOP_LIFT = 1.45, topTint = (B) => (B.lava ? [0.8, 0.66, 0.62, 1] : [0.95, 0.97, 1.04, 1]);
+  // the wall-top sheet's uniforms: the look's own grade and tint where it paints its tops in colour, else the lifted slate; k scales the lift
+  const topUniforms = (B, k = 1) => ({ grade: B.topGrade || [0.55, TOP_LIFT * k, 0, 1], tint: B.topTint || topTint(B) });
   // the town's floor (R-17, TASKS 1004): cobbles on the square and its paths fade into the earth over a ragged edge of 8 px steps,
   // the rails run from under the adit to the mason's yard (the adit's short straight, the diagonal, a short end), the portal's
   // carved disc inside its ring of stones and the enchanter's rune circle under his lectern
@@ -64,7 +66,7 @@
   }
   function bake(m) {
     const key = mapKey(m); if (BAKE.key === key) return; BAKE.key = key;
-    const MW = m.W * TILE, MH = m.H * TILE, B = D.BIOMES[m.biome], changed = cellsChanged(m, BAKE), kept = !!BAKE.tg && BAKE.tg.w === MW && BAKE.tg.h === MH;
+    const MW = m.W * TILE, MH = m.H * TILE, B = D.mapBiome(m), LK = D.floorLookOf(m), changed = cellsChanged(m, BAKE), kept = !!BAKE.tg && BAKE.tg.w === MW && BAKE.tg.h === MH;
     if (changed === false && kept) return;
     const box = changed && kept ? changed : null;
     // the shaders read the masks a few cells around each pixel: the falling cells' neighbours repaint, the rest of the map stands
@@ -80,13 +82,21 @@
     clip(BAKE.tg); G.bind(BAKE.tg, [0, 0, 0, 1]); G.blend();
     // (a pit room's chasm, TASKS 374, is its own cell here, 7: deep water's cell in the sim, drawn as a hole in the floor)
     // (a two-level hall's drop, TASKS 375, is its own cell too, 8: the gallery's front face down to the floor below)
-    const PIT = new Set(m.pits || []), LEDGE = new Set(m.ledges || []), hid = SIM.Q.secretMask(m), c = (x, y) => { const v = SIM.Q.cell(m, x, y); return v === 4 || hid.has(y * m.W + x) ? 0 : PIT.has(y * m.W + x) ? 7 : LEDGE.has(y * m.W + x) ? 8 : v === 5 || v === 6 ? 1 : v; }, { floor: TS, wall: TSW, top: TST } = D.floorLookOf(m).tile;   // repeat periods must be whole tiles, or a cell straddles the texture edge and smears it              // texture repeat = 256 world px (1024 src px)
+    const PIT = new Set(m.pits || []), LEDGE = new Set(m.ledges || []), hid = SIM.Q.secretMask(m), c = (x, y) => { const v = SIM.Q.cell(m, x, y); return v === 4 || hid.has(y * m.W + x) ? 0 : PIT.has(y * m.W + x) ? 7 : LEDGE.has(y * m.W + x) ? 8 : v === 5 || v === 6 ? 1 : v; }, { floor: TS, wall: TSW, top: TST, floorPath: TSP, rim: TSR } = LK.tile;   // repeat periods must be whole tiles, or a cell straddles the texture edge and smears it              // texture repeat = 256 world px (1024 src px)
     const GALLERY = new Set(); for (const r of m.rooms) if (r.tier) for (let y = r.y; y < r.tier.y; y++) for (let x = r.x; x < r.x + r.w; x++) GALLERY.add(y * m.W + x);
     const GALLERY_FLOOR = D.BIOMES[m.biome === 'arcane' ? 'dungeon' : 'arcane'];
     const RD = rockDist(m);
     const near = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (c(x + i, y + j) === 1 || c(x + i, y + j) === 3) return true; return false; };
     const tile = (tex, x, y, u, ts = TS, at = (X, Y) => [(X % ts) / ts, (Y % ts) / ts]) => { const [u0, v0] = at(x * TILE, y * TILE); L.sprite(tex, x * TILE, y * TILE, { w: TILE, h: TILE, src: [u0, v0, u0 + TILE / ts, v0 + TILE / ts], u }); };
     const dark = (x, y, w, h, a) => L.solid(x, y, w, h, [0.01, 0.01, 0.015], 0, 0, 0, a);
+    // the low rim (m.rim): a strip of the look's rim sheet a cell tall and one run long, the strip picked by the run's first cell, so a run's courses go on unbroken
+    const RIM = new Set(LK.sheets.rim ? m.rim || [] : []);
+    function rimStrip(x, y) { let x0 = x; while (RIM.has(y * m.W + x0 - 1)) x0--;
+      const strips = LK.tile.rim / TILE, u0 = (x * TILE % TSR) / TSR, v0 = Math.floor(rnd(x0 * 7 + 3, y * 5 + 1) * strips) / strips;
+      L.sprite(LK.sheets.rim, x * TILE, y * TILE, { w: TILE, h: TILE, src: [u0, v0, u0 + TILE / TSR, v0 + 1 / strips], u: { grade: B.wallGrade || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] } }); }
+    // the cells of the rooms' boxes: the floor outside them, in the corridors, is the look's path sheet
+    const ROOM_CELLS = new Set(LK.sheets.floorPath ? m.rooms.flatMap((r) => Array.from({ length: r.w * r.h }, (_, i) => (r.y + Math.floor(i / r.w)) * m.W + r.x + i % r.w)) : []);
+    const roomCell = (x, y) => ROOM_CELLS.has(y * m.W + x);
     if (m.cliff) G.draw(L.P.magma, Object.assign({}, BAKE.mg, { u_out: 0 }), G.xf(0, 0, MW, MH));
     else if (B.cave) G.draw(L.P.cave, { u_open: openTex(m), u_water: waterTex(m), u_wet: m.water.length || m.deep ? 1 : 0, u_lift: TOP_LIFT, u_map: [MW, MH],
       u_floor: G.tex(B.floor), u_wall: G.tex(B.wall), u_top: G.tex(B.top), u_shore: G.tex(B.shore) }, G.xf(0, 0, MW, MH));
@@ -113,10 +123,12 @@
         // the town's earth repeats every 7 cells: its art pixel ≈2 px like the hero's (TASKS 1030; the old texture's was 4.5)
         if (v === 1 && m.town) { const pv = TOWN_PAVE(m).has(y * m.W + x); tile(pv ? B.pave : B.floor, x, y, { grade: [1, pv ? PAVE_K : B.floorG || 0.96, 0, 1], tint: [1, 1, 1, 1] }, pv ? PAVE_TS : 224, pv ? paveAt : undefined); }
         else if (v === 1 && GALLERY.has(y * m.W + x)) tile(GALLERY_FLOOR.floor, x, y, { grade: [1, 1.02, 0, 1], tint: [...GALLERY_FLOOR.tint, 1] }, 192);   // on the wall bricks' scale: at the floor's own 288 the slabs read 1.5 times too big (TASKS 1680)
-        else if (v === 1 || v === 3) { const z = zoneAt(m, x, y), Z = D.BIOMES[z]; tile(Z.floor, x, y, { grade: [z === m.biome ? 1 : 0.25, 0.96 * (z === m.biome ? 1 : 0.55 * (Z.dim || 1)), 0, 1], tint: [...Z.tint, z === m.biome ? 1 : 0.35] }); }
-        else if (v === 0 && (c(x, y + 1) !== 0 || (c(x, y + 2) !== 0 && c(x, y + 2) !== undefined))) tile(m.town && wallRun(x, y) ? B.wall + '_b' : B.wall, x, y, { grade: m.town ? [0.9, B.wallG[1] * (0.78 + 0.42 * rnd(x * 5 + 1, y * 9 + 4)), 0, 1.05] : [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, TSW);
+        else if (v === 1 || v === 3) { const z = zoneAt(m, x, y), own = z === m.biome, Z = own ? B : D.BIOMES[z], path = own && LK.sheets.floorPath && !roomCell(x, y);
+          tile(path ? LK.sheets.floorPath : Z.floor, x, y, { grade: own ? Z.floorGrade || [1, 0.96, 0, 1] : [0.25, 0.96 * 0.55 * (Z.dim || 1), 0, 1], tint: [...Z.tint, own ? 1 : 0.35] }, path ? TSP : TS); }
+        else if (v === 0 && (c(x, y + 1) !== 0 || (c(x, y + 2) !== 0 && c(x, y + 2) !== undefined))) tile(m.town && wallRun(x, y) ? B.wall + '_b' : B.wall, x, y, { grade: m.town ? [0.9, B.wallG[1] * (0.78 + 0.42 * rnd(x * 5 + 1, y * 9 + 4)), 0, 1.05] : B.wallGrade || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, TSW);
         else if (v === 0 && RD[y * m.W + x] <= 10 && m.town) townTop(x, y);
-        else if (v === 0 && RD[y * m.W + x] <= 3) tile(B.top, x, y, { grade: [0.55, TOP_LIFT, 0, 1], tint: topTint(B) }, TST);
+        else if (v === 0 && RIM.has(y * m.W + x)) rimStrip(x, y);
+        else if (v === 0 && RD[y * m.W + x] <= 3) tile(B.top, x, y, topUniforms(B), TST);
       }
       // a pit (TASKS 374): black below the floor; along its far edge the wall it drops down, the room's own masonry darkening into
       // the dark over a cell and a half, a pale lip where the floor above breaks off over it; a dark edge on the other three sides
@@ -174,7 +186,8 @@
     // painted floor decals: cracks, grime, moss, blood, coins, bones, webs…
     // (TASKS 2138: a tuft lay over the adit's bend; a decal reaching onto the track is left out where it is drawn, the map keeps it)
     const onRails = m.town ? railNear(railPts(m)) : () => false;
-    for (const d of m.decals || []) { if (SIM.Q.hidden(m, d) || onRails(d.x, d.y, 20 * d.s * RAIL_CLEAR)) continue; const [w0, h0] = SZ(d.n), k = 40 * d.s / Math.max(w0, h0); L.sprite(d.n, d.x - w0 * k / 2, d.y - h0 * k / 2, { w: w0 * k, h: h0 * k, flip: !!d.f, u: { alpha: d.n === 'dc_web' ? 0.7 : 0.92 } }); }
+    // (a look's decals come in batches: a name with no painting in the manifest yet is left out, the map keeps it)
+    for (const d of m.decals || []) { if (!window.ASSETS[d.n] || SIM.Q.hidden(m, d) || onRails(d.x, d.y, 20 * d.s * RAIL_CLEAR)) continue; const [w, h] = decalSize(d); L.sprite(d.n, d.x - w / 2, d.y - h / 2, { w, h, flip: !!d.f, u: { alpha: d.n === 'dc_web' ? 0.7 : 0.92 } }); }
     // stains and scorch marks scattered on the floor
     for (let i = 0; i < m.W * m.H / 40; i++) { const x = Math.floor(rnd(i, m.seed % 97) * m.W), y = Math.floor(rnd(i + 0.5, m.seed % 89) * m.H);
       if (c(x, y) !== 1) continue; const wall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i2, j2]) => c(x + i2, y + j2) !== 1 && c(x + i2, y + j2) !== 3), r = Math.min(wall ? 12 : 99, 8 + 14 * rnd(i, 3));   // a stain by a wall stays off it
@@ -398,6 +411,6 @@
   }
 
   Object.assign(SCX, {
-    ARCH, archNear, archWalk, TOP_LIFT, topTint, TOWN_LIGHT, TOWN_FACE, railPts, bake, lavaUnder, lavaTex, surgeTex, surgeBox, lavaGlowTex, swimTex, fallU, cliffTex, lavaNearTex,
+    ARCH, archNear, archWalk, TOP_LIFT, topTint, topUniforms, TOWN_LIGHT, TOWN_FACE, railPts, bake, lavaUnder, lavaTex, surgeTex, surgeBox, lavaGlowTex, swimTex, fallU, cliffTex, lavaNearTex,
     crustTex, topTex, veinTex, waterTex, deepTex, SRC_KIND, SRC_DIR, openTex, voidTex, seenTex, spellFloor });
 })(typeof window !== 'undefined' ? window : globalThis);

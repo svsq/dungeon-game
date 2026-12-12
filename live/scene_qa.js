@@ -837,6 +837,14 @@
       for (let i = 0; i < 180; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); states.push(['card_over_elite', S]); }
     // TASKS 1951 б: the same past the key hints' first seconds, the plate faded, whoever stands at the bottom right edge in view
     { const S = structuredClone(states.find(([name]) => name === 'zone_magma')[1]); S.run.enteredT = S.t - 20; states.push(['zone_magma_late', S]); }
+    // the red brick look's floor 1 (the looks run): its biggest hall and the camera on the floor above the low rim with most rim cells in view
+    { const S = play(); S.run = SIM.newRun(S, 'looks', 3); S.screen = 'play';
+      const R = S.run, r = R.map.rooms.filter((q) => q.type !== 'start' && q.type !== 'secret').reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a)), h = R.hero;
+      h.x = (r.x + r.w / 2) * TILE; h.y = (r.y + r.h / 2) * TILE; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; states.push(['zone_redbrick', S]); }
+    { const S = play(); S.run = SIM.newRun(S, 'looks', 3); S.screen = 'play';
+      const R = S.run, m = R.map, h = R.hero, W = m.W, cx = (k) => (k % W) * TILE, cy = (k) => Math.floor(k / W) * TILE, reach = (k, q) => Math.abs(cx(q) - cx(k)) < SCX.VW / 2 && Math.abs(cy(q) - cy(k)) < SCX.VH / 2;
+      const floorAbove = m.rim.filter((k) => m.cells[k - W] === 1), best = floorAbove.map((k) => [m.rim.filter((q) => reach(k, q)).length, k]).sort((a, b) => b[0] - a[0])[0][1];
+      h.x = cx(best) + TILE / 2; h.y = cy(best) - TILE / 2; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; states.push(['zone_redbrick_rim', S]); }
     // the magma caves' look (TASKS 402): a plateau backing onto the top wall, its face over the chasm and the lava below; a ridge
     // with the drop on both sides
     { const S = play(); plainMagma(S); S.screen = 'play'; const R = S.run, m = R.map, h = R.hero;

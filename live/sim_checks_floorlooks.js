@@ -43,6 +43,14 @@
     if (!threw) out.push('floor looks: a floor with no look is read without a throw');
   }
 
+  // a look's own prop is as wide and tall in the tables the generator reads as sizes.js draws it from the texture's proportions
+  function propSizeCheck(out) {
+    const SIZES = require('./sandbox.cjs').sizes();
+    for (const look of Object.values(D.FLOOR_LOOKS)) for (const [n, [w, h]] of Object.entries(look.propSize)) { const drawn = SIZES[n];
+      if (!drawn) out.push(`floor looks: ${look.id}: the prop ${n} has no display size in sizes.js`);
+      else if (Math.abs(drawn[0] - w) > 1 || drawn[1] !== h) out.push(`floor looks: ${look.id}: the prop ${n} is [${w}, ${h}] in its table and drawn [${drawn}]`); }
+  }
+
   function newRecordCheck(out) {
     const POOL = ['dc_crack'], TILE_PERIOD = { floor: 288, wall: 224, top: 96 }, mode = 'probe_looks';
     D.FLOOR_LOOKS.probe_look = { ...D.FLOOR_LOOKS.redbrick, id: 'probe_look', decals: POOL, lay: { rooms: 1 }, tile: TILE_PERIOD };
@@ -58,5 +66,6 @@
   SIMX.checks.add('floorLooksRegistryCheck', registryCheck);
   SIMX.checks.add('floorLooksFloorsCheck', floorsCheck, { slow: true });
   SIMX.checks.add('floorLooksMappingCheck', mappingCheck);
+  SIMX.checks.add('floorLooksPropSizeCheck', propSizeCheck);
   SIMX.checks.add('floorLooksNewRecordCheck', newRecordCheck, { slow: true });
 })(typeof window !== 'undefined' ? window : globalThis);

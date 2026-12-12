@@ -375,6 +375,12 @@
     crypt: { need: ['coffin', 'grave'], w: 3, back: { n: ['statue', 'pillar'], mode: 'pairs', max: 1 }, floor: { n: ['coffin', 'grave'], mode: 'rows' }, bones: 2 },
     sanctum: { need: ['crystal'], w: 3, back: { n: ['bookshelf', 'statue'], mode: 'pairs', max: 1 }, floor: { n: ['crystal'], mode: 'pair' } },
     store: { need: [], w: 2, stacks: 2, table: 0.3, bones: 1, side: 'pot' },
+    // the red brick halls (a look's props, data_looks.js): none fits a floor whose look has not those props. `floor` mode `center`: one piece at the room's middle
+    guardroom: { need: ['rack_sword_rb_a'], w: 3, back: { n: ['rack_sword_rb_a'], mode: 'row', max: 3 }, floor: { n: ['round_table_rb'], mode: 'center' }, stacks: 1, bones: 1 },
+    winecellar: { need: ['wine_rack_rb_a'], w: 3, back: { n: ['wine_rack_rb_a'], mode: 'row', max: 3 }, floor: { n: ['barrel_cradle_rb_a', 'barrel_cradle_rb_b'], mode: 'pair' }, stacks: 1, bones: 0 },
+    dininghall: { need: ['long_table_rb_a'], w: 3, back: { n: ['stove_rb'], mode: 'row', max: 1 }, floor: { n: ['long_table_rb_a', 'long_table_rb_c'], mode: 'pair' }, stacks: 1, bones: 1 },
+    cells: { need: ['cage_fence_rb_a'], w: 2, back: { n: ['cage_fence_rb_a'], mode: 'row', max: 3 }, bones: 3 },
+    dais: { need: ['dais_rb'], w: 1, floor: { n: ['dais_rb'], mode: 'center' }, bones: 0 },
     // a colonnade room's (TASKS 374): never drawn for another room
     colonnade: { need: ['pillar', 'statue'], w: 0, floor: { n: ['pillar', 'statue'], mode: 'colonnade' }, stacks: 1, bones: 1 },
     // a cave hall's dressing (dungeon.js, TASKS 306), [min, max] of each: `rocks` stalagmites and boulders against the rock (a

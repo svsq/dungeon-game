@@ -5,6 +5,8 @@
   const SC = (window.SCENE = {}), L = LIB, M = L.M, D = DATA, TILE = D.TILE;
   let W = SIM.VIEW.W, H = SIM.VIEW.H;
   const SZ = (n) => window.SIZES[n] || [G.tex(n).w, G.tex(n).h], PIX = 2;
+  // a floor decal's drawn width and height in view px: its long side from the size table (the default where it has no entry) times its own scale
+  const decalSize = (d) => { const [w0, h0] = SZ(d.n), { DECAL_LONG, DECAL_LONG_DEFAULT } = window.SIZE_TABLES, k = (DECAL_LONG[d.n] ?? DECAL_LONG_DEFAULT) * d.s / Math.max(w0, h0); return [w0 * k, h0 * k]; };
   let Z = D.ZOOM || 1, VW = W / Z, VH = H / Z;   // VW×VH: the world window on screen; Z follows the run's zoom (views)
   // each hole cluster of trap_plate is a triangle: one hole behind, two in front; TRAP_HOLE is the back hole's centre across
   // the plate (x, y), measured from the art
@@ -981,7 +983,7 @@ void main(){ vec2 q = v_uv * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
   const DEDGE = { k: 80 / 720, far: 746, near: 898, farX: 18, nearX: 18, lock: [118, 468], band: 0.55 };
 
   Object.assign(SCX, {
-    SC, L, M, D, TILE, SZ, PIX, TRAP_HOLE, TRAP_SPIKE, BAKE, SEEN, VOID, views, rnd, SS, FALL_DROP, zoneAt, GLOW, glowOf, GLOW_COL,
+    SC, L, M, D, TILE, SZ, decalSize, PIX, TRAP_HOLE, TRAP_SPIKE, BAKE, SEEN, VOID, views, rnd, SS, FALL_DROP, zoneAt, GLOW, glowOf, GLOW_COL,
     glowBeat, BRIDGE, DRIP_FALL, dripAge, torchCol, torchZ, sconceK, DOOR, STAND, CANDLE, TABLE_WICKS, DEDGE });
   Object.defineProperties(SCX, { W: { get: () => W }, H: { get: () => H }, Z: { get: () => Z }, VW: { get: () => VW }, VH: { get: () => VH }, LT: { get: () => LT } });
 })(typeof window !== 'undefined' ? window : globalThis);

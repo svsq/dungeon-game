@@ -2,7 +2,7 @@
 //   logic (data*, text*, ui*, dungeon*, sim*, modules): no page, render or clock at all — it runs in Node and replays exactly (a
 //     call into the engine, G, fails there at once, so it is not looked for: the logic has a local G of its own);
 //     the one `window` allowed is the IIFE's `typeof window !== 'undefined' ? window : globalThis`
-//   render (scene*, hud, monsters, lib): no page but the global registry (window.ASSETS / SIZES / RIGS / …), no raw WebGL (G.gl),
+//   render (scene*, hud, monsters, lib): no page but the global registry (window.ASSETS / SIZES / SIZE_TABLES / RIGS / …), no raw WebGL (G.gl),
 //     no clock or randomness; from the sim only SIM.Q (reads) and its constants. scene_qa.js builds its states by running the sim
 //     and may call it; it is held to the rest
 //   platform (index.html, gl.js, audio.js, pad.js) is not checked: it is what another engine replaces; assets.js, sizes.js, rigs.js and
@@ -14,7 +14,7 @@ const LOGIC = files.filter((f) => /^(data|text|ui|dungeon|sim)(_\w+)?\.js$/.test
 const RENDER = files.filter((f) => /^(scene|hud)(_\w+)?\.js$/.test(f) || ['monsters.js', 'lib.js'].includes(f));
 const OUTSIDE = new Set(['gl.js', 'audio.js', 'pad.js', 'assets.js', 'sizes.js', 'rigs.js', 'font_data.js']);
 const PAGE = /(?<![.\w$])(document|localStorage|sessionStorage|navigator|location|performance|Date)\b(?!\s*:)|(?<![.\w$])(addEventListener|requestAnimationFrame|fetch|setTimeout|setInterval)\s*\(|Math\.random/;
-const REGISTRY = new Set(['ASSETS', 'SIZES', 'RIGS', 'HUD', 'SCENE', 'LIB', 'MONSTERS', 'SCX', '__UI', '__ANCHORS', 'PAD', 'KIT']);   // KIT: the shared interface parts (hud_kit.js), render to render; PAD: the gamepad's state for the hints and its drawn pointer (pad.js), read only
+const REGISTRY = new Set(['ASSETS', 'SIZES', 'SIZE_TABLES', 'RIGS', 'HUD', 'SCENE', 'LIB', 'MONSTERS', 'SCX', '__UI', '__ANCHORS', 'PAD', 'KIT']);   // KIT: the shared interface parts (hud_kit.js), render to render; PAD: the gamepad's state for the hints and its drawn pointer (pad.js), read only
 const SIM_CONST = /^[A-Z][A-Z0-9_]*$/;
 const scan = (f, each) => code(fs.readFileSync(path.join(LIVE, f), 'utf8'), true).split('\n').forEach((l, i) => each(l, `${f}:${i + 1}`));
 for (const f of LOGIC) scan(f, (l, at) => {
