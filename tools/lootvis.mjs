@@ -1,4 +1,4 @@
-// node tools/lootvis.mjs [--mode campaign|cave|magma] [--out frames/lootvis] — every item of loot lying on the floor must be seen. On several floors of a few
+// node tools/lootvis.mjs [--mode campaign|cave|magma|looks] [--out frames/lootvis] — every item of loot lying on the floor must be seen. On several floors of a few
 // campaigns, every secret is opened and every chest emptied; once the items settle, each one is rendered with and without its sprite (its light
 // kept) and the change in a box around it is measured. A prop drawn over it, or a dark tinted room it vanishes into, shows as a small change.
 // Writes a crop of each failure. Exit 2 when an item changes its box by less than MIN.
@@ -7,7 +7,7 @@ const skill = path.join(os.homedir(), '.claude/skills/ref2game/scripts');
 const { chromium } = createRequire(path.join(skill, 'qa.mjs'))(path.join(skill, 'node_modules/playwright'));
 const args = process.argv.slice(2), out = args.includes('--out') ? args[args.indexOf('--out') + 1] : 'frames/lootvis';
 const mode = args.includes('--mode') ? args[args.indexOf('--mode') + 1] : 'campaign';
-if (!['campaign', 'cave', 'magma'].includes(mode)) throw new Error('unknown mode ' + mode);
+if (!['campaign', 'cave', 'magma', 'looks'].includes(mode)) throw new Error('unknown mode ' + mode);
 const MIN = 20000;   // summed RGB change in the 60×60 box: a clearly drawn item gives 40k and more, the hidden ones measured 0–18k
 fs.mkdirSync(out, { recursive: true });
 const root = process.cwd(), types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json' };
