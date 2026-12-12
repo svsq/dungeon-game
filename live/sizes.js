@@ -39,6 +39,8 @@
     dc_rubble_rb_c: 20, dc_coins_rb: 30, dc_strawspill_rb_a: 25, dc_strawspill_rb_b: 22, dc_strawbed_rb_a: 75, dc_strawbed_rb_b: 70,
     dc_bones_rb_a: 24, dc_bones_rb_b: 17, dc_pebbles_rb: 24, dc_moss_rb: 16, dc_embers_rb: 24, dc_wax_rb: 12,
     dc_shavings_rb: 28, dc_crumbs_rb: 20, dc_glass_rb: 22, dc_nails_rb: 16, carpet_rb: 64, web_nest_rb: 192,
+    // the flat pieces a dressed floor lays into the floor as decals: their drawn width
+    grate_small_rb_a: 53, grate_small_rb_b: 67, grate_big_rb: 104, hatch_rb_a: 76, hatch_rb_b: 92,
   };
 
   const S = (window.SIZES = window.SIZES || {}), A = window.ASSETS || {};

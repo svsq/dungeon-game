@@ -1,0 +1,196 @@
+// live/dungeon_dress.js — a look's dressing of a hewn floor (data_looks.js `dress`): each hall's set piece by its plan
+// (ROOM_PLANS `set`), the small things round its pieces, the wear, stains and rubble on its floor, the details on its top walls,
+// the rim's corner and end pieces, and the paintings the old props take on this look. A hall's middle and the squares round where
+// the hero comes in, the stairs, the doors and the traps stay clear. It draws from streams of its own: nothing else on the floor
+// moves, and a floor whose look has no dressing never comes here. Painting names with no art yet are laid all the same: the
+// scene leaves out what the manifest lacks, and a new batch shows up where the map put it.
+(function (root) {
+  const DGX = root.DGX, D = root.DATA, { TILE, mul32, shuffleBy } = D;
+  const DRESS_SEED = 0x5d7e55, DECAL_SEED = 0x5d7e5d;
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  // a piece against the top wall stands this far down its first row (view px), as the plans' back rows do
+  const BACK_FOOT = 22;
+  // how far a piece laid round another looks for its cell, unless its entry sets `reach` (cells)
+  const BY_REACH = 2;
+  // pieces standing snug may come this close, as a share of their two half widths
+  const SNUG_OVERLAP = 0.8;
+  // a wide piece blocks the cells its drawn width covers, less this much at each end (view px)
+  const SPAN_INSET = 8;
+  // a wall detail keeps this far from a sconce, a hanging or a door (view px), and its foot this far over the wall's foot is the face's top
+  const WALL_GAP = 6, FACE_TOP = 56;
+  // a fountain or a culvert on a top wall keeps the details this many cells off
+  const SOURCE_GAP = 2;
+  // a decal's scale over its table size [least, span]; a decal is jittered this far round its cell's middle (share of a cell)
+  const DECAL_SCALE = [0.85, 0.3], DECAL_JITTER = 0.6;
+  // a rubble heap at a wall's foot leans this far toward the wall (share of a cell)
+  const FOOT_LEAN = 0.1;
+  // a bend of the low rim a kit piece covers, round a rim cell: the rim cells it takes and the open cells it wants; `side` 0 puts the
+  // piece's left edge on the cell's left edge, 1 its right edge on the cell's right edge; its foot lies `foot` rows under the cell's top
+  const TRIMS = {
+    outerL: { rim: [[0, 0], [0, -1], [1, 0]], open: [[1, -1]], side: 0, foot: 1 },
+    outerR: { rim: [[0, 0], [0, -1], [-1, 0]], open: [[-1, -1]], side: 1, foot: 1 },
+    innerL: { rim: [[0, 0], [1, 0], [0, 1]], open: [[0, -1], [-1, 0]], side: 0, foot: 2 },
+    innerR: { rim: [[0, 0], [-1, 0], [0, 1]], open: [[0, -1], [1, 0]], side: 1, foot: 2 },
+    endL: { rim: [[0, 0], [1, 0]], open: [[-1, 0], [0, -1]], side: 0, foot: 1 },
+    endR: { rim: [[0, 0], [-1, 0]], open: [[1, 0], [0, -1]], side: 1, foot: 1 },
+  };
+
+  const spanOf = (n) => Math.max(0, Math.floor(((D.PROP_W[n] || 0) - 2 * SPAN_INSET) / (2 * TILE)));
+  const pickBy = (list, x, y) => list[((Math.imul(Math.round(x), 73856093) ^ Math.imul(Math.round(y), 19349663)) >>> 0) % list.length];
+
+  // ctx: the fill stage's floor and its helpers (dungeon_fill.js)
+  const dresser = (ctx) => {
+    const { look, seed, W, H, at, rooms, wet, used, bulk, wide, key, free, claim, doorway, half, decor, pots, chests, torches, shrines, traps, doors,
+      spawn, exit, up, crossings, secrets, hangs, hungAt, tallAt, doorTop, waterFeatures, wx, wy } = ctx;
+    const DR = look.dress, Dz = mul32(seed ^ DRESS_SEED), dri = (lo, hi) => lo + Math.floor(Dz() * (hi - lo + 1)), pick = (list) => list[Math.floor(Dz() * list.length)];
+    const inBox = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+    const rock = (x, y) => { const c = at(x, y); return c === 0 || c === undefined; };
+    const flatSet = new Set(DR.flat || []), isDecal = (n) => n.startsWith('dc_') || flatSet.has(n);
+    const cellK = (o) => Math.floor((o.y - 1) / TILE) * W + Math.floor(o.x / TILE);
+    // the cells kept clear round where the hero comes in, the stairs, the doors, the traps, the start's fire, the altars and chests
+    const zone = new Set(), clearRound = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) zone.add((y + j) * W + x + i); }, hero = DR.clear.hero;
+    clearRound(Math.floor(spawn.x / TILE), Math.floor(spawn.y / TILE), hero);
+    if (up) clearRound(up.tx, up.ty + 1, hero);
+    for (const dx of [0, 1]) clearRound(exit.tx + dx, exit.ty, hero);
+    for (const d of doors) for (const [x, y] of d.cells) clearRound(x, y, hero);
+    for (const t of traps) for (const [i, j] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) clearRound(Math.floor(t.x / TILE) + i, Math.floor(t.y / TILE) + j, hero);
+    for (const o of [...torches.filter((t) => t.kind === 'fire'), ...shrines]) clearRound(Math.floor(o.x / TILE), Math.floor(o.y / TILE), hero);
+    for (const c of chests) clearRound(Math.floor(c.x / TILE), Math.floor((c.y - 1) / TILE), 0);
+    for (const c of crossings) for (const k of c.cells) zone.add(k);
+    // a hall's clear middle: a square `middle` cells a side, never past the room less `margin` cells each side
+    const middleOf = new Map(rooms.map((r) => { const s = Math.min(DR.clear.middle, r.w - 2 * DR.clear.margin, r.h - 2 * DR.clear.margin), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      return [r.id, s >= 2 ? [cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2] : null]; }));
+    const inMiddle = (r, x, y) => { const q = middleOf.get(r.id); return !!q && x + 0.5 > q[0] && x + 0.5 < q[2] && y + 0.5 > q[1] && y + 0.5 < q[3]; };
+    const secretCells = new Set(secrets.flatMap((q) => { const r = rooms[q.room], out = [...q.hide]; for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) out.push(y * W + x); return out; }));
+    // the cells things stand on: no other thing stands there, and a room's floor must stay one piece round them
+    const hard = new Set(); const harden = (x, y) => hard.add(y * W + x);
+    for (const o of [...chests, ...pots, ...shrines, ...torches.filter((t) => t.kind !== 'wall')]) hard.add(cellK(o));
+    for (const d of decor) if (d.solid && !d.wall) for (let i = -(d.span || 0); i <= (d.span || 0); i++) hard.add(cellK(d) + i);
+    const mouthsOf = (r) => { const out = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (at(x, y) === 1 && N4.some(([dx, dy]) => { const c = at(x + dx, y + dy); return (c === 1 || c === 4 || c === 5) && !inBox(r, x + dx, y + dy); })) out.push([x, y]); return out; };
+    const keepsRoom = (r, cs) => { const add = new Set(cs.map(([x, y]) => y * W + x)), open = (x, y) => inBox(r, x, y) && at(x, y) === 1 && !hard.has(y * W + x) && !add.has(y * W + x);
+      const mouths = mouthsOf(r); if (!mouths.length) return true; if (!mouths.every(([x, y]) => open(x, y))) return false;
+      const seen = new Set(mouths.map(([x, y]) => y * W + x)), st = mouths.slice(); let total = 0;
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (open(x, y)) total++;
+      while (st.length) { const [x, y] = st.pop(); for (const [dx, dy] of N4) { const nx = x + dx, ny = y + dy, k = ny * W + nx; if (open(nx, ny) && !seen.has(k)) { seen.add(k); st.push([nx, ny]); } } }
+      return seen.size === total; };
+    const cellsOf = (r, f) => { const out = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (at(x, y) === 1 && f(x, y)) out.push([x, y]); return out; };
+    const shuffled = (a) => shuffleBy(a, Dz);
+    const placedIn = (r, names) => decor.filter((d) => d.r === r.id && !d.wall && names.includes(d.n));
+    const footCells = (d) => spanCells(Math.floor(d.x / TILE), Math.floor((d.y - 1) / TILE), d.span || 0).map(([x, y]) => y * W + x);
+    const wideOf = (d) => wide.find(([ex, ey]) => ex === d.x && ey === Math.floor((d.y - 1) / TILE));
+    // room for a piece n at (x, y): no bulk round it and no drawn width over its own; the pieces it stands snug by may come up to
+    // SNUG_OVERLAP of the two half widths, side by side
+    const roomyFor = (x, y, n, snug) => { const near = new Set(snug.flatMap(footCells)), nearWide = new Set(snug.map(wideOf));
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (bulk.has(key(x + i, y + j)) && !near.has((y + j) * W + x + i)) return false;
+      return !wide.some((q) => Math.abs(q[1] - y) <= 1 && Math.abs(q[0] - wx(x)) < (nearWide.has(q) ? (q[1] === y ? SNUG_OVERLAP * (q[2] + half(n)) : 0) : q[2] + half(n) + 4)); };
+    const spanCells = (x, y, s) => Array.from({ length: 2 * s + 1 }, (_, i) => [x - s + i, y]);
+    const standable = (r, e, x, y) => inBox(r, x, y) && at(x, y) === 1 && !wet.has(y * W + x) && !zone.has(y * W + x) && !doorway(x, y) && (e.mid || !inMiddle(r, x, y));
+
+    // the anchors a set entry's cells are drawn from, each [x, y, the piece it is laid by], nearest first
+    const topOf = (r, x) => { for (let y = r.y; y < r.y + r.h; y++) if (at(x, y) === 1) return y; return -1; };
+    const fromMiddle = (r, x) => Math.abs(x + 0.5 - r.x - r.w / 2);
+    const ANCHORS = {
+      back: (r) => cellsOf(r, (x, y) => rock(x, y - 1) && rock(x, y - 2)).map(([x, y]) => [x, y, null, fromMiddle(r, x) + Dz()]).sort((a, b) => a[3] - b[3]),
+      wall: (r) => shuffled(cellsOf(r, (x, y) => N4.some(([dx, dy]) => rock(x + dx, y + dy)))),
+      corner: (r) => shuffled(cellsOf(r, (x, y) => (rock(x - 1, y) || rock(x + 1, y)) && (rock(x, y - 1) || rock(x, y + 1)))),
+      row: (r, e) => cellsOf(r, (x, y) => topOf(r, x) >= 0 && y === topOf(r, x) + (e.depth || 1)).sort((a, b) => fromMiddle(r, a[0]) - fromMiddle(r, b[0])),
+      mid: (r) => cellsOf(r, () => true).sort((a, b) => Math.hypot(a[0] + 0.5 - r.x - r.w / 2, a[1] + 0.5 - r.y - r.h / 2) - Math.hypot(b[0] + 0.5 - r.x - r.w / 2, b[1] + 0.5 - r.y - r.h / 2)),
+      floor: (r) => shuffled(cellsOf(r, () => true)),
+      by: (r, e) => { const out = [], reach = e.reach || BY_REACH;
+        for (const d of shuffled(placedIn(r, e.of))) { const ax = Math.floor(d.x / TILE), ay = Math.floor((d.y - 1) / TILE), s = d.span || 0;
+          for (let j = -reach; j <= reach; j++) for (let i = -reach - s; i <= reach + s; i++) { const x = ax + i, y = ay + j;
+            if ((e.side === 'above' && j >= 0) || (e.side === 'below' && j <= 0) || (e.side === 'beside' && (j !== 0 || Math.abs(i) <= s)) || (e.straight && i !== 0)) continue;
+            out.push([x, y, d, (e.side === 'beside' ? Math.abs(i) - s : Math.abs(i)) + Math.abs(j) + Dz() * 0.5]); } }
+        return out.sort((a, b) => a[3] - b[3]); },
+      on: (r, e) => placedIn(r, e.of).map((d) => [Math.floor(d.x / TILE), Math.floor((d.y - 1) / TILE), d]),
+    };
+
+    const stains = [], flatTaken = new Set();
+    // one piece n of entry e at (x, y), `snug` the pieces it may stand close by; false when the cell does not take it
+    const put = (r, e, at, n, x, y, by, snug) => {
+      const k = y * W + x;
+      if (at === 'on') { decor.push({ x: by.x, y: by.y + 1, n, r: r.id }); return true; }
+      if (isDecal(n)) { if (flatTaken.has(k) || hard.has(k) || !standable(r, e, x, y)) return false; flatTaken.add(k); stains.push({ x: wx(x), y: (y + 0.5) * TILE, n, f: Dz() < 0.5 ? 1 : 0, s: 1 }); return true; }
+      if (!standable(r, e, x, y) || !free(x, y) || hard.has(k)) return false;
+      if (e.open) { used.add(key(x, y)); decor.push({ x: wx(x), y: wy(y), n, r: r.id }); return true; }
+      const back = at === 'back', s = spanOf(n), cs = spanCells(x, y, s);
+      if (!cs.every(([cx, cy]) => standable(r, e, cx, cy) && free(cx, cy) && !hard.has(cy * W + cx) && (!back || rock(cx, cy - 1)))) return false;
+      if (!roomyFor(x, y, n, snug) || (back && hungAt(wx(x), y, half(n))) || !keepsRoom(r, cs)) return false;
+      claim(x, y, n); for (const [cx, cy] of cs) { used.add(key(cx, cy)); bulk.add(key(cx, cy)); harden(cx, cy); }
+      if (back) { used.add(key(x, y + 1)); bulk.add(key(x, y + 1)); }
+      decor.push({ x: wx(x), y: back ? y * TILE + BACK_FOOT : wy(y), n, solid: 1, r: r.id, ...(s ? { span: s } : {}) });
+      return true; };
+    const inPool = (n) => isDecal(n) || look.props.includes(n);
+    // an entry's pieces, each at the first of its anchors that takes it: a row's pieces stand snug by each other, a snug piece by the one it is laid by
+    const layOne = (r, e, n, mine) => { for (const at of [].concat(e.at)) for (const [x, y, by] of ANCHORS[at](r, e)) {
+      const snug = [...(at === 'row' ? mine : []), ...(e.snug && by ? [by] : [])]; if (put(r, e, at, n, x, y, by, snug)) return true; } return false; };
+    const laySet = (r, P) => { let laid = 0;
+      for (const e of P.set) { const names = e.n.filter(inPool), mine = []; if (!names.length) continue;
+        for (let i = 0, k = dri(e.k[0], e.k[1]); i < k; i++) if (layOne(r, e, pick(names), mine)) { laid++; mine.push(decor[decor.length - 1]); } }
+      return laid; };
+    // a wide piece the plan laid takes the cells under its drawn width, as far as the room lets it
+    const spread = (r) => { for (const d of decor) { if (d.r !== r.id || !d.solid || d.wall || d.span !== undefined) continue; const x = Math.floor(d.x / TILE), y = Math.floor((d.y - 1) / TILE);
+      for (let s = spanOf(d.n); s > 0; s--) { const side = spanCells(x, y, s).filter(([cx]) => cx !== x);
+        if (side.every(([cx, cy]) => inBox(r, cx, cy) && at(cx, cy) === 1 && !hard.has(cy * W + cx) && !doorway(cx, cy) && !wet.has(cy * W + cx)) && keepsRoom(r, side)) {
+          for (const [cx, cy] of side) { used.add(key(cx, cy)); bulk.add(key(cx, cy)); harden(cx, cy); } d.span = s; break; } } } };
+    const litter = (r, P) => { if (!P.litter) return; const L = DR.litter;
+      for (const d of decor.filter((q) => q.r === r.id && q.solid && !q.wall)) { if (Dz() >= L.p) continue; const n = pick(P.litter), ax = Math.floor(d.x / TILE), ay = Math.floor((d.y - 1) / TILE);
+        const e = { open: 1 }, cs = shuffled(cellsOf(r, (x, y) => Math.abs(x - ax) <= L.reach + (d.span || 0) && Math.abs(y - ay) <= L.reach));
+        for (const [x, y] of cs) if (put(r, e, 'by', n, x, y, d, [])) break; } };
+    const pay = (setRooms) => { let n = DR.pay.n;
+      for (const r of shuffled(setRooms)) { if (n <= 0) break; if (chests.some((c) => inBox(r, Math.floor(c.x / TILE), Math.floor((c.y - 1) / TILE)))) continue;
+        const piece = decor.find((d) => d.r === r.id && d.solid && !d.wall); if (!piece) continue;
+        const spot = ANCHORS.by(r, { of: [piece.n], reach: BY_REACH + 1 }).find(([x, y]) => standable(r, { mid: 1 }, x, y) && free(x, y) && !hard.has(y * W + x) && roomyFor(x, y, 'chest', []) && keepsRoom(r, [[x, y]]));
+        if (!spot) continue; claim(spot[0], spot[1], 'chest'); harden(spot[0], spot[1]); chests.push({ x: wx(spot[0]), y: wy(spot[1]), tier: DR.pay.tier, open: 0 }); r.paid = 1; n--; } };
+
+    // the top walls' faces: details hung by weight, `per8` of them to every 8 cells of face, kept off the sconces, the doors, the
+    // sources of water, the secrets and from behind what stands against the wall
+    const wallDetails = () => { const kinds = Object.entries(DR.wall.kinds), chance = DR.wall.per8 / 8;
+      for (let y = 2; y < H; y++) for (let x = 1; x < W - 1; x++) { if (at(x, y) !== 1 || !rock(x, y - 1) || !rock(x, y - 2) || secretCells.has(y * W + x) || Dz() >= chance) continue;
+        const px = wx(x) + Math.round((Dz() - 0.5) * TILE * 0.5);
+        let roll = Dz() * kinds.reduce((a, [, q]) => a + q.p, 0), got = kinds[kinds.length - 1]; for (const f of kinds) { roll -= f[1].p; if (roll < 0) { got = f; break; } }
+        const [n, q] = got, hw = q.w / 2 + WALL_GAP;
+        if (hungAt(px, y, hw) || doorTop(px, y, hw) || tallAt(px, y, hw) || waterFeatures.some((s) => Math.abs(s.x - px) < SOURCE_GAP * TILE && Math.abs(s.y - y * TILE) < SOURCE_GAP * TILE)) continue;
+        const lift = Math.min(FACE_TOP, q.lift[0] + Math.round(Dz() * (q.lift[1] - q.lift[0])));
+        decor.push({ x: px, y: y * TILE - 8 - lift, n, wall: 1 }); hangs.push([px, y]); } };
+    // the rim's bends: a piece of the look's kit over each corner and free end of the low rim, none over another
+    const trims = () => { const rim = new Set(DGX.rimCells(ctx.cells, W, H)), out = [], taken = new Set(), isRim = (x, y) => rim.has(y * W + x), open = (x, y) => !rock(x, y) && at(x, y) !== 4;
+      for (const k of [...rim].sort((a, b) => a - b)) { const x = k % W, y = Math.floor(k / W); if (secretCells.has(k)) continue;
+        for (const [kind, T] of Object.entries(TRIMS)) { const names = DR.edges[kind]; if (!names || !names.length) continue;
+          if (!T.rim.every(([i, j]) => isRim(x + i, y + j)) || !T.open.every(([i, j]) => open(x + i, y + j)) || T.rim.some(([i, j]) => taken.has((y + j) * W + x + i))) continue;
+          for (const [i, j] of T.rim) taken.add((y + j) * W + x + i);
+          out.push({ n: pickBy(names, x, y), x: (x + T.side) * TILE, y: (y + T.foot) * TILE, ax: T.side, k }); break; } }
+      return out; };
+    // the old props this look paints otherwise keep their names (their light, sound and size): `alt` is what is drawn
+    const repaint = () => { for (const d of decor) { const names = look.alt[d.n]; if (names && !d.alt) d.alt = pickBy(names, d.x, d.y); } };
+
+    const halls = () => { const setRooms = [];
+      for (const r of rooms) { if (r.type === 'shop' || r.type === 'secret') continue; spread(r);
+        const P = D.ROOM_PLANS[r.plan]; if (!P || !P.set || r.type === 'boss') continue;
+        if (laySet(r, P) > 0) { r.set = 1; if (P.pay) setRooms.push(r); } litter(r, P); }
+      pay(setRooms); wallDetails(); repaint();
+      return trims(); };
+
+    // the floor's decals: wear, rubble at the walls' feet, stains where the fights are, wax and embers by the lights, a worn way down
+    // the corridors; a hall's middle and the clear squares take only the floor's own wear
+    const decals = (fitDecal) => { const Dd = mul32(seed ^ DECAL_SEED), dpick = (list) => list[Math.floor(Dd() * list.length)], DC = DR.decals, PL = DR.pools;
+      const material = PL.wear.filter((n) => DR.material.includes(n)), lamps = [...torches.filter((t) => t.kind !== 'wall'), ...decor.filter((d) => DGX.LIGHT_R[d.n])];
+      const lay = (x, y, n, lean) => fitDecal({ x: (x + 0.5 + (lean ? lean[0] : (Dd() - 0.5) * DECAL_JITTER)) * TILE, y: (y + 0.5 + (lean ? lean[1] : (Dd() - 0.5) * DECAL_JITTER)) * TILE, n, f: Dd() < 0.5 ? 1 : 0, s: DECAL_SCALE[0] + DECAL_SCALE[1] * Dd() });
+      const clearAt = (r, x, y) => inMiddle(r, x, y) || zone.has(y * W + x);
+      for (const r of rooms) { if (r.type === 'shop') continue;
+        const cells = cellsOf(r, (x, y) => !wet.has(y * W + x)), n = Math.round(cells.length * DC.per100 / 100), fight = r.type === 'combat' || r.type === 'exit' || r.type === 'boss';
+        const foot = cells.filter(([x, y]) => N4.some(([dx, dy]) => rock(x + dx, y + dy)) && !clearAt(r, x, y)), byLamp = cells.filter(([x, y]) => !clearAt(r, x, y) && lamps.some((o) => Math.hypot(o.x - wx(x), o.y - wy(y)) < 2 * TILE));
+        const nFoot = Math.round(n * DC.foot), nLight = byLamp.length ? Math.round(n * DC.light) : 0, nFight = fight ? Math.round(n * DC.fight) : 0;
+        for (let i = 0; i < nFoot && foot.length; i++) { const [x, y] = dpick(foot), d = N4.find(([dx, dy]) => rock(x + dx, y + dy)); lay(x, y, dpick(PL.foot), [d[0] * FOOT_LEAN, d[1] * FOOT_LEAN]); }
+        for (let i = 0; i < nLight; i++) { const [x, y] = dpick(byLamp); lay(x, y, dpick(PL.light)); }
+        const loose = cells.filter(([x, y]) => !clearAt(r, x, y));
+        for (let i = 0; i < nFight && loose.length; i++) { const [x, y] = dpick(loose); lay(x, y, dpick(PL.fight)); }
+        for (let i = nFoot + nLight + nFight; i < n && cells.length; i++) { const [x, y] = dpick(cells); lay(x, y, dpick(clearAt(r, x, y) ? material : PL.wear)); } }
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === 1 && !wet.has(y * W + x) && !rooms.some((q) => inBox(q, x, y)) && !zone.has(y * W + x) && Dd() < DC.path) lay(x, y, dpick(PL.path));
+      for (const s of stains) fitDecal(s); };
+
+    return { halls, decals };
+  };
+
+  Object.assign(DGX, { dresser, spanOf });
+})(typeof window !== 'undefined' ? window : globalThis);

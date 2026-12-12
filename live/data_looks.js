@@ -12,8 +12,12 @@
   // rim's strips, one strip's height a cell); tile: the px after which each of them repeats, whole cells; skin: the biome's colour
   // fields it overrides (floorGrade, wallGrade, topGrade, topTint: the grade and tint a sheet painted in its own colour takes);
   // propSize: name → [width, height, material] of the props only this look has, read into PROP_W, PROP_H and PROP_MAT; halls: the forms a hewn floor cuts its plain rooms to (none: the floor
-  // keeps the old straight-walled rooms); relief: a hewn floor's terrain details; light, bossHalls: kept for the stages that lay them
-  const LOOK_DEFAULTS = { web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {} };
+  // keeps the old straight-walled rooms); relief: a hewn floor's terrain details; light, bossHalls: kept for the stages that lay them;
+  // webs: the cobweb decals its rooms' top corners take; banner: the chance a stretch of top wall hangs a banner; biomeProps: whether
+  // its rooms draw on the biome's props as well as its own; alt: prop name → the paintings this look draws it as (the prop keeps its
+  // name, light and sound); dress: a hewn floor's dressing (dungeon_dress.js), none for the looks laid the old way
+  const LOOK_DEFAULTS = { web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {},
+    webs: ['dc_web'], banner: 0.5, biomeProps: true, alt: {}, dress: {} };
   const ZONE_BIOMES = ['crypt', 'arcane', 'dungeon'], ROOM_BIOMES = ['dungeon', 'crypt', 'lava', 'arcane'];
   const BIOME_LOOKS = {
     dungeon: { decals: ['dc_crack', 'dc_grime', 'dc_rubble', 'dc_slab', 'dc_straw', 'dc_shards', 'dc_leaves'], web: 0.35, lay: { rooms: 3, maze: 2 } },
@@ -46,15 +50,52 @@
       spider_egg_rb_b: [37, 36, 'cloth'], bowl_rb: [20, 10, 'wood'], shackles_rb: [28, 15, 'metal'], chain_floor_rb: [32, 28, 'metal'],
       scroll_rb: [26, 12, 'cloth'], anvil_slab_rb: [45, 30, 'metal'], rope_rb: [50, 36, 'cloth'],
   };
+  // the red brick floor's dressing (dungeon_dress.js; numbers from study/floors18/redbrick_elements.md):
+  // decals: `per100` laid a room for every 100 cells of its floor, `foot` the share of them at a wall's foot, `fight` the share of a
+  // fighting room's drawn from the fight pool, `light` the share by a lamp or a candle; `path` a corridor cell's chance of one
+  // pools: the decals of each kind of place; material: the floor's own wear, the only marks a hall's clear middle takes
+  // clear: a hall's middle square `middle` cells a side keeps nothing but the material (never more than the room less `margin` cells
+  // each side), and nothing stands within `hero` cells of the spawn, the stairs, a door's cells, a trap's plate or the start's fire
+  // litter: the chance each piece of a hall takes a small thing within `reach` cells of it (its plan's litter)
+  // wall: wall details on the faces of the top walls, `per8` for every 8 cells of face, each kind's width (view px), the height its
+  // foot is hung at over the wall's foot [lowest, highest] and its weight p
+  // edges: the rim's corner and end pieces by the bend they cover; pay: `n` set-piece halls a floor whose plan pays a chest of `tier`
+  const REDBRICK_DRESS = {
+    decals: { per100: 30, foot: 0.4, fight: 0.3, light: 0.12, path: 0.14 },
+    pools: {
+      wear: ['dc_drag_rb', 'dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_pebbles_rb', 'dc_crumbs_rb', 'dc_nails_rb', 'dc_grease_rb', 'dc_shavings_rb', 'dc_glass_rb'],
+      foot: ['dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_rubble_rb_c', 'dc_pebbles_rb', 'dc_moss_rb', 'dc_strawspill_rb_a'],
+      fight: ['dc_bloodsplat_rb_a', 'dc_bloodsplat_rb_b', 'dc_bloodsplat_rb_c', 'dc_blooddrops_rb_a', 'dc_blooddrops_rb_b', 'dc_bones_rb_a', 'dc_bones_rb_b', 'dc_coins_rb', 'dc_cloth_rb_a', 'dc_cloth_rb_b'],
+      light: ['dc_wax_rb', 'dc_embers_rb', 'dc_coins_rb', 'dc_grease_rb'],
+      path: ['dc_drag_rb', 'dc_crack_rb_c', 'dc_pebbles_rb', 'dc_rubble_rb_c', 'dc_blooddrops_rb_b', 'dc_strawspill_rb_b'],
+    },
+    material: ['dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_drag_rb'],
+    clear: { middle: 8, margin: 3, hero: 1 },
+    litter: { p: 0.8, reach: 2 },
+    wall: { per8: 4, kinds: {
+      wd_ring_rb_a: { w: 15, lift: [18, 26], p: 3 }, wd_ring_rb_b: { w: 15, lift: [18, 26], p: 2 }, wd_chain_rb_a: { w: 10, lift: [24, 30], p: 2 }, wd_chain_rb_b: { w: 10, lift: [24, 30], p: 1 },
+      wd_cloth_rb: { w: 25, lift: [14, 20], p: 1 }, wd_hole_rb_a: { w: 21, lift: [8, 44], p: 2 }, wd_hole_rb_b: { w: 21, lift: [8, 44], p: 2 }, wd_hole_rb_c: { w: 21, lift: [8, 44], p: 2 },
+      wd_crack_rb_a: { w: 38, lift: [6, 40], p: 2 }, wd_crack_rb_b: { w: 28, lift: [6, 40], p: 2 }, wd_crack_rb_c: { w: 20, lift: [6, 40], p: 2 },
+      wd_bracket_rb_a: { w: 12, lift: [26, 34], p: 1 }, wd_bracket_rb_b: { w: 12, lift: [26, 34], p: 1 }, wd_shelf_rb: { w: 72, lift: [0, 0], p: 1 },
+      wd_soot_rb_a: { w: 50, lift: [22, 26], p: 1 }, wd_soot_rb_b: { w: 44, lift: [22, 26], p: 1 } } },
+    edges: { outerL: ['edge_outer_rb_a'], outerR: ['edge_outer_rb_b'], innerL: ['edge_inner_rb_b'], innerR: ['edge_inner_rb_a'], endL: ['edge_end_rb_b'], endR: ['edge_end_rb_a'] },
+    pay: { n: 1, tier: 2 },
+    // the pieces that lie flat in the floor: laid as decals, so nothing walks behind them
+    flat: ['grate_small_rb_a', 'grate_small_rb_b', 'grate_big_rb', 'hatch_rb_a', 'hatch_rb_b', 'carpet_rb'],
+    // a plan already laid on the floor is drawn again at this share of its weight
+    repeat: 0.35,
+  };
   const REDBRICK_DECALS = ['dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_bloodsplat_rb_a', 'dc_bloodsplat_rb_b', 'dc_bloodsplat_rb_c', 'dc_blooddrops_rb_a', 'dc_blooddrops_rb_b', 'dc_pebbles_rb', 'dc_bones_rb_a', 'dc_bones_rb_b', 'dc_strawspill_rb_a', 'dc_strawspill_rb_b', 'dc_cloth_rb_a', 'dc_cloth_rb_b', 'dc_crumbs_rb', 'dc_moss_rb', 'dc_wax_rb', 'dc_shavings_rb'];
   Object.assign(FLOOR_LOOKS, {
     redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE,
       sheets: { floor: 'floor_rb_tex', floorPath: 'floorpath_rb_tex', wall: 'wall_rb_tex', top: 'walltop_rb_tex', rim: 'rim_rb_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] },
+      skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0], water: [0.09, 0.065, 0.05] },
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, guardroom: 3, winecellar: 3, dininghall: 3, cells: 2, dais: 1 },
       halls: [{ id: 'square', p: 4, round: [2.8, 3.6], rag: 0.5, edge: [-0.2, 0.7] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
-      relief: { pit: { n: [1, 1] }, water: { goal: [0.07, 0.03], more: 0.08, lakes: [2, 3] } } }),
+      relief: { pit: { n: [1, 1] }, water: { goal: [0.07, 0.03], more: 0.08, lakes: [2, 3] } },
+      webs: ['dc_web_rb_a', 'dc_web_rb_b'], banner: 0, biomeProps: false, dress: REDBRICK_DRESS,
+      alt: { torch_stand: ['lantern_rb_a'], candlestick: ['lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY,
       halls: [{ id: 'block', p: 3, round: [2.8, 3.8], rag: 0.6, edge: [-0.2, 0.8] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.8, edge: [0, 1] },
         { id: 'grotto', p: 3, round: [1.8, 2.2], rag: 1.1, edge: [0.2, 1.3] }],
@@ -75,11 +116,19 @@
   const looksBiome = (list) => (f) => FLOOR_LOOKS[floorLookAt(list, f)].biome;
 
   // what a registry or a map of floors to looks gets wrong, as lines for a check: unknown names, a look without its biome, a floor with none or two
-  const LOOK_FIELDS = { biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object' };
+  const LOOK_FIELDS = { biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object',
+    webs: 'array', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object' };
   const kindOf = (v) => (Array.isArray(v) ? 'array' : typeof v);
   const isRange = (a, low) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === 'number' && v >= low) && a[0] <= a[1];
   const hallIssues = (h) => [typeof h.id === 'string' && h.id ? null : 'has no id', h.p > 0 ? null : 'has no weight', isRange(h.round, 1) ? null : 'has no corner range from 1',
     h.rag >= 0 ? null : 'has no edge waves', Array.isArray(h.edge) && h.edge.length === 2 && h.edge.every((v) => typeof v === 'number') ? null : 'has no edge noise'].filter(Boolean);
+  // a dressing (REDBRICK_DRESS) is whole or absent: its decal shares, pools, clear squares, wall details and rim pieces
+  const DRESS_PARTS = ['decals', 'pools', 'material', 'clear', 'litter', 'wall', 'edges', 'pay'];
+  const dressIssues = (DR) => { if (!Object.keys(DR).length) return []; const out = DRESS_PARTS.filter((k) => DR[k] === undefined).map((k) => `has no ${k}`);
+    for (const [k, list] of Object.entries(DR.pools || {})) if (!Array.isArray(list) || !list.length) out.push(`pool ${k} is empty`);
+    for (const n of DR.material || []) if (!(DR.pools.wear || []).includes(n)) out.push(`takes ${n} into the clear middles, which is not of its wear`);
+    for (const [n, q] of Object.entries((DR.wall || {}).kinds || {})) if (!(q.w > 0 && q.p > 0 && Array.isArray(q.lift) && q.lift[0] <= q.lift[1])) out.push(`hangs ${n} with no width, weight or lift`);
+    return out; };
   const looksIssues = (looks, runs) => { const out = [];
     for (const [id, L] of Object.entries(looks)) {
       if (L.id !== id) out.push(`look ${id}: its id reads «${L.id}»`);
@@ -93,7 +142,9 @@
       for (const k of new Set(['floor', 'wall', 'top', ...Object.keys(L.sheets || {})])) if (!Number.isInteger((L.tile || {})[k]) || L.tile[k] < 1) out.push(`look ${id}: the ${k} repeat period is not a whole number of cells`);
       for (const [k, name] of Object.entries(L.sheets || {})) if (typeof name !== 'string' || !name) out.push(`look ${id}: the ${k} sheet has no texture name`);
       for (const [n, v] of Object.entries(L.propSize || {})) if (!(Array.isArray(v) && v.length === 3 && Number.isInteger(v[0]) && Number.isInteger(v[1]) && v[0] > 0 && v[1] > 0 && typeof v[2] === 'string')) out.push(`look ${id}: the prop ${n} has no [width, height, material]`);
-      for (const n of L.props || []) if (!D.PROP_W[n] && !BIOMES[L.biome].props.includes(n)) out.push(`look ${id}: the prop ${n} has no width`); }
+      for (const n of L.props || []) if (!D.PROP_W[n] && !BIOMES[L.biome].props.includes(n)) out.push(`look ${id}: the prop ${n} has no width`);
+      for (const [old, names] of Object.entries(L.alt || {})) if (!Array.isArray(names) || !names.length || names.some((n) => !(L.props || []).includes(n))) out.push(`look ${id}: the prop ${old} is painted as a prop not of the look`);
+      dressIssues(L.dress || {}).forEach((s) => out.push(`look ${id}: its dressing ${s}`)); }
     for (const [mode, M] of Object.entries(runs)) { if (!M.looks) continue;
       for (let f = 1; f <= M.floors; f++) { const on = M.looks.filter((e) => f >= e.from && f <= e.to);
         if (on.length !== 1) out.push(`run ${mode}: floor ${f} has ${on.length} looks, not one`); }
