@@ -47,7 +47,7 @@
   const HEWN_LAY = { rooms: 2, maze: 1, vaults: 3 };
   const REDBRICK_PROP_SIZE = {
       rack_sword_rb_a: [109, 64, 'wood'], rack_sword_rb_b: [84, 64, 'wood'], rack_spear_rb: [82, 64, 'wood'], stove_rb: [40, 64, 'metal'],
-      shields_rb: [72, 64, 'metal'], barrel_cradle_rb_a: [73, 64, 'wood'], barrel_cradle_rb_b: [68, 60, 'wood'], wine_rack_rb_a: [67, 64, 'wood'],
+      shields_rb: [72, 64, 'metal'], barrel_cradle_rb_a: [73, 64, 'wood'], barrel_cradle_rb_b: [40, 60, 'wood'], wine_rack_rb_a: [67, 64, 'wood'],
       wine_rack_rb_b: [73, 64, 'wood'], long_table_rb_a: [217, 64, 'wood'], long_table_rb_b: [220, 47, 'wood'], long_table_rb_c: [174, 64, 'wood'],
       hearth_ring_rb: [164, 64, 'stone'], cauldron_rb: [58, 56, 'metal'], cage_fence_rb_a: [153, 54, 'metal'], cage_fence_rb_b: [184, 42, 'metal'],
       cage_door_rb: [35, 64, 'metal'], dais_rb: [213, 64, 'stone'], arrows_crate_rb: [53, 64, 'wood'], desk_rb_a: [144, 64, 'wood'],
