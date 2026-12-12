@@ -1,0 +1,23 @@
+{
+ "looks": [
+  {
+   "look": "redbrick",
+   "suffix": "_rb",
+   "scale": 2.0,
+   "sheets": {
+    "floor_rb_tex": [1024, 1024],
+    "floorpath_rb_tex": [512, 512],
+    "wall_rb_tex": [512, 512],
+    "walltop_rb_tex": [256, 256],
+    "rim_rb_tex": [512, 512]
+   },
+   "groups": {
+    "prop": {"mask": ["*_rb", "*_rb_?"], "except": ["dc_*", "wd_*", "edge_*", "*_tex", "carpet_rb", "web_nest_rb"], "size": "height", "max_files": 48, "max_mpix": 1.0, "max_side": 512},
+    "decal": {"mask": ["dc_*_rb*", "carpet_rb", "web_nest_rb"], "size": "long", "max_files": 56, "max_mpix": 0.8, "max_side": 256},
+    "edge_and_wall_detail": {"mask": ["edge_*_rb_*", "wd_*_rb*"], "size": "height", "max_files": 40, "max_mpix": 0.4, "max_side": 256}
+   },
+   "max_files": 150,
+   "max_texture_mb": 25
+  }
+ ]
+}

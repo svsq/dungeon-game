@@ -55,7 +55,8 @@
    "colossus__*",
    "colossusE__*",
    "town_*__*",
-   "waystone*"
+   "waystone*",
+   "edge_*_rb_*"
   ],
   "skip": [
    "*_sheet",

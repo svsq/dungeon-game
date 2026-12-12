@@ -19,8 +19,30 @@
     blocks_tw: 36, campfire_tw: 42, ore_tw: 22, tree_tw: 70, tree_tw_b: 52, tree_tw_c: 60, stairs_tw: 124, awning_tw: 84, stall_tw: 64, well_tw: 62, adit_tw: 67, basket_tw: 24, bucket_tw: 24, hay_tw: 30, beam_tw: 24, wheel_tw: 34, torch_stand_b: 76, grate_tw_c: 76, cart_tw_f: 48, cart_tw_f_half: 40, cart_tw_f_empty: 40, gate_tw: 140, stone_tw_a: 54, stone_tw_b: 40,
     grate_tw: 76, grate_tw_b: 76, ivy_tw: 50, ivy_tw_b: 40, dc_fern_tw: 24, dc_fern_tw_b: 18, dc_grass_tw_b: 24, dc_flowers_tw_a: 11, dc_flowers_tw_b: 12, dc_bush_tw: 28, dc_moss_tw_a: 44, dc_moss_tw_b: 40, dc_grass_tw: 20, dc_flowers_tw: 20, dc_leaves_tw: 16, disc_tw: 96, runes_tw: 72,
     basalt_a: 72, basalt_b: 44, slab_mg_a: 32, slab_mg_b: 32, slab_mg_c: 28, slab_mg_d: 28, bridge_post_mg: 54, arch_mg: 172, boulder_mg_a: 44, boulder_mg_b: 32, obsidian_mg: 84, skel_mg: 44, banner_mg: 96, vent_mg: 22,
+    edge_outer_rb_a: 64, edge_outer_rb_b: 64, edge_inner_rb_a: 64, edge_inner_rb_b: 64, edge_end_rb_a: 100, edge_end_rb_b: 100, rack_sword_rb_a: 64, rack_spear_rb: 64,
+    stove_rb: 64, shields_rb: 64, barrel_cradle_rb_a: 64, wine_rack_rb_a: 64, long_table_rb_a: 64, hearth_ring_rb: 64, cauldron_rb: 56, cage_fence_rb_a: 54,
+    cage_door_rb: 64, dais_rb: 64, rack_sword_rb_b: 64, arrows_crate_rb: 64, desk_rb_a: 64, desk_rb_b: 64, round_table_rb: 64, stool_rb: 32,
+    side_table_rb: 40, barrel_cradle_rb_b: 60, bucket_rb: 32, wine_rack_rb_b: 64, bottle_crate_rb_a: 64, bottle_crate_rb_b: 36, lantern_rb_a: 58, lantern_rb_b: 52,
+    wicker_flask_rb: 44, grate_big_rb: 64, long_table_rb_b: 47, long_table_rb_c: 64, bench_rb_a: 28, bench_rb_b: 30, woodpile_rb: 50, hatch_rb_a: 50,
+    hatch_rb_b: 58, grate_small_rb_a: 31, grate_small_rb_b: 31, cage_fence_rb_b: 42, chain_table_rb: 64, spider_egg_rb_a: 40, spider_egg_rb_b: 36, bowl_rb: 10,
+    shackles_rb: 15, chain_floor_rb: 28, scroll_rb: 12, anvil_slab_rb: 30, rope_rb: 36, stairs_rb: 64, wd_ring_rb_a: 18, wd_ring_rb_b: 18,
+    wd_chain_rb_a: 31, wd_chain_rb_b: 31, wd_cloth_rb: 40, wd_hole_rb_a: 13, wd_hole_rb_b: 13, wd_hole_rb_c: 13, wd_crack_rb_a: 20, wd_crack_rb_b: 18,
+    wd_crack_rb_c: 14, wd_soot_rb_a: 38, wd_soot_rb_b: 34, wd_bracket_rb_a: 15, wd_bracket_rb_b: 15, wd_shelf_rb: 64,
   };
+  // the long side of a floor decal in view px, by name; a decal with no entry takes DECAL_LONG_DEFAULT (times the decal's own scale)
+  const DECAL_LONG_DEFAULT = 40;
+  const DECAL_LONG = {
+    dc_bloodpuddle_rb_a: 160, dc_bloodpuddle_rb_b: 110, dc_bloodsplat_rb_a: 44, dc_bloodsplat_rb_b: 36, dc_bloodsplat_rb_c: 28, dc_blooddrops_rb_a: 30,
+    dc_blooddrops_rb_b: 24, dc_crack_rb_a: 70, dc_crack_rb_b: 50, dc_crack_rb_c: 34, dc_crack_rb_d: 28, dc_damp_rb_a: 112,
+    dc_damp_rb_b: 70, dc_grease_rb: 38, dc_drag_rb: 90, dc_cloth_rb_a: 25, dc_cloth_rb_b: 28, dc_brickpatch_rb_a: 100,
+    dc_brickpatch_rb_b: 70, dc_brickpatch_rb_c: 50, dc_web_rb_a: 56, dc_web_rb_b: 40, dc_rubble_rb_a: 38, dc_rubble_rb_b: 28,
+    dc_rubble_rb_c: 20, dc_coins_rb: 30, dc_strawspill_rb_a: 25, dc_strawspill_rb_b: 22, dc_strawbed_rb_a: 75, dc_strawbed_rb_b: 70,
+    dc_bones_rb_a: 24, dc_bones_rb_b: 17, dc_pebbles_rb: 24, dc_moss_rb: 16, dc_embers_rb: 24, dc_wax_rb: 12,
+    dc_shavings_rb: 28, dc_crumbs_rb: 20, dc_glass_rb: 22, dc_nails_rb: 16, carpet_rb: 64, web_nest_rb: 192,
+  };
+
   const S = (window.SIZES = window.SIZES || {}), A = window.ASSETS || {};
+  window.SIZE_TABLES = { HEIGHT, DECAL_LONG, DECAL_LONG_DEFAULT };
   for (const n in HEIGHT) if (A[n]) S[n] = [Math.round(HEIGHT[n] * A[n].w / A[n].h), HEIGHT[n]];
   // a small slime is the slime's painting drawn smaller: its own name, so everything sized by 'en_' + type finds it
   const ALIAS = { en_slime_s: ['en_slime', 28], en_mimic: ['chest', 50] };
