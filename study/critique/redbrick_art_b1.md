@@ -251,3 +251,78 @@
 2. Пропсы: принять 34, в `sizes.js` ширины по таблице замечаний. `barrel_cradle_rb_b` второй волной. Создать `stairs_rb`.
 3. Кромки: перегенерировать все шесть по правке раздела 3. Остальные листы (`wall_rb_tex`, `rim_rb_tex`, `walltop_rb_tex`) уже приняты и не меняются.
 4. Декали и детали стены, когда сгенерированы: отдельный круг. Брать то же правило: размер детали сверять по кирпичу стены (21×12,5 view px).
+
+# Раунд 4 (кромки, `barrel_cradle_rb_b`, `stairs_rb`, декали 4а–4г, детали стены 4д–4е, пол после `tools/fix_floor_rb.py`)
+
+Порядок: слепой замер и просмотр, потом сверка с разделами выше. Для декалей и деталей стены собрал макет в масштабе игры: спрайт по `sizes`-размеру из манифеста на плитке пола или стены, затем сетка мира 2×2 (nearest). Нарезки, `prep.py`, игру не запускал.
+
+## Итог
+
+- **Принять:** пол, `barrel_cradle_rb_b`, `stairs_rb`, 22 декали сразу и 19 после `gridsnap`, 9 деталей стены.
+- **Ещё раз:** 6 кромок, 3 декали (`dc_damp_rb_b`, `dc_grease_rb`, `dc_strawbed_rb_b`), 6 деталей стены (`wd_hole_rb_b/c`, `wd_crack_rb_a/b`, `wd_chain_rb_a`, `wd_soot_rb_a`).
+- **Главное замечание:** масштаб кирпича внутри спрайтов. У кромок и у деталей стены с вшитой кладкой кирпич в 2–4 раза мельче стенного (стена 21×12,5 view px). Мелкая кладка внутри `wd_hole_rb_b` при H 13 из манифеста читается как кирпичная крошка. Детали стены не должны нести кладку, кроме дыры в один кирпич.
+- **Мелкие декали** (меньше 24 view px) на сетке 2×2 исчезают или дают одно-два пятна. Это ожидаемо и закрыто планом `gridsnap` из манифеста, нужно только его выполнить.
+- Своё исправление: в раунде 3 я назвал торец 72×100 view px. Это вдвое больше рефа (35×50 view px). Возвращаю 36×50.
+
+## 1. Пол после `tools/fix_floor_rb.py`: принять
+
+Лучше раунда 3: насыщенность 0,62 (было 0,67, реф 0,58), скачок между соседними плитами 7,0 (было 9,9, реф 7,1), среднее (100, 61, 38) против (105, 67, 43) у рефа. Горизонтальный шов на склейке залит, линии в 1 px через плиты нет. На плитке 2×2 повтор не виден, лоскутности нет. Остался только размытый светлый след в 12 px на склейке по высоте (две плиты), виден лишь при увеличении. Разброс тона по плитам 7,5 при 9,8–14,4 у рефа: чуть плосковат, не блокирует.
+
+## 2. Кромки: все шесть ещё раз
+
+Улучшилось: холст заполнен (outer и inner 100%×100%, поля 0–1 px), одна связная фигура, альфа чистая, тон и палитра совпадают с `wall_rb_tex` и `rim_rb_tex`, есть серо-лиловые кирпичи, шапка с тёплой кромкой.
+
+Не принято:
+
+- **Высота и кирпич.** Плечо L (шапка и кладка) высотой 19 view px при ободе 31: стык с прямым ободом даст ступеньку в 12 px. Курс кирпича 6–7 view px при 11 у обода и 12,5 у стены, то есть в лице 2,5 курса вместо 1,5. Ширина кирпича 16–31 view px, нормальная, кирпич получился плоским и широким. Шапочный камень 16×8 view px при 22×11 у обода.
+- **Торцы** `edge_end_rb_a/b`: холст 1024×1536 (2:3), фигура 100%×48% и 42% высоты, пустые поля сверху и снизу по 26 view px, низ кладки не на низу холста. Содержимое ландшафтное (1,38:1), а нужен портрет. Это промах моей формулировки раунда 3: торец 72×100 вдвое больше рефа.
+
+**Правка промптов `edge_outer_rb_a/b.txt`, `edge_inner_rb_a/b.txt`: заменить абзац «The bricks are the same size as in Image 3…» на:**
+
+> The horizontal arm of the L is exactly 16 art pixels tall, which is half of the canvas height: a cap row of 5 art pixels on top, then ONE full course of bricks 7 art pixels tall, then only the upper 4 art pixels of a second course. Never three thin courses. Each brick is 10 to 13 art pixels wide and 7 tall, the same size as the bricks of Image 3, so a course holds two or three bricks across the arm. The cap stones are 11 to 14 art pixels wide and 5 tall, the corner stone is one single stone of about 14 by 14 art pixels. The arm stands on the bottom edge of the canvas and its top edge lies on the middle line of the canvas.
+
+**Правка `edge_end_rb_a/b.txt`, заменить размерный абзац:**
+
+> In the game this piece is 36 by 50 view pixels, which is 18 by 25 art pixels, so the whole canvas is this portrait rectangle and the piece fills it edge to edge: its bottom face touches the bottom edge, its top touches the top edge, left and right outlines touch the side edges. One big squared end stone of about 16 by 12 art pixels on top, below it the end face of the wall: two courses of bricks 7 art pixels tall, one or two bricks across (10 to 13 art pixels each). No empty margin and nothing outside the rectangle.
+
+В манифесте и `sizes.js` торец вернуть к H 50 (ш 36), `cap=72x100 notrim`, холст генерации 1024×1536.
+
+## 3. `barrel_cradle_rb_b` и `stairs_rb`: принять
+
+- `barrel_cradle_rb_b`: стоячая бочка с пробкой и пятном вина, силуэт не повторяет `_a`, альфа чистая, поля нормальные.
+- `stairs_rb`: пять ступеней с кирпичными щёками, 3/4, тон в палитре, ширина при H 64 около 94 (по манифесту 96). Замечание: на рефе ступени каменные светлые, у нас деревянные доски. Для облика погреба допустимо, перегенерировать не требую.
+
+## 4. Декали (42 файла)
+
+Все файлы: альфа жёсткая (полупрозрачных пикселей нет), края холста не задеты, цвета в палитре (зелёный только мох и стекло, фиолетового нет). Виды все из списка, разнообразие хорошее: кровь 3 кляксы, 2 лужи, 2 капли, 4 трещины, 2 пятна влаги, 3 заплаты кирпича, 2 паутины, 3 щебня, 2 соломы, 2 лежанки, 2 кости, 2 ткани.
+
+**Принять как есть (читаются на плитке 2×2):** `dc_bloodpuddle_rb_a`, `dc_bloodpuddle_rb_b`, `dc_bloodsplat_rb_a`, `dc_bloodsplat_rb_b`, `dc_bloodsplat_rb_c`, `dc_damp_rb_a`, `dc_drag_rb`, `dc_cloth_rb_a`, `dc_cloth_rb_b`, `dc_brickpatch_rb_a`, `dc_brickpatch_rb_b`, `dc_brickpatch_rb_c`, `dc_web_rb_a`, `dc_web_rb_b`, `dc_rubble_rb_a`, `dc_strawbed_rb_a`, `carpet_rb`, `web_nest_rb`.
+
+**Принять после `gridsnap`:** на сетке 2×2 (1 пиксель мира = 2 view px) эти декали рисуются мельче пикселя или тонкой линией и пропадают или дают смазанное пятно. Меньше 24 view px: `dc_blooddrops_rb_a`, `dc_blooddrops_rb_b`, `dc_rubble_rb_b`, `dc_rubble_rb_c`, `dc_coins_rb`, `dc_strawspill_rb_a`, `dc_strawspill_rb_b`, `dc_bones_rb_a`, `dc_bones_rb_b`, `dc_pebbles_rb`, `dc_moss_rb`, `dc_embers_rb`, `dc_wax_rb`, `dc_shavings_rb`, `dc_crumbs_rb`, `dc_glass_rb`, `dc_nails_rb`. Трещины `dc_crack_rb_a/b/c/d`: линия в 1 арт-пиксель, на тёмной плите почти не видна; при `gridsnap` брать линию толщиной в 1 пиксель мира (2 view px) и светлее на 15%. Мох сейчас три зелёных квадрата без формы: при привязке к сетке сделать два-три пятна по 2×2 пикселя мира.
+
+**Ещё раз:**
+
+- `dc_damp_rb_b`: внутри пятна вшита Т-образная линия шва плит, она не совпадёт со швами пола. Добавить в промпт: «No lines, no seams, no joints, no slab edges inside the stain: the stain is one organic blotch of three damp brown tones with a ragged outline.»
+- `dc_grease_rb`: жёсткий чёрный ромб с кольцом оранжевых пикселей внутри, читается как дыра или ожог, а не сальное пятно. Добавить: «An irregular oily dark blotch with a soft ragged outline and two or three tiny lighter highlight pixels on top, not a diamond, no ring, no orange, no symmetry.»
+- `dc_strawbed_rb_b`: на соломе серый предмет (крыса или камень), которого нет в списке; лежанка должна быть чистой. Добавить: «Only straw, no animal, no stone, no object on or in the straw; the outline is a ragged oval and the straw strands run in two directions.»
+
+## 5. Детали стены (17 файлов)
+
+Альфа чистая, край холста не задет, цвет в палитре. Размер проверен по кирпичу стены: во всех деталях с вшитой кладкой кирпич в 2–4 раза мельче стенного при высоте из манифеста.
+
+**Принять:** `wd_ring_rb_a`, `wd_ring_rb_b`, `wd_chain_rb_b`, `wd_cloth_rb`, `wd_hole_rb_a`, `wd_crack_rb_c`, `wd_soot_rb_b`, `wd_bracket_rb_a`, `wd_bracket_rb_b` (кольца, цепь, скобы после `gridsnap` по плану), и `wd_shelf_rb` с оговоркой: кирпичный фон полки в 0,85 от стенного и отличается по тону от стены, но полка стоит как отдельная ниша, терпимо.
+
+**Ещё раз:**
+
+- `wd_hole_rb_b`, `wd_hole_rb_c`: при H 13 в спрайт вшито 4–5 курсов мелкого кирпича, кирпич в 4 view px вместо 12,5, читается как крошка. Правка: «A missing brick: a dark chipped hole exactly the size of ONE brick of Image 3 (10 to 13 art pixels wide and 7 tall), a few loose brick crumbs on its lower edge, nothing else. No bricks drawn around or inside the hole, no mortar lines, the wall around it is the wall of the game.»
+- `wd_crack_rb_a`, `wd_crack_rb_b`: вшита кладка из 3 и 2 курсов мелкого кирпича. Правка: «Only a crack: a dark jagged crack line 1 to 2 art pixels wide crossing two brick courses and one vertical mortar joint, transparent background, no bricks drawn, no mortar, nothing else.»
+- `wd_chain_rb_a`: цепь на вшитой колонне красного кирпича, колонна не совпадёт с кладкой стены. Правка: «Only the chain and its top bracket and bottom shackle ring, transparent background, no bricks behind it, no wall.» Образец: `wd_chain_rb_b`.
+- `wd_soot_rb_a`: вшит блок кладки 4 курса мельче стенного с проступившими краями плиты. Правка: «Only the soot: a dark irregular smudge fanning upward with ragged edges, semi-dark brown-black tones only, transparent background, no bricks, no mortar.» Образец: `wd_soot_rb_b`.
+
+Если кладку внутри деталей не убирать, альтернатива без перегенерации: поставить размеры по кирпичу стены (`wd_hole_rb_b` H 50, `wd_crack_rb_a` H 44, `wd_soot_rb_a` H 50), но тогда вшитые края заплат видны на стене. Не рекомендую.
+
+## 6. Порядок
+
+1. `gridsnap` для списка раздела 4 и деталей стены (кольца, скобы) по манифесту.
+2. Перегенерировать: 6 кромок, 3 декали, 6 деталей стены (раздел 2, 4, 5).
+3. Остальное принято, облик 1 готов по арту, кроме этих 15 файлов.
