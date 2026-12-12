@@ -1,0 +1,122 @@
+[
+ {
+  "name": "lantern_rb_a",
+  "prompt": "art/prompts/lantern_rb_a.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "lantern_rb_b",
+  "prompt": "art/prompts/lantern_rb_b.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "wicker_flask_rb",
+  "prompt": "art/prompts/wicker_flask_rb.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "grate_big_rb",
+  "prompt": "art/prompts/grate_big_rb.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "long_table_rb_b",
+  "prompt": "art/prompts/long_table_rb_b.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "long_table_rb_c",
+  "prompt": "art/prompts/long_table_rb_c.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "bench_rb_a",
+  "prompt": "art/prompts/bench_rb_a.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "bench_rb_b",
+  "prompt": "art/prompts/bench_rb_b.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "woodpile_rb",
+  "prompt": "art/prompts/woodpile_rb.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "hatch_rb_a",
+  "prompt": "art/prompts/hatch_rb_a.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "hatch_rb_b",
+  "prompt": "art/prompts/hatch_rb_b.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "grate_small_rb_a",
+  "prompt": "art/prompts/grate_small_rb_a.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ }
+]
