@@ -37,6 +37,8 @@
 
   const spanOf = (n) => Math.max(0, Math.floor(((D.PROP_W[n] || 0) - 2 * SPAN_INSET) / (2 * TILE)));
   const pickBy = (list, x, y) => list[((Math.imul(Math.round(x), 73856093) ^ Math.imul(Math.round(y), 19349663)) >>> 0) % list.length];
+  // the painting a look draws an old prop as (its `alt`), picked by place
+  const paintedAs = (look, d) => pickBy(look.alt[d.n], d.x, d.y);
 
   // ctx: the fill stage's floor and its helpers (dungeon_fill.js)
   const dresser = (ctx) => {
@@ -162,7 +164,7 @@
           out.push({ n: pickBy(names, x, y), x: (x + T.side) * TILE, y: (y + T.foot) * TILE, ax: T.side, k }); break; } }
       return out; };
     // the old props this look paints otherwise keep their names (their light, sound and size): `alt` is what is drawn
-    const repaint = () => { for (const d of decor) { const names = look.alt[d.n]; if (names && !d.alt) d.alt = pickBy(names, d.x, d.y); } };
+    const repaint = () => { for (const d of decor) if (look.alt[d.n] && !d.alt) d.alt = paintedAs(look, d); };
 
     const halls = () => { const setRooms = [];
       for (const r of rooms) { if (r.type === 'shop' || r.type === 'secret') continue; spread(r);
@@ -192,5 +194,5 @@
     return { halls, decals };
   };
 
-  Object.assign(DGX, { dresser, spanOf });
+  Object.assign(DGX, { dresser, spanOf, paintedAs });
 })(typeof window !== 'undefined' ? window : globalThis);

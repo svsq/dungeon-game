@@ -8,6 +8,8 @@
   // the chance a plain room off the way holds a chest, unless its layout sets its own (ARCH's `chest`)
   const CHEST_OFF_WAY = 0.2;
   // the cells walked: floor, a cache's fake wall (broken), a door
+  // the salt of the stream a look's ceiling grate's daylight is placed from; the rows under a hall's top wall its patch falls in
+  const SHAFT_SALT = 0x5a4f7, SHAFT_ROWS = [1, 4];
   const WALKED = new Set([1, 4, 5]);
   const DGX = root.DGX, {
     D, ENEMIES, LIGHT_R, NO_SHOP, TILE, archLegs, byId, inRm, linkId, onArchLeg, lakeOk, lakeWays, mul32, narrowTo, rectsOf, rewardsOf, riverAt, riverOk, riverWays, shuffleBy } = DGX;
@@ -26,6 +28,7 @@
       riverWay, riverY, roomOf, rooms, runFloor, secrets, secretsWanted, seed, serpentPools, shareOf, shopR, start, stepHold, streams,
       strict, terr, thin, tierDecor, wander, water, waterBridges, waterFeatures, waterFlow, way, wet } = GF;
     // ---- contents ----
+    const LRULE = D.lightRuleOf(look), LCOST = LRULE.cost;
     // a cell next to a corridor mouth: any neighbour outside every room that is open floor
     const inRoom = (x, y) => rooms.some((q) => inRm(q, x, y));
     const doorway = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (at(x + i, y + j) === 1 && !inRoom(x + i, y + j)) return true; return false; };
@@ -283,7 +286,9 @@
     if (boss && !fin) claim(exitR.cx - 3, sy, 'altar');
     for (const r of rooms) if (r.type === 'shrine') claim(r.cx, r.cy, 'altar');   // the altar's cell first: props are placed around it
     // no corner of a room is left in the dark: while some floor cell lies outside every light's reach, light the cell
-    // nearest to it, preferring a sconce on the top wall, then on a side wall, then a brazier, then candles
+    // nearest to it, preferring a sconce on the top wall, then on a side wall, then a brazier, then candles. A look's rule
+    // (LIGHT_RULE) may leave the dark between its lights: it stops once its share of the floor lies within its share of a reach,
+    // and lights only with the kinds it prices
     const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     // (a floor without light, TASKS 381, lights no dark corner: its rooms keep only a share of their own torches, cut below)
     const lightRoom = (r, extra, wallOnly) => { if (FM.torch && r.type !== 'shop') return true;
@@ -302,12 +307,17 @@
         if (plat) for (let i = 0; i < open.length; i++) { const a = lx - ox[i], b = (ly - oy[i]) / 0.8, q = Math.sqrt(a * a + b * b) / s; if (q !== q || q < near[i]) near[i] = q; }
         else for (let i = 0; i < open.length; i++) { const q = Math.hypot(lx - ox[i], (ly - oy[i]) / 0.8) / s; if (q !== q || q < near[i]) near[i] = q; } };
       for (const l of lights) shine(l);
+      const darkAt = (i) => (lights.length ? near[i] : 9) > LRULE.reach, covered = () => { let n = 0; for (let i = 0; i < open.length; i++) if (!darkAt(i)) n++; return n >= LRULE.cover * open.length; };
+      // (a rule that leaves the dark still lights every chest of the room within a light's whole reach: no loot is left in the dark)
+      const chestCells = LRULE.cover < 1 ? open.map((c, i) => [c, i]).filter(([[x, y]]) => chests.some((q) => Math.floor(q.x / TILE) === x && Math.floor((q.y - 1) / TILE) === y)).map(([, i]) => i) : [];
       // (a plateau is a hall up to four times the cave's, TASKS 422: four times the lights it may take)
       // (a plateau's cell no light can be set near, a corner by a crossing, is passed over for the next: the rest of the hall is
       // still lit, and the posts' torches or the next pass may reach it; it counts against the hall only if still dark at the end)
       const gave = new Set();
       for (let k = 0; k < (plat ? 48 : 12); k++) { let dark = null;
-        for (let i = 0; i < open.length; i++) { const v = lights.length ? near[i] : 9; if (v > 1 && !gave.has(i) && (!dark || v > dark[2])) dark = [open[i][0], open[i][1], v, i]; }
+        let want = LRULE.reach, forLoot = false;
+        if (LRULE.cover < 1 && covered()) { const i = chestCells.find((q) => near[q] > 1 && !gave.has(q)); if (i === undefined) break; dark = [open[i][0], open[i][1], near[i], i]; want = 1; forLoot = true; }
+        else for (let i = 0; i < open.length; i++) { const v = lights.length ? near[i] : 9; if (darkAt(i) && !gave.has(i) && (!dark || v > dark[2])) dark = [open[i][0], open[i][1], v, i]; }
         if (!dark) break;
         const cand = [];
         // a cave is lit by its glowing mushrooms and crystals (TASKS 305): mushrooms grow by the rock and the water and, failing
@@ -323,27 +333,31 @@
         // plateaus the lava is the light and fire is people's: a sconce only by an altar (TASKS 404); the camp's fire and the
         // merchant's lamps are their own
         const sconce = !plat || r.type === 'shrine', wallsAnywhere = cave || !!r.form;
+        const prices = forLoot ? LRULE.lootCost : LCOST, priced = (kind, c) => { if (prices[kind] !== undefined) cand.push([c[0], c[1], prices[kind], c[2]]); };
         // (a shaped room's wings, TASKS 374, are lit as its core: a sconce on a wing's top wall, a brazier or candles on its floor)
         if (sconce) for (const [ty, sx0, sx1] of wallsAnywhere ? Array.from({ length: r.h }, (_, i) => [r.y + i, r.x, r.x + r.w]) : rectsOf(r).map(([a, b, c]) => [b, a, a + c])) for (let x = sx0; x < sx1; x++) if (!at(x, ty - 1) && at(x, ty) === 1 && !doorway(x, ty) && !tallAt(wx(x), ty, HANG.wall) && !doorTop(wx(x), ty, HANG.wall) && !torches.some((t) => t.kind === 'wall' && Math.abs(t.x - wx(x)) < 2 * TILE && Math.abs(t.y - ty * TILE) < TILE) && !decor.some((d) => d.n === 'banner' && Math.abs(d.x - wx(x)) < 1.5 * TILE && Math.abs(d.y - ty * TILE) < TILE))
-          cand.push([x, ty, cave ? 4 : 0, { x: wx(x), y: ty * TILE - 26, kind: 'wall', r: r.id }]);
+          if (cave) cand.push([x, ty, 4, { x: wx(x), y: ty * TILE - 26, kind: 'wall', r: r.id }]); else priced('top', [x, ty, { x: wx(x), y: ty * TILE - 26, kind: 'wall', r: r.id }]);
         const sides = wallsAnywhere ? Array.from({ length: r.w }, (_, i) => [[r.x + i, -1], [r.x + i, 1]]).flat() : [[r.x, -1], [r.x + r.w - 1, 1]];
         if (sconce) for (let y = r.y + 1; y < r.y + r.h; y++) for (const [x, s] of sides) if (!at(x + s, y) && (free(x, y) || shore.has(key(x, y)) || wet.has(y * W + x)) && !doorway(x, y))   // a sconce hangs on the wall: a lava shore or water under it is no matter
-          cand.push([x, y, cave ? 4.5 : 0.5, { x: s < 0 ? x * TILE + 14 : (x + 1) * TILE - 14, y: y * TILE + 4, kind: 'wall', side: s, r: r.id, cell: [x, y] }]);
-        if (!cave) for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (!wallOnly && free(x, y) && !doorway(x, y)) {
-          if (r.type !== 'start' && roomy(x, y, 'brazier')) cand.push([x, y, 1.5, { x: wx(x), y: wy(y), kind: 'brazier', r: r.id, cell: [x, y], big: 1 }]);
-          cand.push([x, y, 3, { x: wx(x), y: wy(y), n: 'candles', cell: [x, y] }]); }
-        if (!cave && !wallOnly) for (const [bx, by, bw, bh] of r.wings || []) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) if (free(x, y) && !doorway(x, y) && N4.every(([dx, dy]) => at(x + dx, y + dy) !== 6)) {
-          if (r.type !== 'start' && roomy(x, y, 'brazier')) cand.push([x, y, 1.5, { x: wx(x), y: wy(y), kind: 'brazier', r: r.id, cell: [x, y], big: 1 }]);
-          cand.push([x, y, 3, { x: wx(x), y: wy(y), n: 'candles', cell: [x, y] }]); }
-        const viable = cand.filter((c) => Math.hypot(c[3].x - wx(dark[0]), (c[3].y - wy(dark[1])) / 0.8) <= LIGHT_R[c[3].n || c[3].kind] * TILE);
-        if (!viable.length) { if (!plat) return false; gave.add(dark[3]); k--; continue; }
+          { const q = { x: s < 0 ? x * TILE + 14 : (x + 1) * TILE - 14, y: y * TILE + 4, kind: 'wall', side: s, r: r.id, cell: [x, y] }; if (cave) cand.push([x, y, 4.5, q]); else priced('side', [x, y, q]); }
+        const floorLights = (x, y) => { if (r.type !== 'start' && roomy(x, y, 'brazier')) priced('brazier', [x, y, { x: wx(x), y: wy(y), kind: 'brazier', r: r.id, cell: [x, y], big: 1 }]);
+          priced('candles', [x, y, { x: wx(x), y: wy(y), n: 'candles', cell: [x, y] }]); };
+        // (a torch post stands with its back to a wall, out of the way)
+        if (prices.stand !== undefined && !cave && !wallOnly && r.type !== 'start') for (const [bx, by, bw, bh] of rectsOf(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++)
+          if (free(x, y) && !doorway(x, y) && N4.some(([dx, dy]) => at(x + dx, y + dy) === 0) && roomy(x, y, 'torch_stand')) priced('stand', [x, y, { x: wx(x), y: wy(y), n: 'torch_stand', solid: 1, r: r.id, cell: [x, y], big: 1 }]);
+        if (!cave) for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (!wallOnly && free(x, y) && !doorway(x, y)) floorLights(x, y);
+        if (!cave && !wallOnly) for (const [bx, by, bw, bh] of r.wings || []) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) if (free(x, y) && !doorway(x, y) && N4.every(([dx, dy]) => at(x + dx, y + dy) !== 6)) floorLights(x, y);
+        const viable = cand.filter((c) => Math.hypot(c[3].x - wx(dark[0]), (c[3].y - wy(dark[1])) / 0.8) <= LIGHT_R[c[3].n || c[3].kind] * want * TILE);
+        // (a look's rule leaves the dark it cannot light: its lights are the few its kinds allow)
+        if (!viable.length) { if (!plat && LRULE.cover >= 1) return false; gave.add(dark[3]); k--; continue; }
         const best = viable.reduce((a, b) => (Math.hypot(b[0] - dark[0], b[1] - dark[1]) + b[2] < Math.hypot(a[0] - dark[0], a[1] - dark[1]) + a[2] ? b : a))[3];
         if (best.cell) { used.add(key(...best.cell)); if (best.big) claim(...best.cell, best.n || 'brazier'); }
+        if (best.n && look.alt[best.n]) best.alt = DGX.paintedAs(look, best);
         delete best.cell; delete best.big; if (best.n === 'shroom') best.n = R() < 0.55 ? 'shroom_a' : 'shroom_b';
         // the plateaus' ground glows from hot fissures where a cave's mushrooms grow, and its glass is obsidian (TASKS 405)
         if (plat && /^shroom_/.test(best.n)) best.n = 'vent_mg'; if (plat && best.n === 'crystal_cv') best.n = 'obsidian_mg';
         if (best.n) decor.push(best); else torches.push(best);
-        lights.push([best.x, best.y, LIGHT_R[best.n || best.kind]]); shine(lights[lights.length - 1]); } return ![...gave].some((i) => near[i] > 1); };
+        lights.push([best.x, best.y, LIGHT_R[best.n || best.kind]]); shine(lights[lights.length - 1]); } return LRULE.cover < 1 || ![...gave].some((i) => near[i] > 1); };
     // the shop: shelves on the back wall, the merchant behind a three-cell counter with the scales on it, sacks and a barrel
     // closing the space behind it, the armour and weapon stands at the sides, a sign over the counter, a lantern by every way in
     let shop = null;
@@ -519,8 +533,8 @@
       // a heap of gold is a secret or a locked room's reward only (a rich one), never left lying in the open
       if (r.type === 'secret' || (r.locked && R() < 0.6)) { const p = spot(r, 1, 0, 'gold'); if (p) pots.push({ x: wx(p[0]), y: wy(p[1]), kind: 'gold', hp: 1, rich: 1 }); }
       // torches on the top wall face (cells above the room's first row that are rock), every 4–5 tiles, between the tall props
-      if (!cave) for (let x = r.x + 1 + ri(0, 1); x < r.x + r.w - 1; x += ri(3, 5)) { const ty = topWallY(r, x);
-        if (!at(x, ty - 1) && at(x, ty) && !tallAt(wx(x), ty, HANG.wall) && !doorTop(wx(x), ty, HANG.wall)) torches.push({ x: x * TILE + TILE / 2, y: ty * TILE - 26, kind: 'wall', r: r.id }); }
+      if (!cave) for (let x = r.x + 1 + ri(0, 1); x < r.x + r.w - 1; x += ri(...LRULE.sconce)) { const ty = topWallY(r, x);
+        if (!at(x, ty - 1) && at(x, ty) && !tallAt(wx(x), ty, HANG.wall) && !doorTop(wx(x), ty, HANG.wall) && (LRULE.sconceP >= 1 || R() < LRULE.sconceP)) torches.push({ x: x * TILE + TILE / 2, y: ty * TILE - 26, kind: 'wall', r: r.id }); }
       if (!cave) for (let x = r.x + 2; x < r.x + r.w - 2; x += ri(5, 8)) { const ty = topWallY(r, x);
         if (!at(x, ty - 1) && R() < look.banner && !tallAt(wx(x), ty, HANG.banner) && !doorTop(wx(x), ty, HANG.banner) && !torches.some((t) => t.kind === 'wall' && !t.side && Math.abs(t.x - wx(x)) < 1.5 * TILE && Math.abs(t.y - ty * TILE) < TILE)) decor.push({ x: x * TILE + TILE / 2, y: ty * TILE - 2, n: 'banner', wall: 1 }); }
       // standing lights, as the concept has them (TASKS 194): candlesticks at the foot of the top wall between its sconces, candelabra
@@ -543,11 +557,11 @@
         for (let x = r.x + 1; x < r.x + r.w - 1; x++) { const ty = topWallY(r, x); if (at(x, ty - 1) === 0 && !tallAt(wx(x), ty, half('candlestick')) && !hungAt(wx(x), ty, half('candlestick'))) sticks.push([x, ty, ty * TILE + 22]); }
         for (let y = r.y + 2; y < r.y + r.h - 1; y++) for (const s of [-1, 1]) { const x = wallX(r, y, s);
           if (at(x + s, y) === 0 && !torches.some((t) => t.side && Math.abs(t.y - y * TILE) < 1.5 * TILE && Math.abs(t.x - wx(x)) < TILE)) sticks.push([x, y, wy(y)]); }
-        for (let i = 0, n = 1 + (r.w * r.h >= 80) + (r.w * r.h >= 120); i < n && sticks.length; i++) { const [x, y, py] = sticks.splice(Math.floor(R() * sticks.length), 1)[0];
+        for (let i = 0, n = Math.min(LRULE.sticks, 1 + (r.w * r.h >= 80) + (r.w * r.h >= 120)); i < n && sticks.length; i++) { const [x, y, py] = sticks.splice(Math.floor(R() * sticks.length), 1)[0];
           if (fits(x, y, 'candlestick')) stand(x, y, 'candlestick', py); }
         const pair = (a, b, n) => { if (fits(...a, n) && fits(...b, n, a) && (a[1] !== b[1] || Math.abs(a[0] - b[0]) * TILE > half(n) * 2 + 4)) { stand(...a, n); stand(...b, n); } };
         if (r.type === 'shrine') pair([r.cx - 2, r.cy - 1], [r.cx + 2, r.cy - 1], 'candelabra');
-        if (r.type !== 'shrine' && r.w >= 8 && R() < 0.8) {
+        if (r.type !== 'shrine' && r.w >= 8 && R() < LRULE.posts) {
           const ways = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1]]) if (at(x + dx, y + dy) === 1 && !inRoom(x + dx, y + dy)) {
             const g = ways.find((w) => w.dx === dx && w.dy === dy && (dx ? w.a === x && y - w.hi === 1 : w.a === y && x - w.hi === 1));
             if (g) g.hi++; else ways.push({ dx, dy, a: dx ? x : y, lo: dx ? y : x, hi: dx ? y : x }); }
@@ -555,7 +569,7 @@
           if (w) pair(w.dx ? [w.a, w.lo - 2] : [w.lo - 2, w.a], w.dx ? [w.a, w.hi + 2] : [w.hi + 2, w.a], 'torch_stand'); }
         // (TASKS 1795) the step down from the lit town must not land in a lone fire's pool; no draw from R, so the rest of the floor is
         // laid out as before
-        if (r.id === start.id && runFloor === 1 && !plat) { const sx = up && !up.free ? up.tx : r.cx, sy = up && !up.free ? up.ty + 1 : r.cy, near = (x, y) => Math.hypot(x - sx, y - sy);
+        if (r.id === start.id && runFloor === 1 && !plat && LRULE.arrival) { const sx = up && !up.free ? up.tx : r.cx, sy = up && !up.free ? up.ty + 1 : r.cy, near = (x, y) => Math.hypot(x - sx, y - sy);
           const cols = Array.from({ length: r.w }, (_, i) => r.x + i).sort((p, q) => near(p, r.y) - near(q, r.y));
           let n = 0; for (const x of cols) { if (n >= 2) break; const ty = topWallY(r, x); if (x <= r.x || x >= r.x + r.w - 1 || at(x, ty - 1) || !at(x, ty) || tallAt(wx(x), ty, HANG.wall) || hungAt(wx(x), ty, HANG.wall) || torches.some((t) => t.kind === 'wall' && !t.side && Math.abs(t.x - wx(x)) < 3 * TILE && Math.abs(t.y - (ty * TILE - 26)) < TILE)) continue; torches.push({ x: wx(x), y: ty * TILE - 26, kind: 'wall', r: r.id }); n++; }
           const sides = []; for (let y = r.y + 1; y < r.y + r.h; y++) for (const sd of [-1, 1]) sides.push([wallX(r, y, sd), y, sd]);
@@ -565,7 +579,7 @@
           for (const [x, y] of posts) { if (n >= 2) break; if (fits(x, y, 'torch_stand') && !decor.some((d) => d.n === 'torch_stand' && Math.hypot(d.x - wx(x), d.y - wy(y)) < 3 * TILE)) { stand(x, y, 'torch_stand'); n++; } }
           n = 0; for (const x of cols) { if (n >= 2) break; if (free(x, r.y) && !at(x, r.y - 1) && !doorway(x, r.y) && roomy(x, r.y, 'candles') && !tallAt(wx(x), r.y, 14) && !hungAt(wx(x), r.y, 6) && !decor.some((d) => d.n === 'candles' && Math.abs(d.x - wx(x)) < 3 * TILE && Math.abs(d.y - (r.y * TILE + 20)) < TILE)) { used.add(key(x, r.y)); decor.push({ x: wx(x) + ((x * 5) % 9) - 4, y: r.y * TILE + 20, n: 'candles' }); n++; } } } }
       // one group at most, and never at the foot of a statue, a rack or a sconce: candles piled on a pedestal read as clutter
-      if (!cave) for (let i = 0, n = R() < 0.6 ? 1 : 0; i < n; i++) { const x = ri(r.x + 1, r.x + r.w - 2); if (!free(x, r.y) || at(x, r.y - 1) !== 0 || doorway(x, r.y) || !roomy(x, r.y, 'candles') || tallAt(wx(x), r.y, 14) || hungAt(wx(x), r.y, 6)) continue; used.add(key(x, r.y)); decor.push({ x: wx(x) + ri(-6, 6), y: r.y * TILE + 20, n: 'candles' }); }
+      if (!cave) for (let i = 0, n = R() < LRULE.candles ? 1 : 0; i < n; i++) { const x = ri(r.x + 1, r.x + r.w - 2); if (!free(x, r.y) || at(x, r.y - 1) !== 0 || doorway(x, r.y) || !roomy(x, r.y, 'candles') || tallAt(wx(x), r.y, 14) || hungAt(wx(x), r.y, 6)) continue; used.add(key(x, r.y)); decor.push({ x: wx(x) + ri(-6, 6), y: r.y * TILE + 20, n: 'candles' }); }
       if (r.type === 'shrine') shrines.push({ x: wx(r.cx), y: wy(r.cy), used: 0 });
       lightRoom(r, []);
     }
@@ -1013,10 +1027,21 @@
         const webs = lookOf(r.zone || biome).webs; decals.push({ x: cx, y: (r.y - 2) * TILE + 4 + w / 2, n: webs[(x + r.y) % webs.length], f, s: k }); } }
     if (!dress) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === 1 && !rooms.some((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h) && R() < 0.06)
       fitDecal({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, n: look.decals[Math.floor(R() * look.decals.length)], f: R() < 0.5 ? 1 : 0, s: 0.7 + 0.3 * R() });
+    // a look's daylight from a ceiling grate (`light.shaft`): one patch a floor, in a hall of its plans if one has room for it, a row
+    // to four under the top wall, its row of three cells free, the rows over and under it floor, all clear of the ways in and the
+    // traps' plates; it lights the floor as a light does
+    const shafts = [], SH = look.light.shaft;
+    if (SH) { const Rs = mul32(seed ^ SHAFT_SALT), halls = rooms.filter((r) => r.type !== 'shop' && r.type !== 'secret' && r.type !== 'start'), planned = halls.filter((r) => SH.plans.includes(r.plan));
+      const plates = new Set(traps.flatMap((q) => [[-1, -1], [0, -1], [-1, 0], [0, 0]].map(([i, j]) => key(q.x / TILE + i, q.y / TILE + j))));
+      const clear = (x, y) => [-1, 0, 1].every((i) => free(x + i, y) && [-1, 0, 1].every((j) => !plates.has(key(x + i, y + j))) && [-1, 0, 1].every((j) => at(x + i, y + j) === 1 && !wet.has((y + j) * W + x + i) && !doorway(x + i, y + j)));
+      for (const r of [...shuffleBy(planned, Rs), ...shuffleBy(halls.filter((q) => !planned.includes(q)), Rs)]) { const cand = [];
+        for (const [bx, by, bw, bh] of rectsOf(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) { const under = y - topWallY(r, x); if (under >= SHAFT_ROWS[0] && under <= SHAFT_ROWS[1] && clear(x, y)) cand.push([x, y]); }
+        if (!cand.length) continue; const [x, y] = cand[Math.floor(Rs() * cand.length)]; shafts.push({ x: wx(x), y: wy(y), r: r.id }); break; } }
+    const shaftLights = (r) => shafts.filter((q) => q.r === r.id).map((q) => [q.x, q.y, SH.reach]);
     // (a plateau's merchant has a whole plateau, TASKS 422: lit again with the rest, his lamps and fire counted)
     const shopLights = () => shop.lanterns.map((q) => [q.x, q.y, LIGHT_R.wall]).concat([[shop.x, shop.y, LIGHT_R.fire]]);
     // (a campaign shop is lit by its lamps; a wide one, TASKS 374's larger rooms, takes a sconce where they fall short)
-    for (const r of rooms) if (!lightRoom(r, r.type === 'shop' ? shopLights() : [], r.type === 'shop' && !plat || undefined)) return null;
+    for (const r of rooms) if (!lightRoom(r, r.type === 'shop' ? shopLights() : shaftLights(r), r.type === 'shop' && !plat || undefined)) return null;
     // the magma caves' hazards (TASKS 406, data.js HAZ): vents out on a plateau's open floor (a fissure's mouth, 3×3 of free floor
     // round it, never by a way in), falling rocks on the passes between the plateaus and under the top wall; each kind kept apart,
     // and both HAZ.clear cells off the start's fire, the spawn, the chests, the monsters' posts, the altar, the merchant's corner and
@@ -1239,7 +1264,7 @@
     if (runFloor >= D.CHEST_TRAP.from) { const Tc = mul32(seed ^ 0x1357), T = D.CHEST_TRAP; let n = 0; for (const c of chests) { const v = Tc(); if (n < T.max && !c.boss && !c.lair && c.key === undefined && v < T.p) { c.trap = 1; n++; } } }
     if (runFloor >= D.MIMIC.from) { const Mc = mul32(seed ^ 0x367), st = rooms.find((r) => r.type === 'start'), inSt = (c) => st && c.x >= st.x * TILE && c.x < (st.x + st.w) * TILE && c.y >= st.y * TILE && c.y < (st.y + st.h) * TILE; for (const c of chests) { const v = Mc(); if (v < D.MIMIC.p && !c.boss && !c.lair && !c.trap && !c.hall && c.sec === undefined && c.key === undefined && !inSt(c)) { c.mimic = 1; break; } } }
     const map = { seed, floor: runFloor, biome, ...(ST.look ? { look: ST.look } : {}), mod: ST.mod, arch: arch || 'rooms', cliff, ...(stub.length ? { stub } : {}), ridges: plat ? lines.map((q) => Math.round(ridgeLen(q))) : undefined, W, H, cells, rooms, block, decals, edges: edges.map((e) => [e[0], e[1]]), start: start.id, exitRoom: exitR.id, exit, spawn, sanct,
-      ftype, ftype2, shareOf, ...(riverGuard ? { riverGuard: [...riverGuard], riverFire: [...riverFire] } : {}), ...(thin.length ? { thin } : {}), ...(circles.length ? { circles } : {}), ...(stepHold.size ? { steps: [...stepHold] } : {}), ...(hewn ? { rim: DGX.rimCells(cells, W, H) } : {}), ...(trim.length ? { trim } : {}), ...(riverWay ? { riverWay, riverBand: riverB.map(([a, b]) => [Math.round(a * 10) / 10, Math.round(b * 10) / 10]) } : {}), ...(lakeWay ? { lakeWay, lakeAt: figAt.map((v) => Math.round(v * 10) / 10) } : {}), bossType, walk, down, up, pits, ledges, lay: LY ? ST.lay || 'rooms' : undefined, way: null, wander: wander ? 1 : 0, enemies, chests, pots, traps, torches, decor, shrines, rugs, shop, secrets, secretsWanted, ...(plat ? { hazards } : {}), lava: lava.length, lavaFlow: flow, crust, lavaUnder, chasmUnder: [...chasmUnder], lavaFeatures, lavaBodies, streams, water, waterFlow, waterFeatures, waterBridges, deep: cells.filter((c) => c === 6).length, crossings, doors, locks, webs, ambush, drips, flora, serpentPools, floodCells };
+      ftype, ftype2, shareOf, ...(riverGuard ? { riverGuard: [...riverGuard], riverFire: [...riverFire] } : {}), ...(thin.length ? { thin } : {}), ...(circles.length ? { circles } : {}), ...(stepHold.size ? { steps: [...stepHold] } : {}), ...(hewn ? { rim: DGX.rimCells(cells, W, H) } : {}), ...(trim.length ? { trim } : {}), ...(shafts.length ? { shafts } : {}), ...(riverWay ? { riverWay, riverBand: riverB.map(([a, b]) => [Math.round(a * 10) / 10, Math.round(b * 10) / 10]) } : {}), ...(lakeWay ? { lakeWay, lakeAt: figAt.map((v) => Math.round(v * 10) / 10) } : {}), bossType, walk, down, up, pits, ledges, lay: LY ? ST.lay || 'rooms' : undefined, way: null, wander: wander ? 1 : 0, enemies, chests, pots, traps, torches, decor, shrines, rugs, shop, secrets, secretsWanted, ...(plat ? { hazards } : {}), lava: lava.length, lavaFlow: flow, crust, lavaUnder, chasmUnder: [...chasmUnder], lavaFeatures, lavaBodies, streams, water, waterFlow, waterFeatures, waterBridges, deep: cells.filter((c) => c === 6).length, crossings, doors, locks, webs, ambush, drips, flora, serpentPools, floodCells };
     // (a magma floor keeps two thirds of its rewards and more off the way and a reward at the end of every dead end off it, TASKS 433;
     // the rare floor that misses is laid again)
     if (plat && !boss && strict) { const q = rewardsOf(map); if (q.onWay * 3 > q.list.length || q.bare.length) return null; }

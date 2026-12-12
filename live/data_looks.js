@@ -12,7 +12,7 @@
   // rim's strips, one strip's height a cell); tile: the px after which each of them repeats, whole cells; skin: the biome's colour
   // fields it overrides (floorGrade, wallGrade, topGrade, topTint: the grade and tint a sheet painted in its own colour takes);
   // propSize: name → [width, height, material] of the props only this look has, read into PROP_W, PROP_H and PROP_MAT; halls: the forms a hewn floor cuts its plain rooms to (none: the floor
-  // keeps the old straight-walled rooms); relief: a hewn floor's terrain details; light, bossHalls: kept for the stages that lay them;
+  // keeps the old straight-walled rooms); relief: a hewn floor's terrain details; light: its lights (REDBRICK_LIGHT); bossHalls: kept for the stage that lays them;
   // webs: the cobweb decals its rooms' top corners take; banner: the chance a stretch of top wall hangs a banner; biomeProps: whether
   // its rooms draw on the biome's props as well as its own; alt: prop name → the paintings this look draws it as (the prop keeps its
   // name, light and sound); dress: a hewn floor's dressing (dungeon_dress.js), none for the looks laid the old way
@@ -27,6 +27,15 @@
     cave: { decals: ['dc_moss', 'dc_pebbles', 'dc_rubble', 'dc_moss', 'dc_silt', 'dc_pebbles', 'dc_crack'], web: 0.35 },
     magma: { decals: ['dc_soot', 'dc_ash_mg', 'dc_crack', 'dc_splash_mg', 'dc_soot', 'dc_ash_mg', 'dc_rubble', 'dc_splash_mg'] },
   };
+  // how the generator lights a room: lightRoom adds lights until `cover` of its floor lies within `reach` of some light's LIGHT_R
+  // (cover 1: no dark corner); sconce: the gap in cells between the top wall's torches, sconceP: the chance each is hung; sticks: the most standing lights at its
+  // foot; posts: the chance of a pair of torch posts by a way in; candles: the chance of a candle group; arrival: whether the first floor's
+  // start room is lit for the step down from the town (two sconces, two posts, two candle groups by the stairs); cost: the kinds of light
+  // added for a dark stretch, the cheapest nearest first (top, side: a wall sconce; brazier; stand: a torch post by a wall; candles),
+  // a kind left out never added; lootCost: the same for a chest a rule leaves in the dark (cover under 1), lit within a light's whole reach
+  const LIGHT_RULE = { cover: 1, reach: 1, sconce: [3, 5], sconceP: 1, sticks: 3, posts: 0.8, candles: 0.6, arrival: true, cost: { top: 0, side: 0.5, brazier: 1.5, candles: 3 }, lootCost: {} };
+  const LIGHT_COSTS = ['top', 'side', 'brazier', 'stand', 'candles'];
+  const lightRuleOf = (look) => ({ ...LIGHT_RULE, ...(look.light.rule || {}) });
   const define = (id, rec) => Object.assign(JSON.parse(JSON.stringify(LOOK_DEFAULTS)), rec, { id });
   const FLOOR_LOOKS = {};
   for (const [id, rec] of Object.entries(BIOME_LOOKS)) FLOOR_LOOKS[id] = define(id, { biome: id, zones: ROOM_BIOMES.includes(id) ? ZONE_BIOMES.filter((z) => z !== id) : [], ...rec });
@@ -85,6 +94,24 @@
     // a plan already laid on the floor is drawn again at this share of its weight
     repeat: 0.35,
   };
+  // the red brick floor's light (study/floors18/redbrick_elements.md §9: 8–9 sources a frame, lanterns on the floor, candles on a
+  // table, the hearth under the cauldron, the stove's slits, a white patch from a ceiling grate; deep shadow between the pools):
+  // rule, how the generator lights a room (over LIGHT_RULE); glow, the look's props that throw light (reach: cells, for the
+  // generator; up, r, amt, col: their pool in the scene; core: a small bright pool at the flame [r, amt];
+  // fire: the glow drawn over its cold painting [r, amt], embers: the sparks off it); stand: the light of a
+  // standing light painted as one of the look's [r, amt, col]; shaft: the daylight from a ceiling grate (`plans` it falls into
+  // first, its patch's `grid` of panes `pane` view px apart, `col`, `amt`, the dust column's height `up`, `reach` cells for the generator);
+  // scene: the biome's light fields the look sets (scene.js, scene_light.js: ambient, fire colour and reach, the abyss's stone)
+  const REDBRICK_LIGHT = {
+    rule: { cover: 0.08, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0.1, candles: 0.1, arrival: false, cost: { stand: 0 }, lootCost: { stand: 0, candles: 1 } },
+    glow: {
+      hearth_ring_rb: { reach: 4, up: 22, r: 210, amt: 1.25, col: [1, 0.5, 0.16], core: [70, 1.6], fire: [22, 0.8], embers: 5 },
+      stove_rb: { reach: 2, up: 18, r: 110, amt: 0.7, col: [0.87, 0.48, 0.1], fire: [8, 0.6] },
+    },
+    stand: { lantern_rb_a: [215, 1.3, [1, 0.66, 0.22]], lantern_rb_b: [185, 1.15, [1, 0.66, 0.22]] },
+    shaft: { plans: ['winecellar', 'cells'], grid: 4, pane: 24, col: [0.95, 1, 1.06], amt: 3.2, up: 110, reach: 2 },
+    scene: { amb: [0.28, 0.19, 0.13], ambK: 0.9, ambLvl: 0.88, torch: [1, 0.56, 0.2], torchR: 0.7, rock: [0.04, 0.026, 0.022] },
+  };
   const REDBRICK_DECALS = ['dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_bloodsplat_rb_a', 'dc_bloodsplat_rb_b', 'dc_bloodsplat_rb_c', 'dc_blooddrops_rb_a', 'dc_blooddrops_rb_b', 'dc_pebbles_rb', 'dc_bones_rb_a', 'dc_bones_rb_b', 'dc_strawspill_rb_a', 'dc_strawspill_rb_b', 'dc_cloth_rb_a', 'dc_cloth_rb_b', 'dc_crumbs_rb', 'dc_moss_rb', 'dc_wax_rb', 'dc_shavings_rb'];
   Object.assign(FLOOR_LOOKS, {
     redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE,
@@ -94,7 +121,7 @@
       halls: [{ id: 'square', p: 4, round: [2.8, 3.6], rag: 0.5, edge: [-0.2, 0.7] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
       relief: { pit: { n: [1, 1] }, water: { goal: [0.07, 0.03], more: 0.08, lakes: [2, 3] } },
-      webs: ['dc_web_rb_a', 'dc_web_rb_b'], banner: 0, biomeProps: false, dress: REDBRICK_DRESS,
+      webs: ['dc_web_rb_a', 'dc_web_rb_b'], banner: 0, biomeProps: false, dress: REDBRICK_DRESS, light: REDBRICK_LIGHT,
       alt: { torch_stand: ['lantern_rb_a'], candlestick: ['lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY,
       halls: [{ id: 'block', p: 3, round: [2.8, 3.8], rag: 0.6, edge: [-0.2, 0.8] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.8, edge: [0, 1] },
@@ -107,10 +134,12 @@
   // what the looks' own props measure, into the tables the generator and the sim read
   for (const look of Object.values(FLOOR_LOOKS)) for (const [name, [w, h, mat]] of Object.entries(look.propSize)) { D.PROP_W[name] = w; D.PROP_H[name] = h; D.PROP_MAT[name] = mat; }
 
-  const floorLookOf = (st) => FLOOR_LOOKS[st.look || st.biome];
-  // a floor's biome as the scene draws it: the biome's record with the look's sheets and skin over it (the same object while the look is the same)
+  // (a biome with no look of its own, the town's, is drawn as a plain look of it)
+  const PLAIN_LOOKS = new Map(), plainLook = (biome) => { if (!PLAIN_LOOKS.has(biome)) PLAIN_LOOKS.set(biome, define(biome, { biome })); return PLAIN_LOOKS.get(biome); };
+  const floorLookOf = (st) => FLOOR_LOOKS[st.look || st.biome] || plainLook(st.biome);
+  // a floor's biome as the scene draws it: the biome's record with the look's sheets, skin and light over it (the same object while the look is the same)
   const mapBiomes = new Map();
-  const mapBiome = (st) => { const look = floorLookOf(st), key = look.id + '/' + look.biome; if (!mapBiomes.has(key)) mapBiomes.set(key, { ...BIOMES[look.biome], ...Object.fromEntries(['floor', 'wall', 'top'].filter((k) => look.sheets[k]).map((k) => [k, look.sheets[k]])), ...look.skin }); return mapBiomes.get(key); };
+  const mapBiome = (st) => { const look = floorLookOf(st), key = look.id + '/' + look.biome; if (!mapBiomes.has(key)) mapBiomes.set(key, { ...BIOMES[look.biome], ...Object.fromEntries(['floor', 'wall', 'top'].filter((k) => look.sheets[k]).map((k) => [k, look.sheets[k]])), ...look.skin, ...(look.light.scene || {}) }); return mapBiomes.get(key); };
   // a run's floor → look: `list` is [{ look, from, to }], the floors a look stands on counted in the run
   const floorLookAt = (list, f) => { const q = list.find((e) => f >= e.from && f <= e.to); if (!q) throw new Error('no floor look is set for floor ' + f); return q.look; };
   const looksBiome = (list) => (f) => FLOOR_LOOKS[floorLookAt(list, f)].biome;
@@ -129,6 +158,18 @@
     for (const n of DR.material || []) if (!(DR.pools.wear || []).includes(n)) out.push(`takes ${n} into the clear middles, which is not of its wear`);
     for (const [n, q] of Object.entries((DR.wall || {}).kinds || {})) if (!(q.w > 0 && q.p > 0 && Array.isArray(q.lift) && q.lift[0] <= q.lift[1])) out.push(`hangs ${n} with no width, weight or lift`);
     return out; };
+  // a light record (REDBRICK_LIGHT): its rule's knobs are LIGHT_RULE's, every glow and standing light has its pool, a shaft its patch
+  const COLOUR = (c) => Array.isArray(c) && c.length === 3 && c.every((v) => typeof v === 'number' && v >= 0);
+  const lightIssues = (Lt) => { const out = [];
+    for (const [k, v] of Object.entries(Lt.rule || {})) if (!(k in LIGHT_RULE) || kindOf(v) !== kindOf(LIGHT_RULE[k])) out.push(`its rule sets «${k}», which LIGHT_RULE has not as ${kindOf(v)}`);
+    const rule = { ...LIGHT_RULE, ...(Lt.rule || {}) };
+    if (!(rule.cover > 0 && rule.cover <= 1 && rule.reach > 0 && rule.reach <= 1)) out.push('its rule covers no share of the floor');
+    if (!isRange(rule.sconce, 1)) out.push('its sconces have no gap');
+    for (const k of [...Object.keys(rule.cost), ...Object.keys(rule.lootCost)]) if (!LIGHT_COSTS.includes(k)) out.push(`its rule adds a light «${k}» no room lays`);
+    for (const [n, g] of Object.entries(Lt.glow || {})) if (!(g.reach > 0 && g.r > 0 && g.amt > 0 && COLOUR(g.col))) out.push(`the glow of ${n} has no reach, pool or colour`);
+    for (const [n, q] of Object.entries(Lt.stand || {})) if (!(Array.isArray(q) && q[0] > 0 && q[1] > 0 && COLOUR(q[2]))) out.push(`the standing light ${n} has no pool`);
+    const S = Lt.shaft; if (S && !(Array.isArray(S.plans) && S.grid > 0 && S.pane > 0 && S.amt > 0 && S.reach > 0 && COLOUR(S.col))) out.push('its shaft has no patch');
+    return out; };
   const looksIssues = (looks, runs) => { const out = [];
     for (const [id, L] of Object.entries(looks)) {
       if (L.id !== id) out.push(`look ${id}: its id reads «${L.id}»`);
@@ -144,7 +185,8 @@
       for (const [n, v] of Object.entries(L.propSize || {})) if (!(Array.isArray(v) && v.length === 3 && Number.isInteger(v[0]) && Number.isInteger(v[1]) && v[0] > 0 && v[1] > 0 && typeof v[2] === 'string')) out.push(`look ${id}: the prop ${n} has no [width, height, material]`);
       for (const n of L.props || []) if (!D.PROP_W[n] && !BIOMES[L.biome].props.includes(n)) out.push(`look ${id}: the prop ${n} has no width`);
       for (const [old, names] of Object.entries(L.alt || {})) if (!Array.isArray(names) || !names.length || names.some((n) => !(L.props || []).includes(n))) out.push(`look ${id}: the prop ${old} is painted as a prop not of the look`);
-      dressIssues(L.dress || {}).forEach((s) => out.push(`look ${id}: its dressing ${s}`)); }
+      dressIssues(L.dress || {}).forEach((s) => out.push(`look ${id}: its dressing ${s}`));
+      lightIssues(L.light || {}).forEach((s) => out.push(`look ${id}: its light ${s}`)); }
     for (const [mode, M] of Object.entries(runs)) { if (!M.looks) continue;
       for (let f = 1; f <= M.floors; f++) { const on = M.looks.filter((e) => f >= e.from && f <= e.to);
         if (on.length !== 1) out.push(`run ${mode}: floor ${f} has ${on.length} looks, not one`); }
@@ -155,5 +197,5 @@
   const lookDecals = (L) => { const DR = L.dress || {}, flat = new Set(DR.flat || []), flatName = (n) => n.startsWith('dc_') || flat.has(n);
     const planNames = DR.decals ? Object.values(D.ROOM_PLANS || {}).flatMap((P) => [...(P.set || []).flatMap((e) => e.n), ...(P.litter || [])]).filter(flatName) : [];
     return new Set([...L.decals, ...L.webs, ...Object.values(DR.pools || {}).flat(), ...flat, ...planNames]); };
-  Object.assign(D, { FLOOR_LOOKS, floorLookOf, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS });
+  Object.assign(D, { FLOOR_LOOKS, floorLookOf, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, LIGHT_RULE, lightRuleOf });
 })(typeof window !== 'undefined' ? window : globalThis);

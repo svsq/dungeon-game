@@ -7,6 +7,8 @@
   const { TILE, ENEMIES, mul32, shuffleBy } = D, DGX = (root.DGX = {});
   // how far each light source reaches, in tiles (matches the glow radii of the scene's light map)
   const LIGHT_R = { wall: 6.5, brazier: 6.5, fire: 8.5, candles: 3, candlestick: 3.5, candelabra: 4.5, torch_stand: 6.5, crystal: 6.5, shrine: 6, lava: 3.5, shroom: 5, shroom_a: 5, shroom_b: 5, crystal_cv: 6.5, vent_mg: 5, obsidian_mg: 6.5 };
+  // and the props a floor look lights by (data_looks.js `light.glow`)
+  for (const look of Object.values(D.FLOOR_LOOKS)) for (const [n, g] of Object.entries(look.light.glow || {})) LIGHT_R[n] = g.reach;
   // the floor generator's version (R-18): a floor kept by a run through the town is a diff against its rebuild, so a save made by
   // another generator cannot patch the floor it builds now; the version goes with each kept floor (3: the magma caves in the campaign
   // and the endless descent's pool, TASKS 416, laid other floors from 13 on; 4: the chasm's second bridge, the halls' pay and the
