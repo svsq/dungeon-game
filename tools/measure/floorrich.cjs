@@ -18,6 +18,13 @@ const FLOOR_TYPES = [
 ];
 const FOUR_TYPES = ['dungeon', 'crypt', 'lava', 'arcane'];
 const FOUR_TYPES_ID = 'four';
+const LOOKS_FLAG = '--looks';
+const LOOKS_MODE = 'looks';
+const LOOKS_FLOORS = [1, 2, 3, 4];
+const LOOK_COLUMNS = [
+  { id: 'redbrick', title: 'Кирпич (тестовый забег, 1–2)' },
+  { id: 'glacier', title: 'Ледник (тестовый забег, 3–4)' },
+];
 
 const SCREEN = { width: 1920, height: 1080 };
 const SCREEN_TILES = { width: SCREEN.width / TILE, height: SCREEN.height / TILE };
@@ -50,11 +57,11 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 function floorSeed(seed, floor) { return (seed * 31 + floor * 1013) >>> 0; }
 
-function generateFloors() {
+function generateFloors(mode, floorNumbers) {
   const floors = [];
   for (const { seed, town } of SEED_RUNS) {
-    for (const floor of FLOORS) {
-      floors.push(genFloor(floorSeed(seed, floor), floor, { mode: 'campaign', runSeed: seed, from: 1, town }));
+    for (const floor of floorNumbers) {
+      floors.push(genFloor(floorSeed(seed, floor), floor, { mode, runSeed: seed, from: 1, town }));
     }
   }
   return floors;
@@ -339,7 +346,7 @@ const METRICS = [
   { id: 'roomPlanKinds', section: 'Залы', label: 'Разных планов комнат (plan) на этаж', digits: 1, scope: 'floor',
     measure: ({ map }) => new Set(map.rooms.map((room) => room.plan).filter(Boolean)).size },
   { id: 'shapedRooms', section: 'Залы', label: 'Комнат не-прямоугольной формы или особого вида на этаж', digits: 1, scope: 'floor',
-    measure: ({ map }) => countBy(map.rooms, (room) => (room.shape && room.shape !== 'rect' && room.shape !== 'closet') || room.kind || room.hall) },
+    measure: ({ map }) => countBy(map.rooms, (room) => (room.shape && room.shape !== 'rect' && room.shape !== 'closet') || room.kind || room.hall || room.form) },
   { id: 'setPieces', section: 'Залы', label: 'Сет-пьес на этаж (события, залы-сцены, святилища, змеиные пруды)', digits: 1, scope: 'floor',
     measure: ({ map }) => setPieceCount(map) },
   { id: 'hazards', section: 'Залы', label: 'Ловушек среды на этаж (жерла, обвалы, приливы)', digits: 1, scope: 'floor',
@@ -359,13 +366,14 @@ function measureAll(maps) {
     for (const metric of METRICS) {
       values[metric.id] = metric.scope === 'floor' ? metric.measure(context) : mean(screens.map((snapshot) => metric.measure(snapshot, context)));
     }
-    return { biome: map.biome, floor: map.floor, seed: map.seed, values };
+    return { biome: map.biome, look: map.look, floor: map.floor, seed: map.seed, values };
   });
 }
 
-function columnsOf(measured) {
+function columnsOf(measured, lookRows) {
   const columns = FLOOR_TYPES.map((type) => ({ ...type, rows: measured.filter((row) => row.biome === type.id) }));
   columns.push({ id: FOUR_TYPES_ID, title: 'Четыре типа (1–8)', rows: measured.filter((row) => FOUR_TYPES.includes(row.biome)) });
+  if (lookRows) for (const look of LOOK_COLUMNS) columns.push({ ...look, rows: lookRows.filter((row) => row.look === look.id) });
   return columns;
 }
 
@@ -427,9 +435,10 @@ function banner(columns) {
 }
 
 function main(argv) {
-  const measured = measureAll(generateFloors());
-  const columns = columnsOf(measured);
-  if (argv.includes('--json')) { console.log(renderJson(measured)); return; }
+  const measured = measureAll(generateFloors('campaign', FLOORS));
+  const lookRows = argv.includes(LOOKS_FLAG) ? measureAll(generateFloors(LOOKS_MODE, LOOKS_FLOORS)) : null;
+  const columns = columnsOf(measured, lookRows);
+  if (argv.includes('--json')) { console.log(renderJson(lookRows ? measured.concat(lookRows) : measured)); return; }
   console.log(banner(columns));
   console.log(argv.includes('--markdown') ? renderMarkdown(columns) : renderText(columns));
 }
