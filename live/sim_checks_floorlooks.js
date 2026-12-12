@@ -20,7 +20,7 @@
       const st = D.stageOf(mode, f, runSeed), want = M.looks.find((e) => f >= e.from && f <= e.to), tag = `floor looks: ${mode} ${runSeed}/${f}`;
       if (!want || st.look !== want.look) { out.push(`${tag}: the stage reads look «${st.look}», the run lists «${want && want.look}»`); continue; }
       if (st.biome !== D.FLOOR_LOOKS[st.look].biome) out.push(`${tag}: biome ${st.biome} is not its look's ${D.FLOOR_LOOKS[st.look].biome}`);
-      const m = layFloor(mode, runSeed, f), L = D.FLOOR_LOOKS[st.look], allowed = new Set([...L.decals, ...FIGHT_DECALS, WEB_DECAL]);
+      const m = layFloor(mode, runSeed, f), L = D.FLOOR_LOOKS[st.look], allowed = new Set([...D.lookDecals(L), ...FIGHT_DECALS, WEB_DECAL]);
       if (m.look !== st.look) out.push(`${tag}: the map names look «${m.look}»`);
       for (const d of m.decals) if (!allowed.has(d.n)) out.push(`${tag}: decal ${d.n} is not in look ${st.look}'s pool`);
       if (!L.zones.length && m.rooms.some((r) => r.zone)) out.push(`${tag}: a room takes an accent zone, its look has none`);
@@ -53,7 +53,7 @@
 
   function newRecordCheck(out) {
     const POOL = ['dc_crack'], TILE_PERIOD = { floor: 288, wall: 224, top: 96 }, mode = 'probe_looks';
-    D.FLOOR_LOOKS.probe_look = { ...D.FLOOR_LOOKS.redbrick, id: 'probe_look', decals: POOL, lay: { rooms: 1 }, tile: TILE_PERIOD };
+    D.FLOOR_LOOKS.probe_look = { ...D.FLOOR_LOOKS.redbrick, id: 'probe_look', decals: POOL, webs: [WEB_DECAL], dress: {}, lay: { rooms: 1 }, tile: TILE_PERIOD };
     D.RUNS[mode] = { ...D.RUNS.looks, looks: [{ look: 'probe_look', from: 1, to: 4 }], biome: D.looksBiome([{ look: 'probe_look', from: 1, to: 4 }]) };
     try {
       for (let f = 1; f <= 4; f++) { const m = layFloor(mode, 1, f), allowed = new Set([...POOL, ...FIGHT_DECALS, WEB_DECAL]);

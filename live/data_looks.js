@@ -151,5 +151,9 @@
       for (const e of M.looks) if (!looks[e.look]) out.push(`run ${mode}: the look «${e.look}» is not in the registry`); }
     return out; };
 
-  Object.assign(D, { FLOOR_LOOKS, floorLookOf, mapBiome, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS });
+  // every decal a look's floor may carry: its pool, its webs, its dressing's pools and flat pieces, and what the plans' set pieces lay flat
+  const lookDecals = (L) => { const DR = L.dress || {}, flat = new Set(DR.flat || []), flatName = (n) => n.startsWith('dc_') || flat.has(n);
+    const planNames = DR.decals ? Object.values(D.ROOM_PLANS || {}).flatMap((P) => [...(P.set || []).flatMap((e) => e.n), ...(P.litter || [])]).filter(flatName) : [];
+    return new Set([...L.decals, ...L.webs, ...Object.values(DR.pools || {}).flat(), ...flat, ...planNames]); };
+  Object.assign(D, { FLOOR_LOOKS, floorLookOf, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS });
 })(typeof window !== 'undefined' ? window : globalThis);
