@@ -4,6 +4,9 @@
   const SCX = window.SCX, {
     BAKE, D, DECK, enemyDrawnSize, GLOW_COL, HERO, L, OCC_SOLIDS, PILLAR_T, PROP_BAS, RIM, SC, SS, TILE, TOWN_LIGHT, drawHero, lavaGlowTex,
     lavaNearTex, modCol, sinkOf, submerged, swimOf, topTex, veinTex, voidTex, waterTex } = SCX;
+  // a ceiling grate's patch: its rows squashed as the floor is seen, the soft pool's share of its light, a pane's light to its step
+  // and the sharpness of its edge
+  const SHAFT_SQUASH = 0.55, SHAFT_SOFT = 0.12, SHAFT_PANE = 0.5, SHAFT_EDGE = 5;
   SCX.lightPass = (F) => {
     const {
       B, GL, GT, MH, MW, R, ST, TL, basaltOcc, cx, cy, flick, fuseAt, h, hid, known, lavaBeat, lavaCells, lavaSrc, m, seen, st, sx, sy, t,
@@ -40,6 +43,11 @@
       const src = r.hall === 'sanctum' ? (m.circles || []).find((q) => q.r === r.id) : m.decor.find((d) => d.n === 'forge_mg' && d.r === r.id); if (!src || hid(src)) continue;
       ltS(src.x, src.y - 16, rr, [1, 0.52, 0.2], 0.8 * (0.92 + 0.08 * Math.sin(t * 1.9 + r.id)), 1.6); }
     for (const d of m.decor) if (d.n === 'crystal' && !hid(d)) ltS(d.x, d.y - 30, 220, [0.35, 0.6, 1.0], 0.9 * flick(d.x));
+    // a floor look's daylight from a ceiling grate: a soft pale pool with the grate's panes on it, one small sharp light each
+    const SH = D.floorLookOf(m).light.shaft;
+    if (SH) for (const q of m.shafts || []) { const half = (SH.grid - 1) / 2, step = [SH.pane, SH.pane * SHAFT_SQUASH];
+      lt(q.x, q.y, SH.grid * SH.pane, SH.col, SH.amt * SHAFT_SOFT, 1.8);
+      for (let j = 0; j < SH.grid; j++) for (let i = 0; i < SH.grid; i++) lt(q.x + (i - half) * step[0], q.y + (j - half) * step[1], SH.pane * SHAFT_PANE, SH.col, SH.amt, SHAFT_EDGE); }
     // the shop is lit warm and bright: lanterns by its ways in, a lamp over the counter
     if (m.shop) { for (const q of m.shop.lanterns) ltS(q.x, q.y - 40, 190, [1, 0.78, 0.45], 0.85 * flick(q.x)); ltS(m.shop.x, m.shop.y - 50, 260, [1, 0.82, 0.55], 0.75); }
     // the town's lights (TASKS 1005): from its map's data, beating on the clock like every fire

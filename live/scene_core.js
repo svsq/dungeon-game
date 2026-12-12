@@ -960,7 +960,8 @@ void main(){ vec2 q = v_uv * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
   // (TASKS 1787, 1788: a biome with a candle keeps its own colour in the braziers and fires and in the wall torches of a room with a
   // hearth; a room without one is lit by warm candles, as the concept's side rooms are; the QA harness swaps and extends m.torches, so the cache follows the array and its length)
   const HEARTHS = new WeakMap(), hearthRooms = (m) => { let c = HEARTHS.get(m); if (!c || c.a !== m.torches || c.n !== m.torches.length) { c = { a: m.torches, n: m.torches.length, s: new Set(m.torches.filter((q) => q.kind === 'brazier' || q.kind === 'fire').map((q) => q.r)) }; HEARTHS.set(m, c); } return c.s; };
-  const torchZ = (m, tc) => D.BIOMES[(tc.r !== undefined && m.rooms[tc.r] && m.rooms[tc.r].zone) || m.biome];
+  // (an accent zone's room takes its zone's biome; the rest of the floor its look's, data_looks.js mapBiome)
+  const torchZ = (m, tc) => { const zone = tc.r !== undefined && m.rooms[tc.r] && m.rooms[tc.r].zone; return zone ? D.BIOMES[zone] : D.mapBiome(m); };
   const torchColOf = (m, tc) => { const Z = torchZ(m, tc);
     // (candleP: the share of those lit by candles, picked by place; the crypt's halls keep green sconces among them)
     const cp = Z.candleP ?? 1, pick = cp >= 1 || (((Math.round(tc.x) * 73856093) ^ (Math.round(tc.y) * 19349663)) >>> 0) % 997 / 997 < cp;

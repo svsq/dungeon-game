@@ -7,6 +7,8 @@
     swingPose, torchCol } = SCX;
   const chirp = L.chirp;
   const LAKE = new WeakMap();
+  // a ceiling grate's column: its soft puffs up the column and their light, its motes and how fast they fall (view px a second)
+  const SHAFT_PUFFS = 5, SHAFT_DUST = 0.14, SHAFT_MOTES = 9, SHAFT_FALL = 14;
   SCX.fxPass = (F) => {
     const {
       B, GT, MH, MW, R, ST, altarCol, crackClip, cx, cy, flick, fuseAt, h, hid, inSecret, known, lavaCells, lavaP, lavaU, lavaXf, m, melt, seen,
@@ -24,6 +26,12 @@
         L.glow(px, py, L0.lamp.r, L0.lamp.col, L0.lamp.amt * b, L0.lamp.k); continue; }
       L.glow(sx(q.x) + gx, sy(q.y) + gy, gr, L0.col, ga * b); if (L0.lamp) L.glow(sx(q.x) + gx, sy(q.y) + gy, L0.lamp.r, L0.lamp.col, L0.lamp.amt * b, L0.lamp.k); }
     if (m.shop) for (const q of m.shop.lanterns) if (vis(q.x, q.y) && known(q.x, q.y)) { const [lw0, lh0] = SZ('shop_lantern'); L.glow(sx(q.x) + lw0 * 0.22, sy(q.y) - lh0 * 0.42, 16, [1, 0.8, 0.45], 0.7 * flick(q.y)); }
+    // a floor look's daylight from a ceiling grate: a pale column of dust over its patch, motes drifting down through it
+    const SH = D.floorLookOf(m).light.shaft;
+    if (SH) for (const q of m.shafts || []) { if (!vis(q.x, q.y) || !known(q.x, q.y)) continue; const X = sx(q.x), Y = sy(q.y), w = SH.grid * SH.pane;
+      for (let j = 0; j < SHAFT_PUFFS; j++) { const u = (j + 0.5) / SHAFT_PUFFS; L.glow(X, Y - SH.up * u, w * 0.6, SH.col, SHAFT_DUST * (1 - 0.6 * u), 1.6); }
+      for (let j = 0; j < SHAFT_MOTES; j++) { const u = (t * SHAFT_FALL / SH.up + rnd(q.x + j, 3)) % 1, x = X + (rnd(q.y + j, 5) - 0.5) * w + 4 * Math.sin(t * 0.7 + j);
+        L.solid(Math.round(x / PIX) * PIX, Math.round((Y - SH.up * (1 - u)) / PIX) * PIX, PIX, PIX, SH.col, 0, 0, 0, 0.5 * Math.sin(Math.PI * u)); } }
     // a trapped chest gives itself away to a careful eye: now and then a thread of dust from under the lid (TASKS 1357)
     for (const c of R.chests) { if (!c.trap || c.open || !vis(c.x, c.y) || !known(c.x, c.y)) continue; const ph = (t + c.x * 0.013 + c.y * 0.007) % 4.6; if (ph < 1.7) { const q = ph / 1.7; for (let j = 0; j < 3; j++) { const u = (q + j / 3) % 1; L.glow(sx(c.x) + 4 + 3 * Math.sin(u * 9 + c.x), sy(c.y) - 30 - 32 * u, 9 + 10 * u, [0.78, 0.74, 0.58], 0.7 * Math.sin(Math.PI * q) * (1 - u) ** 0.5, 2.2); } if (ph % 0.6 < 0.08) L.star(sx(c.x) + 4, sy(c.y) - 30, 6, [1, 0.72, 0.3], 0.8); } }
     // the townsfolk's work (TASKS 1015): sparks off the anvil on the blow, embers up off the keeper's poke, the enchanter's blue flame
@@ -89,6 +97,10 @@
       if (tc.kind === 'wall') embers(tc.x + (tc.side ? -tc.side * 9 : 3), tc.y - 30, 2, 34, col, i * 13 + 1);
       else embers(tc.x, tc.y - (big ? 44 + 40 : 32 + 26), big ? 5 : 3, big ? 70 : 46, col, i * 13 + 2); });
     for (const d of m.decor) if (standOf(d) === STAND.torch_stand && vis(d.x, d.y) && known(d.x, d.y) && !hid(d)) embers(d.x, d.y + 4 - STAND.torch_stand[0][1] - 20, 3, 40, torchCol(m, d), d.x + d.y);
+    // a floor look's fire in a prop drawn cold (a hearth, a stove's slits): its glow at the flame and its sparks
+    const GLOWS = D.floorLookOf(m).light.glow || {};
+    for (const d of m.decor) { const g = GLOWS[d.n]; if (!g || !g.fire || hid(d) || !vis(d.x, d.y) || !known(d.x, d.y)) continue; const f = flick(d.x + d.y);
+      L.glow(sx(d.x), sy(d.y) - g.up, g.fire[0], g.col, g.fire[1] * f, 2.6); if (g.embers) embers(d.x, d.y - g.up, g.embers, g.fire[0] * 2, g.col, d.x * 3 + d.y); }
     // (TASKS 1923: over a lake's columns these specks sat on the tops as a white dot on nearly each; the leaping sparks below stay)
     const lk = SIM.Q.rev(m); let LC = LAKE.get(m); if (!LC || LC.k !== lk) LAKE.set(m, LC = { k: lk, at: new Map() });
     const inLake = (x, y) => { const c = y * m.W + x; let v = LC.at.get(c); if (v === undefined) { v = true; for (let j = -1; j <= 1 && v; j++) for (let i = -1; i <= 1; i++) if (SIM.Q.cell(m, x + i, y + j) !== 3) { v = false; break; } LC.at.set(c, v); } return v; };
