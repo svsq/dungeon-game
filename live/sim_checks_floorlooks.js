@@ -1,0 +1,62 @@
+// live/sim_checks_floorlooks.js — selfCheck's part for the floor looks: the registry holds, every floor of a run that maps floors to looks gets one, an empty or doubled map is caught, and a new record is taken without a change of code. Node only, like sim_checks.js.
+(function (root) {
+  const SIMX = root.SIMX, { D, DG, newRun, spawn } = SIMX;
+  const FIGHT_DECALS = ['dc_blood', 'dc_blood2', 'dc_coins', 'dc_bones', 'dc_sword'], WEB_DECAL = 'dc_web';
+  const SEEDS = [1, 2, 3, 4, 5, 6], runsWithLooks = () => Object.entries(D.RUNS).filter(([, M]) => M.looks);
+  const layFloor = (mode, runSeed, f) => DG.genFloor(runSeed * 31 + f * 1013, f, { mode, runSeed, from: 1, town: 0 });
+
+  function registryCheck(out) {
+    out.push(...D.looksIssues(D.FLOOR_LOOKS, D.RUNS));
+    const LAID_FLOORS = 16;
+    for (const [mode, M] of Object.entries(D.RUNS)) for (let f = 1; f <= Math.min(M.floors, LAID_FLOORS); f++) { let st;
+      try { st = D.stageOf(mode, f, 1); } catch (e) { out.push(`floor looks: ${mode} floor ${f} has no stage: ${e.message}`); continue; }
+      if (!D.floorLookOf(st)) out.push(`floor looks: ${mode} floor ${f} has no look, neither named nor its biome's (${st.biome})`);
+      else if (!st.look && D.floorLookOf(st).biome !== st.biome) out.push(`floor looks: the look of biome ${st.biome} stands on ${D.floorLookOf(st).biome}`); }
+    if (!runsWithLooks().length) out.push('floor looks: no run maps its floors to looks');
+  }
+
+  function floorsCheck(out) {
+    for (const [mode, M] of runsWithLooks()) for (const runSeed of SEEDS) for (let f = 1; f <= M.floors; f++) {
+      const st = D.stageOf(mode, f, runSeed), want = M.looks.find((e) => f >= e.from && f <= e.to), tag = `floor looks: ${mode} ${runSeed}/${f}`;
+      if (!want || st.look !== want.look) { out.push(`${tag}: the stage reads look «${st.look}», the run lists «${want && want.look}»`); continue; }
+      if (st.biome !== D.FLOOR_LOOKS[st.look].biome) out.push(`${tag}: biome ${st.biome} is not its look's ${D.FLOOR_LOOKS[st.look].biome}`);
+      const m = layFloor(mode, runSeed, f), L = D.FLOOR_LOOKS[st.look], allowed = new Set([...L.decals, ...FIGHT_DECALS, WEB_DECAL]);
+      if (m.look !== st.look) out.push(`${tag}: the map names look «${m.look}»`);
+      for (const d of m.decals) if (!allowed.has(d.n)) out.push(`${tag}: decal ${d.n} is not in look ${st.look}'s pool`);
+      if (!L.zones.length && m.rooms.some((r) => r.zone)) out.push(`${tag}: a room takes an accent zone, its look has none`);
+    }
+    const S = spawn(0, {}), R = newRun(S, 'looks', 1);
+    if (R.map.look !== D.RUNS.looks.looks[0].look) out.push(`floor looks: a run of the looked floors starts on look «${R.map.look}»`);
+    for (let f = 1; f <= D.RUNS.campaign.floors; f++) if (layFloor('campaign', 1, f).look !== undefined) out.push(`floor looks: campaign floor ${f} names a look`);
+  }
+
+  function mappingCheck(out) {
+    const floors = (list, n = 4) => ({ run: { floors: n, looks: list } }), L = (look, from, to) => ({ look, from, to });
+    const bad = [['an empty list', []], ['a gap', [L('redbrick', 1, 2), L('glacier', 4, 4)]], ['a double floor', [L('redbrick', 1, 3), L('glacier', 3, 4)]], ['an unknown look', [L('redbrick', 1, 2), L('nowhere', 3, 4)]]];
+    for (const [what, list] of bad) if (!D.looksIssues(D.FLOOR_LOOKS, floors(list)).length) out.push(`floor looks: the check takes ${what} as a map of floors to looks`);
+    const later = [L('redbrick', 1, 2), L('glacier', 3, 4), L('lava', 5, 6), L('arcane', 7, 8)];
+    const issues = D.looksIssues(D.FLOOR_LOOKS, floors(later, 8));
+    if (issues.length) out.push(`floor looks: records for floors 5–8 are refused: ${issues.join('; ')}`);
+    const broken = { ...D.FLOOR_LOOKS, broken: { ...D.FLOOR_LOOKS.redbrick, id: 'broken', biome: 'nowhere', tile: { floor: 288.5, wall: 224, top: 96 }, decals: 'dc_crack' } };
+    if (D.looksIssues(broken, {}).length < 3) out.push('floor looks: a record with an unknown biome, a fractional period and a decal string is not caught');
+    let threw = false; try { D.floorLookAt([], 1); } catch (e) { threw = true; }
+    if (!threw) out.push('floor looks: a floor with no look is read without a throw');
+  }
+
+  function newRecordCheck(out) {
+    const POOL = ['dc_crack'], TILE_PERIOD = { floor: 288, wall: 224, top: 96 }, mode = 'probe_looks';
+    D.FLOOR_LOOKS.probe_look = { ...D.FLOOR_LOOKS.redbrick, id: 'probe_look', decals: POOL, lay: { rooms: 1 }, tile: TILE_PERIOD };
+    D.RUNS[mode] = { ...D.RUNS.looks, looks: [{ look: 'probe_look', from: 1, to: 4 }], biome: D.looksBiome([{ look: 'probe_look', from: 1, to: 4 }]) };
+    try {
+      for (let f = 1; f <= 4; f++) { const m = layFloor(mode, 1, f), allowed = new Set([...POOL, ...FIGHT_DECALS, WEB_DECAL]);
+        if (m.look !== 'probe_look') out.push(`floor looks: a look added as a record is not laid on floor ${f} (map reads «${m.look}»)`);
+        else if (m.decals.some((d) => !allowed.has(d.n))) out.push(`floor looks: floor ${f} of an added look takes decals outside its pool`);
+        if (m.arch !== 'rooms') out.push(`floor looks: floor ${f} of an added look is laid as ${m.arch}`); }
+    } finally { delete D.FLOOR_LOOKS.probe_look; delete D.RUNS[mode]; }
+  }
+
+  SIMX.checks.add('floorLooksRegistryCheck', registryCheck);
+  SIMX.checks.add('floorLooksFloorsCheck', floorsCheck, { slow: true });
+  SIMX.checks.add('floorLooksMappingCheck', mappingCheck);
+  SIMX.checks.add('floorLooksNewRecordCheck', newRecordCheck, { slow: true });
+})(typeof window !== 'undefined' ? window : globalThis);
