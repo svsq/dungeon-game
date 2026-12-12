@@ -147,9 +147,7 @@
     // room's size between min and max, walls of two cells between), a patch of the pieces kept, each joined to its neighbours only,
     // by a way two cells wide through the wall between them (the doors of 77 stand in them)
     tomb: { name: TXT('ARCH.tomb.name'), room: 1.15, minW: 56, bsp: { min: [6, 5], max: [12, 10] }, gap: [2, 2], bends: [99, 99], off: [0, 0], wide: 0, loops: [99, 0.3], nooks: [0, 0], pop: 0.9 },
-    // which layout a floor takes (TASKS 379): by its biome's weights, from its own floor on (`from`), never the one of the floor before;
-    // a run's 1st floor and a boss's floor keep the plain rooms
-    lay: { dungeon: { rooms: 3, maze: 2 }, crypt: { rooms: 2, catacomb: 3, hall: 1, maze: 1, fortress: 1, tomb: 3 }, lava: { rooms: 2, hall: 2, maze: 2, fortress: 1 }, arcane: { rooms: 2, hall: 2, catacomb: 1, maze: 1, fortress: 2, tomb: 1 } },
+    // from which floor a layout may be laid, from its own floor on and never the one of the floor before (the weights are the floor's look's, data_looks.js); a run's 1st floor and a boss's floor keep the plain rooms
     layFrom: { maze: 2, hall: 3, catacomb: 3, fortress: 3, tomb: 3 },
   };
   // a floor's modifier (R-18, TASKS 381), drawn with `chance` from the `from`th floor on a rooms floor that is no boss's, shown on

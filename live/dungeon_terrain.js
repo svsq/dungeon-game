@@ -33,7 +33,7 @@
   DGX.terrain = (GF) => {
     const {
       AR, FM, H, LY, MIX, MX, R, ST, TY, W, adj, at, biome, boss, bossType, breakRuns, cave, cells, court, depth, dist, edges, fig, figAt,
-      figHit, floor, ftype, keep, lakeEnds, last, lastTry, lc, main, opts, pick, pl, plat, ri, riverY, rooms, runFloor, seed, set, side,
+      figHit, floor, ftype, keep, lakeEnds, last, lastTry, lc, look, main, opts, pick, pl, plat, ri, riverY, rooms, runFloor, seed, set, side,
       altTry, strict, terr, tidy } = GF;
     // ---- roles: start at a leaf on the rim, exit farthest by hops then distance ----
     const hops = (from) => { const h = rooms.map(() => 99), q = [from.id]; h[from.id] = 0;
@@ -142,8 +142,8 @@
     for (const r of others) if (r.type === 'combat' && R() < (webless ? 0.55 : 0.35) && r.w >= 8) r.trap = 1;
     // accent zones: one or two rooms per floor in another biome's look (the reference shows a green crypt and a blue hall
     // beside the torch-lit dungeon in one view)
-    const zones = ['crypt', 'arcane', 'dungeon'].filter((z) => z !== biome);
-    if (!cave) others.filter((r) => r.type === 'combat').slice(0, (R() < 0.6 && LY.room >= 1 ? 2 : 1)).forEach((r, i) => (r.zone = zones[(i + Math.floor(R() * 2)) % zones.length]));
+    const zones = look.zones;
+    if (!cave && zones.length) others.filter((r) => r.type === 'combat').slice(0, (R() < 0.6 && LY.room >= 1 ? 2 : 1)).forEach((r, i) => (r.zone = zones[(i + Math.floor(R() * 2)) % zones.length]));
     // a pit room's chasm (TASKS 374): the middle of a fight's room, two cells of floor round it (the top three, where the back wall's
     // props stand), deep water's cell (no walking, sight and blows pass over); any other role keeps its floor whole
     const pits = [];

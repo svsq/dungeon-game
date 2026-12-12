@@ -2,7 +2,7 @@
 // One of the DATA files (ARCHITECTURE.md §4.2): pure data and pure helpers, no state; data.js checks the set.
 (function (root) {
   const D = root.DATA || (root.DATA = {});
-  const { ARCH, BAL, BIOMES, BOSSES, ELITE, FLOOR_MOD, FLOOR_MODS, SHOP, mix32 } = D;
+  const { ARCH, BAL, BIOMES, BOSSES, ELITE, FLOOR_MOD, FLOOR_MODS, SHOP, floorLookAt, floorLookOf, mix32 } = D;
   const GUARD = { hp: 2.2, dmg: 1 };
   const RUNS = {
     // pop: monsters a room by floor over the plain count (TASKS 505: the 2nd and 4th, the bosses' floors of 56×42 and 64×48, came easier than the floors before them); elite: the share of elites by floor (the 4th's nine rooms held half the 3rd's elites)
@@ -97,18 +97,18 @@
   // biome's weights less the floor before's, so a floor's layout is the same however the run reaches it
   const layOf = (seed, f, at) => { let prev = 'rooms', got = 'rooms';
     for (let g = 1; g <= f; g++) { const q = at(g); if (!q || q.arch || g === 1 || q.boss) { got = 'rooms'; prev = got; continue; }
-      const W = Object.entries(ARCH.lay[q.biome] || { rooms: 1 }).filter(([k]) => k !== prev && (ARCH.layFrom[k] || 1) <= q.depth && (!ARCH[k].minW || (q.size && q.size[0] >= ARCH[k].minW)));
+      const W = Object.entries(floorLookOf(q).lay).filter(([k]) => k !== prev && (ARCH.layFrom[k] || 1) <= q.depth && (!ARCH[k].minW || (q.size && q.size[0] >= ARCH[k].minW)));
       let t = (mix32((mix32(seed >>> 0) + Math.imul(g, 0x379f1)) >>> 0) / 4294967296) * W.reduce((a, [, w]) => a + w, 0); got = W.length ? W[0][0] : 'rooms';
       for (const [k, w] of W) { t -= w; if (t < 0) { got = k; break; } } prev = got; }
     return got; };
   // (a floor above the descent's start is the campaign's: back up the stairs from the 13th, a run through the town stands on the
   // serpent's 12th again, still in the descent's mode)
   const stageOf = (mode, f, seed = 0, from = 1) => { if (runOf(mode).endless) return f < from ? stageOf('campaign', f, seed) : endlessStage(f, seed, from); const M = runOf(mode), c = (M.chapters || []).filter((q) => f >= q.from).pop(), N = c ? RUNS[c.run] : M, lf = c ? f - c.from + 1 : f,
-    n = c ? N.floors : M.chapter || M.floors, biome = N.biome(lf), boss = N.boss(lf),
-    lay = N.arch ? undefined : layOf(seed, f, (g) => { const cg = (M.chapters || []).filter((q) => g >= q.from).pop(), Ng = cg ? RUNS[cg.run] : M, lg = cg ? g - cg.from + 1 : g; return { arch: Ng.arch, biome: Ng.biome(lg), boss: Ng.boss(lg), depth: g + M.depth, size: Ng.size && Ng.size[lg - 1] }; });
+    n = c ? N.floors : M.chapter || M.floors, biome = N.biome(lf), boss = N.boss(lf), look = N.looks && floorLookAt(N.looks, lf),
+    lay = N.arch ? undefined : layOf(seed, f, (g) => { const cg = (M.chapters || []).filter((q) => g >= q.from).pop(), Ng = cg ? RUNS[cg.run] : M, lg = cg ? g - cg.from + 1 : g; return { arch: Ng.arch, biome: Ng.biome(lg), boss: Ng.boss(lg), depth: g + M.depth, size: Ng.size && Ng.size[lg - 1], look: Ng.looks && floorLookAt(Ng.looks, lg) }; });
     return { N, lf, n, mod: modOf(M, seed, f, { arch: N.arch, boss, chap: !!c, biome, lay }), depth: f + M.depth + ((c && c.shift) || 0), last: lf === n, fin: f === M.floors, biome, boss, arch: N.arch, guard: N.guard[lf], exit: N.exit[lf], pop: (c && c.pop && c.pop[lf - 1]) || (!c && M.pop && M.pop[lf - 1]) || 1, early: (c && c.early) || 0,
       elite: (c && c.elite && c.elite[lf - 1]) ?? (!c && M.elite && M.elite[lf - 1]) ?? ELITE.share, mob: (c && c.mob) || (!c && M.mob) || 1,
-      lay,
+      lay, ...(look ? { look } : {}),
       ...(!N.arch && N.size && N.size[lf - 1] ? { size: N.size[lf - 1], rooms: N.rooms[lf - 1], secretK: N.size[lf - 1][0] * N.size[lf - 1][1] / (72 * 54) } : {}), ...(N.arch && c && c.size && c.size[lf - 1] ? { size: c.size[lf - 1] } : {}) }; };
   const rosterAt = (biome, f) => BIOMES[biome].roster.filter((t) => ((BIOMES[biome].from || {})[t] || 1) <= f);
   // the kinds a room floor's plain fill, its ambushes and its named foes draw from: its biome's `old` ones where it names them (the
