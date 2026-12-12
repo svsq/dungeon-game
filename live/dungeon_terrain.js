@@ -137,6 +137,8 @@
     if (merchant) shopR.type = 'shop'; if (pl) altar();
     const shopCorner = (x, y) => Math.abs(x - shopR.cx) <= 5 && y >= shopR.y - 2 && y <= shopR.y + 5;
     if (cave && merchant) { for (let y = shopR.y; y <= shopR.y + 4; y++) for (let x = shopR.cx - 4; x <= shopR.cx + 4; x++) set(x, y, 1); tidy(); breakRuns(shopCorner); }
+    // a hewn floor's merchant keeps a built room: his shelves, counter and stands want its straight walls
+    if (shopR.form) { for (let y = shopR.y; y < shopR.y + shopR.h; y++) for (let x = shopR.x; x < shopR.x + shopR.w; x++) set(x, y, 1); delete shopR.form; tidy(); }
     // a biome with no spiders has no webs, so plates make up for them: the traps grow towards the end, not thin out
     const webless = !D.BIOMES[biome].roster.includes('spider');
     for (const r of others) if (r.type === 'combat' && R() < (webless ? 0.55 : 0.35) && r.w >= 8) r.trap = 1;
@@ -1054,9 +1056,10 @@
     const doors = [], locks = [];
     if (!cave) { const inAny = (x, y) => rooms.some((q) => inRm(q, x, y));
       const busy = new Set(water); for (const sc of secrets) for (const [x, y] of sc.front.concat(sc.wall)) busy.add(y * W + x);
+      // (a hewn hall's box is partly rock: a corridor past its rock is no way in)
       const doorsOf = (r) => { const ms = [], left = new Set(), out = [];
         for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) for (const [dx, dy, dir] of [[0, -1, 'u'], [0, 1, 'd'], [-1, 0, 'l'], [1, 0, 'r']]) {
-          const ox = x + dx, oy = y + dy; if (at(ox, oy) === 1 && !inAny(ox, oy)) { ms.push([ox, oy, dir, dx, dy]); left.add(oy * W + ox); } }
+          const ox = x + dx, oy = y + dy; if (at(ox, oy) === 1 && !inAny(ox, oy) && (!r.form || at(x, y) === 1)) { ms.push([ox, oy, dir, dx, dy]); left.add(oy * W + ox); } }
         // cells come in wall order, so each pair is met at its first cell: two side by side, rock either side, the corridor going on
         // straight past them, and rock beside its first cell past the door where the open leaf rests
         for (const [x, y, dir, dx, dy] of ms) { if (!left.has(y * W + x)) continue; const ax = dy ? 1 : 0, ay = dx ? 1 : 0, x2 = x + ax, y2 = y + ay;

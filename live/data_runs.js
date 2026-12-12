@@ -101,9 +101,10 @@
   // monsters (from the campaign's 3rd floor) that come as elites, ELITE.share unless its chapter sets one for the floor; mob: its plain
   // monsters' blows over the depth's (a boss's and an elite's keep theirs)
   // the layout of a run's rooms-and-corridors floor f (TASKS 379): a chain from its 1st floor, each floor drawn by its own seed from its
-  // biome's weights less the floor before's, so a floor's layout is the same however the run reaches it
-  const layOf = (seed, f, at) => { let prev = 'rooms', got = 'rooms';
-    for (let g = 1; g <= f; g++) { const q = at(g); if (!q || q.arch || g === 1 || q.boss) { got = 'rooms'; prev = got; continue; }
+  // biome's weights less the floor before's, so a floor's layout is the same however the run reaches it; a hewn look's halls are cut
+  // for every layout it lists, so its run's 1st floor draws one too
+  const layOf = (seed, f, at) => { let prev = null, got = 'rooms';
+    for (let g = 1; g <= f; g++) { const q = at(g); if (!q || q.arch || (g === 1 && !floorLookOf(q).halls.length) || q.boss) { got = 'rooms'; prev = got; continue; }
       const W = Object.entries(floorLookOf(q).lay).filter(([k]) => k !== prev && (ARCH.layFrom[k] || 1) <= q.depth && (!ARCH[k].minW || (q.size && q.size[0] >= ARCH[k].minW)));
       let t = (mix32((mix32(seed >>> 0) + Math.imul(g, 0x379f1)) >>> 0) / 4294967296) * W.reduce((a, [, w]) => a + w, 0); got = W.length ? W[0][0] : 'rooms';
       for (const [k, w] of W) { t -= w; if (t < 0) { got = k; break; } } prev = got; }

@@ -134,9 +134,13 @@
     // bend and two; off, a bend's distance off the straight line; wide, the share of corridors three cells wide; loops, extra links
     // between rooms nearer than [0] cells, each with the chance [1]; nooks, dead-end nooks; pop, the monsters a room holds; grid, a
     // catacomb's chambers, all one size (cell) on a grid (step), joined to their neighbours only; minW, the narrowest map it is laid on; big, the first [0] rooms laid as plain
-    // rooms of [1]×[2] (the merchant's and the stairs' room want one)
-    rooms: { name: TXT('ARCH.rooms.name'), room: 1, gap: [2, 3], bends: [16, 30], off: [2, 4], wide: 0.25, loops: [26, 0.28], nooks: [1, 2], pop: 1 },
-    maze: { name: TXT('ARCH.maze.name'), room: 1.3, rect: [[5, 8], [4, 6]], big: [2, [9, 11], [7, 8]], shapes: { rect: 50, L: 14, T: 10, cross: 6, closet: 14, gallery: 6 }, gap: [3, 4], bends: [8, 18], off: [2, 5], wide: 0, loops: [30, 0.45], nooks: [3, 5], pop: 0.8 },
+    // rooms of [1]×[2] (the merchant's and the stairs' room want one). On a hewn floor (a look with halls of its own, data_looks.js):
+    // tunnel, the share of its links dug as winding tunnels; rough, the passes that break its long straight walls
+    rooms: { name: TXT('ARCH.rooms.name'), room: 1, gap: [2, 3], bends: [16, 30], off: [2, 4], wide: 0.25, loops: [26, 0.28], nooks: [1, 2], pop: 1, tunnel: 0.1, rough: 2 },
+    maze: { name: TXT('ARCH.maze.name'), room: 1.3, rect: [[5, 8], [4, 6]], big: [2, [9, 11], [7, 8]], shapes: { rect: 50, L: 14, T: 10, cross: 6, closet: 14, gallery: 6 }, gap: [3, 4], bends: [8, 18], off: [2, 5], wide: 0, loops: [30, 0.45], nooks: [3, 5], pop: 0.8, tunnel: 0.1, rough: 2 },
+    // the vaults, the hewn looks' own: fewer and bigger halls set close, short ways between them two or three cells wide, the
+    // halls holding more monsters so the floor keeps its count
+    vaults: { name: TXT('ARCH.vaults.name'), room: 0.75, min: 6, rect: [[10, 14], [8, 11]], big: [1, [13, 16], [10, 12]], shapes: { rect: 62, L: 8, T: 6, pit: 8, closet: 8, gallery: 8 }, gap: [2, 3], bends: [24, 40], off: [1, 2], wide: 0.15, loops: [24, 0.4], nooks: [1, 2], pop: 1.3, tunnel: 0.1, rough: 2 },
     hall: { name: TXT('ARCH.hall.name'), room: 0.45, min: 6, minW: 64, rect: [[12, 16], [9, 12]], shapes: { rect: 20, hall: 30, round: 16, colonnade: 16, pit: 12, cross: 6 }, gap: [3, 4], bends: [24, 40], off: [2, 3], wide: 0.7, loops: [34, 0.2], nooks: [0, 1], pop: 1.7 },
     catacomb: { name: TXT('ARCH.catacomb.name'), room: 1.4, grid: { cell: [8, 6], step: [11, 9] }, gap: [2, 2], bends: [99, 99], off: [0, 0], wide: 0, loops: [12, 0.35], nooks: [1, 2], pop: 0.7 },
     // a fortress (TASKS 380): a courtyard (court: w × h) in the middle of the map behind `moat` cells of rock and a ring of corridor
@@ -147,7 +151,7 @@
     // room's size between min and max, walls of two cells between), a patch of the pieces kept, each joined to its neighbours only,
     // by a way two cells wide through the wall between them (the doors of 77 stand in them)
     tomb: { name: TXT('ARCH.tomb.name'), room: 1.15, minW: 56, bsp: { min: [6, 5], max: [12, 10] }, gap: [2, 2], bends: [99, 99], off: [0, 0], wide: 0, loops: [99, 0.3], nooks: [0, 0], pop: 0.9 },
-    // from which floor a layout may be laid, from its own floor on and never the one of the floor before (the weights are the floor's look's, data_looks.js); a run's 1st floor and a boss's floor keep the plain rooms
+    // from which floor a layout may be laid, from its own floor on and never the one of the floor before (the weights are the floor's look's, data_looks.js); a run's 1st floor (but a hewn look's) and a boss's floor keep the plain rooms
     layFrom: { maze: 2, hall: 3, catacomb: 3, fortress: 3, tomb: 3 },
   };
   // a floor's modifier (R-18, TASKS 381), drawn with `chance` from the `from`th floor on a rooms floor that is no boss's, shown on
@@ -340,6 +344,17 @@
   // room off the way (never the start, the stairs, the merchant or the altar); hall, a big one (maps from `from` cells wide); tier,
   // a fight's hall on two levels (TASKS 375): a gallery at the back behind a railing over a drop, steps down to the floor below
   const ROOM_SHAPES = { rect: { p: 34 }, L: { p: 12 }, T: { p: 10 }, cross: { p: 9 }, round: { p: 8 }, colonnade: { p: 8 }, pit: { p: 7 }, gallery: { p: 5 }, closet: { p: 4 }, hall: { p: 3, from: 72 }, tier: { p: 10, from: 64 } };
+  // a hewn floor's terrain details by kind (a floor look's relief, data_looks.js, names the kinds it takes and may set their knobs
+  // over these). pit: `n` [fewest, most] halls of at least `size` cells round a chasm (a pit room); rift: `n` cracks `wide` cells
+  // across a fight's hall, crossed by a plank bridge, leaving a square of `clear` cells in the hall's middle whole and keeping
+  // `mouth` cells off its ways in; water: the caves' own lakes, pools and streams with their crossings, `goal` the floor's wet share
+  // ([base, span]), `more` the share the extra rounds fill up to, `least` the share a try needs, `lakes` [fewest, most],
+  // `pools` and `streams` the most it tries
+  const RELIEF = {
+    pit: { n: [1, 1], size: [10, 8] },
+    rift: { n: [1, 1], wide: 2, clear: 8, mouth: 2 },
+    water: { goal: [0.05, 0.03], more: 0.06, least: 0, lakes: [1, 2], pools: 2, streams: 2 },
+  };
   const ROOM_PLANS = {
     arena: { need: [], w: 0, bones: 0 },
     armory: { need: ['rack'], w: 3, back: { n: ['rack'], mode: 'row', max: 3 }, stacks: 1, table: 0.4, bones: 1 },
@@ -405,5 +420,5 @@
   // it stays as it is); the wall they stand against is the drawn width's. One width for the generator's wall spans and their check
   const SHOP_PROP_W = { shop_shelf: 72, shop_armor: 47, shop_weapons: 65 };
   const backPropWidth = (n) => SHOP_PROP_W[n] || PROP_W[n];
-  Object.assign(D, { ROOM_PACKS, SHOP_PROP_W, backPropWidth, FLICK, PACK_AREA, STATUE_SECRET, SHELF_SECRET, COFFIN, WRECK, MIMIC, CHEST_TRAP, BOSS_CHEST, BIOMES, ARCH, HAZ, BRINK, hazCycle, hazClock, hazIn, hazAxes, surgeLevel, CAVE_PACKS, MAGMA_HALLS, EVENTS, MAGMA_PACKS, ROOM_SHAPES, ROOM_PLANS, PROP_W, PROP_H, PROP_MAT, FLOOR_MOD, FLOOR_MODS });
+  Object.assign(D, { ROOM_PACKS, SHOP_PROP_W, backPropWidth, FLICK, PACK_AREA, STATUE_SECRET, SHELF_SECRET, COFFIN, WRECK, MIMIC, CHEST_TRAP, BOSS_CHEST, BIOMES, ARCH, HAZ, BRINK, hazCycle, hazClock, hazIn, hazAxes, surgeLevel, CAVE_PACKS, MAGMA_HALLS, EVENTS, MAGMA_PACKS, ROOM_SHAPES, RELIEF, ROOM_PLANS, PROP_W, PROP_H, PROP_MAT, FLOOR_MOD, FLOOR_MODS });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -5,7 +5,7 @@
     inRm, narrowTo, straightRuns, shuffleBy } = DGX;
   DGX.links = (GF) => {
     const {
-      AR, H, LY, R, TY, W, apart, at, blob, boss, cave, cells, figAt, figHit, ftype, holdHit, keep, main, pl, ri, riverY, rooms, seed, set,
+      AR, H, LY, R, TY, W, apart, at, blob, boss, cave, cells, figAt, figHit, ftype, hewn, holdHit, keep, main, pl, ri, riverY, rooms, seed, set,
       side, terr } = GF;
     // ---- connections: Prim MST on centre distance + extra short edges for loops ----
     // (a catacomb's chambers stand evenly on their grid: a jitter per pair, so its tree is no comb of equal links taken in order)
@@ -132,6 +132,7 @@
       else if (cave) tunnel(A, B);
       else if (A.court || B.court) { const O = A.court ? B : A; winding(O, toRing(O)); }
       else if (A.nb && A.nb.includes(B.id)) opening(A, B);
+      else if (hewn && R() < LY.tunnel) tunnel(A, B);
       else winding(A, B); }
     // a rooms floor's dead ends (TASKS 376): a nook of 4–5 cells in the rock the corridors left whole (two cells of it all round),
     // ten cells and more from the nearest room, at the end of a way of its own from that room: a chest's place or an ambush's
@@ -207,12 +208,17 @@
     // a straight stretch of cave wall over four cells is broken in its middle, by a niche dug into the rock or a knob of rock left
     // in the floor (only where two cells of floor stay open past it; never in a plateaus' ridge, where two knobs a cell apart on its
     // two edges pinched it to one)
-    const breakRuns = (skip) => { for (let pass = 0; pass < 8; pass++) { const runs = straightRuns(cells, W, H, skip); if (!runs.length) break;
+    const breakRuns = (skip, passes = 8, dig = null) => { for (let pass = 0; pass < passes; pass++) { const runs = straightRuns(cells, W, H, skip); if (!runs.length) break;
       for (const { x, y, dx, dy, nx, ny, n } of runs) { const mx = x + dx * (n >> 1), my = y + dy * (n >> 1);
         // (a plateau's top edge takes a knob, not a niche: the rock above stays whole for the merchant's back wall, TASKS 422)
-        if ((R() < 0.5 || (pl && ny < 0)) && at(mx - nx, my - ny) && at(mx - 2 * nx, my - 2 * ny) && !(pl && keep.has(my * W + mx))) set(mx, my, 0); else set(mx + nx, my + ny, 1); }
+        // (dig: where a niche may go; else a knob, where it fits)
+        const knob = at(mx - nx, my - ny) && at(mx - 2 * nx, my - 2 * ny) && !(pl && keep.has(my * W + mx));
+        if ((R() < 0.5 || (pl && ny < 0)) && knob) set(mx, my, 0); else if (!dig || dig(mx + nx, my + ny)) set(mx + nx, my + ny, 1); else if (knob) set(mx, my, 0); }
       tidy(); const seen = reach(); for (let k = 0; k < W * H; k++) if (cells[k] && !seen[k]) cells[k] = 0; } };
     if (cave) breakRuns(() => false);
+    // a hewn floor's walls are broken as the cave's are, a pass or two (its layout's `rough`): straight stretches stay, but none runs
+    // long, and none is broken in a hall's kept boxes or round a way in narrow enough for a door
+    if (hewn) { const P = DGX.roughPlan(rooms, cells, W, H); breakRuns(P.skip, LY.rough, P.dig); }
     if (pl && narrowTo(cells, W, H, rooms[0].cy * W + rooms[0].cx, rooms.map((r) => r.cy * W + r.cx)).length) return null;
     const adj = rooms.map(() => []); for (const [a, b] of edges) { adj[a].push(b); adj[b].push(a); }
     Object.assign(GF, {

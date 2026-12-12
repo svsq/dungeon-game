@@ -20,6 +20,7 @@
     'ARCH.catacomb.name': 'Катакомбы',
     'ARCH.fortress.name': 'Крепость',
     'ARCH.tomb.name': 'Склеп',
+    'ARCH.vaults.name': 'Своды',
     'FLOOR_MODS.flood': 'Затопленный',
     'FLOOR_MODS.dark': 'Без света',
     'FLOOR_MODS.lair': 'Логово',

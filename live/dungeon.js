@@ -209,13 +209,15 @@
     // the rooms for a chest or an ambush; the map grows floor by floor and has no straight stretch of wall longer than four cells
     // the plateau archetype (TASKS 400, data.js ARCH) is laid out by the cave's code from its roles on: it differs in the blobs'
     // spacing, its links (long narrow ridges with dead-end ledges) and what lies off the floor (lava, the chasm, a wall at the top only)
-    const arch = ST.arch || N.arch, AR = D.ARCH[arch], plat = arch === 'plateau', cave = arch === 'cave' || plat;
+    // a hewn floor (a look with halls of its own, dungeon_hewn.js) is a rooms floor whose plain rooms the cave's blob cuts to the
+    // look's forms, a share of its links dug as the cave's tunnels, its long walls broken, its relief the look's (the caves' water)
+    const arch = ST.arch || N.arch, AR = D.ARCH[arch], plat = arch === 'plateau', cave = arch === 'cave' || plat, hewn = DGX.hewnLook(look, cave);
     const [W, H] = ST.size || (cave ? N.size[floor - 1] : [72, 54]), cells = new Array(W * H).fill(0), at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : cells[y * W + x]);
     // (moat: the cells of a fortress's rock between its ring and its court, TASKS 380, no corridor is dug through once the gates are)
     GF.moat = null;
     const set = (x, y, v) => { if (!onRim(x, y, W, H) && !(GF.moat && v === 1 && GF.moat.has(y * W + x))) cells[y * W + x] = v; };
     Object.assign(GF, {
-      AR, FM, H, R, ST, W, altTry, arch, at, biome, boss, bossType, cave, cells, depth, fin, floor, last, lastTry, look, opts, pick, plat, ri,
+      AR, FM, H, R, ST, W, altTry, arch, at, biome, boss, bossType, cave, cells, depth, fin, floor, hewn, last, lastTry, look, opts, pick, plat, ri,
       runFloor, seed, set, strict });
     const view = (stage) => (DGX.audit ? DGX.audit.view(stage, GF) : GF), seen = (stage, out) => { if (DGX.audit) DGX.audit.after(stage, GF, out); };
     const rerolled = (stage) => { if (DGX.audit) DGX.audit.reroll(stage); return null; };

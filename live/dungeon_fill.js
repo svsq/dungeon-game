@@ -3,6 +3,8 @@
 (function (root) {
   // the salt of the room packs' own stream of the floor's seed
   const ROOM_PACK_SALT = 0x7ac5;
+  // how far in from its box's corner a hewn hall's own corner is looked for, along each wall
+  const CORNER_REACH = 4;
   const DGX = root.DGX, {
     D, ENEMIES, LIGHT_R, NO_SHOP, TILE, archLegs, byId, inRm, linkId, onArchLeg, lakeOk, lakeWays, mul32, narrowTo, rectsOf, rewardsOf, riverAt, riverOk, riverWays, shuffleBy } = DGX;
   // a pack's plan cut down to lim: an entry marked keep is cut last (a small nest's cut took its one priest, TASKS 1647), and a hall's
@@ -47,6 +49,19 @@
     const wide = [], half = (n) => (D.PROP_W[n] || D.PROP_W.chest) / 2;
     const roomy = (x, y, n = 'chest', px = wx(x)) => roomyCell(x, y) && !wide.some(([ex, ey, eh]) => Math.abs(ey - y) <= 1 && Math.abs(ex - px) < eh + half(n) + 4);
     const claim = (x, y, n = 'chest', px = wx(x)) => { used.add(key(x, y)); bulk.add(key(x, y)); wide.push([px, y, half(n)]); };
+    // a hewn hall's walls run inside its box (its form, dungeon_hewn.js): a piece meant for the box's edge at (x, y), its wall the
+    // way (dx, dy), moves in to the first cell off the rock (null: the rock runs through the box); a built room's edge is its wall
+    const wallward = (r, x, y, dx, dy) => { if (!r.form) return [x, y];
+      while (at(x, y) === 0) { x -= dx; y -= dy; if (!inRm(r, x, y)) return null; } return [x, y]; };
+    // the column of a room's side wall `side` (-1 left, 1 right) in row y, the row of its top or bottom wall in column x
+    const wallX = (r, y, side) => { const bx = side < 0 ? r.x : r.x + r.w - 1; return (wallward(r, bx, y, side, 0) || [bx])[0]; };
+    const topWallY = (r, x) => (wallward(r, x, r.y, 0, -1) || [x, r.y])[1], bottomWallY = (r, x) => (wallward(r, x, r.y + r.h - 1, 0, 1) || [x, r.y + r.h - 1])[1];
+    // and a piece meant for its box's corner (bx, by), the room lying (ix, iy) of it, takes the nearest of its corners, a cell of
+    // floor with rock on both those sides, CORNER_REACH cells in at most
+    const cornerward = (r, bx, by, ix, iy) => { if (!r.form) return [bx, by];
+      for (let d = 0; d <= 2 * CORNER_REACH; d++) for (let i = Math.max(0, d - CORNER_REACH); i <= Math.min(d, CORNER_REACH); i++) { const x = bx + i * ix, y = by + (d - i) * iy;
+        if (inRm(r, x, y) && at(x, y) === 1 && at(x - ix, y) === 0 && at(x, y - iy) === 0) return [x, y]; }
+      return null; };
     const spot = (r, inset = 1, pad = 0, big = false) => { for (let k = 0; k < 40; k++) { const x = ri(r.x + inset, r.x + r.w - 1 - inset), y = ri(r.y + inset, r.y + r.h - 1 - inset);
       if (free(x, y, pad) && !doorway(x, y) && (!big || roomy(x, y, big === true ? 'chest' : big))) { used.add(key(x, y)); if (big) claim(x, y, big === true ? 'chest' : big); return [x, y]; } } return null; };
     for (const sc of secrets) for (const [x, y] of sc.front) used.add(key(x, y));
@@ -291,13 +306,14 @@
           cand.push([x, y, rock.length || shoreBy ? 0 : 1.5, { x: wx(x), y: wy(y), n: 'shroom', r: r.id, cell: [x, y] }]);
           if (rock.length !== 1) continue; const [dx, dy] = rock[0], open = [-1, 0, 1].every((s) => [1, 2].every((d) => at(x - dx * d + dy * s, y - dy * d + dx * s) === 1 && !used.has(key(x - dx * d + dy * s, y - dy * d + dx * s))));
           if (open && at(x + dy, y + dx) === 1 && at(x - dy, y - dx) === 1 && roomy(x, y, 'crystal_cv')) cand.push([x, y, glass, { x: wx(x), y: wy(y), n: 'crystal_cv', solid: 1, r: r.id, cell: [x, y], big: 1 }]); }
-        // a cave's walls run anywhere through its box: every wall its floor meets can carry a sconce. On the plateaus the lava is the
-        // light and fire is people's: a sconce only by an altar (TASKS 404); the camp's fire and the merchant's lamps are their own
-        const sconce = !plat || r.type === 'shrine';
+        // a cave's walls (and a hewn hall's) run anywhere through its box: every wall its floor meets can carry a sconce. On the
+        // plateaus the lava is the light and fire is people's: a sconce only by an altar (TASKS 404); the camp's fire and the
+        // merchant's lamps are their own
+        const sconce = !plat || r.type === 'shrine', wallsAnywhere = cave || !!r.form;
         // (a shaped room's wings, TASKS 374, are lit as its core: a sconce on a wing's top wall, a brazier or candles on its floor)
-        if (sconce) for (const [ty, sx0, sx1] of cave ? Array.from({ length: r.h }, (_, i) => [r.y + i, r.x, r.x + r.w]) : rectsOf(r).map(([a, b, c]) => [b, a, a + c])) for (let x = sx0; x < sx1; x++) if (!at(x, ty - 1) && at(x, ty) === 1 && !doorway(x, ty) && !tallAt(wx(x), ty, HANG.wall) && !doorTop(wx(x), ty, HANG.wall) && !torches.some((t) => t.kind === 'wall' && Math.abs(t.x - wx(x)) < 2 * TILE && Math.abs(t.y - ty * TILE) < TILE) && !decor.some((d) => d.n === 'banner' && Math.abs(d.x - wx(x)) < 1.5 * TILE && Math.abs(d.y - ty * TILE) < TILE))
+        if (sconce) for (const [ty, sx0, sx1] of wallsAnywhere ? Array.from({ length: r.h }, (_, i) => [r.y + i, r.x, r.x + r.w]) : rectsOf(r).map(([a, b, c]) => [b, a, a + c])) for (let x = sx0; x < sx1; x++) if (!at(x, ty - 1) && at(x, ty) === 1 && !doorway(x, ty) && !tallAt(wx(x), ty, HANG.wall) && !doorTop(wx(x), ty, HANG.wall) && !torches.some((t) => t.kind === 'wall' && Math.abs(t.x - wx(x)) < 2 * TILE && Math.abs(t.y - ty * TILE) < TILE) && !decor.some((d) => d.n === 'banner' && Math.abs(d.x - wx(x)) < 1.5 * TILE && Math.abs(d.y - ty * TILE) < TILE))
           cand.push([x, ty, cave ? 4 : 0, { x: wx(x), y: ty * TILE - 26, kind: 'wall', r: r.id }]);
-        const sides = cave ? Array.from({ length: r.w }, (_, i) => [[r.x + i, -1], [r.x + i, 1]]).flat() : [[r.x, -1], [r.x + r.w - 1, 1]];
+        const sides = wallsAnywhere ? Array.from({ length: r.w }, (_, i) => [[r.x + i, -1], [r.x + i, 1]]).flat() : [[r.x, -1], [r.x + r.w - 1, 1]];
         if (sconce) for (let y = r.y + 1; y < r.y + r.h; y++) for (const [x, s] of sides) if (!at(x + s, y) && (free(x, y) || shore.has(key(x, y)) || wet.has(y * W + x)) && !doorway(x, y))   // a sconce hangs on the wall: a lava shore or water under it is no matter
           cand.push([x, y, cave ? 4.5 : 0.5, { x: s < 0 ? x * TILE + 14 : (x + 1) * TILE - 14, y: y * TILE + 4, kind: 'wall', side: s, r: r.id, cell: [x, y] }]);
         if (!cave) for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (!wallOnly && free(x, y) && !doorway(x, y)) {
@@ -372,7 +388,8 @@
       const inR = (x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h, cellOf = (o) => key(Math.floor(o.x / TILE), Math.floor((o.y - 1) / TILE));
       const hard = new Set([...chests, ...pots, ...torches.filter((t) => t.kind !== 'wall'), ...decor.filter((d) => d.solid && !d.wall)].map(cellOf));
       if (r.type === 'shrine') hard.add(key(r.cx, r.cy));
-      const mouths = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const c = at(x + dx, y + dy); return (c === 1 || c === 4) && !inR(x + dx, y + dy); })) mouths.push([x, y]);
+      // (a hewn hall's box is partly rock: its rock beside a corridor is no way in)
+      const mouths = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if ((!r.form || at(x, y) === 1) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const c = at(x + dx, y + dy); return (c === 1 || c === 4) && !inR(x + dx, y + dy); })) mouths.push([x, y]);
       const open = (x, y) => inR(x, y) && at(x, y) === 1 && !hard.has(key(x, y));
       const keeps = (cells) => { for (const [x, y] of cells) hard.add(key(x, y)); let total = 0; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (open(x, y)) total++;
         const st = mouths.filter(([x, y]) => open(x, y)), seen = new Set(st.map(([x, y]) => key(x, y)));
@@ -416,7 +433,8 @@
       const corners = [[r.x, r.y + r.h - 1, 1, -1], [r.x + r.w - 1, r.y + r.h - 1, -1, -1], [r.x, r.y, 1, 1], [r.x + r.w - 1, r.y, -1, 1]];
       for (let q = corners.length - 1; q > 0; q--) { const z = Math.floor(R() * (q + 1)); [corners[q], corners[z]] = [corners[z], corners[q]]; }
       let stacks = r.type === 'start' ? Math.min(1, P.stacks || 0) : P.stacks || 0;
-      for (const [x0, y0, ix, iy] of corners) { if (stacks <= 0) break; if (at(x0 - ix, y0) !== 0 || at(x0, y0 - iy) !== 0) continue;
+      for (const [bx, by, ix, iy] of corners) { if (stacks <= 0) break; const corner = cornerward(r, bx, by, ix, iy); if (!corner) continue;
+        const [x0, y0] = corner; if (at(x0 - ix, y0) !== 0 || at(x0, y0 - iy) !== 0) continue;
         const cells = [[x0, y0], [x0 + ix, y0], [x0, y0 + iy]].slice(0, 2 + (R() < 0.6 ? 1 : 0)).filter(([x, y]) => inR(x, y) && free(x, y) && !doorway(x, y) && roomyCell(x, y) && !wide.some(([ex, ey, eh]) => Math.abs(ey - y) <= 1 && Math.abs(ex - wx(x)) < eh + 28));
         if (cells.length < 2 || !keeps(cells)) continue; stacks--; stackN++;
         for (const [x, y] of cells) { const kind = R() < 0.5 ? 'barrel' : 'crate'; used.add(key(x, y)); bulk.add(key(x, y)); pots.push({ x: wx(x), y: wy(y), kind, hp: 1, stack: stackN }); }
@@ -425,14 +443,16 @@
       if (P.table && !busy && R() < P.table) { const side = R() < 0.5 ? -1 : 1, x = side < 0 ? r.x + 1 : r.x + r.w - 2, mid = r.y + Math.floor(r.h / 2);
         for (const y of [mid, mid + 1, mid - 1, mid + 2]) if (y > r.y + 1 && y < r.y + r.h - 1 && floorOK(x, y, 'table') && keeps([[x, y]])) { putFloor(x, y, 'table'); decor.push({ x: wx(x) + ri(-5, 5), y: wy(y) + 1, n: 'candles', lift: 22 }); break; } }
       // pots in a line along one side wall
-      if (P.side && !busy) { const x = R() < 0.5 ? r.x : r.x + r.w - 1, s = x === r.x ? -1 : 1; let n = 0;
-        for (let y = r.y + 2; y < r.y + r.h - 1 && n < 3; y += 2) if (at(x + s, y) === 0 && free(x, y) && !doorway(x, y) && roomy(x, y, P.side) && keeps([[x, y]])) { claim(x, y, P.side); pots.push({ x: wx(x), y: wy(y), kind: P.side, hp: 1 }); n++; } }
+      if (P.side && !busy) { const s = R() < 0.5 ? -1 : 1; let n = 0;
+        for (let y = r.y + 2; y < r.y + r.h - 1 && n < 3; y += 2) { const x = wallX(r, y, s);
+          if (at(x + s, y) === 0 && free(x, y) && !doorway(x, y) && roomy(x, y, P.side) && keeps([[x, y]])) { claim(x, y, P.side); pots.push({ x: wx(x), y: wy(y), kind: P.side, hp: 1 }); n++; } } }
       // bones by the walls, never strewn across the floor
-      for (let q = 0, n = ri(0, P.bones || 0); q < n; q++) for (let k = 0; k < 20; k++) { const side = ri(0, 2), x = side === 0 ? r.x : side === 1 ? r.x + r.w - 1 : ri(r.x, r.x + r.w - 1), y = side === 2 ? r.y + r.h - 1 : ri(r.y + 1, r.y + r.h - 1);
+      for (let q = 0, n = ri(0, P.bones || 0); q < n; q++) for (let k = 0; k < 20; k++) { const side = ri(0, 2), bx = side === 0 ? r.x : side === 1 ? r.x + r.w - 1 : ri(r.x, r.x + r.w - 1), by = side === 2 ? r.y + r.h - 1 : ri(r.y + 1, r.y + r.h - 1);
+        const x = side === 2 ? bx : wallX(r, by, side === 0 ? -1 : 1), y = side === 2 ? bottomWallY(r, bx) : by;
         if (free(x, y) && !doorway(x, y)) { used.add(key(x, y)); decor.push({ x: wx(x), y: wy(y), n: 'bones' }); break; } } };
     // a chest stands against a side or the front wall, out of the ways in
     const wallSpot = (r, n) => { const c = []; for (let y = r.y + (cave ? 0 : 2); y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
-        if (cave ? at(x - 1, y) !== 0 && at(x + 1, y) !== 0 && at(x, y + 1) !== 0 : !(x === r.x && at(x - 1, y) === 0) && !(x === r.x + r.w - 1 && at(x + 1, y) === 0) && !(y === r.y + r.h - 1 && at(x, y + 1) === 0)) continue;
+        if (cave || r.form ? at(x - 1, y) !== 0 && at(x + 1, y) !== 0 && at(x, y + 1) !== 0 : !(x === r.x && at(x - 1, y) === 0) && !(x === r.x + r.w - 1 && at(x + 1, y) === 0) && !(y === r.y + r.h - 1 && at(x, y + 1) === 0)) continue;
         if (free(x, y) && !doorway(x, y) && roomy(x, y, n)) c.push([x, y]); }
       if (!c.length) return null; const p = c[Math.floor(R() * c.length)]; used.add(key(...p)); claim(...p, n); return p; };
     for (const r of rooms) { if (r.type === 'shop') continue; secOpen = r.type === 'secret';
@@ -485,8 +505,10 @@
       // a heap of gold is a secret or a locked room's reward only (a rich one), never left lying in the open
       if (r.type === 'secret' || (r.locked && R() < 0.6)) { const p = spot(r, 1, 0, 'gold'); if (p) pots.push({ x: wx(p[0]), y: wy(p[1]), kind: 'gold', hp: 1, rich: 1 }); }
       // torches on the top wall face (cells above the room's first row that are rock), every 4–5 tiles, between the tall props
-      if (!cave) for (let x = r.x + 1 + ri(0, 1); x < r.x + r.w - 1; x += ri(3, 5)) if (!at(x, r.y - 1) && at(x, r.y) && !tallAt(wx(x), r.y, HANG.wall) && !doorTop(wx(x), r.y, HANG.wall)) torches.push({ x: x * TILE + TILE / 2, y: r.y * TILE - 26, kind: 'wall', r: r.id });
-      if (!cave) for (let x = r.x + 2; x < r.x + r.w - 2; x += ri(5, 8)) if (!at(x, r.y - 1) && R() < 0.5 && !tallAt(wx(x), r.y, HANG.banner) && !doorTop(wx(x), r.y, HANG.banner) && !torches.some((t) => t.kind === 'wall' && !t.side && Math.abs(t.x - wx(x)) < 1.5 * TILE && Math.abs(t.y - r.y * TILE) < TILE)) decor.push({ x: x * TILE + TILE / 2, y: r.y * TILE - 2, n: 'banner', wall: 1 });
+      if (!cave) for (let x = r.x + 1 + ri(0, 1); x < r.x + r.w - 1; x += ri(3, 5)) { const ty = topWallY(r, x);
+        if (!at(x, ty - 1) && at(x, ty) && !tallAt(wx(x), ty, HANG.wall) && !doorTop(wx(x), ty, HANG.wall)) torches.push({ x: x * TILE + TILE / 2, y: ty * TILE - 26, kind: 'wall', r: r.id }); }
+      if (!cave) for (let x = r.x + 2; x < r.x + r.w - 2; x += ri(5, 8)) { const ty = topWallY(r, x);
+        if (!at(x, ty - 1) && R() < 0.5 && !tallAt(wx(x), ty, HANG.banner) && !doorTop(wx(x), ty, HANG.banner) && !torches.some((t) => t.kind === 'wall' && !t.side && Math.abs(t.x - wx(x)) < 1.5 * TILE && Math.abs(t.y - ty * TILE) < TILE)) decor.push({ x: x * TILE + TILE / 2, y: ty * TILE - 2, n: 'banner', wall: 1 }); }
       // standing lights, as the concept has them (TASKS 194): candlesticks at the foot of the top wall between its sconces, candelabra
       // either side of a hoard's chest or a shrine's altar, a pair of torch posts flanking a way in through a side or the bottom wall
       if (r.type !== 'secret' && r.type !== 'boss' && !cave) {
@@ -504,8 +526,9 @@
         const fits = (x, y, n, also) => free(x, y) && !doorway(x, y) && roomy(x, y, n) && nookFree(x, y, also);
         const stand = (x, y, n, py = wy(y)) => { claim(x, y, n); decor.push({ x: wx(x), y: py, n, solid: 1, r: r.id }); };
         const sticks = [];
-        for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (at(x, r.y - 1) === 0 && !tallAt(wx(x), r.y, half('candlestick')) && !hungAt(wx(x), r.y, half('candlestick'))) sticks.push([x, r.y, r.y * TILE + 22]);
-        for (let y = r.y + 2; y < r.y + r.h - 1; y++) for (const x of [r.x, r.x + r.w - 1]) if (at(x + (x === r.x ? -1 : 1), y) === 0 && !torches.some((t) => t.side && Math.abs(t.y - y * TILE) < 1.5 * TILE && Math.abs(t.x - wx(x)) < TILE)) sticks.push([x, y, wy(y)]);
+        for (let x = r.x + 1; x < r.x + r.w - 1; x++) { const ty = topWallY(r, x); if (at(x, ty - 1) === 0 && !tallAt(wx(x), ty, half('candlestick')) && !hungAt(wx(x), ty, half('candlestick'))) sticks.push([x, ty, ty * TILE + 22]); }
+        for (let y = r.y + 2; y < r.y + r.h - 1; y++) for (const s of [-1, 1]) { const x = wallX(r, y, s);
+          if (at(x + s, y) === 0 && !torches.some((t) => t.side && Math.abs(t.y - y * TILE) < 1.5 * TILE && Math.abs(t.x - wx(x)) < TILE)) sticks.push([x, y, wy(y)]); }
         for (let i = 0, n = 1 + (r.w * r.h >= 80) + (r.w * r.h >= 120); i < n && sticks.length; i++) { const [x, y, py] = sticks.splice(Math.floor(R() * sticks.length), 1)[0];
           if (fits(x, y, 'candlestick')) stand(x, y, 'candlestick', py); }
         const pair = (a, b, n) => { if (fits(...a, n) && fits(...b, n, a) && (a[1] !== b[1] || Math.abs(a[0] - b[0]) * TILE > half(n) * 2 + 4)) { stand(...a, n); stand(...b, n); } };
@@ -520,8 +543,8 @@
         // laid out as before
         if (r.id === start.id && runFloor === 1 && !plat) { const sx = up && !up.free ? up.tx : r.cx, sy = up && !up.free ? up.ty + 1 : r.cy, near = (x, y) => Math.hypot(x - sx, y - sy);
           const cols = Array.from({ length: r.w }, (_, i) => r.x + i).sort((p, q) => near(p, r.y) - near(q, r.y));
-          let n = 0; for (const x of cols) { if (n >= 2) break; if (x <= r.x || x >= r.x + r.w - 1 || at(x, r.y - 1) || !at(x, r.y) || tallAt(wx(x), r.y, HANG.wall) || hungAt(wx(x), r.y, HANG.wall) || torches.some((t) => t.kind === 'wall' && !t.side && Math.abs(t.x - wx(x)) < 3 * TILE && Math.abs(t.y - (r.y * TILE - 26)) < TILE)) continue; torches.push({ x: wx(x), y: r.y * TILE - 26, kind: 'wall', r: r.id }); n++; }
-          const sides = []; for (let y = r.y + 1; y < r.y + r.h; y++) for (const [x, sd] of [[r.x, -1], [r.x + r.w - 1, 1]]) sides.push([x, y, sd]);
+          let n = 0; for (const x of cols) { if (n >= 2) break; const ty = topWallY(r, x); if (x <= r.x || x >= r.x + r.w - 1 || at(x, ty - 1) || !at(x, ty) || tallAt(wx(x), ty, HANG.wall) || hungAt(wx(x), ty, HANG.wall) || torches.some((t) => t.kind === 'wall' && !t.side && Math.abs(t.x - wx(x)) < 3 * TILE && Math.abs(t.y - (ty * TILE - 26)) < TILE)) continue; torches.push({ x: wx(x), y: ty * TILE - 26, kind: 'wall', r: r.id }); n++; }
+          const sides = []; for (let y = r.y + 1; y < r.y + r.h; y++) for (const sd of [-1, 1]) sides.push([wallX(r, y, sd), y, sd]);
           for (const [x, y, sd] of sides.sort((p, q) => near(p[0], p[1]) - near(q[0], q[1]))) { if (n >= 2) break; if (at(x + sd, y) || !at(x, y) || doorway(x, y) || torches.some((t) => Math.hypot(t.x - wx(x), t.y - wy(y)) < 3 * TILE)) continue; torches.push({ x: sd < 0 ? x * TILE + 14 : (x + 1) * TILE - 14, y: y * TILE + 4, kind: 'wall', side: sd, r: r.id }); n++; }
           const posts = []; for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (near(x, y) >= 2.5 && near(x, y) <= 5) posts.push([x, y]);
           posts.sort((p, q) => near(...p) - near(...q)); n = 0;
