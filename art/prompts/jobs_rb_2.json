@@ -63,7 +63,8 @@
   "name": "long_table_rb_a",
   "prompt": "art/prompts/long_table_rb_a.txt",
   "ref": [
-   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/barrel_cradle_rb_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight and grime"
   ],
   "size": "1536x1024",
   "alpha": "auto",
@@ -73,7 +74,8 @@
   "name": "hearth_ring_rb",
   "prompt": "art/prompts/hearth_ring_rb.txt",
   "ref": [
-   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/barrel_cradle_rb_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight and grime"
   ],
   "size": "1536x1024",
   "alpha": "auto",
@@ -93,7 +95,8 @@
   "name": "cage_fence_rb_a",
   "prompt": "art/prompts/cage_fence_rb_a.txt",
   "ref": [
-   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/barrel_cradle_rb_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight and grime"
   ],
   "size": "1536x1024",
   "alpha": "auto",
@@ -103,7 +106,8 @@
   "name": "cage_door_rb",
   "prompt": "art/prompts/cage_door_rb.txt",
   "ref": [
-   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/barrel_cradle_rb_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight and grime"
   ],
   "size": "1024x1024",
   "alpha": "auto",
@@ -113,7 +117,8 @@
   "name": "dais_rb",
   "prompt": "art/prompts/dais_rb.txt",
   "ref": [
-   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/barrel_cradle_rb_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight and grime"
   ],
   "size": "1536x1024",
   "alpha": "auto",
