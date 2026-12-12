@@ -3,9 +3,13 @@
 (function (root) {
   const DGX = root.DGX, {
     D, mul32, noise2, rectsOf } = DGX;
+  // a boss hall's box in cells, unless its floor's look gives the boss a hall of its own
+  const BOSS_BOX = [18, 14];
   DGX.rooms = (GF) => {
     const {
-      AR, H, R, ST, W, boss, cave, depth, floor, hewn, lastTry, opts, plat, ri, seed, set, strict } = GF;
+      AR, H, R, ST, W, boss, bossType, cave, depth, floor, hewn, lastTry, opts, plat, ri, seed, set, strict } = GF;
+    // a rooms floor's boss hall: its look's own hall's box, or the plain one
+    const bossHall = hewn && D.bossHallOf(hewn, bossType), bossBox = bossHall ? bossHall.box : BOSS_BOX;
     // a room keeps its own copy of the data's growth pair, so no later pass can change the table through the map
     const growOf = (K, flip) => K.grow && (flip ? [K.grow[1], K.grow[0]] : [...K.grow]);
     // ---- rooms ----
@@ -165,7 +169,7 @@
       const kind = !MX || big ? null : kq.length ? kq[0] : rooms.length >= want || (i >= 600 && nLedge) ? 'ledge' : null, K = kind && MX[kind];
       if (K && kind !== 'ledge' && ++kt > 200) { kq.shift(); kt = 0; continue; }
       const sz = pl && !big && !K && (i < AR.bigTries ? TY.plat : TY.small), up = kind === 'ridge' && R() < K.tall;
-      let w = big ? (plat ? AR.arena.w : 18) : K ? ri(...K.box[0]) : sz ? ri(...sz[0]) : cave ? ri(9, 15) : small ? ri(6, 11) : ri(7, 14), h = big ? (plat ? AR.arena.h : 14) : K ? ri(...K.box[1]) : sz ? ri(...sz[1]) : cave ? ri(8, 12) : small ? ri(5, 8) : ri(6, 10);
+      let w = big ? (plat ? AR.arena.w : bossBox[0]) : K ? ri(...K.box[0]) : sz ? ri(...sz[0]) : cave ? ri(9, 15) : small ? ri(6, 11) : ri(7, 14), h = big ? (plat ? AR.arena.h : bossBox[1]) : K ? ri(...K.box[1]) : sz ? ri(...sz[1]) : cave ? ri(8, 12) : small ? ri(5, 8) : ri(6, 10);
       if (up) [w, h] = [h, w];
       // (a shape drawn keeps its 40 tries at a place: drawn anew each try, the small ones that fit anywhere crowded out the big)
       const sh = !cave && !big ? (pend && pendT++ < 40 ? pend : (pendT = 0, pend = shapeRoom())) : null; if (sh) { w = sh.w; h = sh.h; }
@@ -202,7 +206,7 @@
     // a hewn floor (dungeon_hewn.js): its relief's pit halls are drawn first, then every plain room left takes a form of the look's
     // halls and is cut to it by the blob below instead of being dug out whole
     if (hewn) DGX.pitHalls(rooms, D.reliefOf(hewn, 'pit'), seed, boss);
-    const forms = hewn ? DGX.hallForms(hewn, rooms, seed) : null;
+    const forms = hewn ? DGX.hallForms(hewn, rooms, seed, bossHall && rooms[0], bossHall && bossHall.form) : null;
     if (!cave) for (const r of rooms) if (!forms || !forms.has(r)) for (const [bx, by, bw, bh] of rectsOf(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) set(x, y, 1);
     const edgeNz = pl ? noise2(mul32(seed ^ 0x422e), 4) : null;
     // (form: a hewn room's, drawn from its own stream, its rounded square the look's and its back wall's middle and its middle kept)

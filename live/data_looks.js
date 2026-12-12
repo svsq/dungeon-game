@@ -12,7 +12,7 @@
   // rim's strips, one strip's height a cell); tile: the px after which each of them repeats, whole cells; skin: the biome's colour
   // fields it overrides (floorGrade, wallGrade, topGrade, topTint: the grade and tint a sheet painted in its own colour takes);
   // propSize: name → [width, height, material] of the props only this look has, read into PROP_W, PROP_H and PROP_MAT; halls: the forms a hewn floor cuts its plain rooms to (none: the floor
-  // keeps the old straight-walled rooms); relief: a hewn floor's terrain details; light: its lights (REDBRICK_LIGHT); bossHalls: kept for the stage that lays them;
+  // keeps the old straight-walled rooms); relief: a hewn floor's terrain details; light: its lights (REDBRICK_LIGHT); bossHalls: its bosses' halls (REDBRICK_BOSS_HALLS);
   // webs: the cobweb decals its rooms' top corners take; banner: the chance a stretch of top wall hangs a banner; biomeProps: whether
   // its rooms draw on the biome's props as well as its own; alt: prop name → the paintings this look draws it as (the prop keeps its
   // name, light and sound); dress: a hewn floor's dressing (dungeon_dress.js), none for the looks laid the old way
@@ -58,6 +58,7 @@
       hatch_rb_a: [76, 50, 'wood'], hatch_rb_b: [92, 58, 'wood'], chain_table_rb: [139, 64, 'wood'], spider_egg_rb_a: [37, 40, 'cloth'],
       spider_egg_rb_b: [37, 36, 'cloth'], bowl_rb: [20, 10, 'wood'], shackles_rb: [28, 15, 'metal'], chain_floor_rb: [32, 28, 'metal'],
       scroll_rb: [26, 12, 'cloth'], anvil_slab_rb: [45, 30, 'metal'], rope_rb: [50, 36, 'cloth'],
+      cocoon_rb_a: [30, 56, 'cloth'], cocoon_rb_b: [48, 32, 'cloth'], egg_clutch_rb: [56, 40, 'cloth'],
   };
   // the red brick floor's dressing (dungeon_dress.js; numbers from study/floors18/redbrick_elements.md):
   // decals: `per100` laid a room for every 100 cells of its floor, `foot` the share of them at a wall's foot, `fight` the share of a
@@ -90,7 +91,7 @@
     edges: { outerL: ['edge_outer_rb_a'], outerR: ['edge_outer_rb_b'], innerL: ['edge_inner_rb_b'], innerR: ['edge_inner_rb_a'], endL: ['edge_end_rb_b'], endR: ['edge_end_rb_a'] },
     pay: { n: 1, tier: 2 },
     // the pieces that lie flat in the floor: laid as decals, so nothing walks behind them
-    flat: ['grate_small_rb_a', 'grate_small_rb_b', 'grate_big_rb', 'hatch_rb_a', 'hatch_rb_b', 'carpet_rb'],
+    flat: ['grate_small_rb_a', 'grate_small_rb_b', 'grate_big_rb', 'hatch_rb_a', 'hatch_rb_b', 'carpet_rb', 'web_nest_rb'],
     // a plan already laid on the floor is drawn again at this share of its weight
     repeat: 0.35,
   };
@@ -112,7 +113,28 @@
     shaft: { plans: ['winecellar', 'cells'], grid: 4, pane: 24, col: [0.95, 1, 1.06], amt: 3.2, up: 110, reach: 2 },
     scene: { amb: [0.28, 0.19, 0.13], ambK: 0.9, ambLvl: 0.88, torch: [1, 0.56, 0.2], torchR: 0.7, rock: [0.04, 0.026, 0.022] },
   };
-  const REDBRICK_DECALS = ['dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_bloodsplat_rb_a', 'dc_bloodsplat_rb_b', 'dc_bloodsplat_rb_c', 'dc_blooddrops_rb_a', 'dc_blooddrops_rb_b', 'dc_pebbles_rb', 'dc_bones_rb_a', 'dc_bones_rb_b', 'dc_strawspill_rb_a', 'dc_strawspill_rb_b', 'dc_cloth_rb_a', 'dc_cloth_rb_b', 'dc_crumbs_rb', 'dc_moss_rb', 'dc_wax_rb', 'dc_shavings_rb',
+  // a look's boss halls, by the boss that waits in one (bossHalls): the boss's floor cuts its hall to the look's own plan.
+  // box: the hall's box in cells [w, h]; form: the form its box is cut to (a `halls` entry); clear: the cells kept open round the boss;
+  // set: its pieces as a plan's set (ROOM_PLANS), laid whether or not the look's plans name them; `at: 'ring'` lays a piece `ring`
+  // [nearest, farthest] cells off the hall's middle; `cover` makes a piece one the fight shelters behind; litter: the small things
+  // round its pieces; wall: its top walls' own details, hung before the floor's (a dressing's `wall`); light: its own lights, read with
+  // the look's (`glow`, `stand`)
+  const REDBRICK_BOSS_HALLS = {
+    // the spider's nest (study/floors18/redbrick_elements.md, the cells' nest grown into a hall): cocoons in the old cells and along
+    // the walls, silk over the floor and the walls, eggs, bones and blood, a clutch of eggs giving off a sick light
+    boss_spider: { box: [20, 14], form: { id: 'nest', p: 1, round: [1.8, 2.2], rag: 1.1, edge: [0.2, 1.2] }, clear: 2,
+      set: [{ n: ['web_nest_rb'], at: 'corner', k: [2, 3] }, { n: ['cage_fence_rb_a', 'cage_fence_rb_b'], at: 'row', depth: 2, k: [1, 2] },
+        { n: ['cage_door_rb'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'beside', snug: 1, open: 1, k: [1, 1] },
+        { n: ['cocoon_rb_a', 'cocoon_rb_b'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'above', open: 1, k: [1, 2] },
+        { n: ['cocoon_rb_a', 'cocoon_rb_b'], at: ['corner', 'wall'], k: [3, 5] }, { n: ['egg_clutch_rb'], at: ['corner', 'wall'], k: [1, 2] },
+        { n: ['spider_egg_rb_a', 'spider_egg_rb_b'], at: 'by', of: ['egg_clutch_rb', 'cocoon_rb_a', 'cocoon_rb_b'], open: 1, k: [3, 5] },
+        { n: ['dc_webfloor_rb', 'dc_web_rb_a', 'dc_web_rb_b'], at: 'floor', mid: 1, k: [5, 8] }, { n: ['dc_bonepile_rb', 'dc_bones_rb_a', 'dc_bones_rb_b'], at: 'wall', k: [3, 5] },
+        { n: ['dc_bloodpuddle_rb_a', 'dc_bloodpuddle_rb_b'], at: 'floor', k: [1, 2] }, { n: ['torch_stand'], at: 'wall', k: [1, 1] }],
+      litter: ['dc_bones_rb_a', 'dc_cloth_rb_a', 'shackles_rb', 'dc_coins_rb'],
+      wall: { per8: 6, kinds: { wd_web_rb_a: { w: 40, lift: [20, 34], p: 3 }, wd_web_rb_b: { w: 28, lift: [10, 40], p: 3 }, wd_chain_rb_a: { w: 10, lift: [24, 30], p: 1 }, wd_hole_rb_b: { w: 21, lift: [8, 44], p: 1 } } },
+      light: { glow: { egg_clutch_rb: { reach: 2, up: 12, r: 120, amt: 0.6, col: [0.6, 0.85, 0.35], core: [34, 0.9] } } } },
+  };
+  const REDBRICK_DECALS = ['dc_webfloor_rb', 'dc_bonepile_rb', 'dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_bloodsplat_rb_a', 'dc_bloodsplat_rb_b', 'dc_bloodsplat_rb_c', 'dc_blooddrops_rb_a', 'dc_blooddrops_rb_b', 'dc_pebbles_rb', 'dc_bones_rb_a', 'dc_bones_rb_b', 'dc_strawspill_rb_a', 'dc_strawspill_rb_b', 'dc_cloth_rb_a', 'dc_cloth_rb_b', 'dc_crumbs_rb', 'dc_moss_rb', 'dc_wax_rb', 'dc_shavings_rb',
     'dc_bloodpuddle_rb_a', 'dc_bloodpuddle_rb_b', 'dc_strawbed_rb_a', 'dc_strawbed_rb_b', 'dc_embers_rb'];
   const GLACIER_PROP_SIZE = {
       rack_sword_gl_a: [96, 64, 'wood'], rack_spear_gl: [68, 64, 'wood'], grindstone_gl: [64, 64, 'stone'], shields_gl: [104, 64, 'metal'],
@@ -127,13 +149,14 @@
       long_table_gl_c: [128, 60, 'wood'], stool_gl_a: [40, 40, 'wood'], stool_gl_b: [38, 36, 'wood'], desk_gl_a: [136, 64, 'wood'],
       desk_gl_b: [112, 60, 'wood'], spider_egg_gl_a: [30, 42, 'cloth'], spider_egg_gl_b: [28, 38, 'cloth'], stairs_small_gl: [50, 26, 'stone'],
       hatch_gl_a: [72, 60, 'wood'], hatch_gl_b: [80, 64, 'wood'], grate_gl_a: [50, 36, 'metal'], grate_gl_b: [56, 36, 'metal'],
+      ice_altar_gl: [96, 64, 'crystal'], sarcophagus_gl_a: [56, 64, 'crystal'], sarcophagus_gl_b: [88, 48, 'crystal'], lectern_gl: [36, 56, 'wood'], ice_column_gl: [44, 80, 'crystal'],
   };
   const GLACIER_DECALS = ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c',
     'dc_snowdrift_gl_a', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowbank_gl_a', 'dc_snowbank_gl_b', 'dc_snowbank_gl_c', 'dc_snowprints_gl_a', 'dc_snowprints_gl_b', 'dc_snowprints_gl_c',
     'dc_iceshard_gl_a', 'dc_iceshard_gl_b', 'dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_icepuddle_gl_a', 'dc_icepuddle_gl_b', 'dc_melt_gl', 'dc_grit_gl', 'dc_coins_gl', 'dc_bottle_gl',
     'dc_strawspill_gl_a', 'dc_strawspill_gl_b', 'dc_strawbed_gl_a', 'dc_strawbed_gl_b', 'dc_strawbed_gl_c', 'dc_bones_gl_a', 'dc_bones_gl_b', 'dc_bonepile_gl_a', 'dc_bonepile_gl_b',
     'dc_rubble_gl_a', 'dc_rubble_gl_b', 'dc_rubble_gl_c', 'dc_winepuddle_gl', 'dc_winedrops_gl_a', 'dc_winedrops_gl_b', 'dc_bloodsplat_gl', 'dc_grain_gl', 'dc_ash_gl_a', 'dc_ash_gl_b',
-    'dc_web_gl_a', 'dc_web_gl_b', 'web_nest_gl', 'dc_clods_gl', 'dc_crumbs_gl', 'dc_pelt_gl', 'dc_splinters_gl'];
+    'dc_web_gl_a', 'dc_web_gl_b', 'web_nest_gl', 'dc_clods_gl', 'dc_crumbs_gl', 'dc_pelt_gl', 'dc_splinters_gl', 'ritual_circle_gl', 'dc_pages_gl'];
   // the glacier floor's dressing, read as REDBRICK_DRESS (numbers from study/floors18/glacier_elements.md): snow drifts at every wall's
   // foot, ice cracks and frost over the slabs, a hall's clear middle keeps only cracks and a little snow. The top walls' faces hang
   // icicles under their snow caps far more than anything else; rimHang: the small icicles under the low rim's cap, `per8` for every 8
@@ -162,7 +185,7 @@
     rimHang: { per8: 4, kinds: { wd_icicles_gl_a: RIM_ICICLES, wd_icicles_gl_b: RIM_ICICLES, wd_icicles_gl_c: RIM_ICICLES } },
     edges: { outerL: ['edge_outer_gl_a'], outerR: ['edge_outer_gl_b'], innerL: ['edge_inner_gl_b'], innerR: ['edge_inner_gl_a'], endL: ['edge_end_gl_b'], endR: ['edge_end_gl_a'] },
     pay: { n: 1, tier: 2 },
-    flat: ['grate_gl_a', 'grate_gl_b', 'hatch_gl_a', 'hatch_gl_b', 'stairs_small_gl', 'web_nest_gl'],
+    flat: ['grate_gl_a', 'grate_gl_b', 'hatch_gl_a', 'hatch_gl_b', 'stairs_small_gl', 'web_nest_gl', 'ritual_circle_gl'],
     repeat: 0.35,
   };
   // the glacier floor's light (glacier_elements.md §9: 8 sources a frame, lanterns on crates, a brazier, the fire under the kitchen's
@@ -178,6 +201,22 @@
     stand: { lantern_crate_gl_a: [220, 1.5, LANTERN_GL], lantern_crate_gl_b: [200, 1.4, LANTERN_GL] },
     scene: { amb: [0.08, 0.11, 0.18], ambK: 0.9, ambLvl: 0.45, torch: [1, 0.6, 0.22], torchR: 0.7, candle: [1, 0.62, 0.26], candleP: 1, rock: [0.018, 0.026, 0.045] },
   };
+  // the necromancer's hall in the ice, read as REDBRICK_BOSS_HALLS: a ritual circle ringed with candles at its middle, an altar of ice
+  // between two braziers and the dead sealed in ice at its back, lecterns with their books, bones, and ice columns the fight shelters behind
+  const GLACIER_BOSS_HALLS = {
+    boss_necro: { box: [18, 16], form: { id: 'crypt', p: 1, round: [3, 4], rag: 0.4, edge: [-0.2, 0.6] }, clear: 2,
+      set: [{ n: ['ritual_circle_gl'], at: 'mid', mid: 1, k: [1, 1] }, { n: ['ice_altar_gl'], at: ['back', 'row'], k: [1, 1] },
+        { n: ['brazier_gl'], at: 'by', of: ['ice_altar_gl'], side: 'beside', k: [2, 2] }, { n: ['sarcophagus_gl_a', 'sarcophagus_gl_b'], at: ['back', 'wall'], k: [2, 3] },
+        { n: ['pillar'], at: 'ring', ring: [4, 6.5], mid: 1, cover: 1, k: [2, 4] }, { n: ['candles'], at: 'ring', ring: [2, 3.2], mid: 1, open: 1, k: [4, 6] },
+        { n: ['lectern_gl'], at: 'wall', k: [1, 2] }, { n: ['dc_pages_gl'], at: 'by', of: ['lectern_gl'], side: 'below', k: [1, 1] },
+        { n: ['dc_bonepile_gl_a', 'dc_bonepile_gl_b', 'dc_bones_gl_a', 'dc_bones_gl_b'], at: 'wall', k: [3, 5] }, { n: ['ice_block_gl'], at: 'corner', k: [1, 2] }],
+      litter: ['dc_bones_gl_a', 'dc_iceshard_gl_c', 'dc_pages_gl'],
+      wall: { per8: 6, kinds: { wd_runes_gl: { w: 30, lift: [14, 30], p: 3 }, wd_icicles_gl_g: ICICLES_LONG, wd_icicles_gl_d: ICICLES_MID, wd_frost_gl_a: { w: 14, lift: [4, 20], p: 1 } } },
+      light: { glow: { ice_altar_gl: { reach: 3, up: 26, r: 180, amt: 0.9, col: [0.45, 0.72, 1], core: [52, 1.1] } } } },
+  };
+  // a look's light with its boss halls' own lights over it
+  const hallsLit = (light, halls) => { const own = (k) => Object.values(halls).map((h) => (h.light || {})[k]);
+    return { ...light, glow: Object.assign({}, light.glow, ...own('glow')), stand: Object.assign({}, light.stand, ...own('stand')) }; };
   Object.assign(FLOOR_LOOKS, {
     redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE,
       sheets: { floor: 'floor_rb_tex', floorPath: 'floorpath_rb_tex', wall: 'wall_rb_tex', top: 'walltop_rb_tex', rim: 'rim_rb_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
@@ -186,14 +225,14 @@
       halls: [{ id: 'square', p: 4, round: [2.8, 3.6], rag: 0.5, edge: [-0.2, 0.7] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
       relief: { pit: { n: [1, 1] }, water: { goal: [0.07, 0.03], more: 0.08, lakes: [2, 3] } },
-      webs: ['dc_web_rb_a', 'dc_web_rb_b'], banner: 0, biomeProps: false, dress: REDBRICK_DRESS, light: REDBRICK_LIGHT,
+      webs: ['dc_web_rb_a', 'dc_web_rb_b'], banner: 0, biomeProps: false, dress: REDBRICK_DRESS, light: hallsLit(REDBRICK_LIGHT, REDBRICK_BOSS_HALLS), bossHalls: REDBRICK_BOSS_HALLS,
       alt: { torch_stand: ['lantern_rb_a'], candlestick: ['lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE,
       sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
       skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0], water: [0.05, 0.075, 0.11] },
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
-      webs: ['dc_web_gl_a', 'dc_web_gl_b'], banner: 0, biomeProps: false, dress: GLACIER_DRESS, light: GLACIER_LIGHT,
-      alt: { torch_stand: ['lantern_crate_gl_a', 'lantern_crate_gl_b'], candlestick: ['lantern_crate_gl_b'], shop_shelf: ['wine_rack_gl_a', 'wine_rack_gl_b'] },
+      webs: ['dc_web_gl_a', 'dc_web_gl_b'], banner: 0, biomeProps: false, dress: GLACIER_DRESS, light: hallsLit(GLACIER_LIGHT, GLACIER_BOSS_HALLS), bossHalls: GLACIER_BOSS_HALLS,
+      alt: { torch_stand: ['lantern_crate_gl_a', 'lantern_crate_gl_b'], candlestick: ['lantern_crate_gl_b'], shop_shelf: ['wine_rack_gl_a', 'wine_rack_gl_b'], pillar: ['ice_column_gl'] },
       halls: [{ id: 'block', p: 3, round: [2.8, 3.8], rag: 0.6, edge: [-0.2, 0.8] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.8, edge: [0, 1] },
         { id: 'grotto', p: 3, round: [1.8, 2.2], rag: 1.1, edge: [0.2, 1.3] }],
       relief: { pit: { n: [0, 1] }, rift: {}, water: { goal: [0.04, 0.03] } } }),
@@ -233,13 +272,28 @@
     h.rag >= 0 ? null : 'has no edge waves', Array.isArray(h.edge) && h.edge.length === 2 && h.edge.every((v) => typeof v === 'number') ? null : 'has no edge noise'].filter(Boolean);
   // a dressing (REDBRICK_DRESS) is whole or absent: its decal shares, pools, clear squares, wall details and rim pieces
   const DRESS_PARTS = ['decals', 'pools', 'material', 'clear', 'litter', 'wall', 'edges', 'pay'];
+  // a set of wall details (a dressing's `wall`): each kind with its width, weight and lift
+  const hangIssues = (spec) => Object.entries((spec || {}).kinds || {}).filter(([, q]) => !(q.w > 0 && q.p > 0 && Array.isArray(q.lift) && q.lift[0] <= q.lift[1])).map(([n]) => `hangs ${n} with no width, weight or lift`);
   const dressIssues = (DR) => { if (!Object.keys(DR).length) return []; const out = DRESS_PARTS.filter((k) => DR[k] === undefined).map((k) => `has no ${k}`);
     for (const [k, list] of Object.entries(DR.pools || {})) if (!Array.isArray(list) || !list.length) out.push(`pool ${k} is empty`);
     for (const n of DR.material || []) if (!(DR.pools.wear || []).includes(n)) out.push(`takes ${n} into the clear middles, which is not of its wear`);
-    const hung = (part) => Object.entries((DR[part] || {}).kinds || {}).filter(([, q]) => !(q.w > 0 && q.p > 0 && Array.isArray(q.lift) && q.lift[0] <= q.lift[1])).map(([n]) => `hangs ${n} with no width, weight or lift`);
-    out.push(...hung('wall'), ...hung('rimHang'));
+    out.push(...hangIssues(DR.wall), ...hangIssues(DR.rimHang));
     if (DR.rimHang && !(DR.rimHang.per8 > 0)) out.push('hangs nothing under its rim');
     return out; };
+  // a boss hall (REDBRICK_BOSS_HALLS): its box, its form, its pieces each with a place the dressing knows and a count, its wall details and its lights
+  const SET_PLACES = ['back', 'wall', 'corner', 'row', 'mid', 'floor', 'by', 'on', 'ring'], HALL_LEAST = 8;
+  const bossHallIssues = (h) => { const out = [];
+    if (!(Array.isArray(h.box) && h.box.length === 2 && h.box.every((v) => Number.isInteger(v) && v >= HALL_LEAST))) out.push(`has no box of whole cells from ${HALL_LEAST}`);
+    hallIssues(h.form || {}).forEach((s) => out.push(`its form ${s}`));
+    if (!(h.clear >= 0)) out.push('keeps nothing clear round its boss');
+    if (!Array.isArray(h.set) || !h.set.length) out.push('lays no pieces');
+    for (const e of h.set || []) { const at = [].concat(e.at), tag = (e.n || []).join('/');
+      if (!Array.isArray(e.n) || !e.n.length || !isRange(e.k, 0)) out.push(`lays ${tag || 'a piece'} with no names or count`);
+      if (!at.every((q) => SET_PLACES.includes(q))) out.push(`lays ${tag} at a place the dressing does not know`);
+      if (at.includes('ring') && !isRange(e.ring, 0)) out.push(`lays ${tag} on a ring with no reach`);
+      if ((at.includes('by') || at.includes('on')) && !(Array.isArray(e.of) && e.of.length)) out.push(`lays ${tag} by no piece`); }
+    if (h.wall && !(h.wall.per8 > 0)) out.push('hangs nothing on its walls');
+    return out.concat(hangIssues(h.wall)); };
   // a light record (REDBRICK_LIGHT): its rule's knobs are LIGHT_RULE's, every glow and standing light has its pool, a shaft its patch
   const COLOUR = (c) => Array.isArray(c) && c.length === 3 && c.every((v) => typeof v === 'number' && v >= 0);
   const lightIssues = (Lt) => { const out = [];
@@ -268,6 +322,9 @@
       for (const n of L.props || []) if (!D.PROP_W[n] && !BIOMES[L.biome].props.includes(n)) out.push(`look ${id}: the prop ${n} has no width`);
       for (const [old, names] of Object.entries(L.alt || {})) if (!Array.isArray(names) || !names.length || names.some((n) => !(L.props || []).includes(n))) out.push(`look ${id}: the prop ${old} is painted as a prop not of the look`);
       dressIssues(L.dress || {}).forEach((s) => out.push(`look ${id}: its dressing ${s}`));
+      for (const [boss, h] of Object.entries(L.bossHalls || {})) { if (!D.BOSSES[boss]) out.push(`look ${id}: the hall of «${boss}», which is not one of BOSSES`);
+        bossHallIssues(h).forEach((s) => out.push(`look ${id}: the hall of ${boss} ${s}`));
+        lightIssues(h.light || {}).forEach((s) => out.push(`look ${id}: the hall of ${boss}'s light ${s}`)); }
       lightIssues(L.light || {}).forEach((s) => out.push(`look ${id}: its light ${s}`)); }
     for (const [mode, M] of Object.entries(runs)) { if (!M.looks) continue;
       for (let f = 1; f <= M.floors; f++) { const on = M.looks.filter((e) => f >= e.from && f <= e.to);
@@ -275,9 +332,11 @@
       for (const e of M.looks) if (!looks[e.look]) out.push(`run ${mode}: the look «${e.look}» is not in the registry`); }
     return out; };
 
-  // every decal a look's floor may carry: its pool, its webs, its dressing's pools and flat pieces, and what the plans' set pieces lay flat
+  // every decal a look's floor may carry: its pool, its webs, its dressing's pools and flat pieces, and what the plans' and its boss halls' set pieces lay flat
   const lookDecals = (L) => { const DR = L.dress || {}, flat = new Set(DR.flat || []), flatName = (n) => n.startsWith('dc_') || flat.has(n);
-    const planNames = DR.decals ? Object.values(D.ROOM_PLANS || {}).flatMap((P) => [...(P.set || []).flatMap((e) => e.n), ...(P.litter || [])]).filter(flatName) : [];
+    const planNames = DR.decals ? [...Object.values(D.ROOM_PLANS || {}), ...Object.values(L.bossHalls)].flatMap((P) => [...(P.set || []).flatMap((e) => e.n), ...(P.litter || [])]).filter(flatName) : [];
     return new Set([...L.decals, ...L.webs, ...Object.values(DR.pools || {}).flat(), ...flat, ...planNames]); };
-  Object.assign(D, { FLOOR_LOOKS, floorLookOf, drawnLook, lookOwns, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, LIGHT_RULE, lightRuleOf });
+  // the hall a look gives the boss of a floor (none: the floor's boss waits in a plain hall of the look)
+  const bossHallOf = (look, boss) => (boss && look.bossHalls[boss]) || null;
+  Object.assign(D, { FLOOR_LOOKS, floorLookOf, bossHallOf, drawnLook, lookOwns, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, LIGHT_RULE, lightRuleOf });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -23,9 +23,10 @@
   const hewnLook = (look, cave) => (!cave && look.halls.length ? look : null);
   const cutsBox = (r) => !r.wings && !r.pocket && (!r.shape || CUT_SHAPES.has(r.shape));
   const pickWeighted = (list, rng) => { let t = rng() * list.reduce((a, q) => a + q.p, 0); for (const q of list) { t -= q.p; if (t < 0) return q; } return list[list.length - 1]; };
-  // the floor's forms: each cut room's drawn by weight from the look's halls, its corners' exponent from the form's range
-  const hallForms = (look, rooms, seed) => { const rng = mul32(seed ^ FORM_SEED), nz = noise2(mul32(seed ^ EDGE_SEED), EDGE_GRAIN), out = new Map();
-    for (const r of rooms) if (cutsBox(r)) { const h = pickWeighted(look.halls, rng);
+  // the floor's forms: each cut room's drawn by weight from the look's halls, its corners' exponent from the form's range; the boss's
+  // room, when its look gives it a hall, takes that hall's form
+  const hallForms = (look, rooms, seed, bossRoom, bossForm) => { const rng = mul32(seed ^ FORM_SEED), nz = noise2(mul32(seed ^ EDGE_SEED), EDGE_GRAIN), out = new Map();
+    for (const r of rooms) if (cutsBox(r)) { const h = r === bossRoom ? bossForm : pickWeighted(look.halls, rng);
       out.set(r, { id: h.id, round: h.round[0] + rng() * (h.round[1] - h.round[0]), rag: h.rag, edge: h.edge, nz, rng }); }
     return out; };
   // the halls a hewn floor's relief gives a pit (a pit room: the terrain stage lays its chasm, or keeps a room of another role whole):

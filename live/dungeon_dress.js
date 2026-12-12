@@ -44,7 +44,7 @@
   // ctx: the fill stage's floor and its helpers (dungeon_fill.js)
   const dresser = (ctx) => {
     const { look, seed, W, H, at, rooms, wet, used, bulk, wide, key, free, claim, doorway, half, decor, pots, chests, torches, shrines, traps, doors,
-      spawn, exit, up, crossings, secrets, hangs, hungAt, tallAt, doorTop, waterFeatures, wx, wy } = ctx;
+      spawn, exit, up, crossings, secrets, hangs, hungAt, tallAt, doorTop, waterFeatures, wx, wy, bossType, enemies } = ctx;
     const DR = look.dress, Dz = mul32(seed ^ DRESS_SEED), dri = (lo, hi) => lo + Math.floor(Dz() * (hi - lo + 1)), pick = (list) => list[Math.floor(Dz() * list.length)];
     const inBox = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
     const rock = (x, y) => { const c = at(x, y); return c === 0 || c === undefined; };
@@ -60,6 +60,9 @@
     for (const o of [...torches.filter((t) => t.kind === 'fire'), ...shrines]) clearRound(Math.floor(o.x / TILE), Math.floor(o.y / TILE), hero);
     for (const c of chests) clearRound(Math.floor(c.x / TILE), Math.floor((c.y - 1) / TILE), 0);
     for (const c of crossings) for (const k of c.cells) zone.add(k);
+    // the boss's own hall (data_looks.js bossHalls) keeps its boss's ground open
+    const bossHall = D.bossHallOf(look, bossType);
+    if (bossHall) for (const e of enemies) if (D.BOSSES[e.type]) clearRound(Math.floor(e.x / TILE), Math.floor(e.y / TILE), bossHall.clear);
     // a hall's clear middle: a square `middle` cells a side, never past the room less `margin` cells each side
     const middleOf = new Map(rooms.map((r) => { const s = Math.min(DR.clear.middle, r.w - 2 * DR.clear.margin, r.h - 2 * DR.clear.margin), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
       return [r.id, s >= 2 ? [cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2] : null]; }));
@@ -97,6 +100,7 @@
       wall: (r) => shuffled(cellsOf(r, (x, y) => N4.some(([dx, dy]) => rock(x + dx, y + dy)))),
       corner: (r) => shuffled(cellsOf(r, (x, y) => (rock(x - 1, y) || rock(x + 1, y)) && (rock(x, y - 1) || rock(x, y + 1)))),
       row: (r, e) => cellsOf(r, (x, y) => topOf(r, x) >= 0 && y === topOf(r, x) + (e.depth || 1)).sort((a, b) => fromMiddle(r, a[0]) - fromMiddle(r, b[0])),
+      ring: (r, e) => shuffled(cellsOf(r, (x, y) => { const d = Math.hypot(x + 0.5 - r.x - r.w / 2, y + 0.5 - r.y - r.h / 2); return d >= e.ring[0] && d <= e.ring[1]; })),
       mid: (r) => cellsOf(r, () => true).sort((a, b) => Math.hypot(a[0] + 0.5 - r.x - r.w / 2, a[1] + 0.5 - r.y - r.h / 2) - Math.hypot(b[0] + 0.5 - r.x - r.w / 2, b[1] + 0.5 - r.y - r.h / 2)),
       floor: (r) => shuffled(cellsOf(r, () => true)),
       by: (r, e) => { const out = [], reach = e.reach || BY_REACH;
@@ -121,15 +125,15 @@
       if (!roomyFor(x, y, n, snug) || (back && hungAt(wx(x), y, half(n))) || !keepsRoom(r, cs)) return false;
       claim(x, y, n); for (const [cx, cy] of cs) { used.add(key(cx, cy)); bulk.add(key(cx, cy)); harden(cx, cy); }
       if (back) { used.add(key(x, y + 1)); bulk.add(key(x, y + 1)); }
-      decor.push({ x: wx(x), y: back ? y * TILE + BACK_FOOT : wy(y), n, solid: 1, r: r.id, ...(s ? { span: s } : {}) });
+      decor.push({ x: wx(x), y: back ? y * TILE + BACK_FOOT : wy(y), n, solid: 1, r: r.id, ...(s ? { span: s } : {}), ...(e.cover ? { cover: 1 } : {}) });
       return true; };
-    // a plan's lists name the pieces of every look: a floor lays only its own look's
-    const inPool = (n) => D.lookOwns(look, n);
+    // a plan's lists name the pieces of every look: a floor lays only its own look's; a boss hall's are all its look's
+    const inPool = (n) => D.lookOwns(look, n), anyPiece = () => true;
     // an entry's pieces, each at the first of its anchors that takes it: a row's pieces stand snug by each other, a snug piece by the one it is laid by
     const layOne = (r, e, n, mine) => { for (const at of [].concat(e.at)) for (const [x, y, by] of ANCHORS[at](r, e)) {
       const snug = [...(at === 'row' ? mine : []), ...(e.snug && by ? [by] : [])]; if (put(r, e, at, n, x, y, by, snug)) return true; } return false; };
-    const laySet = (r, P) => { let laid = 0;
-      for (const e of P.set) { const names = e.n.filter(inPool), mine = []; if (!names.length) continue;
+    const laySet = (r, P, own) => { let laid = 0;
+      for (const e of P.set) { const names = e.n.filter(own), mine = []; if (!names.length) continue;
         for (let i = 0, k = dri(e.k[0], e.k[1]); i < k; i++) if (layOne(r, e, pick(names), mine)) { laid++; mine.push(decor[decor.length - 1]); } }
       return laid; };
     // a wide piece the plan laid takes the cells under its drawn width, as far as the room lets it
@@ -137,7 +141,7 @@
       for (let s = spanOf(d.n); s > 0; s--) { const side = spanCells(x, y, s).filter(([cx]) => cx !== x);
         if (side.every(([cx, cy]) => inBox(r, cx, cy) && at(cx, cy) === 1 && !hard.has(cy * W + cx) && !doorway(cx, cy) && !wet.has(cy * W + cx)) && keepsRoom(r, side)) {
           for (const [cx, cy] of side) { used.add(key(cx, cy)); bulk.add(key(cx, cy)); harden(cx, cy); } d.span = s; break; } } } };
-    const litter = (r, P) => { const own = (P.litter || []).filter(inPool); if (!own.length) return; const L = DR.litter;
+    const litter = (r, P, ownPiece) => { const own = (P.litter || []).filter(ownPiece); if (!own.length) return; const L = DR.litter;
       for (const d of decor.filter((q) => q.r === r.id && q.solid && !q.wall)) { if (Dz() >= L.p) continue; const n = pick(own), ax = Math.floor(d.x / TILE), ay = Math.floor((d.y - 1) / TILE);
         const e = { open: 1 }, cs = shuffled(cellsOf(r, (x, y) => Math.abs(x - ax) <= L.reach + (d.span || 0) && Math.abs(y - ay) <= L.reach));
         for (const [x, y] of cs) if (put(r, e, 'by', n, x, y, d, [])) break; } };
@@ -151,8 +155,8 @@
     // sources of water, the secrets and from behind what stands against the wall
     const pickKind = (kinds) => { let roll = Dz() * kinds.reduce((a, [, q]) => a + q.p, 0); for (const f of kinds) { roll -= f[1].p; if (roll < 0) return f; } return kinds[kinds.length - 1]; };
     const liftOf = (q) => Math.min(FACE_TOP, q.lift[0] + Math.round(Dz() * (q.lift[1] - q.lift[0])));
-    const wallDetails = () => { const kinds = Object.entries(DR.wall.kinds), chance = DR.wall.per8 / 8;
-      for (let y = 2; y < H; y++) for (let x = 1; x < W - 1; x++) { if (at(x, y) !== 1 || !rock(x, y - 1) || !rock(x, y - 2) || secretCells.has(y * W + x) || Dz() >= chance) continue;
+    const wallDetails = (spec, only) => { const kinds = Object.entries(spec.kinds), chance = spec.per8 / 8;
+      for (let y = 2; y < H; y++) for (let x = 1; x < W - 1; x++) { if (at(x, y) !== 1 || !rock(x, y - 1) || !rock(x, y - 2) || secretCells.has(y * W + x) || !only(x, y) || Dz() >= chance) continue;
         const px = wx(x) + Math.round((Dz() - 0.5) * TILE * 0.5);
         const [n, q] = pickKind(kinds), hw = q.w / 2 + WALL_GAP;
         if (hungAt(px, y, hw) || doorTop(px, y, hw) || tallAt(px, y, hw) || waterFeatures.some((s) => Math.abs(s.x - px) < SOURCE_GAP * TILE && Math.abs(s.y - y * TILE) < SOURCE_GAP * TILE)) continue;
@@ -174,11 +178,14 @@
         const [n, q] = pickKind(kinds); decor.push({ x: wx(x), y: (y + 1) * TILE - 8 - liftOf(q), n, wall: 1 }); } };
     const repaint = () => { for (const d of decor) if (look.alt[d.n] && !d.alt) d.alt = paintedAs(look, d); };
 
+    const planOf = (r) => (r.type === 'boss' ? bossHall : D.ROOM_PLANS[r.plan]);
     const halls = () => { const setRooms = [];
       for (const r of rooms) { if (r.type === 'shop' || r.type === 'secret') continue; spread(r);
-        const P = D.ROOM_PLANS[r.plan]; if (!P || !P.set || r.type === 'boss') continue;
-        if (laySet(r, P) > 0) { r.set = 1; if (P.pay) setRooms.push(r); } litter(r, P); }
-      pay(setRooms); wallDetails(); repaint();
+        const P = planOf(r); if (!P || !P.set) continue; const own = P === bossHall ? anyPiece : inPool;
+        if (laySet(r, P, own) > 0) { r.set = 1; if (P.pay) setRooms.push(r); } litter(r, P, own); }
+      pay(setRooms);
+      if (bossHall && bossHall.wall) for (const r of rooms) if (r.type === 'boss') wallDetails(bossHall.wall, (x, y) => inBox(r, x, y));
+      wallDetails(DR.wall, anyPiece); repaint();
       const rimPieces = trims(); rimHangs(); return rimPieces; };
 
     // the floor's decals: wear, rubble at the walls' feet, stains where the fights are, wax and embers by the lights, a worn way down

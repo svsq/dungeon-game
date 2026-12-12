@@ -43,11 +43,14 @@
     wd_vein_gl: 96, wd_ring_gl_a: 18, wd_ring_gl_b: 18, wd_post_gl_a: 38, wd_post_gl_b: 38,
     wd_cloth_gl: 28, wd_hole_gl_a: 25, wd_hole_gl_b: 25, edge_plank_gl_a: 16, edge_plank_gl_b: 16,
     edge_post_gl_a: 54, edge_rift_gl_a: 64, edge_rift_gl_b: 64, stairs_small_gl: 26, hatch_gl_a: 60, hatch_gl_b: 64, grate_gl_a: 36, grate_gl_b: 36,
+    cocoon_rb_a: 56, cocoon_rb_b: 32, egg_clutch_rb: 40, wd_web_rb_a: 48, wd_web_rb_b: 36,
+    ice_altar_gl: 64, sarcophagus_gl_a: 64, sarcophagus_gl_b: 48, lectern_gl: 56, ice_column_gl: 80, wd_runes_gl: 32,
   };
   // a long piece is drawn no wider than this (view px), lower than its height when its painting comes out wider than planned
   const WIDTH_MAX = {
     long_table_gl_a: 144, long_table_gl_b: 160, long_table_gl_c: 128, desk_gl_a: 136, desk_gl_b: 112, shields_gl: 104, ice_pile_gl: 104, campring_gl: 84,
     rack_sword_gl_a: 96, barrel_cradle_gl_a: 88, barrel_cradle_gl_b: 84, barrel_broken_gl: 84, stairs_gl: 96, bench_gl_a: 64, bench_gl_b: 64,
+    ice_altar_gl: 96, sarcophagus_gl_b: 88,
   };
   // the long side of a floor decal in view px, by name; a decal with no entry takes DECAL_LONG_DEFAULT (times the decal's own scale)
   const DECAL_LONG_DEFAULT = 40;
@@ -75,6 +78,7 @@
     dc_ash_gl_b: 38, dc_web_gl_a: 62, dc_web_gl_b: 40, web_nest_gl: 192,
     dc_clods_gl: 28, dc_crumbs_gl: 20, dc_pelt_gl: 36, dc_splinters_gl: 28,
     grate_gl_a: 50, grate_gl_b: 56, hatch_gl_a: 72, hatch_gl_b: 80, stairs_small_gl: 50,
+    dc_webfloor_rb: 120, dc_bonepile_rb: 50, ritual_circle_gl: 192, dc_pages_gl: 30,
   };
 
   const S = (window.SIZES = window.SIZES || {}), A = window.ASSETS || {};

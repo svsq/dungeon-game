@@ -35,7 +35,9 @@
       for (let i = -(d.span || 0); i <= (d.span || 0); i++) { const c = k + i;
         if (m.cells[c] !== 1) out.push(`${tag}: ${d.n} spreads off the floor at ${c % m.W},${Math.floor(c / m.W)}`);
         else if (d.solid && !block.has(c)) out.push(`${tag}: ${d.n} leaves the floor under its width at ${c % m.W},${Math.floor(c / m.W)} unblocked`); } }
-    for (const r of m.rooms) { const P = D.ROOM_PLANS[r.plan]; if (!P || r.type === 'shop' || r.type === 'secret') continue; const inMid = middleOf(DR, r), mid = midNames(P);
+    // (a boss's hall is laid to its look's hall, data_looks.js bossHalls)
+    const planOf = (r) => (r.type === 'boss' && D.bossHallOf(D.floorLookOf(m), m.bossType)) || D.ROOM_PLANS[r.plan];
+    for (const r of m.rooms) { const P = planOf(r); if (!P || r.type === 'shop' || r.type === 'secret') continue; const inMid = middleOf(DR, r), mid = midNames(P);
       for (const d of m.decals) { const k = cellAt(m, d.x, d.y), x = k % m.W, y = Math.floor(k / m.W);
         if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h && inMid(x, y) && !DR.material.includes(d.n) && !mid.has(d.n)) out.push(`${tag}: ${d.n} lies in the clear middle of room ${r.id}`); }
       for (const d of m.decor) { const k = footCell(m, d), x = k % m.W, y = Math.floor(k / m.W);
