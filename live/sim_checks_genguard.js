@@ -29,7 +29,7 @@
   // only in some (a rooms floor's size and room count, the descent's own, a chapter's layout), and QA's stage may put altar or cap
   const ST_FIELDS = {
     always: ['N', 'lf', 'n', 'mod', 'depth', 'last', 'fin', 'biome', 'boss', 'arch', 'guard', 'exit', 'pop', 'early', 'elite', 'mob'],
-    sometimes: ['lay', 'size', 'rooms', 'secretK', 'altar', 'cap', 'cd', 'pair', 'bossK'] };
+    sometimes: ['look', 'lay', 'size', 'rooms', 'secretK', 'altar', 'cap', 'cd', 'pair', 'bossK'] };
   function stFieldsCheck(out) {
     const known = new Set([...ST_FIELDS.always, ...ST_FIELDS.sometimes]);
     for (const mode of MODES) for (let f = 1, n = mode === 'endless' ? 24 : Math.min(D.RUNS[mode].floors, 16); f <= n; f++) { const st = D.stageOf(mode, f, 1, 1);
