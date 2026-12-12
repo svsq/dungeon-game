@@ -141,6 +141,7 @@
 | `data_balance.js` | `BAL`, `deepK`, `dmgAt`, `hpAt`, `DIFF` | core |
 | `data_enemies.js` | `BOSSES`, `ENEMIES`, `ELITE`, `ELITE_MODS`, `NAMED`, `bossPhase/Move`, `eliteK`, `under`, геометрия колосса | core, balance |
 | `data_world.js` | `BIOMES`, `ARCH`, `HAZ`, `BRINK`, `ROOM_SHAPES/PLANS`, `PROP_W/H/MAT`, `CAVE_PACKS`, `MAGMA_*` | core, enemies |
+| `data_looks.js` | `FLOOR_LOOKS`, `floorLookOf`, `floorLookAt`, `looksBiome`, `looksIssues` | world |
 | `data_runs.js` | `RUNS`, `stageOf`, бесконечный спуск, `layOf`, `rosterAt`, `wayFloor`, `placeName`, `floorName` | world, enemies |
 | `data_items.js` | `SLOTS`, `BASES`, `CONSUMABLES`, `RARITY`, `AFFIXES`, `ITEM_BAL`, `reqLvl`, цены | core, balance |
 | `data_hero.js` | `CLASSES`, `clsOf`, `ABILITIES`, `abRank`, `STATS`, `TIPS`, `xpNeed`, `META`, `metaLine`, `GIFTS` | core, items |
