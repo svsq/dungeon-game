@@ -1,7 +1,7 @@
 // live/sim_checks_dress.js — selfCheck's part for a look's dressing (dungeon_dress.js): on the dressed floors of the looks run its
 // set pieces and their small things keep off the doorways, the traps and the squares round where the hero comes in, a hall's clear
 // middle holds only the floor's own wear and the pieces let into it, a wide piece blocks the floor under its width, the rim's pieces
-// lie on the rim, and over the floors checked the decals, the wall details and the set-piece halls come up to the dressing's numbers.
+// lie on the rim and what hangs under the rim's cap has floor over it, nothing of another look's lies there, and over the floors checked the decals, the wall details and the set-piece halls come up to the dressing's numbers.
 // The campaign's floors carry none of it. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
@@ -42,17 +42,27 @@
         if (d.r === r.id && d.solid && setNames(P).has(d.n) && !mid.has(d.n) && inMid(x, y)) out.push(`${tag}: ${d.n} stands in the clear middle of room ${r.id}`); } }
     for (const t of m.trim || []) if (!rim.has(t.k)) out.push(`${tag}: the rim piece ${t.n} lies off the rim`);
     for (const d of m.decor) if (d.alt && !(D.floorLookOf(m).alt[d.n] || []).includes(d.alt)) out.push(`${tag}: ${d.n} is painted as ${d.alt}, not one of its look's`);
+    const L = D.floorLookOf(m), foreign = (n) => !D.lookOwns(L, n) && Object.values(D.FLOOR_LOOKS).some((Q) => Q !== L && D.lookOwns(Q, n));
+    for (const d of [...m.decor.filter((q) => !q.wall), ...m.decals, ...(m.trim || [])]) if (foreign(d.n)) out.push(`${tag}: ${d.n} of another look lies on the floor`);
+    for (const d of rimHangsOf(m, DR)) { const k = cellAt(m, d.x, d.y), x = k % m.W, y = Math.floor(k / m.W);
+      if (m.cells[(y - 1) * m.W + x] !== 1 || !rockAt(m, x, y + 1)) out.push(`${tag}: ${d.n} hangs under the rim at ${x},${y} with no floor over it or over open floor`); }
   }
+  // the pieces hung under the low rim's cap (a dressing's rimHang): their foot lies in a rim cell, a wall detail's on the face over the floor
+  const rimHangsOf = (m, DR) => { const rim = new Set(m.rim || []), kinds = (DR.rimHang || {}).kinds || {}; return m.decor.filter((d) => d.wall && kinds[d.n] && rim.has(cellAt(m, d.x, d.y))); };
+  const rimUnderFloor = (m) => (m.rim || []).filter((k) => m.cells[k - m.W] === 1).length;
 
   const faceCells = (m) => { let n = 0; for (let y = 2; y < m.H; y++) for (let x = 0; x < m.W; x++) if (m.cells[y * m.W + x] === 1 && rockAt(m, x, y - 1) && rockAt(m, x, y - 2)) n++; return n; };
   function amountIssues(floors, DR, out) {
     const floorCells = (m) => m.cells.filter((c) => c === 1).length;
-    const decals = mean(floors.map((m) => m.decals.length * 100 / floorCells(m))), wall = mean(floors.map((m) => m.decor.filter((d) => d.wall && DR.wall.kinds[d.n]).length * 8 / Math.max(1, faceCells(m))));
+    const onFace = (m) => { const under = new Set(rimHangsOf(m, DR)); return m.decor.filter((d) => d.wall && DR.wall.kinds[d.n] && !under.has(d)); };
+    const decals = mean(floors.map((m) => m.decals.length * 100 / floorCells(m))), wall = mean(floors.map((m) => onFace(m).length * 8 / Math.max(1, faceCells(m))));
     const kinds = new Set(floors.flatMap((m) => m.decor.filter((d) => d.wall && DR.wall.kinds[d.n]).map((d) => d.n))), halls = mean(floors.map((m) => m.rooms.filter((r) => r.set).length));
     if (decals < DECALS_SPAN[0] * DR.decals.per100 || decals > DECALS_SPAN[1] * DR.decals.per100) out.push(`dress: ${decals.toFixed(1)} decals to 100 cells of floor against ${DR.decals.per100}`);
     if (wall < WALL_SHARE * DR.wall.per8) out.push(`dress: ${wall.toFixed(2)} wall details to 8 cells of face against ${DR.wall.per8}`);
     if (kinds.size < WALL_KINDS) out.push(`dress: ${kinds.size} kinds of wall detail`);
     if (halls < SET_HALLS) out.push(`dress: ${halls.toFixed(1)} set-piece halls a floor`);
+    if (DR.rimHang) { const hung = mean(floors.map((m) => rimHangsOf(m, DR).length * 8 / Math.max(1, rimUnderFloor(m))));
+      if (hung < WALL_SHARE * DR.rimHang.per8) out.push(`dress: ${hung.toFixed(2)} pieces under the rim to 8 cells of it against ${DR.rimHang.per8}`); }
   }
 
   function dressCheck(out) {

@@ -13,6 +13,15 @@
       if (!D.floorLookOf(st)) out.push(`floor looks: ${mode} floor ${f} has no look, neither named nor its biome's (${st.biome})`);
       else if (!st.look && D.floorLookOf(st).biome !== st.biome) out.push(`floor looks: the look of biome ${st.biome} stands on ${D.floorLookOf(st).biome}`); }
     if (!runsWithLooks().length) out.push('floor looks: no run maps its floors to looks');
+    drawnCheck(out);
+  }
+
+  // a look whose sheets have no art yet is drawn on its biome's sheets at their repeat; with its art in, as it is
+  function drawnCheck(out) {
+    for (const L of Object.values(D.FLOOR_LOOKS)) { if (!Object.keys(L.sheets).length) continue; const st = { look: L.id, biome: L.biome };
+      if (D.drawnLook(st, () => true) !== L) out.push(`floor looks: ${L.id} with all its art is not drawn as itself`);
+      const bare = D.drawnLook(st, () => false), B = D.mapBiome(st, () => false), own = D.BIOMES[L.biome];
+      if (Object.keys(bare.sheets).length || ['floor', 'wall', 'top'].some((k) => bare.tile[k] !== D.LOOK_DEFAULTS.tile[k] || B[k] !== own[k])) out.push(`floor looks: ${L.id} with no art drawn does not fall back on its biome's sheets`); }
   }
 
   function floorsCheck(out) {
@@ -43,11 +52,13 @@
     if (!threw) out.push('floor looks: a floor with no look is read without a throw');
   }
 
-  // a look's own prop is as wide and tall in the tables the generator reads as sizes.js draws it from the texture's proportions
+  // a look's own prop is as wide and tall in the tables the generator reads as sizes.js draws it from the texture's proportions; a prop
+  // whose painting has not come in yet is weighed once it does, but its height must be in sizes.js already
   function propSizeCheck(out) {
-    const SIZES = require('./sandbox.cjs').sizes();
+    const box = require('./sandbox.cjs'), SIZES = box.sizes(), ASSETS = box.assets(), { HEIGHT } = box.sizeTables();
     for (const look of Object.values(D.FLOOR_LOOKS)) for (const [n, [w, h]] of Object.entries(look.propSize)) { const drawn = SIZES[n];
-      if (!drawn) out.push(`floor looks: ${look.id}: the prop ${n} has no display size in sizes.js`);
+      if (!ASSETS[n]) { if (!HEIGHT[n]) out.push(`floor looks: ${look.id}: the prop ${n} has no height in sizes.js`); }
+      else if (!drawn) out.push(`floor looks: ${look.id}: the prop ${n} has no display size in sizes.js`);
       else if (Math.abs(drawn[0] - w) > 1 || drawn[1] !== h) out.push(`floor looks: ${look.id}: the prop ${n} is [${w}, ${h}] in its table and drawn [${drawn}]`); }
   }
 

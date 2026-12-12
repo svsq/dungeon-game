@@ -34,4 +34,6 @@ const rigs = () => pageGlobal(['rigs.js'], 'RIGS');
 const assets = () => pageGlobal(['assets.js'], 'ASSETS');
 // sizes() → window.SIZES as sizes.js leaves it over the real textures: each sprite's display size in view px
 const sizes = () => pageGlobal(['assets.js', 'sizes.js'], 'SIZES');
-module.exports = { heroBox, monsterBox, monsterStage, rigs, hudBox, assets, sizes };
+// sizeTables() → window.SIZE_TABLES: the heights and decal lengths sizes.js sizes by, whether the paintings have come in or not
+const sizeTables = () => pageGlobal(['assets.js', 'sizes.js'], 'SIZE_TABLES');
+module.exports = { heroBox, monsterBox, monsterStage, rigs, hudBox, assets, sizes, sizeTables };

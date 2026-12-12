@@ -837,22 +837,24 @@
       for (let i = 0; i < 180; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); states.push(['card_over_elite', S]); }
     // TASKS 1951 б: the same past the key hints' first seconds, the plate faded, whoever stands at the bottom right edge in view
     { const S = structuredClone(states.find(([name]) => name === 'zone_magma')[1]); S.run.enteredT = S.t - 20; states.push(['zone_magma_late', S]); }
-    // the red brick look's floor 1 (the looks run): its biggest hall and the camera on the floor above the low rim with most rim cells in view
-    { const S = play(); S.run = SIM.newRun(S, 'looks', 3); S.screen = 'play';
-      const R = S.run, r = R.map.rooms.filter((q) => q.type !== 'start' && q.type !== 'secret').reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a)), h = R.hero;
-      h.x = (r.x + r.w / 2) * TILE; h.y = (r.y + r.h / 2) * TILE; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; states.push(['zone_redbrick', S]); }
-    { const S = play(); S.run = SIM.newRun(S, 'looks', 3); S.screen = 'play';
-      const R = S.run, m = R.map, h = R.hero, W = m.W, cx = (k) => (k % W) * TILE, cy = (k) => Math.floor(k / W) * TILE, reach = (k, q) => Math.abs(cx(q) - cx(k)) < SCX.VW / 2 && Math.abs(cy(q) - cy(k)) < SCX.VH / 2;
-      const floorAbove = m.rim.filter((k) => m.cells[k - W] === 1), best = floorAbove.map((k) => [m.rim.filter((q) => reach(k, q)).length, k]).sort((a, b) => b[0] - a[0])[0][1];
-      h.x = cx(best) + TILE / 2; h.y = cy(best) - TILE / 2; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; states.push(['zone_redbrick_rim', S]); }
-    // the red brick look's light: the camera on the floor's ceiling grate daylight, the hero off in the dark beside the hall's pools
-    states.push(['redbrick_light', play((S) => { S.run = SIM.newRun(S, 'looks', 3); S.screen = 'play'; const R = S.run, m = R.map, q = (m.shafts || [])[0] || m.spawn, h = R.hero;
-      h.x = q.x + 3 * TILE; h.y = q.y + TILE; R.en = []; R.msg = null; R.seen.fill(1); R.rseen.fill(1); R.cam = [q.x - SCX.VW / 2, q.y - SCX.VH / 2]; })]);
-    // one hall of each plan the red brick look weighs, on the looks run's first floors, lit and empty, the camera on it
-    for (const [plan] of Object.entries(D.FLOOR_LOOKS.redbrick.planWeight).filter(([, w]) => w > 0)) states.push(['redbrick_plan_' + plan, play((S) => { for (let seed = 1; seed <= 12; seed++) { S.run = SIM.newRun(S, 'looks', seed); const R = S.run;
-      for (let f = 1; f <= 2; f++) { SIM.enterFloor(S, R, f); const rm = R.map.rooms.filter((q) => q.plan === plan && q.type !== 'start').sort((a, b) => b.w * b.h - a.w * a.h)[0]; if (!rm) continue;
-        const h = R.hero; h.x = (rm.x + 0.5) * TILE; h.y = (rm.y + rm.h - 0.5) * TILE; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.rseen = R.rseen.map(() => 1);
-        R.cam = [(rm.x + rm.w / 2) * TILE - SCX.VW / 2, (rm.y + rm.h / 2) * TILE - SCX.VH / 2]; return; } } })]);
+    // each dressed look of the looks run (data_runs.js, data_looks.js): its first floor's biggest hall; the camera on the floor above
+    // the low rim with most rim cells in view; its light (the camera on the floor's ceiling grate daylight, or on the hall of its brightest
+    // own glow, the hero off in the dark beside the pools); one hall of each plan the look weighs, lit and empty, the camera on it
+    const lookRun = (S, entry) => { S.run = SIM.newRun(S, 'looks', 3); S.screen = 'play'; if (entry.from > 1) SIM.enterFloor(S, S.run, entry.from); return S.run; };
+    for (const entry of D.RUNS.looks.looks.filter((e) => D.FLOOR_LOOKS[e.look].dress.decals)) { const id = entry.look, LK = D.FLOOR_LOOKS[id];
+      { const S = play(), R = lookRun(S, entry), r = R.map.rooms.filter((q) => q.type !== 'start' && q.type !== 'secret').reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a)), h = R.hero;
+        h.x = (r.x + r.w / 2) * TILE; h.y = (r.y + r.h / 2) * TILE; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; states.push(['zone_' + id, S]); }
+      { const S = play(), R = lookRun(S, entry), m = R.map, h = R.hero, W = m.W, cx = (k) => (k % W) * TILE, cy = (k) => Math.floor(k / W) * TILE, reach = (k, q) => Math.abs(cx(q) - cx(k)) < SCX.VW / 2 && Math.abs(cy(q) - cy(k)) < SCX.VH / 2;
+        const floorAbove = m.rim.filter((k) => m.cells[k - W] === 1), best = floorAbove.map((k) => [m.rim.filter((q) => reach(k, q)).length, k]).sort((a, b) => b[0] - a[0])[0][1];
+        h.x = cx(best) + TILE / 2; h.y = cy(best) - TILE / 2; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; states.push(['zone_' + id + '_rim', S]); }
+      const glowAmt = (d) => (LK.light.glow && LK.light.glow[d.n] ? LK.light.glow[d.n].amt * LK.light.glow[d.n].r : 0);
+      states.push([id + '_light', play((S) => { const R = lookRun(S, entry), m = R.map, h = R.hero, glow = m.decor.filter(glowAmt).sort((a, b) => glowAmt(b) - glowAmt(a))[0];
+        const q = (m.shafts || [])[0] || glow || m.spawn;
+        h.x = q.x + 3 * TILE; h.y = q.y + TILE; R.en = []; R.msg = null; R.seen.fill(1); R.rseen.fill(1); R.cam = [q.x - SCX.VW / 2, q.y - SCX.VH / 2]; })]);
+      for (const [plan] of Object.entries(LK.planWeight).filter(([, w]) => w > 0)) states.push([id + '_plan_' + plan, play((S) => { for (let seed = 1; seed <= 12; seed++) { S.run = SIM.newRun(S, 'looks', seed); const R = S.run;
+        for (let f = entry.from; f <= entry.to; f++) { SIM.enterFloor(S, R, f); const rm = R.map.rooms.filter((q) => q.plan === plan && q.type !== 'start').sort((a, b) => b.w * b.h - a.w * a.h)[0]; if (!rm) continue;
+          const h = R.hero; h.x = (rm.x + 0.5) * TILE; h.y = (rm.y + rm.h - 0.5) * TILE; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.rseen = R.rseen.map(() => 1);
+          R.cam = [(rm.x + rm.w / 2) * TILE - SCX.VW / 2, (rm.y + rm.h / 2) * TILE - SCX.VH / 2]; return; } } })]); }
     // the magma caves' look (TASKS 402): a plateau backing onto the top wall, its face over the chasm and the lava below; a ridge
     // with the drop on both sides
     { const S = play(); plainMagma(S); S.screen = 'play'; const R = S.run, m = R.map, h = R.hero;
