@@ -33,7 +33,7 @@
     redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY,
       halls: [{ id: 'square', p: 4, round: [2.8, 3.6], rag: 0.5, edge: [-0.2, 0.7] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
-      relief: { pit: { n: [0, 1] }, water: {} } }),
+      relief: { pit: { n: [1, 1] }, water: { goal: [0.07, 0.03], more: 0.08, lakes: [2, 3] } } }),
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY,
       halls: [{ id: 'block', p: 3, round: [2.8, 3.8], rag: 0.6, edge: [-0.2, 0.8] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.8, edge: [0, 1] },
         { id: 'grotto', p: 3, round: [1.8, 2.2], rag: 1.1, edge: [0.2, 1.3] }],
@@ -61,7 +61,8 @@
       for (const z of L.zones || []) if (!BIOMES[z]) out.push(`look ${id}: the zone «${z}» is not one of BIOMES`);
       for (const k of Object.keys(L.lay || {})) if (!ARCH[k]) out.push(`look ${id}: the layout «${k}» is not one of ARCH`);
       for (const h of Array.isArray(L.halls) ? L.halls : []) hallIssues(h).forEach((s) => out.push(`look ${id}: the hall «${h.id}» ${s}`));
-      for (const k of Object.keys(L.relief || {})) if (!D.RELIEF[k]) out.push(`look ${id}: the relief «${k}» is not one of RELIEF`);
+      for (const [k, knobs] of Object.entries(L.relief || {})) { if (!D.RELIEF[k]) { out.push(`look ${id}: the relief «${k}» is not one of RELIEF`); continue; }
+        for (const [knob, v] of Object.entries(knobs)) if (kindOf(v) !== kindOf(D.RELIEF[k][knob])) out.push(`look ${id}: the relief «${k}» sets «${knob}», which RELIEF's has not as ${kindOf(v)}`); }
       for (const k of ['floor', 'wall', 'top']) if (!Number.isInteger((L.tile || {})[k]) || L.tile[k] < 1) out.push(`look ${id}: the ${k} repeat period is not a whole number of cells`); }
     for (const [mode, M] of Object.entries(runs)) { if (!M.looks) continue;
       for (let f = 1; f <= M.floors; f++) { const on = M.looks.filter((e) => f >= e.from && f <= e.to);

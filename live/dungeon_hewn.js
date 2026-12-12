@@ -10,10 +10,15 @@
   const CLEAR = 6;
   // a way into a room as wide as a door's leaves keeps its straight walls DOOR_REACH cells round it: a door needs them
   const DOOR_REACH = 2, DOOR_LEAVES = 2;
+  // the longest dead end of floor one cell wide a thing must not shut off by standing at its mouth
+  const SPUR_REACH = 3, N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   // the edge noise's grain in cells, and the streams the forms and the noise are drawn from, apart from the floor's own
   const EDGE_GRAIN = 3, FORM_SEED = 0x6b31c7, EDGE_SEED = 0x6b31d9, PIT_SEED = 0x6b31e3;
   // the shapes whose box is cut: a plain room (the boss's has none), a long or a small one; a shaped room keeps its wings, pit or tier
   const CUT_SHAPES = new Set(['rect', 'hall', 'gallery', 'closet', 'colonnade']);
+  // the shapes whose inside is terrain of their own, a ring of floor round a chasm or a gallery over a drop: a knob in their walls
+  // would narrow the ring or the gallery to a cell a thing then shuts
+  const WHOLE_SHAPES = new Set(['pit', 'tier']);
 
   const hewnLook = (look, cave) => (!cave && look.halls.length ? look : null);
   const cutsBox = (r) => !r.wings && !r.pocket && (!r.shape || CUT_SHAPES.has(r.shape));
@@ -32,12 +37,13 @@
   const keptBoxes = (r) => { const half = Math.min(BACK_HALF, (r.w >> 1) - 1), cw = Math.min(CLEAR, r.w - 2), ch = Math.min(CLEAR, r.h - 2);
     return [[r.cx - half, r.y, 2 * half + 1, Math.min(BACK_ROWS, r.h)], [r.cx - (cw >> 1), r.cy - (ch >> 1), cw, ch]]; };
   const inBox = ([bx, by, bw, bh], x, y) => x >= bx && x < bx + bw && y >= by && y < by + bh;
-  // the roughening of a hewn floor's walls (breakRuns, dungeon_links.js): skip, the cells it leaves be (every room's kept boxes, and
-  // DOOR_REACH cells all round each way into a room narrow enough for a door); dig, the rock it may dig a niche into: a room's own, or
-  // rock a cell and more off every box (a niche out of a box or beside one would be a way in no door fits)
+  // the roughening of a hewn floor's walls (breakRuns, dungeon_links.js): skip, the cells it leaves be (every room's kept boxes, a room
+  // of WHOLE_SHAPES whole, and DOOR_REACH cells all round each way into a room narrow enough for a door); dig, the rock it may dig a
+  // niche into: a room's own, or rock a cell and more off every box (a niche out of a box or beside one would be a way in no door fits)
   const roughPlan = (rooms, cells, W, H) => { const hold = new Uint8Array(W * H), boxes = rooms.map((r) => [r.x, r.y, r.w, r.h]), inside = (x, y) => boxes.some((b) => inBox(b, x, y));
     const holdBox = (bx, by, bw, bh) => { for (let y = Math.max(0, by); y < Math.min(H, by + bh); y++) for (let x = Math.max(0, bx); x < Math.min(W, bx + bw); x++) hold[y * W + x] = 1; };
     for (const r of rooms) for (const b of keptBoxes(r)) holdBox(...b);
+    for (const r of rooms) if (WHOLE_SHAPES.has(r.shape)) holdBox(r.x, r.y, r.w, r.h);
     const open = (x, y) => x >= 0 && y >= 0 && x < W && y < H && cells[y * W + x] === 1;
     // a way in: a run of open cells just past a box's side over open cells of the box, as wide as a door's two leaves at most
     const mouth = (x, y, nx, ny) => open(x, y) && open(x + nx, y + ny) && !inside(x + nx, y + ny);
@@ -48,6 +54,24 @@
         run.length = 0; } }
     const besideBox = (x, y) => boxes.some(([bx, by, bw, bh]) => x >= bx - 1 && x <= bx + bw && y >= by - 1 && y <= by + bh);
     return { skip: (x, y) => hold[y * W + x] === 1, dig: (x, y) => inside(x, y) || !besideBox(x, y) }; };
+  // the cells a hewn floor's water keeps off (the caves' water, dungeon_terrain.js): a cut hall's kept boxes, a shaped room whole (its
+  // wings, pit or drop are its own terrain), and the ring DOOR_REACH cells wide round every room's box, where its doors stand with
+  // rock either side
+  const hewnDryCells = (rooms, W, H) => { const dry = new Uint8Array(W * H), boxes = rooms.map((r) => [r.x, r.y, r.w, r.h]);
+    const mark = ([bx, by, bw, bh], pad, only) => { for (let y = Math.max(0, by - pad); y < Math.min(H, by + bh + pad); y++) for (let x = Math.max(0, bx - pad); x < Math.min(W, bx + bw + pad); x++) if (only(x, y)) dry[y * W + x] = 1; };
+    const all = () => true;
+    for (const r of rooms) if (r.form) for (const b of keptBoxes(r)) mark(b, 0, all);
+    for (const r of rooms) if (r.wings || r.pit || r.tier) for (const b of [[r.x, r.y, r.w, r.h], ...(r.wings || [])]) mark(b, 0, all);
+    const outside = (x, y) => !boxes.some((b) => inBox(b, x, y));
+    for (const b of boxes) mark(b, DOOR_REACH, outside);
+    return dry; };
+  // whether a thing standing on floor cell (x, y) would shut off a dead end behind it: a run of floor one cell wide, SPUR_REACH cells
+  // long at most, that leads on from it to nowhere (a hewn hall's rough edge leaves niches a prop at their mouth would seal)
+  const shutsSpur = (at, x, y) => { const open = (u, v) => at(u, v) === 1;
+    for (const [dx, dy] of N4) { if (!open(x + dx, y + dy)) continue; let px = x, py = y, cx = x + dx, cy = y + dy;
+      for (let step = 0; step < SPUR_REACH; step++) { const on = N4.filter(([ex, ey]) => open(cx + ex, cy + ey) && (cx + ex !== px || cy + ey !== py));
+        if (!on.length) return true; if (on.length > 1) break; [px, py, cx, cy] = [cx, cy, cx + on[0][0], cy + on[0][1]]; } }
+    return false; };
   // the low rim: the rock by the open floor that carries no wall face (the face stands on rock with floor right under it, its upper
   // course on rock with floor two cells under). A fake wall is rock here, so the rim runs on past a cache unbroken
   const rimCells = (cells, W, H) => { const rock = (x, y) => x < 0 || y < 0 || x >= W || y >= H || cells[y * W + x] === 0 || cells[y * W + x] === 4, out = [];
@@ -56,5 +80,5 @@
       if (open) out.push(y * W + x); }
     return out; };
 
-  Object.assign(DGX, { hewnLook, cutsBox, hallForms, pitHalls, keptBoxes, roughPlan, rimCells, HEWN: { BACK_HALF, BACK_ROWS, CLEAR, DOOR_REACH } });
+  Object.assign(DGX, { hewnLook, cutsBox, hallForms, pitHalls, keptBoxes, roughPlan, hewnDryCells, shutsSpur, rimCells, HEWN: { BACK_HALF, BACK_ROWS, CLEAR, DOOR_REACH } });
 })(typeof window !== 'undefined' ? window : globalThis);

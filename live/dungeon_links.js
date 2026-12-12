@@ -3,6 +3,9 @@
 (function (root) {
   const DGX = root.DGX, {
     inRm, narrowTo, straightRuns, shuffleBy } = DGX;
+  // a hewn floor's tunnel leaves each room by a straight corridor STUB cells past its box, so a door fits its mouth, and winds only
+  // between the two stubs' ends, WIND_MIN cells apart at least (rooms closer take a plain corridor)
+  const STUB = 5, WIND_MIN = 6;
   DGX.links = (GF) => {
     const {
       AR, H, LY, R, TY, W, apart, at, blob, boss, cave, cells, figAt, figHit, ftype, hewn, holdHit, keep, main, pl, ri, riverY, rooms, seed, set,
@@ -94,6 +97,14 @@
       for (let s = 0; s <= L; s += 0.5) { const t = s / L, o = amp * Math.sin(Math.PI * t * turns) * Math.sin(Math.PI * t), px = x0 + (x1 - x0) * t + nx * o, py = y0 + (y1 - y0) * t + ny * o;
         const b = wd + (Math.sin(t * 9 + wide) > 0.7 ? 1 : 0), bx = Math.round(px - b / 2), by = Math.round(py - b / 2);
         for (let j = 0; j < b; j++) for (let i = 0; i < b; i++) set(bx + i, by + j, 1); keep.add(Math.floor(py) * W + Math.floor(px)); } };
+    // (the stub's end: off the side of A's box that faces B, on A's middle row or column)
+    const stubEnd = (A, B) => { const dx = B.cx - A.cx, dy = B.cy - A.cy, across = Math.abs(dx) * A.h > Math.abs(dy) * A.w;
+      return across ? { cx: Math.max(4, Math.min(W - 7, dx > 0 ? A.x + A.w - 1 + STUB : A.x - STUB)), cy: A.cy, across }
+        : { cx: A.cx, cy: Math.max(5, Math.min(H - 7, dy > 0 ? A.y + A.h - 1 + STUB : A.y - STUB)), across }; };
+    const hewnTunnel = (A, B) => { const a = stubEnd(A, B), b = stubEnd(B, A);
+      if (Math.hypot(b.cx - a.cx, b.cy - a.cy) < WIND_MIN || [a, b].some((p) => rooms.some((r) => inRm(r, p.cx, p.cy, 1)))) { winding(A, B); return; }
+      for (const [O, p] of [[A, a], [B, b]]) if (p.across) carveH(O.cx, p.cx, O.cy); else carveV(O.cy, p.cy, O.cx);
+      tunnel(a, b); };
     // a plateaus' ridge runs from core to core through one to three bends set off the straight line by turns either side, a square
     // brush of 2–3 cells along it (so every cell of it lies in a 2×2 of floor and it never narrows to one); all of it is kept through
     // the smoothing. Its middle line is kept for the ledges
@@ -132,7 +143,7 @@
       else if (cave) tunnel(A, B);
       else if (A.court || B.court) { const O = A.court ? B : A; winding(O, toRing(O)); }
       else if (A.nb && A.nb.includes(B.id)) opening(A, B);
-      else if (hewn && R() < LY.tunnel) tunnel(A, B);
+      else if (hewn && R() < LY.tunnel) hewnTunnel(A, B);
       else winding(A, B); }
     // a rooms floor's dead ends (TASKS 376): a nook of 4–5 cells in the rock the corridors left whole (two cells of it all round),
     // ten cells and more from the nearest room, at the end of a way of its own from that room: a chest's place or an ambush's
