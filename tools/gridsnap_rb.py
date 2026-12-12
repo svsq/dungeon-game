@@ -24,6 +24,7 @@ TARGET_CAP = {
     'dc_bones_rb_b': (34, 12), 'dc_pebbles_rb': (48, 32), 'dc_moss_rb': (32, 20), 'dc_embers_rb': (48, 32), 'dc_wax_rb': (24, 20),
     'dc_shavings_rb': (56, 32), 'dc_crumbs_rb': (40, 28), 'dc_glass_rb': (44, 28), 'dc_nails_rb': (32, 20),
     'dc_crack_rb_a': (140, 32), 'dc_crack_rb_b': (100, 40), 'dc_crack_rb_c': (68, 28), 'dc_crack_rb_d': (56, 48),
+    'wd_crack_rb_a': (38, 20), 'wd_crack_rb_b': (28, 18), 'wd_web_rb_b': (28, 36),
     'wd_ring_rb_a': (30, 36), 'wd_ring_rb_b': (30, 36), 'wd_bracket_rb_a': (24, 30), 'wd_bracket_rb_b': (24, 30),
 }
 
@@ -56,7 +57,7 @@ def main():
     for n in names:
         src = f'art/gen/{n}.png'
         shutil.copy(src, f'art/old/{n}-{stamp}.png')
-        g = snap(np.asarray(Image.open(src).convert('RGBA')), TARGET_CAP[n], n.startswith('dc_crack'))
+        g = snap(np.asarray(Image.open(src).convert('RGBA')), TARGET_CAP[n], n.startswith(('dc_crack', 'wd_crack', 'wd_web')))
         Image.fromarray(g).resize((g.shape[1] * CELL_PX, g.shape[0] * CELL_PX), Image.NEAREST).save(src)
         print('%s %dx%d cells' % (n, g.shape[1], g.shape[0]))
 
