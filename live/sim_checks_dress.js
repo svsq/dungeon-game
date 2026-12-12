@@ -65,6 +65,14 @@
       if (hung < WALL_SHARE * DR.rimHang.per8) out.push(`dress: ${hung.toFixed(2)} pieces under the rim to 8 cells of it against ${DR.rimHang.per8}`); }
   }
 
+  // a prop with several paintings shows more than one of them over the floors checked, once enough of it stand to tell
+  const ALT_ENOUGH = 8;
+  function altVariantIssues(floors, L, out) {
+    for (const [name, paintings] of Object.entries(L.alt)) { if (paintings.length < 2) continue;
+      const placed = floors.flatMap((m) => m.decor.filter((d) => d.n === name && d.alt)), shown = new Set(placed.map((d) => d.alt));
+      if (placed.length >= ALT_ENOUGH && shown.size < 2) out.push(`dress ${L.id}: ${placed.length} ${name} all painted as ${[...shown][0]}`); }
+  }
+
   function dressCheck(out) {
     const byLook = {};
     for (const sd of SEEDS) for (const f of FLOORS) { const m = layFloor('looks', sd, f), L = D.floorLookOf(m), tag = `dress ${L.id} ${sd}/${f}`;
@@ -72,7 +80,7 @@
       placeIssues(m, L.dress, tag, out); (byLook[L.id] = byLook[L.id] || []).push(m);
       const campaign = layFloor('campaign', sd, f);
       if (campaign.trim || campaign.decor.some((d) => d.span !== undefined || d.alt)) out.push(`campaign ${sd}/${f}: a floor of the campaign carries a dressing`); }
-    for (const [id, floors] of Object.entries(byLook)) amountIssues(floors, D.FLOOR_LOOKS[id].dress, out);
+    for (const [id, floors] of Object.entries(byLook)) { amountIssues(floors, D.FLOOR_LOOKS[id].dress, out); altVariantIssues(floors, D.FLOOR_LOOKS[id], out); }
   }
 
   SIMX.checks.add('dressCheck', dressCheck, { slow: true });

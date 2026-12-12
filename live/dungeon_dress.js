@@ -5,7 +5,7 @@
 // moves, and a floor whose look has no dressing never comes here. Painting names with no art yet are laid all the same: the
 // scene leaves out what the manifest lacks, and a new batch shows up where the map put it.
 (function (root) {
-  const DGX = root.DGX, D = root.DATA, { TILE, mul32, shuffleBy } = D;
+  const DGX = root.DGX, D = root.DATA, { TILE, mul32, mix32, shuffleBy } = D;
   const DRESS_SEED = 0x5d7e55, DECAL_SEED = 0x5d7e5d;
   const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   // a piece against the top wall stands this far down its first row (view px), as the plans' back rows do
@@ -36,7 +36,8 @@
   };
 
   const spanOf = (n) => Math.max(0, Math.floor(((D.PROP_W[n] || 0) - 2 * SPAN_INSET) / (2 * TILE)));
-  const pickBy = (list, x, y) => list[((Math.imul(Math.round(x), 73856093) ^ Math.imul(Math.round(y), 19349663)) >>> 0) % list.length];
+  // the raw product of two odd primes keeps the parity of the coordinates, so on cells of even coordinates a list of two always gave its first
+  const pickBy = (list, x, y) => list[mix32(Math.imul(Math.round(x), 73856093) ^ Math.imul(Math.round(y), 19349663)) % list.length];
   // the painting a look draws an old prop as (its `alt`), picked by place
   const paintedAs = (look, d) => pickBy(look.alt[d.n], d.x, d.y);
 
