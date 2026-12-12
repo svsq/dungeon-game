@@ -55,7 +55,7 @@
    "art/gen/wall_rb_tex.png=the accepted wall face sheet of this look: its bricks and palette",
    "art/gen/rim_rb_tex.png=the accepted rim strip sheet of this look: its cap stones and one-and-a-half-course face"
   ],
-  "size": "1024x1024",
+  "size": "1024x1536",
   "alpha": "auto",
   "pixel": true
  },
@@ -67,7 +67,7 @@
    "art/gen/wall_rb_tex.png=the accepted wall face sheet of this look: its bricks and palette",
    "art/gen/rim_rb_tex.png=the accepted rim strip sheet of this look: its cap stones and one-and-a-half-course face"
   ],
-  "size": "1024x1024",
+  "size": "1024x1536",
   "alpha": "auto",
   "pixel": true
  }
