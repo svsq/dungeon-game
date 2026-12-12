@@ -2,7 +2,7 @@
 // One of the DATA files (ARCHITECTURE.md §4.2): pure data and pure helpers, no state; data.js checks the set.
 (function (root) {
   const D = root.DATA || (root.DATA = {});
-  const { ARCH, BAL, BIOMES, BOSSES, ELITE, FLOOR_MOD, FLOOR_MODS, SHOP, floorLookAt, floorLookOf, mix32 } = D;
+  const { ARCH, BAL, BIOMES, BOSSES, ELITE, FLOOR_MOD, FLOOR_MODS, SHOP, floorLookAt, floorLookOf, looksBiome, mix32 } = D;
   const GUARD = { hp: 2.2, dmg: 1 };
   const RUNS = {
     // pop: monsters a room by floor over the plain count (TASKS 505: the 2nd and 4th, the bosses' floors of 56×42 and 64×48, came easier than the floors before them); elite: the share of elites by floor (the 4th's nine rooms held half the 3rd's elites)
@@ -19,7 +19,7 @@
       // the magma's 14th and 15th keep their maps and lose foes by pop (1.7 → 1.5, 2 → 1.7) instead: its plateaus are laid for their
       // own sizes, a size down fell back to the loose layout on 40–54 % of seeds and between them left ledges out of reach)
       chapters: [{ from: 9, run: 'cave', pop: [1.5, 1.4, 1.3, 1.3], elite: [0.12, 0.16, 0.20, 0.22], mob: 0.87, early: 1, size: [[72, 54], [72, 54], [80, 60], [88, 66]] }, { from: 13, run: 'magma', shift: 2, pop: [1.6, 1.5, 1.7, 1.2], elite: [0.14, 0.22, 0.26, 0.2] }], names: { 8: TXT('RUNS.campaign.names.8') }, seal: TXT('RUNS.campaign.seal'), then: 'endless' },
-    cave: { name: TXT('RUNS.cave.name'), won: TXT('RUNS.cave.won'), wonText: TXT('RUNS.cave.wonText'), floors: 4, depth: 6, lvl: 10, arch: 'cave', size: [[72, 54], [80, 60], [88, 66], [88, 66]], biome: () => 'cave', boss: (f) => (f === 4 ? 'boss_serpent' : undefined), guard: { 3: GUARD }, exit: {}, title: TXT('RUNS.cave.title'), loot: 3, pop: [1.25, 1.4, 1.3, 1.2], elite: [0.07, 0.13, 0.18, 0.22], mob: 0.87,
+    cave: { name: TXT('RUNS.cave.name'), won: TXT('RUNS.cave.won'), wonText: TXT('RUNS.cave.wonText'), floors: 4, depth: 6, lvl: 10, arch: 'cave', size: [[72, 54], [80, 60], [88, 66], [88, 66]], biome: () => 'cave', boss: (f) => (f === 4 ? 'boss_serpent' : undefined), guard: { 3: GUARD }, exit: {}, title: TXT('RUNS.cave.title'), endLine: TXT('hud.end.4'), loot: 3, pop: [1.25, 1.4, 1.3, 1.2], elite: [0.07, 0.13, 0.18, 0.22], mob: 0.87,
       kit: { lvl: 6, gear: [['longsword', 3], ['shield', 3], ['knight_helm', 3], ['plate_armor', 3], ['gauntlets', 3], ['iron_boots', 2], ['ring', 2], ['amulet', 3]], hp: 5, mp: 2, gold: 400 }, seal: TXT('RUNS.cave.seal') },
     // the magma caves (R-36, TASKS 399): after the campaign's 12th, so worth its 13th–16th in depth and loot, the hero at the level and
     // with the gold and potions the average bot leaves the 12th with (40 seeds: level 15, 14–16; gold 8900–10200; 9 potions); laid out as plateaus
@@ -27,9 +27,16 @@
     // loot: +2 over the depth (13–16) puts its items at the hero's level, as the caves' +3 does (TASKS 424: +12 made them level 25–28,
     // a legendary of 25 on the 1st floor, and the run a walk)
     // (won: the victory's line, TASKS 490: the magma's win said the campaign's «Глубины покорены»)
-    magma: { name: TXT('RUNS.magma.name'), won: TXT('RUNS.magma.won'), wonText: TXT('RUNS.magma.wonText'), floors: 4, depth: 12, lvl: 15, arch: 'plateau', size: [[88, 66], [96, 72], [104, 78], [88, 66]], biome: () => 'magma', boss: (f) => (f === 4 ? 'boss_colossus' : undefined), guard: { 3: GUARD }, exit: {}, title: TXT('RUNS.magma.title'), loot: 2, pop: [1.4, 1.7, 1.8, 1], elite: [0.14, 0.22, 0.26, 0.2],
+    magma: { name: TXT('RUNS.magma.name'), won: TXT('RUNS.magma.won'), wonText: TXT('RUNS.magma.wonText'), floors: 4, depth: 12, lvl: 15, arch: 'plateau', size: [[88, 66], [96, 72], [104, 78], [88, 66]], biome: () => 'magma', boss: (f) => (f === 4 ? 'boss_colossus' : undefined), guard: { 3: GUARD }, exit: {}, title: TXT('RUNS.magma.title'), endLine: TXT('hud.end.5', { name: D.ENEMIES.boss_colossus.name }), loot: 2, pop: [1.4, 1.7, 1.8, 1], elite: [0.14, 0.22, 0.26, 0.2],
       kit: { lvl: 12, gear: [['longsword', 3], ['shield', 3], ['knight_helm', 3], ['plate_armor', 3], ['gauntlets', 3], ['iron_boots', 3], ['ring', 3], ['amulet', 3]], hp: 8, mp: 3, gold: 9000 }, seal: TXT('RUNS.magma.seal') },
   };
+  // the floors laid by the floor looks (data_looks.js): the campaign's first floors with their sizes, packs, bosses and exits, each floor
+  // dressed by the look the run's list gives it; the campaign itself keeps the biomes
+  const LOOKS_RUN = { floors: 4, looks: [{ look: 'redbrick', from: 1, to: 2 }, { look: 'glacier', from: 3, to: 4 }] };
+  const campaignHead = (list) => list.slice(0, LOOKS_RUN.floors);
+  RUNS.looks = { name: TXT('RUNS.looks.name'), won: TXT('RUNS.looks.won'), wonText: TXT('RUNS.looks.wonText'), endLine: TXT('RUNS.looks.endLine'), floors: LOOKS_RUN.floors, depth: 0, lvl: 1, looks: LOOKS_RUN.looks,
+    size: campaignHead(RUNS.campaign.size), rooms: campaignHead(RUNS.campaign.rooms), pop: campaignHead(RUNS.campaign.pop), elite: campaignHead(RUNS.campaign.elite), biome: looksBiome(LOOKS_RUN.looks),
+    boss: RUNS.campaign.boss, guard: {}, exit: RUNS.campaign.exit, title: TXT('RUNS.looks.title'), seal: TXT('RUNS.looks.seal') };
   // the endless descent (R-05, TASKS 348–349; a test button in the menu for now, after the serpent later, TASKS 354): no last floor.
   // Floors come in pairs, each pair one biome drawn from the run's seed (repeats allowed, the caves among them); the second floor of
   // a pair ends it, by turns with an elite brute guarding the exit (pairs 1, 3, …) and with the biome's boss (pairs 2, 4, …). A floor
