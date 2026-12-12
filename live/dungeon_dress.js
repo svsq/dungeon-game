@@ -92,6 +92,13 @@
     const spanCells = (x, y, s) => Array.from({ length: 2 * s + 1 }, (_, i) => [x - s + i, y]);
     const standable = (r, e, x, y) => inBox(r, x, y) && at(x, y) === 1 && !wet.has(y * W + x) && !zone.has(y * W + x) && !doorway(x, y) && (e.mid || !inMiddle(r, x, y));
 
+    // cells in the order that keeps each next one farthest from those before it and from the pieces of its entry already laid, so
+    // the pieces lie spread round the ring
+    const spreadOut = (cells, laid) => { const taken = laid.map((d) => [Math.floor(d.x / TILE), Math.floor((d.y - 1) / TILE)]), out = [];
+      const gap = (c) => Math.min(...[...taken, ...out].map((o) => Math.hypot(o[0] - c[0], o[1] - c[1])));
+      if (!taken.length && cells.length) out.push(cells.shift());
+      while (cells.length) { let best = 0; for (let i = 1; i < cells.length; i++) if (gap(cells[i]) > gap(cells[best])) best = i; out.push(cells.splice(best, 1)[0]); }
+      return out; };
     // the anchors a set entry's cells are drawn from, each [x, y, the piece it is laid by], nearest first
     const topOf = (r, x) => { for (let y = r.y; y < r.y + r.h; y++) if (at(x, y) === 1) return y; return -1; };
     const fromMiddle = (r, x) => Math.abs(x + 0.5 - r.x - r.w / 2);
@@ -100,7 +107,7 @@
       wall: (r) => shuffled(cellsOf(r, (x, y) => N4.some(([dx, dy]) => rock(x + dx, y + dy)))),
       corner: (r) => shuffled(cellsOf(r, (x, y) => (rock(x - 1, y) || rock(x + 1, y)) && (rock(x, y - 1) || rock(x, y + 1)))),
       row: (r, e) => cellsOf(r, (x, y) => topOf(r, x) >= 0 && y === topOf(r, x) + (e.depth || 1)).sort((a, b) => fromMiddle(r, a[0]) - fromMiddle(r, b[0])),
-      ring: (r, e) => shuffled(cellsOf(r, (x, y) => { const d = Math.hypot(x + 0.5 - r.x - r.w / 2, y + 0.5 - r.y - r.h / 2); return d >= e.ring[0] && d <= e.ring[1]; })),
+      ring: (r, e, laid) => spreadOut(shuffled(cellsOf(r, (x, y) => { const d = Math.hypot(x + 0.5 - r.x - r.w / 2, y + 0.5 - r.y - r.h / 2); return d >= e.ring[0] && d <= e.ring[1]; })), laid),
       mid: (r) => cellsOf(r, () => true).sort((a, b) => Math.hypot(a[0] + 0.5 - r.x - r.w / 2, a[1] + 0.5 - r.y - r.h / 2) - Math.hypot(b[0] + 0.5 - r.x - r.w / 2, b[1] + 0.5 - r.y - r.h / 2)),
       floor: (r) => shuffled(cellsOf(r, () => true)),
       by: (r, e) => { const out = [], reach = e.reach || BY_REACH;
@@ -113,29 +120,29 @@
     };
 
     const stains = [], flatTaken = new Set();
-    // one piece n of entry e at (x, y), `snug` the pieces it may stand close by; false when the cell does not take it
+    // one piece n of entry e at (x, y), `snug` the pieces it may stand close by: the piece laid, or null when the cell does not take it
+    const laid = (list, o) => { list.push(o); return o; };
     const put = (r, e, at, n, x, y, by, snug) => {
       const k = y * W + x;
-      if (at === 'on') { decor.push({ x: by.x, y: by.y + 1, n, r: r.id }); return true; }
-      if (isDecal(n)) { if (flatTaken.has(k) || hard.has(k) || !standable(r, e, x, y)) return false; flatTaken.add(k); stains.push({ x: wx(x), y: (y + 0.5) * TILE, n, f: Dz() < 0.5 ? 1 : 0, s: 1 }); return true; }
-      if (!standable(r, e, x, y) || !free(x, y) || hard.has(k)) return false;
-      if (e.open) { used.add(key(x, y)); decor.push({ x: wx(x), y: wy(y), n, r: r.id }); return true; }
+      if (at === 'on') return laid(decor, { x: by.x, y: by.y + 1, n, r: r.id });
+      if (isDecal(n)) { if (flatTaken.has(k) || hard.has(k) || !standable(r, e, x, y)) return null; flatTaken.add(k); return laid(stains, { x: wx(x), y: (y + 0.5) * TILE, n, f: Dz() < 0.5 ? 1 : 0, s: 1 }); }
+      if (!standable(r, e, x, y) || !free(x, y) || hard.has(k)) return null;
+      if (e.open) { used.add(key(x, y)); return laid(decor, { x: wx(x), y: wy(y), n, r: r.id }); }
       const back = at === 'back', s = spanOf(n), cs = spanCells(x, y, s);
       if (!cs.every(([cx, cy]) => standable(r, e, cx, cy) && free(cx, cy) && !hard.has(cy * W + cx) && (!back || rock(cx, cy - 1)))) return false;
-      if (!roomyFor(x, y, n, snug) || (back && hungAt(wx(x), y, half(n))) || !keepsRoom(r, cs)) return false;
+      if (!roomyFor(x, y, n, snug) || (back && hungAt(wx(x), y, half(n))) || !keepsRoom(r, cs)) return null;
       claim(x, y, n); for (const [cx, cy] of cs) { used.add(key(cx, cy)); bulk.add(key(cx, cy)); harden(cx, cy); }
       if (back) { used.add(key(x, y + 1)); bulk.add(key(x, y + 1)); }
-      decor.push({ x: wx(x), y: back ? y * TILE + BACK_FOOT : wy(y), n, solid: 1, r: r.id, ...(s ? { span: s } : {}), ...(e.cover ? { cover: 1 } : {}) });
-      return true; };
+      return laid(decor, { x: wx(x), y: back ? y * TILE + BACK_FOOT : wy(y), n, solid: 1, r: r.id, ...(s ? { span: s } : {}), ...(e.cover ? { cover: 1 } : {}) }); };
     // a plan's lists name the pieces of every look: a floor lays only its own look's; a boss hall's are all its look's
     const inPool = (n) => D.lookOwns(look, n), anyPiece = () => true;
     // an entry's pieces, each at the first of its anchors that takes it: a row's pieces stand snug by each other, a snug piece by the one it is laid by
-    const layOne = (r, e, n, mine) => { for (const at of [].concat(e.at)) for (const [x, y, by] of ANCHORS[at](r, e)) {
-      const snug = [...(at === 'row' ? mine : []), ...(e.snug && by ? [by] : [])]; if (put(r, e, at, n, x, y, by, snug)) return true; } return false; };
-    const laySet = (r, P, own) => { let laid = 0;
+    const layOne = (r, e, n, mine) => { for (const at of [].concat(e.at)) for (const [x, y, by] of ANCHORS[at](r, e, mine)) {
+      const snug = [...(at === 'row' ? mine : []), ...(e.snug && by ? [by] : [])], piece = put(r, e, at, n, x, y, by, snug); if (piece) return piece; } return null; };
+    const laySet = (r, P, own) => { let count = 0;
       for (const e of P.set) { const names = e.n.filter(own), mine = []; if (!names.length) continue;
-        for (let i = 0, k = dri(e.k[0], e.k[1]); i < k; i++) if (layOne(r, e, pick(names), mine)) { laid++; mine.push(decor[decor.length - 1]); } }
-      return laid; };
+        for (let i = 0, k = dri(e.k[0], e.k[1]); i < k; i++) { const piece = layOne(r, e, pick(names), mine); if (piece) { count++; mine.push(piece); } } }
+      return count; };
     // a wide piece the plan laid takes the cells under its drawn width, as far as the room lets it
     const spread = (r) => { for (const d of decor) { if (d.r !== r.id || !d.solid || d.wall || d.span !== undefined) continue; const x = Math.floor(d.x / TILE), y = Math.floor((d.y - 1) / TILE);
       for (let s = spanOf(d.n); s > 0; s--) { const side = spanCells(x, y, s).filter(([cx]) => cx !== x);
