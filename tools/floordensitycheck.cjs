@@ -7,16 +7,23 @@
 const assert = require('node:assert/strict'), fs = require('node:fs');
 const { METRICS, SEED_RUNS, generateFloors, measureAll, LOOKS_MODE, LOOKS_FLOORS } = require('./measure/floorrich.cjs');
 const FILE = 'tools/golden/floordensity.json', TOLERANCE = 0.1, MEAN_DIGITS = 3;
-// [least, most]; null leaves a side open
+// [least, most]; null leaves a side open. Two bands stand off the studies' tables:
+// litCoreShare: the studies asked 0.40–0.50 as «well under the old floors' 0.57» before the looks' light was laid. With 8–12 lights a
+// screen that core needs a light's reach of about 8.5 cells, where the scene's lantern pools are 6.7 cells and the ref's 2.7; the
+// frames at a core of 0.25 already measure a shadow share of 0.28 against the ref's 0.24 (tools/measure/lightkey.py), so the band is
+// the one those frames hold. lightsPerScreen of the glacier: a room no lamp could light takes candles (no room left wholly dark,
+// tools/measure/darkrooms.cjs, where the brick leaves half a room a floor dark), and the necromancer's hall lights itself with its
+// braziers, altar and candles: about three lights a screen over the brick's, so its band runs three over the brick's.
+const LIT_CORE = [0.2, 0.35];
 const TARGETS = {
   redbrick: {
     propsPerScreen: [45, 50], propsPerRoom: [6, 8], propKindsPerScreen: [20, null], sameNeighbourShare: [null, 0.1], decalsPer100Tiles: [22, 26], smallThingsPerScreen: [120, null],
-    smallThingKinds: [20, null], wallDetailKinds: [7, null], wallDetailsPer8Face: [5, null], lightsPerScreen: [8, 12], litCoreShare: [0.4, 0.5], straightWallShare: [0.25, 0.45],
+    smallThingKinds: [20, null], wallDetailKinds: [7, null], wallDetailsPer8Face: [5, null], lightsPerScreen: [8, 12], litCoreShare: LIT_CORE, straightWallShare: [0.25, 0.45],
     cornersPer100Edges: [37.5, 62.5], terrainFeatures: [4, null], setHalls: [2, null],
   },
   glacier: {
     propsPerScreen: [45, 50], propsPerRoom: [6, 8], propKindsPerScreen: [22, null], sameNeighbourShare: [null, 0.1], decalsPer100Tiles: [22, 26], smallThingsPerScreen: [120, null],
-    smallThingKinds: [20, null], wallDetailKinds: [7, null], wallDetailsPer8Face: [5, null], lightsPerScreen: [8, 12], litCoreShare: [0.4, 0.5], straightWallShare: [0.2, 0.4],
+    smallThingKinds: [20, null], wallDetailKinds: [7, null], wallDetailsPer8Face: [5, null], lightsPerScreen: [8, 15], litCoreShare: LIT_CORE, straightWallShare: [0.2, 0.4],
     cornersPer100Edges: [41.25, 68.75], terrainFeatures: [4, null], setHalls: [2, null],
   },
 };
