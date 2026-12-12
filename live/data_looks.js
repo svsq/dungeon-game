@@ -32,8 +32,9 @@
   // foot; posts: the chance of a pair of torch posts by a way in; candles: the chance of a candle group; arrival: whether the first floor's
   // start room is lit for the step down from the town (two sconces, two posts, two candle groups by the stairs); cost: the kinds of light
   // added for a dark stretch, the cheapest nearest first (top, side: a wall sconce; brazier; stand: a torch post by a wall; candles),
-  // a kind left out never added; lootCost: the same for a chest a rule leaves in the dark (cover under 1), lit within a light's whole reach
-  const LIGHT_RULE = { cover: 1, reach: 1, sconce: [3, 5], sconceP: 1, sticks: 3, posts: 0.8, candles: 0.6, arrival: true, cost: { top: 0, side: 0.5, brazier: 1.5, candles: 3 }, lootCost: {} };
+  // a kind left out never added; bare: kinds priced like cost's, taken only by a room none of cost's kinds could light at all;
+  // lootCost: the same for a chest a rule leaves in the dark (cover under 1), lit within a light's whole reach
+  const LIGHT_RULE = { cover: 1, reach: 1, sconce: [3, 5], sconceP: 1, sticks: 3, posts: 0.8, candles: 0.6, arrival: true, cost: { top: 0, side: 0.5, brazier: 1.5, candles: 3 }, bare: {}, lootCost: {} };
   const LIGHT_COSTS = ['top', 'side', 'brazier', 'stand', 'candles'];
   const lightRuleOf = (look) => ({ ...LIGHT_RULE, ...(look.light.rule || {}) });
   const define = (id, rec) => Object.assign(JSON.parse(JSON.stringify(LOOK_DEFAULTS)), rec, { id });
@@ -192,7 +193,7 @@
   // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT
   const ICE_GLOW = [0.5, 0.78, 0.9], LANTERN_GL = [1, 0.72, 0.3];
   const GLACIER_LIGHT = {
-    rule: { cover: 0.04, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0.1, arrival: false, cost: { stand: 0 }, lootCost: { stand: 0, candles: 1 } },
+    rule: { cover: 0.04, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 } },
     glow: {
       brazier_gl: { reach: 4, up: 40, r: 230, amt: 1.6, col: [1, 0.62, 0.2], core: [70, 1.6], fire: [16, 0.9], embers: 4 },
       campring_gl: { reach: 3, up: 14, r: 190, amt: 1.5, col: [1, 0.5, 0.12], core: [60, 1.5], fire: [18, 0.8], embers: 4 },
@@ -301,7 +302,7 @@
     const rule = { ...LIGHT_RULE, ...(Lt.rule || {}) };
     if (!(rule.cover > 0 && rule.cover <= 1 && rule.reach > 0 && rule.reach <= 1)) out.push('its rule covers no share of the floor');
     if (!isRange(rule.sconce, 1)) out.push('its sconces have no gap');
-    for (const k of [...Object.keys(rule.cost), ...Object.keys(rule.lootCost)]) if (!LIGHT_COSTS.includes(k)) out.push(`its rule adds a light «${k}» no room lays`);
+    for (const k of [...Object.keys(rule.cost), ...Object.keys(rule.bare), ...Object.keys(rule.lootCost)]) if (!LIGHT_COSTS.includes(k)) out.push(`its rule adds a light «${k}» no room lays`);
     for (const [n, g] of Object.entries(Lt.glow || {})) if (!(g.reach > 0 && g.r > 0 && g.amt > 0 && COLOUR(g.col))) out.push(`the glow of ${n} has no reach, pool or colour`);
     for (const [n, q] of Object.entries(Lt.stand || {})) if (!(Array.isArray(q) && q[0] > 0 && q[1] > 0 && COLOUR(q[2]))) out.push(`the standing light ${n} has no pool`);
     const S = Lt.shaft; if (S && !(Array.isArray(S.plans) && S.grid > 0 && S.pane > 0 && S.amt > 0 && S.reach > 0 && COLOUR(S.col))) out.push('its shaft has no patch');

@@ -291,7 +291,7 @@
     // and lights only with the kinds it prices
     const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], doorCells = new Set(doors.flatMap((d) => d.cells.map(([x, y]) => key(x, y))));
     // (a floor without light, TASKS 381, lights no dark corner: its rooms keep only a share of their own torches, cut below)
-    const lightRoom = (r, extra, wallOnly) => { if (FM.torch && r.type !== 'shop') return true;
+    const lightRoom = (r, extra, wallOnly, last) => { if (FM.torch && r.type !== 'shop') return true;
       const inR = (o) => o.x >= r.x * TILE && o.x < (r.x + r.w) * TILE && o.y >= (r.y - 1) * TILE && o.y < (r.y + r.h) * TILE;
       const lights = torches.filter((t) => t.r === r.id).map((t) => [t.x, t.y, LIGHT_R[t.kind]])
         .concat(decor.filter((d) => LIGHT_R[d.n] && inR(d)).map((d) => [d.x, d.y, LIGHT_R[d.n]]), shrines.filter(inR).map((s) => [s.x, s.y, LIGHT_R.shrine]), extra);
@@ -314,10 +314,15 @@
       // (a plateau's cell no light can be set near, a corner by a crossing, is passed over for the next: the rest of the hall is
       // still lit, and the posts' torches or the next pass may reach it; it counts against the hall only if still dark at the end)
       const gave = new Set();
+      // (a room none of the rule's kinds could light, and no light of the floor reaches, takes as a last resort the kinds the rule keeps for a bare room; asked only once every room has its lights)
+      let bareLeft = !!last && Object.keys(LRULE.bare).length > 0, bareRoom = false;
+      const floorLit = () => { const reachedBy = ([lx, ly, lr]) => open.some((c, i) => Math.hypot(lx - ox[i], (ly - oy[i]) / 0.8) <= lr * TILE);
+        return torches.some((t) => reachedBy([t.x, t.y, LIGHT_R[t.kind]])) || decor.some((d) => LIGHT_R[d.n] && reachedBy([d.x, d.y, LIGHT_R[d.n]])) || shrines.some((q) => reachedBy([q.x, q.y, LIGHT_R.shrine])) || extra.some(reachedBy); };
       for (let k = 0; k < (plat ? 48 : 12); k++) { let dark = null;
         let want = LRULE.reach, forLoot = false;
         if (LRULE.cover < 1 && covered()) { const i = chestCells.find((q) => near[q] > 1 && !gave.has(q)); if (i === undefined) break; dark = [open[i][0], open[i][1], near[i], i]; want = 1; forLoot = true; }
         else for (let i = 0; i < open.length; i++) { const v = lights.length ? near[i] : 9; if (darkAt(i) && !gave.has(i) && (!dark || v > dark[2])) dark = [open[i][0], open[i][1], v, i]; }
+        if (!dark && bareLeft) { bareLeft = false; if (!floorLit()) { bareRoom = true; gave.clear(); k--; continue; } }
         if (!dark) break;
         const cand = [];
         // a cave is lit by its glowing mushrooms and crystals (TASKS 305): mushrooms grow by the rock and the water and, failing
@@ -333,7 +338,7 @@
         // plateaus the lava is the light and fire is people's: a sconce only by an altar (TASKS 404); the camp's fire and the
         // merchant's lamps are their own
         const sconce = !plat || r.type === 'shrine', wallsAnywhere = cave || !!r.form;
-        const prices = forLoot ? LRULE.lootCost : LCOST, priced = (kind, c) => { if (prices[kind] !== undefined) cand.push([c[0], c[1], prices[kind], c[2]]); };
+        const prices = forLoot ? LRULE.lootCost : bareRoom ? { ...LCOST, ...LRULE.bare } : LCOST, priced = (kind, c) => { if (prices[kind] !== undefined) cand.push([c[0], c[1], prices[kind], c[2]]); };
         // (a shaped room's wings, TASKS 374, are lit as its core: a sconce on a wing's top wall, a brazier or candles on its floor)
         if (sconce) for (const [ty, sx0, sx1] of wallsAnywhere ? Array.from({ length: r.h }, (_, i) => [r.y + i, r.x, r.x + r.w]) : rectsOf(r).map(([a, b, c]) => [b, a, a + c])) for (let x = sx0; x < sx1; x++) if (!at(x, ty - 1) && at(x, ty) === 1 && !doorway(x, ty) && !tallAt(wx(x), ty, HANG.wall) && !doorTop(wx(x), ty, HANG.wall) && !torches.some((t) => t.kind === 'wall' && Math.abs(t.x - wx(x)) < 2 * TILE && Math.abs(t.y - ty * TILE) < TILE) && !decor.some((d) => d.n === 'banner' && Math.abs(d.x - wx(x)) < 1.5 * TILE && Math.abs(d.y - ty * TILE) < TILE))
           if (cave) cand.push([x, ty, 4, { x: wx(x), y: ty * TILE - 26, kind: 'wall', r: r.id }]); else priced('top', [x, ty, { x: wx(x), y: ty * TILE - 26, kind: 'wall', r: r.id }]);
@@ -1043,7 +1048,7 @@
     // (a plateau's merchant has a whole plateau, TASKS 422: lit again with the rest, his lamps and fire counted)
     const shopLights = () => shop.lanterns.map((q) => [q.x, q.y, LIGHT_R.wall]).concat([[shop.x, shop.y, LIGHT_R.fire]]);
     // (a campaign shop is lit by its lamps; a wide one, TASKS 374's larger rooms, takes a sconce where they fall short)
-    for (const r of rooms) if (!lightRoom(r, r.type === 'shop' ? shopLights() : shaftLights(r), r.type === 'shop' && !plat || undefined)) return null;
+    for (const r of rooms) if (!lightRoom(r, r.type === 'shop' ? shopLights() : shaftLights(r), r.type === 'shop' && !plat || undefined, true)) return null;
     // the magma caves' hazards (TASKS 406, data.js HAZ): vents out on a plateau's open floor (a fissure's mouth, 3×3 of free floor
     // round it, never by a way in), falling rocks on the passes between the plateaus and under the top wall; each kind kept apart,
     // and both HAZ.clear cells off the start's fire, the spawn, the chests, the monsters' posts, the altar, the merchant's corner and
