@@ -42,7 +42,7 @@
     const kept = new Set(stairs.concat(doors.flatMap((d) => d.cells.map(([x, y]) => y * W + x)), boss ? [cellAt(m, boss.x, boss.y)] : []));
     const pieces = m.decor.filter((d) => d.r === r.id && !d.wall && names.has(d.n));
     for (const d of pieces) if (kept.has(cellAt(m, d.x, d.y - 1))) out.push(`${tag}: ${d.n} stands on the stairs, a door or the boss`);
-    if (!pieces.length) out.push(`${tag}: the hall lays none of its pieces`);
+    if (!pieces.some((d) => d.solid)) out.push(`${tag}: the hall stands none of its pieces`);
     const cover = m.decor.filter((d) => d.cover && d.r === r.id).length; if (cover < coverLeast(h)) out.push(`${tag}: ${cover} pieces of cover, under its ${coverLeast(h)}`);
     return out; }
 
@@ -52,7 +52,7 @@
       for (let sd = 1; sd <= SEEDS; sd++) { const issues = hallIssues(layFloor(q.mode, sd, q.f), q, `boss hall ${q.mode} ${q.look.id} ${sd}/${q.f}`); if (issues.length) { failed++; if (first.length < 3) first.push(...issues.slice(0, 2)); } }
       if (failed) out.push(`boss hall ${q.mode} floor ${q.f} (${q.boss}): ${failed} of ${SEEDS} floors fail: ${first.join('; ')}`);
       const camp = layFloor('campaign', 1, D.BOSSES[q.boss].floor), r = camp.rooms.find((o) => o.type === 'boss');
-      if (camp.look !== undefined || r.w === q.hall.box[0] && r.h === q.hall.box[1] || camp.decor.some((d) => d.r === r.id && D.lookOwns(q.look, d.n))) out.push(`boss hall: the campaign's floor ${D.BOSSES[q.boss].floor} takes the ${q.look.id} hall of ${q.boss}`); }
+      if (camp.look !== undefined || r.form !== undefined || camp.decor.some((d) => d.r === r.id && D.lookOwns(q.look, d.n))) out.push(`boss hall: the campaign's floor ${D.BOSSES[q.boss].floor} takes the ${q.look.id} hall of ${q.boss}`); }
   }
 
   SIMX.checks.add('bossHallCheck', bossHallCheck, { slow: true });

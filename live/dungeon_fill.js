@@ -410,6 +410,8 @@
     // a room furnished to a plan (data.js ROOM_PLANS): every solid piece keeps all of the room's open floor reachable from its ways in
     let stackN = 0; const laidPlans = new Set();
     const lookOf = (zb) => (zb === biome ? look : D.floorLookOf({ biome: zb }));
+    // a boss hall that brings its own lights (data_looks.js bossHalls) takes none of the look's rule
+    const hallLit = hewn && look.dress.decals && !!(D.bossHallOf(look, bossType) || {}).light;
     const furnish = (r, zb) => {
       const planLook = lookOf(zb), weightOf = (k) => (planLook.planWeight[k] ?? D.ROOM_PLANS[k].w) * (laidPlans.has(k) ? planLook.dress.repeat ?? 1 : 1);
       const inR = (x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h, cellOf = (o) => key(Math.floor(o.x / TILE), Math.floor((o.y - 1) / TILE));
@@ -581,7 +583,7 @@
       // one group at most, and never at the foot of a statue, a rack or a sconce: candles piled on a pedestal read as clutter
       if (!cave) for (let i = 0, n = R() < LRULE.candles ? 1 : 0; i < n; i++) { const x = ri(r.x + 1, r.x + r.w - 2); if (!free(x, r.y) || at(x, r.y - 1) !== 0 || doorway(x, r.y) || !roomy(x, r.y, 'candles') || tallAt(wx(x), r.y, 14) || hungAt(wx(x), r.y, 6)) continue; used.add(key(x, r.y)); decor.push({ x: wx(x) + ri(-6, 6), y: r.y * TILE + 20, n: 'candles' }); }
       if (r.type === 'shrine') shrines.push({ x: wx(r.cx), y: wy(r.cy), used: 0 });
-      lightRoom(r, []);
+      if (!(r.type === 'boss' && hallLit)) lightRoom(r, []);
     }
     secOpen = false;
     // a boss's chest (TASKS 1356), from a stream of its own: the rest of the floor stays as it was

@@ -73,8 +73,9 @@
     for (const o of [...chests, ...pots, ...shrines, ...torches.filter((t) => t.kind !== 'wall')]) hard.add(cellK(o));
     for (const d of decor) if (d.solid && !d.wall) for (let i = -(d.span || 0); i <= (d.span || 0); i++) hard.add(cellK(d) + i);
     const mouthsOf = (r) => { const out = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (at(x, y) === 1 && N4.some(([dx, dy]) => { const c = at(x + dx, y + dy); return (c === 1 || c === 4 || c === 5) && !inBox(r, x + dx, y + dy); })) out.push([x, y]); return out; };
+    // (a way in something of a neighbour's already stands on, a lamp of a room whose box overlaps, is no way in to keep open)
     const keepsRoom = (r, cs) => { const add = new Set(cs.map(([x, y]) => y * W + x)), open = (x, y) => inBox(r, x, y) && at(x, y) === 1 && !hard.has(y * W + x) && !add.has(y * W + x);
-      const mouths = mouthsOf(r); if (!mouths.length) return true; if (!mouths.every(([x, y]) => open(x, y))) return false;
+      const mouths = mouthsOf(r).filter(([x, y]) => !hard.has(y * W + x)); if (!mouths.length) return true; if (!mouths.every(([x, y]) => open(x, y))) return false;
       const seen = new Set(mouths.map(([x, y]) => y * W + x)), st = mouths.slice(); let total = 0;
       for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (open(x, y)) total++;
       while (st.length) { const [x, y] = st.pop(); for (const [dx, dy] of N4) { const nx = x + dx, ny = y + dy, k = ny * W + nx; if (open(nx, ny) && !seen.has(k)) { seen.add(k); st.push([nx, ny]); } } }
