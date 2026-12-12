@@ -1,0 +1,79 @@
+[
+ {
+  "name": "cocoon_rb_a",
+  "prompt": "art/prompts/cocoon_rb_a.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/spider_egg_rb_a.png=the accepted egg sac of this look: its silk colours, wrapping and grime"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "cocoon_rb_b",
+  "prompt": "art/prompts/cocoon_rb_b.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/spider_egg_rb_a.png=the accepted egg sac of this look: its silk colours, wrapping and grime"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "egg_clutch_rb",
+  "prompt": "art/prompts/egg_clutch_rb.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/spider_egg_rb_a.png=the accepted egg sac of this look: its silk colours, wrapping and grime"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_webfloor_rb",
+  "prompt": "art/prompts/dc_webfloor_rb.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/web_nest_rb.png=the accepted nest web decal of this look: its silk colours and thread weight"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_bonepile_rb",
+  "prompt": "art/prompts/dc_bonepile_rb.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/dc_bones_rb_a.png=the accepted bones decal of this look: its bone colours and pixel size"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "wd_web_rb_a",
+  "prompt": "art/prompts/wd_web_rb_a.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/dc_web_rb_a.png=the accepted corner cobweb decal of this look: its silk colours and thread weight"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "wd_web_rb_b",
+  "prompt": "art/prompts/wd_web_rb_b.txt",
+  "ref": [
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/dc_web_rb_a.png=the accepted corner cobweb decal of this look: its silk colours and thread weight"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ }
+]

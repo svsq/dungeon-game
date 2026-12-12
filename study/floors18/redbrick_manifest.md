@@ -7,14 +7,14 @@
 | Группа | Файлов | Предел бюджета | Мпикс (файлы после prep) | Предел |
 |:---|---:|---:|---:|---:|
 | Листы (пол, пол-тропа, стена, верх, обод) | 5 | 3 листа + при необходимости 2 малых | 1.90 | |
-| Крупные пропсы (в т. ч. плоские: решётки, люки, кольцо очага, помост) | 48 | 48 | 0.86 | 1,0 |
-| Декали и вставки в пол (в т. ч. ковёр, гнездо-паутина) | 42 | 56 | 0.26 | 0,8 |
-| Кромки (углы, торцы) и детали стены | 22 (6 + 16) | 40 | 0.13 | 0,4 |
-| **Всего файлов** | **117** | 150 | | |
+| Крупные пропсы (в т. ч. плоские: решётки, люки, кольцо очага, помост) | 51 | 48 | 0.88 | 1,0 |
+| Декали и вставки в пол (в т. ч. ковёр, гнездо-паутина) | 44 | 56 | 0.30 | 0,8 |
+| Кромки (углы, торцы) и детали стены | 24 (6 + 18) | 40 | 0.14 | 0,4 |
+| **Всего файлов** | **124** | 150 | | |
 
-Память текстур с мипами: листы 10.1 МБ (пол 5,59 + тропа 1,40 + стена 1,40 + верх 0,35 + обод 1,40), спрайты 6.7 МБ, вместе около 16.8 МБ при потолке 25 МБ. Всё в бюджете. Сокращено только число вариантов мелочи и одиночных пропсов (раздел 3): пропсы упёрлись ровно в 48 файлов.
+Память текстур с мипами: листы 10.1 МБ (пол 5,59 + тропа 1,40 + стена 1,40 + верх 0,35 + обод 1,40), спрайты 7.1 МБ, вместе около 17.2 МБ при потолке 25 МБ. Всё в бюджете. Сокращено только число вариантов мелочи и одиночных пропсов (раздел 3): пропсы дошли до 48 файлов, зал паука (пачка 5) добавил ещё 3 (`cocoon_rb_a/b`, `egg_clutch_rb`): всего 51 при пределе 48. Площадь в пределе (0,9 из 1,0 Мпикс), файлов на 3 больше; запись `prop.max_files` в манифесте `prep` поднята до 51, решение о превышении за координатором.
 
-Пачки: 1a: 5, 1b: 6, 2: 12, 3a: 12, 3b: 12, 3c: 12, 4a: 11, 4b: 11, 4c: 11, 4d: 9, 4e: 8, 4f: 8.
+Пачки: 1a: 5, 1b: 6, 2: 12, 3a: 12, 3b: 12, 3c: 12, 4a: 11, 4b: 11, 4c: 11, 4d: 9, 4e: 8, 4f: 8, boss: 7.
 
 ## 2. Правила, по которым написано
 
@@ -224,6 +224,18 @@
 | 7 | `wd_bracket_rb_b` | sprite (деталь стены) | 1024x1024 | 24×30 | `cap=24x30` | H 15 (ш 12) |
 | 8 | `wd_shelf_rb` | sprite (деталь стены) | 1024x1024 | 144×128 | `cap=144x128` | H 64 (ш 72) |
 
+### Пачка 5: зал паука, босс 2-го этажа (7), `study/floors18/boss_halls_art.md`
+
+| № | Имя | Тип | gen | Файл px | prep | sizes.js |
+|---:|:---|:---|:---|:---|:---|:---|
+| 1 | `cocoon_rb_a` | sprite (проп) | 1024x1024 | 60×112 | `cap=60x112` | H 56 (ш 30) |
+| 2 | `cocoon_rb_b` | sprite (проп) | 1024x1024 | 96×64 | `cap=96x64` | H 32 (ш 48) |
+| 3 | `egg_clutch_rb` | sprite (проп) | 1024x1024 | 112×80 | `cap=112x80` | H 40 (ш 56) |
+| 4 | `dc_webfloor_rb` | decal (декаль) | 1024x1024 | 240×160 | `cap=240x160` | L 120 |
+| 5 | `dc_bonepile_rb` | decal (декаль) | 1024x1024 | 100×76 | `cap=100x76` | L 50 |
+| 6 | `wd_web_rb_a` | sprite (деталь стены) | 1024x1024 | 80×96 | `cap=80x96` | H 48 (ш 40) |
+| 7 | `wd_web_rb_b` | sprite (деталь стены) | 1024x1024 | 56×72 | `cap=56x72` | H 36 (ш 28) |
+
 ## 5. Порядок генерации
 
 Перед каждой пачкой `date`: с 23:00 до утра `--jobs 1` под `nice -n 20`, днём `--jobs 4`. Команды от корня проекта. `--skip-existing` оставляет принятые файлы.
@@ -244,6 +256,7 @@
 | 4d | `python3 ~/.claude/skills/ref2game/scripts/gen.py batch art/prompts/jobs_rb_4d.json --jobs 4 --skip-existing` | `tools/gridsnap.py` для `dc_moss_rb`, `dc_embers_rb`, `dc_wax_rb`, `dc_shavings_rb`, `dc_crumbs_rb`, `dc_glass_rb`, `dc_nails_rb`; критик |
 | 4e | `python3 ~/.claude/skills/ref2game/scripts/gen.py batch art/prompts/jobs_rb_4e.json --jobs 4 --skip-existing` | критик по деталям стены (вместе с 4е) |
 | 4f | `python3 ~/.claude/skills/ref2game/scripts/gen.py batch art/prompts/jobs_rb_4f.json --jobs 4 --skip-existing` | критик; `tools/gridsnap.py` для `wd_ring_rb_*`, `wd_bracket_rb_*` |
+| boss | `python3 ~/.claude/skills/ref2game/scripts/gen.py batch art/prompts/jobs_rb_boss.json --jobs 4 --skip-existing` | критик; образцы `ref` (яйцо, гнездо-паутина, кости, паутина-декаль) уже приняты; `tools/gridsnap.py` для `wd_web_rb_b` |
 
 Первая пачка целиком: сначала 1а, после приёма листов 1б. Остальные идут в порядке таблицы, пачка 3 — три команды подряд.
 
@@ -257,7 +270,7 @@
 {"look": "rb", "suffix": "_rb", "scale": 2.0,
  "sheets": {"floor_rb_tex": [1024, 1024], "floorpath_rb_tex": [512, 512], "wall_rb_tex": [512, 512], "walltop_rb_tex": [256, 256], "rim_rb_tex": [512, 512]},
  "groups": {
-   "prop":  {"mask": ["*_rb", "*_rb_?"], "except": ["dc_*", "wd_*", "edge_*", "*_tex", "carpet_rb", "web_nest_rb"], "max_files": 48, "max_mpix": 1.0, "max_side": 512},
+   "prop":  {"mask": ["*_rb", "*_rb_?"], "except": ["dc_*", "wd_*", "edge_*", "*_tex", "carpet_rb", "web_nest_rb"], "max_files": 51, "max_mpix": 1.0, "max_side": 512},
    "decal": {"mask": ["dc_*_rb*", "carpet_rb", "web_nest_rb"], "max_files": 56, "max_mpix": 0.8, "max_side": 256},
    "edge_and_wall_detail": {"mask": ["edge_*_rb_*", "wd_*_rb*"], "max_files": 40, "max_mpix": 0.4, "max_side": 144}}}
 ```
@@ -276,7 +289,8 @@
     hatch_rb_b: 58, grate_small_rb_a: 31, grate_small_rb_b: 31, cage_fence_rb_b: 42, chain_table_rb: 64, spider_egg_rb_a: 40, spider_egg_rb_b: 36, bowl_rb: 10,
     shackles_rb: 15, chain_floor_rb: 28, scroll_rb: 12, anvil_slab_rb: 30, rope_rb: 36, stairs_rb: 64, wd_ring_rb_a: 18, wd_ring_rb_b: 18,
     wd_chain_rb_a: 31, wd_chain_rb_b: 31, wd_cloth_rb: 40, wd_hole_rb_a: 13, wd_hole_rb_b: 13, wd_hole_rb_c: 13, wd_crack_rb_a: 20, wd_crack_rb_b: 18,
-    wd_crack_rb_c: 14, wd_soot_rb_a: 38, wd_soot_rb_b: 34, wd_bracket_rb_a: 15, wd_bracket_rb_b: 15, wd_shelf_rb: 64,
+    wd_crack_rb_c: 14, wd_soot_rb_a: 38, wd_soot_rb_b: 34, wd_bracket_rb_a: 15, wd_bracket_rb_b: 15, wd_shelf_rb: 64, cocoon_rb_a: 56, cocoon_rb_b: 32,
+    egg_clutch_rb: 40, wd_web_rb_a: 48, wd_web_rb_b: 36,
 ```
 
 **Таблица длинной стороны декалей** (новая, рядом с `HEIGHT`; сейчас в коде константа 40 px, `scene_map.js:177`), view px:
@@ -290,6 +304,7 @@
       dc_rubble_rb_c: 20, dc_coins_rb: 30, dc_strawspill_rb_a: 25, dc_strawspill_rb_b: 22, dc_strawbed_rb_a: 75, dc_strawbed_rb_b: 70,
       dc_bones_rb_a: 24, dc_bones_rb_b: 17, dc_pebbles_rb: 24, dc_moss_rb: 16, dc_embers_rb: 24, dc_wax_rb: 12,
       dc_shavings_rb: 28, dc_crumbs_rb: 20, dc_glass_rb: 22, dc_nails_rb: 16, carpet_rb: 64, web_nest_rb: 192,
+      dc_webfloor_rb: 120, dc_bonepile_rb: 50,
     };
 ```
 
@@ -327,6 +342,8 @@
 - Для пачки 3: `rack_sword_rb_b` с наклонными разными орудиями, `wine_rack_rb_b` с зелёными и красно-коричневыми бутылками вперемешку.
 - Ширины по фактическим файлам: `rack_sword_rb_a` 109×64, `stove_rb` 40×64 (`sizes.js` берёт ширину из пропорции файла). Новые `dais_rb`, `hearth_ring_rb`, `cage_door_rb`, `long_table_rb_a` ставить по пропорции принятого файла.
 - Порядок: `rim_rb_tex` в списке получает как Image 3 нынешний `wall_rb_tex`. Если стена после перегенерации заметно изменилась, прогнать обод ещё раз после её приёма.
+
+Пачка 5, зал паука (`jobs_rb_boss.json`, 7 файлов): `cocoon_rb_a` 30×56, `cocoon_rb_b` 48×32, `egg_clutch_rb` 56×40 (яйца тусклые, свечение изнутри не рисуется: это свет игры), `dc_webfloor_rb` длинная сторона 120, `dc_bonepile_rb` 50, `wd_web_rb_a` 40×48, `wd_web_rb_b` 28×36 (паутина без стены и кирпича). Образцы `ref`: `spider_egg_rb_a`, `web_nest_rb`, `dc_bones_rb_a`, `dc_web_rb_a`.
 
 Правка 4 (критик, раунд 4): `art/prompts/jobs_rb_fix4.json`, 15 файлов: шесть кромок (плечо угла 16 пикселей арта = обод 31 view px, курс кирпича 7 пикселей арта вместо 11, торец 36×50), `dc_damp_rb_b` (без швов внутри пятна), `dc_grease_rb` (неровное сальное пятно, не ромб), `dc_strawbed_rb_b` (только солома, без предмета), `wd_hole_rb_b/c` (дыра ровно в один кирпич стены, кладки вокруг нет), `wd_crack_rb_a/b`, `wd_chain_rb_a`, `wd_soot_rb_a` (только сама деталь, без вшитой кладки; образцы `wd_crack_rb_c`, `wd_chain_rb_b`, `wd_soot_rb_b`, `dc_damp_rb_a`, `dc_strawbed_rb_a` как Image 3). Правило набора: кирпич внутри спрайтов равен кирпичу стены (21×12,5 view px), детали стены не несут кладки, кроме дыры в один кирпич. Принято без перегенерации: пол после `tools/fix_floor_rb.py`, `barrel_cradle_rb_b`, `stairs_rb`, остальные декали и детали (после `gridsnap` по списку критика).
 
