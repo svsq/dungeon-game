@@ -1,0 +1,69 @@
+// live/sim_checks_dress.js — selfCheck's part for a look's dressing (dungeon_dress.js): on the dressed floors of the looks run its
+// set pieces and their small things keep off the doorways, the traps and the squares round where the hero comes in, a hall's clear
+// middle holds only the floor's own wear and the pieces let into it, a wide piece blocks the floor under its width, the rim's pieces
+// lie on the rim, and over the floors checked the decals, the wall details and the set-piece halls come up to the dressing's numbers.
+// The campaign's floors carry none of it. Node only, like sim_checks.js.
+(function (root) {
+  const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
+  const SEEDS = [1, 77, 4242, 5], FLOORS = [1, 2, 3, 4];
+  // over the floors checked: the decals a floor's 100 cells of floor against the dressing's per100 [least, most], the wall details per
+  // 8 cells of top-wall face against its per8 at least, the wall details' kinds at least, the set-piece halls a floor at least
+  const DECALS_SPAN = [0.6, 1.6], WALL_SHARE = 0.3, WALL_KINDS = 7, SET_HALLS = 1;
+  const layFloor = (mode, runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode, runSeed, from: 1, town: 0 });
+  const cellAt = (m, x, y) => Math.floor(y / TILE) * m.W + Math.floor(x / TILE);
+  const footCell = (m, d) => cellAt(m, d.x, d.y - 1);
+  const rockAt = (m, x, y) => x < 0 || y < 0 || x >= m.W || y >= m.H || m.cells[y * m.W + x] === 0;
+  const mean = (list) => list.reduce((a, v) => a + v, 0) / Math.max(1, list.length);
+  const setNames = (P) => new Set([...(P.set || []).flatMap((e) => e.n), ...(P.litter || [])]);
+  const midNames = (P) => new Set((P.set || []).filter((e) => e.mid).flatMap((e) => e.n));
+  const ALL_SET = new Set(Object.values(D.ROOM_PLANS).flatMap((P) => [...setNames(P)]));
+
+  // the cells where nothing of a dressing may stand: a door's cells, a trap's plate, the spawn and the stairs
+  const keptCells = (m) => { const out = new Set(), mark = (x, y) => out.add(y * m.W + x);
+    for (const d of m.doors) for (const [x, y] of d.cells) mark(x, y);
+    for (const t of m.traps) for (const [i, j] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) mark(Math.floor(t.x / TILE) + i, Math.floor(t.y / TILE) + j);
+    mark(Math.floor(m.spawn.x / TILE), Math.floor(m.spawn.y / TILE)); mark(m.exit.tx, m.exit.ty); mark(m.exit.tx + 1, m.exit.ty);
+    if (m.up) mark(m.up.tx, m.up.ty + 1);
+    return out; };
+  const middleOf = (DR, r) => { const s = Math.min(DR.clear.middle, r.w - 2 * DR.clear.margin, r.h - 2 * DR.clear.margin), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    return s >= 2 ? (x, y) => x + 0.5 > cx - s / 2 && x + 0.5 < cx + s / 2 && y + 0.5 > cy - s / 2 && y + 0.5 < cy + s / 2 : () => false; };
+
+  function placeIssues(m, DR, tag, out) {
+    const kept = keptCells(m), block = new Set(m.block), rim = new Set(m.rim || []);
+    for (const d of m.decor) { if (d.wall || !ALL_SET.has(d.n)) continue; const k = footCell(m, d);
+      if (kept.has(k)) out.push(`${tag}: ${d.n} stands on a door, a trap or where the hero comes in, at ${k % m.W},${Math.floor(k / m.W)}`);
+      for (let i = -(d.span || 0); i <= (d.span || 0); i++) { const c = k + i;
+        if (m.cells[c] !== 1) out.push(`${tag}: ${d.n} spreads off the floor at ${c % m.W},${Math.floor(c / m.W)}`);
+        else if (d.solid && !block.has(c)) out.push(`${tag}: ${d.n} leaves the floor under its width at ${c % m.W},${Math.floor(c / m.W)} unblocked`); } }
+    for (const r of m.rooms) { const P = D.ROOM_PLANS[r.plan]; if (!P || r.type === 'shop' || r.type === 'secret') continue; const inMid = middleOf(DR, r), mid = midNames(P);
+      for (const d of m.decals) { const k = cellAt(m, d.x, d.y), x = k % m.W, y = Math.floor(k / m.W);
+        if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h && inMid(x, y) && !DR.material.includes(d.n) && !mid.has(d.n)) out.push(`${tag}: ${d.n} lies in the clear middle of room ${r.id}`); }
+      for (const d of m.decor) { const k = footCell(m, d), x = k % m.W, y = Math.floor(k / m.W);
+        if (d.r === r.id && d.solid && setNames(P).has(d.n) && !mid.has(d.n) && inMid(x, y)) out.push(`${tag}: ${d.n} stands in the clear middle of room ${r.id}`); } }
+    for (const t of m.trim || []) if (!rim.has(t.k)) out.push(`${tag}: the rim piece ${t.n} lies off the rim`);
+    for (const d of m.decor) if (d.alt && !(D.floorLookOf(m).alt[d.n] || []).includes(d.alt)) out.push(`${tag}: ${d.n} is painted as ${d.alt}, not one of its look's`);
+  }
+
+  const faceCells = (m) => { let n = 0; for (let y = 2; y < m.H; y++) for (let x = 0; x < m.W; x++) if (m.cells[y * m.W + x] === 1 && rockAt(m, x, y - 1) && rockAt(m, x, y - 2)) n++; return n; };
+  function amountIssues(floors, DR, out) {
+    const floorCells = (m) => m.cells.filter((c) => c === 1).length;
+    const decals = mean(floors.map((m) => m.decals.length * 100 / floorCells(m))), wall = mean(floors.map((m) => m.decor.filter((d) => d.wall && DR.wall.kinds[d.n]).length * 8 / Math.max(1, faceCells(m))));
+    const kinds = new Set(floors.flatMap((m) => m.decor.filter((d) => d.wall && DR.wall.kinds[d.n]).map((d) => d.n))), halls = mean(floors.map((m) => m.rooms.filter((r) => r.set).length));
+    if (decals < DECALS_SPAN[0] * DR.decals.per100 || decals > DECALS_SPAN[1] * DR.decals.per100) out.push(`dress: ${decals.toFixed(1)} decals to 100 cells of floor against ${DR.decals.per100}`);
+    if (wall < WALL_SHARE * DR.wall.per8) out.push(`dress: ${wall.toFixed(2)} wall details to 8 cells of face against ${DR.wall.per8}`);
+    if (kinds.size < WALL_KINDS) out.push(`dress: ${kinds.size} kinds of wall detail`);
+    if (halls < SET_HALLS) out.push(`dress: ${halls.toFixed(1)} set-piece halls a floor`);
+  }
+
+  function dressCheck(out) {
+    const byLook = {};
+    for (const sd of SEEDS) for (const f of FLOORS) { const m = layFloor('looks', sd, f), L = D.floorLookOf(m), tag = `dress ${L.id} ${sd}/${f}`;
+      if (!L.dress.decals) { if (m.trim || m.decor.some((d) => d.span !== undefined || d.alt)) out.push(`${tag}: an undressed floor carries a dressing`); continue; }
+      placeIssues(m, L.dress, tag, out); (byLook[L.id] = byLook[L.id] || []).push(m);
+      const campaign = layFloor('campaign', sd, f);
+      if (campaign.trim || campaign.decor.some((d) => d.span !== undefined || d.alt)) out.push(`campaign ${sd}/${f}: a floor of the campaign carries a dressing`); }
+    for (const [id, floors] of Object.entries(byLook)) amountIssues(floors, D.FLOOR_LOOKS[id].dress, out);
+  }
+
+  SIMX.checks.add('dressCheck', dressCheck, { slow: true });
+})(typeof window !== 'undefined' ? window : globalThis);

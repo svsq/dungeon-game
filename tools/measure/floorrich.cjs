@@ -198,6 +198,17 @@ function floorTextureAt(map, x, y, zones, gallery) {
   return BIOMES[map.biome].floor;
 }
 
+// the floor's small things: decals and the props that do not stand in the way (a bowl, a scroll, bones); the wall's details: what
+// hangs on a wall face but a banner, a shop's sign or a torch
+const smallThingsOf = (map) => map.decals.concat(map.decor.filter((item) => !item.wall && !item.solid && !item.n.startsWith(SHOP_PREFIX)));
+const WALL_HANGINGS_LEFT_OUT = new Set(['banner']);
+const wallDetailsOf = (map) => map.decor.filter((item) => item.wall && !WALL_HANGINGS_LEFT_OUT.has(item.n) && !item.n.startsWith(SHOP_PREFIX));
+function topWallFaceCells(map) {
+  let count = 0;
+  for (let y = 2; y < map.H; y++) for (let x = 0; x < map.W; x++) if (cellAt(map, x, y) === FLOOR_CELL && ROCK_CELLS.has(cellAt(map, x, y - 1)) && ROCK_CELLS.has(cellAt(map, x, y - 2))) count++;
+  return count;
+}
+
 function buildContext(map) {
   const floorCells = floorCellList(map);
   const props = propsOf(map);
@@ -239,6 +250,7 @@ function screenSnapshot(context, view) {
     lights: context.discreteLights.filter((light) => inView(view, light)),
     lavaGlow: context.lavaGlowLights.filter((light) => inView(view, light)),
     decals: map.decals.filter((decal) => inView(view, decal)),
+    smallThings: smallThingsOf(map).filter((item) => inView(view, item)),
     textures, floorTiles,
   };
 }
@@ -277,6 +289,19 @@ const METRICS = [
     measure: (snapshot) => snapshot.floorTiles },
   { id: 'decalsPerScreen', section: 'Декали и пол в кадре', label: 'Декалей на экран', digits: 1, scope: 'screen',
     measure: (snapshot) => snapshot.decals.length },
+
+  { id: 'smallThingsPerScreen', section: 'Наполнение облика', label: 'Мелочи и пятен на экран (декали и проходимые мелкие пропсы; имена без картинок тоже)', digits: 1, scope: 'screen',
+    measure: (snapshot) => snapshot.smallThings.length },
+  { id: 'smallThingKinds', section: 'Наполнение облика', label: 'Видов мелочи и пятен на этаж', digits: 1, scope: 'floor',
+    measure: ({ map }) => new Set(smallThingsOf(map).map((item) => item.n)).size },
+  { id: 'wallDetailsPer8Face', section: 'Наполнение облика', label: 'Деталей стены на 8 клеток лица верхних стен (без знамён и факелов)', digits: 2, scope: 'floor',
+    measure: ({ map }) => 8 * wallDetailsOf(map).length / Math.max(1, topWallFaceCells(map)) },
+  { id: 'wallDetailKinds', section: 'Наполнение облика', label: 'Видов деталей стены на этаж', digits: 1, scope: 'floor',
+    measure: ({ map }) => new Set(wallDetailsOf(map).map((item) => item.n)).size },
+  { id: 'setHalls', section: 'Наполнение облика', label: 'Залов с набором по плану (стол с лавками, бочки в ряд, клетки, помост) на этаж', digits: 1, scope: 'floor',
+    measure: ({ map }) => countBy(map.rooms, (room) => room.set) },
+  { id: 'rimPieces', section: 'Наполнение облика', label: 'Кусков края на углах и концах низкого бортика на этаж', digits: 1, scope: 'floor',
+    measure: ({ map }) => (map.trim || []).length },
 
   { id: 'propsPerRoom', section: 'Пропсы', label: 'Пропсов на комнату', digits: 1, scope: 'floor',
     measure: ({ map, props }) => props.length / countBy(map.rooms, (room) => room.type !== 'shop') },
