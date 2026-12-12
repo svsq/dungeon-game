@@ -122,7 +122,8 @@
       if (back) { used.add(key(x, y + 1)); bulk.add(key(x, y + 1)); }
       decor.push({ x: wx(x), y: back ? y * TILE + BACK_FOOT : wy(y), n, solid: 1, r: r.id, ...(s ? { span: s } : {}) });
       return true; };
-    const inPool = (n) => isDecal(n) || look.props.includes(n);
+    // a plan's lists name the pieces of every look: a floor lays only its own look's
+    const inPool = (n) => D.lookOwns(look, n);
     // an entry's pieces, each at the first of its anchors that takes it: a row's pieces stand snug by each other, a snug piece by the one it is laid by
     const layOne = (r, e, n, mine) => { for (const at of [].concat(e.at)) for (const [x, y, by] of ANCHORS[at](r, e)) {
       const snug = [...(at === 'row' ? mine : []), ...(e.snug && by ? [by] : [])]; if (put(r, e, at, n, x, y, by, snug)) return true; } return false; };
@@ -135,8 +136,8 @@
       for (let s = spanOf(d.n); s > 0; s--) { const side = spanCells(x, y, s).filter(([cx]) => cx !== x);
         if (side.every(([cx, cy]) => inBox(r, cx, cy) && at(cx, cy) === 1 && !hard.has(cy * W + cx) && !doorway(cx, cy) && !wet.has(cy * W + cx)) && keepsRoom(r, side)) {
           for (const [cx, cy] of side) { used.add(key(cx, cy)); bulk.add(key(cx, cy)); harden(cx, cy); } d.span = s; break; } } } };
-    const litter = (r, P) => { if (!P.litter) return; const L = DR.litter;
-      for (const d of decor.filter((q) => q.r === r.id && q.solid && !q.wall)) { if (Dz() >= L.p) continue; const n = pick(P.litter), ax = Math.floor(d.x / TILE), ay = Math.floor((d.y - 1) / TILE);
+    const litter = (r, P) => { const own = (P.litter || []).filter(inPool); if (!own.length) return; const L = DR.litter;
+      for (const d of decor.filter((q) => q.r === r.id && q.solid && !q.wall)) { if (Dz() >= L.p) continue; const n = pick(own), ax = Math.floor(d.x / TILE), ay = Math.floor((d.y - 1) / TILE);
         const e = { open: 1 }, cs = shuffled(cellsOf(r, (x, y) => Math.abs(x - ax) <= L.reach + (d.span || 0) && Math.abs(y - ay) <= L.reach));
         for (const [x, y] of cs) if (put(r, e, 'by', n, x, y, d, [])) break; } };
     const pay = (setRooms) => { let n = DR.pay.n;
@@ -147,16 +148,17 @@
 
     // the top walls' faces: details hung by weight, `per8` of them to every 8 cells of face, kept off the sconces, the doors, the
     // sources of water, the secrets and from behind what stands against the wall
+    const pickKind = (kinds) => { let roll = Dz() * kinds.reduce((a, [, q]) => a + q.p, 0); for (const f of kinds) { roll -= f[1].p; if (roll < 0) return f; } return kinds[kinds.length - 1]; };
+    const liftOf = (q) => Math.min(FACE_TOP, q.lift[0] + Math.round(Dz() * (q.lift[1] - q.lift[0])));
     const wallDetails = () => { const kinds = Object.entries(DR.wall.kinds), chance = DR.wall.per8 / 8;
       for (let y = 2; y < H; y++) for (let x = 1; x < W - 1; x++) { if (at(x, y) !== 1 || !rock(x, y - 1) || !rock(x, y - 2) || secretCells.has(y * W + x) || Dz() >= chance) continue;
         const px = wx(x) + Math.round((Dz() - 0.5) * TILE * 0.5);
-        let roll = Dz() * kinds.reduce((a, [, q]) => a + q.p, 0), got = kinds[kinds.length - 1]; for (const f of kinds) { roll -= f[1].p; if (roll < 0) { got = f; break; } }
-        const [n, q] = got, hw = q.w / 2 + WALL_GAP;
+        const [n, q] = pickKind(kinds), hw = q.w / 2 + WALL_GAP;
         if (hungAt(px, y, hw) || doorTop(px, y, hw) || tallAt(px, y, hw) || waterFeatures.some((s) => Math.abs(s.x - px) < SOURCE_GAP * TILE && Math.abs(s.y - y * TILE) < SOURCE_GAP * TILE)) continue;
-        const lift = Math.min(FACE_TOP, q.lift[0] + Math.round(Dz() * (q.lift[1] - q.lift[0])));
-        decor.push({ x: px, y: y * TILE - 8 - lift, n, wall: 1 }); hangs.push([px, y]); } };
+        decor.push({ x: px, y: y * TILE - 8 - liftOf(q), n, wall: 1 }); hangs.push([px, y]); } };
     // the rim's bends: a piece of the look's kit over each corner and free end of the low rim, none over another
-    const trims = () => { const rim = new Set(DGX.rimCells(ctx.cells, W, H)), out = [], taken = new Set(), isRim = (x, y) => rim.has(y * W + x), open = (x, y) => !rock(x, y) && at(x, y) !== 4;
+    const rimSet = new Set(DGX.rimCells(ctx.cells, W, H)), trimTaken = new Set();
+    const trims = () => { const rim = rimSet, out = [], taken = trimTaken, isRim = (x, y) => rim.has(y * W + x), open = (x, y) => !rock(x, y) && at(x, y) !== 4;
       for (const k of [...rim].sort((a, b) => a - b)) { const x = k % W, y = Math.floor(k / W); if (secretCells.has(k)) continue;
         for (const [kind, T] of Object.entries(TRIMS)) { const names = DR.edges[kind]; if (!names || !names.length) continue;
           if (!T.rim.every(([i, j]) => isRim(x + i, y + j)) || !T.open.every(([i, j]) => open(x + i, y + j)) || T.rim.some(([i, j]) => taken.has((y + j) * W + x + i))) continue;
@@ -164,6 +166,11 @@
           out.push({ n: pickBy(names, x, y), x: (x + T.side) * TILE, y: (y + T.foot) * TILE, ax: T.side, k }); break; } }
       return out; };
     // the old props this look paints otherwise keep their names (their light, sound and size): `alt` is what is drawn
+    // the low rim's cap under floor (`rimHang`): its pieces hang over the rim's face, the rock under it, never over a rim piece
+    const rimHangs = () => { const RH = DR.rimHang; if (!RH) return; const kinds = Object.entries(RH.kinds), chance = RH.per8 / 8;
+      for (const k of [...rimSet].sort((a, b) => a - b)) { const x = k % W, y = Math.floor(k / W);
+        if (at(x, y - 1) !== 1 || trimTaken.has(k) || secretCells.has(k) || Dz() >= chance) continue;
+        const [n, q] = pickKind(kinds); decor.push({ x: wx(x), y: (y + 1) * TILE - 8 - liftOf(q), n, wall: 1 }); } };
     const repaint = () => { for (const d of decor) if (look.alt[d.n] && !d.alt) d.alt = paintedAs(look, d); };
 
     const halls = () => { const setRooms = [];
@@ -171,7 +178,7 @@
         const P = D.ROOM_PLANS[r.plan]; if (!P || !P.set || r.type === 'boss') continue;
         if (laySet(r, P) > 0) { r.set = 1; if (P.pay) setRooms.push(r); } litter(r, P); }
       pay(setRooms); wallDetails(); repaint();
-      return trims(); };
+      const rimPieces = trims(); rimHangs(); return rimPieces; };
 
     // the floor's decals: wear, rubble at the walls' feet, stains where the fights are, wax and embers by the lights, a worn way down
     // the corridors; a hall's middle and the clear squares take only the floor's own wear

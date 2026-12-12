@@ -961,7 +961,9 @@ void main(){ vec2 q = v_uv * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
   // hearth; a room without one is lit by warm candles, as the concept's side rooms are; the QA harness swaps and extends m.torches, so the cache follows the array and its length)
   const HEARTHS = new WeakMap(), hearthRooms = (m) => { let c = HEARTHS.get(m); if (!c || c.a !== m.torches || c.n !== m.torches.length) { c = { a: m.torches, n: m.torches.length, s: new Set(m.torches.filter((q) => q.kind === 'brazier' || q.kind === 'fire').map((q) => q.r)) }; HEARTHS.set(m, c); } return c.s; };
   // (an accent zone's room takes its zone's biome; the rest of the floor its look's, data_looks.js mapBiome)
-  const torchZ = (m, tc) => { const zone = tc.r !== undefined && m.rooms[tc.r] && m.rooms[tc.r].zone; return zone ? D.BIOMES[zone] : D.mapBiome(m); };
+  // a floor's look and biome as drawn: a sheet of its look with no art yet gives way to its biome's (data_looks.js drawnLook)
+  const hasArt = (n) => !!window.ASSETS[n], drawnLook = (m) => D.drawnLook(m, hasArt), drawnBiome = (m) => D.mapBiome(m, hasArt);
+  const torchZ = (m, tc) => { const zone = tc.r !== undefined && m.rooms[tc.r] && m.rooms[tc.r].zone; return zone ? D.BIOMES[zone] : drawnBiome(m); };
   const torchColOf = (m, tc) => { const Z = torchZ(m, tc);
     // (candleP: the share of those lit by candles, picked by place; the crypt's halls keep green sconces among them)
     const cp = Z.candleP ?? 1, pick = cp >= 1 || (((Math.round(tc.x) * 73856093) ^ (Math.round(tc.y) * 19349663)) >>> 0) % 997 / 997 < cp;
@@ -988,6 +990,6 @@ void main(){ vec2 q = v_uv * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
 
   Object.assign(SCX, {
     SC, L, M, D, TILE, SZ, decalSize, PIX, TRAP_HOLE, TRAP_SPIKE, BAKE, SEEN, VOID, views, rnd, SS, FALL_DROP, zoneAt, GLOW, glowOf, GLOW_COL,
-    glowBeat, BRIDGE, DRIP_FALL, dripAge, torchCol, torchZ, sconceK, DOOR, STAND, standOf, CANDLE, TABLE_WICKS, DEDGE });
+    glowBeat, BRIDGE, DRIP_FALL, dripAge, torchCol, torchZ, drawnLook, drawnBiome, sconceK, DOOR, STAND, standOf, CANDLE, TABLE_WICKS, DEDGE });
   Object.defineProperties(SCX, { W: { get: () => W }, H: { get: () => H }, Z: { get: () => Z }, VW: { get: () => VW }, VH: { get: () => VH }, LT: { get: () => LT } });
 })(typeof window !== 'undefined' ? window : globalThis);

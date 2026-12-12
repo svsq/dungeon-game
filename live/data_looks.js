@@ -112,7 +112,72 @@
     shaft: { plans: ['winecellar', 'cells'], grid: 4, pane: 24, col: [0.95, 1, 1.06], amt: 3.2, up: 110, reach: 2 },
     scene: { amb: [0.28, 0.19, 0.13], ambK: 0.9, ambLvl: 0.88, torch: [1, 0.56, 0.2], torchR: 0.7, rock: [0.04, 0.026, 0.022] },
   };
-  const REDBRICK_DECALS = ['dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_bloodsplat_rb_a', 'dc_bloodsplat_rb_b', 'dc_bloodsplat_rb_c', 'dc_blooddrops_rb_a', 'dc_blooddrops_rb_b', 'dc_pebbles_rb', 'dc_bones_rb_a', 'dc_bones_rb_b', 'dc_strawspill_rb_a', 'dc_strawspill_rb_b', 'dc_cloth_rb_a', 'dc_cloth_rb_b', 'dc_crumbs_rb', 'dc_moss_rb', 'dc_wax_rb', 'dc_shavings_rb'];
+  const REDBRICK_DECALS = ['dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_bloodsplat_rb_a', 'dc_bloodsplat_rb_b', 'dc_bloodsplat_rb_c', 'dc_blooddrops_rb_a', 'dc_blooddrops_rb_b', 'dc_pebbles_rb', 'dc_bones_rb_a', 'dc_bones_rb_b', 'dc_strawspill_rb_a', 'dc_strawspill_rb_b', 'dc_cloth_rb_a', 'dc_cloth_rb_b', 'dc_crumbs_rb', 'dc_moss_rb', 'dc_wax_rb', 'dc_shavings_rb',
+    'dc_bloodpuddle_rb_a', 'dc_bloodpuddle_rb_b', 'dc_strawbed_rb_a', 'dc_strawbed_rb_b', 'dc_embers_rb'];
+  const GLACIER_PROP_SIZE = {
+      rack_sword_gl_a: [96, 64, 'wood'], rack_spear_gl: [68, 64, 'wood'], grindstone_gl: [64, 64, 'stone'], shields_gl: [104, 64, 'metal'],
+      barrel_cradle_gl_a: [88, 64, 'wood'], wine_rack_gl_a: [80, 64, 'wood'], ice_pile_gl: [104, 64, 'crystal'], cauldron_gl: [60, 64, 'metal'],
+      long_table_gl_a: [144, 64, 'wood'], brazier_gl: [46, 64, 'metal'], dummy_gl: [48, 64, 'wood'], stairs_gl: [96, 64, 'stone'],
+      rack_sword_gl_b: [84, 64, 'wood'], rack_axe_gl: [70, 64, 'wood'], lantern_crate_gl_a: [52, 64, 'wood'], lantern_crate_gl_b: [48, 60, 'wood'],
+      trough_gl: [64, 40, 'wood'], arrows_crate_gl: [64, 64, 'wood'], frost_crate_gl: [56, 56, 'wood'], ice_block_gl: [52, 50, 'crystal'],
+      hoop_gl: [48, 30, 'metal'], rope_gl_a: [34, 40, 'cloth'], rope_gl_b: [40, 36, 'cloth'], campring_gl: [84, 40, 'stone'],
+      barrel_cradle_gl_b: [84, 60, 'wood'], keg_gl_a: [38, 46, 'wood'], keg_gl_b: [42, 44, 'wood'], barrel_open_gl: [46, 56, 'wood'],
+      barrel_broken_gl: [84, 64, 'wood'], sacks_gl_a: [60, 54, 'cloth'], sacks_gl_b: [56, 52, 'cloth'], wine_rack_gl_b: [76, 64, 'wood'],
+      bowl_stone_gl: [50, 46, 'stone'], bench_gl_a: [64, 28, 'wood'], bench_gl_b: [64, 34, 'wood'], long_table_gl_b: [160, 64, 'wood'],
+      long_table_gl_c: [128, 60, 'wood'], stool_gl_a: [40, 40, 'wood'], stool_gl_b: [38, 36, 'wood'], desk_gl_a: [136, 64, 'wood'],
+      desk_gl_b: [112, 60, 'wood'], spider_egg_gl_a: [30, 42, 'cloth'], spider_egg_gl_b: [28, 38, 'cloth'], stairs_small_gl: [50, 26, 'stone'],
+      hatch_gl_a: [72, 60, 'wood'], hatch_gl_b: [80, 64, 'wood'], grate_gl_a: [50, 36, 'metal'], grate_gl_b: [56, 36, 'metal'],
+  };
+  const GLACIER_DECALS = ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c',
+    'dc_snowdrift_gl_a', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowbank_gl_a', 'dc_snowbank_gl_b', 'dc_snowbank_gl_c', 'dc_snowprints_gl_a', 'dc_snowprints_gl_b', 'dc_snowprints_gl_c',
+    'dc_iceshard_gl_a', 'dc_iceshard_gl_b', 'dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_icepuddle_gl_a', 'dc_icepuddle_gl_b', 'dc_melt_gl', 'dc_grit_gl', 'dc_coins_gl', 'dc_bottle_gl',
+    'dc_strawspill_gl_a', 'dc_strawspill_gl_b', 'dc_strawbed_gl_a', 'dc_strawbed_gl_b', 'dc_strawbed_gl_c', 'dc_bones_gl_a', 'dc_bones_gl_b', 'dc_bonepile_gl_a', 'dc_bonepile_gl_b',
+    'dc_rubble_gl_a', 'dc_rubble_gl_b', 'dc_rubble_gl_c', 'dc_winepuddle_gl', 'dc_winedrops_gl_a', 'dc_winedrops_gl_b', 'dc_bloodsplat_gl', 'dc_grain_gl', 'dc_ash_gl_a', 'dc_ash_gl_b',
+    'dc_web_gl_a', 'dc_web_gl_b', 'web_nest_gl', 'dc_clods_gl', 'dc_crumbs_gl', 'dc_pelt_gl', 'dc_splinters_gl'];
+  // the glacier floor's dressing, read as REDBRICK_DRESS (numbers from study/floors18/glacier_elements.md): snow drifts at every wall's
+  // foot, ice cracks and frost over the slabs, a hall's clear middle keeps only cracks and a little snow. The top walls' faces hang
+  // icicles under their snow caps far more than anything else; rimHang: the small icicles under the low rim's cap, `per8` for every 8
+  // cells of rim with floor right over it, each kind's width, its foot's height over the rim cell's foot [lowest, highest] and weight p
+  const ICICLES_SMALL = { w: 24, lift: [46, 48], p: 3 }, ICICLES_MID = { w: 28, lift: [36, 38], p: 2 }, ICICLES_LONG = { w: 26, lift: [22, 24], p: 1 };
+  const RIM_ICICLES = { w: 24, lift: [3, 5], p: 1 };
+  const GLACIER_DRESS = {
+    decals: { per100: 30, foot: 0.45, fight: 0.25, light: 0.12, path: 0.16 },
+    pools: {
+      wear: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c', 'dc_snowprints_gl_a', 'dc_snowprints_gl_b',
+        'dc_snowprints_gl_c', 'dc_icepuddle_gl_a', 'dc_icepuddle_gl_b', 'dc_grit_gl', 'dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_clods_gl', 'dc_splinters_gl'],
+      foot: ['dc_snowdrift_gl_a', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowbank_gl_a', 'dc_snowbank_gl_b', 'dc_snowbank_gl_c',
+        'dc_rubble_gl_a', 'dc_rubble_gl_b', 'dc_rubble_gl_c', 'dc_strawspill_gl_a', 'dc_strawspill_gl_b'],
+      fight: ['dc_bloodsplat_gl', 'dc_bloodsplat_gl', 'dc_bones_gl_a', 'dc_bones_gl_b', 'dc_bonepile_gl_b', 'dc_coins_gl', 'dc_pelt_gl', 'dc_iceshard_gl_a', 'dc_iceshard_gl_b'],
+      light: ['dc_ash_gl_a', 'dc_ash_gl_b', 'dc_melt_gl', 'dc_coins_gl', 'dc_crumbs_gl'],
+      path: ['dc_snowprints_gl_c', 'dc_icecrack_gl_c', 'dc_iceshard_gl_b', 'dc_rubble_gl_c', 'dc_grit_gl', 'dc_strawspill_gl_b'],
+    },
+    material: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c', 'dc_snowprints_gl_c', 'dc_grit_gl'],
+    clear: { middle: 8, margin: 3, hero: 1 },
+    litter: { p: 0.8, reach: 2 },
+    wall: { per8: 8, kinds: {
+      wd_icicles_gl_a: ICICLES_SMALL, wd_icicles_gl_b: ICICLES_SMALL, wd_icicles_gl_c: ICICLES_SMALL, wd_icicles_gl_d: ICICLES_MID, wd_icicles_gl_e: ICICLES_MID, wd_icicles_gl_f: ICICLES_MID,
+      wd_icicles_gl_g: ICICLES_LONG, wd_icicles_gl_h: ICICLES_LONG, wd_frost_gl_a: { w: 14, lift: [4, 20], p: 1.5 }, wd_frost_gl_b: { w: 14, lift: [4, 26], p: 1.5 }, wd_frost_gl_c: { w: 16, lift: [4, 32], p: 1.5 },
+      wd_ring_gl_a: { w: 15, lift: [18, 26], p: 1 }, wd_ring_gl_b: { w: 15, lift: [18, 26], p: 1 }, wd_post_gl_a: { w: 12, lift: [0, 2], p: 0.5 }, wd_post_gl_b: { w: 12, lift: [0, 2], p: 0.5 },
+      wd_cloth_gl: { w: 14, lift: [14, 22], p: 0.5 }, wd_hole_gl_a: { w: 31, lift: [8, 36], p: 1 }, wd_hole_gl_b: { w: 31, lift: [8, 36], p: 1 } } },
+    rimHang: { per8: 4, kinds: { wd_icicles_gl_a: RIM_ICICLES, wd_icicles_gl_b: RIM_ICICLES, wd_icicles_gl_c: RIM_ICICLES } },
+    edges: { outerL: ['edge_outer_gl_a'], outerR: ['edge_outer_gl_b'], innerL: ['edge_inner_gl_b'], innerR: ['edge_inner_gl_a'], endL: ['edge_end_gl_b'], endR: ['edge_end_gl_a'] },
+    pay: { n: 1, tier: 2 },
+    flat: ['grate_gl_a', 'grate_gl_b', 'hatch_gl_a', 'hatch_gl_b', 'stairs_small_gl', 'web_nest_gl'],
+    repeat: 0.35,
+  };
+  // the glacier floor's light (glacier_elements.md §9: 8 sources a frame, lanterns on crates, a brazier, the fire under the kitchen's
+  // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT
+  const ICE_GLOW = [0.5, 0.78, 0.9], LANTERN_GL = [1, 0.72, 0.3];
+  const GLACIER_LIGHT = {
+    rule: { cover: 0.04, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0.1, arrival: false, cost: { stand: 0 }, lootCost: { stand: 0, candles: 1 } },
+    glow: {
+      brazier_gl: { reach: 4, up: 40, r: 230, amt: 1.6, col: [1, 0.62, 0.2], core: [70, 1.6], fire: [16, 0.9], embers: 4 },
+      campring_gl: { reach: 3, up: 14, r: 190, amt: 1.5, col: [1, 0.5, 0.12], core: [60, 1.5], fire: [18, 0.8], embers: 4 },
+      ice_pile_gl: { reach: 2, up: 30, r: 90, amt: 0.45, col: ICE_GLOW },
+    },
+    stand: { lantern_crate_gl_a: [220, 1.5, LANTERN_GL], lantern_crate_gl_b: [200, 1.4, LANTERN_GL] },
+    scene: { amb: [0.08, 0.11, 0.18], ambK: 0.9, ambLvl: 0.45, torch: [1, 0.6, 0.22], torchR: 0.7, candle: [1, 0.62, 0.26], candleP: 1, rock: [0.018, 0.026, 0.045] },
+  };
   Object.assign(FLOOR_LOOKS, {
     redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE,
       sheets: { floor: 'floor_rb_tex', floorPath: 'floorpath_rb_tex', wall: 'wall_rb_tex', top: 'walltop_rb_tex', rim: 'rim_rb_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
@@ -123,7 +188,12 @@
       relief: { pit: { n: [1, 1] }, water: { goal: [0.07, 0.03], more: 0.08, lakes: [2, 3] } },
       webs: ['dc_web_rb_a', 'dc_web_rb_b'], banner: 0, biomeProps: false, dress: REDBRICK_DRESS, light: REDBRICK_LIGHT,
       alt: { torch_stand: ['lantern_rb_a'], candlestick: ['lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
-    glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY,
+    glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE,
+      sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
+      skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0], water: [0.05, 0.075, 0.11] },
+      planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
+      webs: ['dc_web_gl_a', 'dc_web_gl_b'], banner: 0, biomeProps: false, dress: GLACIER_DRESS, light: GLACIER_LIGHT,
+      alt: { torch_stand: ['lantern_crate_gl_a', 'lantern_crate_gl_b'], candlestick: ['lantern_crate_gl_b'], shop_shelf: ['wine_rack_gl_a', 'wine_rack_gl_b'] },
       halls: [{ id: 'block', p: 3, round: [2.8, 3.8], rag: 0.6, edge: [-0.2, 0.8] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.8, edge: [0, 1] },
         { id: 'grotto', p: 3, round: [1.8, 2.2], rag: 1.1, edge: [0.2, 1.3] }],
       relief: { pit: { n: [0, 1] }, rift: {}, water: { goal: [0.04, 0.03] } } }),
@@ -138,8 +208,18 @@
   const PLAIN_LOOKS = new Map(), plainLook = (biome) => { if (!PLAIN_LOOKS.has(biome)) PLAIN_LOOKS.set(biome, define(biome, { biome })); return PLAIN_LOOKS.get(biome); };
   const floorLookOf = (st) => FLOOR_LOOKS[st.look || st.biome] || plainLook(st.biome);
   // a floor's biome as the scene draws it: the biome's record with the look's sheets, skin and light over it (the same object while the look is the same)
+  // the look as the scene can draw it, `has` telling a painting it holds: a sheet with no art yet gives way to the biome's sheet and its repeat
+  const drawnLooks = new Map();
+  const drawnLook = (st, has = () => true) => { const look = floorLookOf(st), missing = Object.keys(look.sheets).filter((k) => !has(look.sheets[k]));
+    if (!missing.length) return look; const key = look.id + '/' + missing.join();
+    if (!drawnLooks.has(key)) drawnLooks.set(key, { ...look, sheets: Object.fromEntries(Object.entries(look.sheets).filter(([k]) => !missing.includes(k))),
+      tile: { ...look.tile, ...Object.fromEntries(missing.filter((k) => k in LOOK_DEFAULTS.tile).map((k) => [k, LOOK_DEFAULTS.tile[k]])) } });
+    return drawnLooks.get(key); };
+  // the look's own decals and paintings: its pool, webs, dressing's pools and flat pieces, and its props
+  const ownedBy = new Map();
+  const lookOwns = (L, n) => { if (!ownedBy.has(L)) { const DR = L.dress || {}; ownedBy.set(L, new Set([...L.decals, ...L.webs, ...Object.values(DR.pools || {}).flat(), ...(DR.flat || []), ...L.props])); } return ownedBy.get(L).has(n); };
   const mapBiomes = new Map();
-  const mapBiome = (st) => { const look = floorLookOf(st), key = look.id + '/' + look.biome; if (!mapBiomes.has(key)) mapBiomes.set(key, { ...BIOMES[look.biome], ...Object.fromEntries(['floor', 'wall', 'top'].filter((k) => look.sheets[k]).map((k) => [k, look.sheets[k]])), ...look.skin, ...(look.light.scene || {}) }); return mapBiomes.get(key); };
+  const mapBiome = (st, has) => { const look = drawnLook(st, has), key = look.id + '/' + look.biome + '/' + Object.keys(look.sheets).join(); if (!mapBiomes.has(key)) mapBiomes.set(key, { ...BIOMES[look.biome], ...Object.fromEntries(['floor', 'wall', 'top'].filter((k) => look.sheets[k]).map((k) => [k, look.sheets[k]])), ...look.skin, ...(look.light.scene || {}) }); return mapBiomes.get(key); };
   // a run's floor → look: `list` is [{ look, from, to }], the floors a look stands on counted in the run
   const floorLookAt = (list, f) => { const q = list.find((e) => f >= e.from && f <= e.to); if (!q) throw new Error('no floor look is set for floor ' + f); return q.look; };
   const looksBiome = (list) => (f) => FLOOR_LOOKS[floorLookAt(list, f)].biome;
@@ -156,7 +236,9 @@
   const dressIssues = (DR) => { if (!Object.keys(DR).length) return []; const out = DRESS_PARTS.filter((k) => DR[k] === undefined).map((k) => `has no ${k}`);
     for (const [k, list] of Object.entries(DR.pools || {})) if (!Array.isArray(list) || !list.length) out.push(`pool ${k} is empty`);
     for (const n of DR.material || []) if (!(DR.pools.wear || []).includes(n)) out.push(`takes ${n} into the clear middles, which is not of its wear`);
-    for (const [n, q] of Object.entries((DR.wall || {}).kinds || {})) if (!(q.w > 0 && q.p > 0 && Array.isArray(q.lift) && q.lift[0] <= q.lift[1])) out.push(`hangs ${n} with no width, weight or lift`);
+    const hung = (part) => Object.entries((DR[part] || {}).kinds || {}).filter(([, q]) => !(q.w > 0 && q.p > 0 && Array.isArray(q.lift) && q.lift[0] <= q.lift[1])).map(([n]) => `hangs ${n} with no width, weight or lift`);
+    out.push(...hung('wall'), ...hung('rimHang'));
+    if (DR.rimHang && !(DR.rimHang.per8 > 0)) out.push('hangs nothing under its rim');
     return out; };
   // a light record (REDBRICK_LIGHT): its rule's knobs are LIGHT_RULE's, every glow and standing light has its pool, a shaft its patch
   const COLOUR = (c) => Array.isArray(c) && c.length === 3 && c.every((v) => typeof v === 'number' && v >= 0);
@@ -197,5 +279,5 @@
   const lookDecals = (L) => { const DR = L.dress || {}, flat = new Set(DR.flat || []), flatName = (n) => n.startsWith('dc_') || flat.has(n);
     const planNames = DR.decals ? Object.values(D.ROOM_PLANS || {}).flatMap((P) => [...(P.set || []).flatMap((e) => e.n), ...(P.litter || [])]).filter(flatName) : [];
     return new Set([...L.decals, ...L.webs, ...Object.values(DR.pools || {}).flat(), ...flat, ...planNames]); };
-  Object.assign(D, { FLOOR_LOOKS, floorLookOf, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, LIGHT_RULE, lightRuleOf });
+  Object.assign(D, { FLOOR_LOOKS, floorLookOf, drawnLook, lookOwns, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, LIGHT_RULE, lightRuleOf });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -66,7 +66,7 @@
   }
   function bake(m) {
     const key = mapKey(m); if (BAKE.key === key) return; BAKE.key = key;
-    const MW = m.W * TILE, MH = m.H * TILE, B = D.mapBiome(m), LK = D.floorLookOf(m), changed = cellsChanged(m, BAKE), kept = !!BAKE.tg && BAKE.tg.w === MW && BAKE.tg.h === MH;
+    const MW = m.W * TILE, MH = m.H * TILE, B = SCX.drawnBiome(m), LK = SCX.drawnLook(m), changed = cellsChanged(m, BAKE), kept = !!BAKE.tg && BAKE.tg.w === MW && BAKE.tg.h === MH;
     if (changed === false && kept) return;
     const box = changed && kept ? changed : null;
     // the shaders read the masks a few cells around each pixel: the falling cells' neighbours repaint, the rest of the map stands

@@ -6,7 +6,7 @@
   if (typeof module !== 'undefined') for (const f of require('./modules.js').parts.data) require('./' + f);
   const D = root.DATA, KEYS = [
     'ROOM_SHAPES', 'FOLK', 'FOLK_SAY', 'FOLK_HOLD', 'FOLK_FIRST', 'TOAST', 'KEEPER', 'folkClock', 'folkInit', 'folkSprite', 'henLook', 'placeName', 'colossusStepAt', 'colossusContact', 'TILE', 'ZOOM',
-    'ZOOMS', 'zoomFix', 'SETTINGS', 'BIOMES', 'ARCH', 'FLOOR_LOOKS', 'floorLookOf', 'mapBiome', 'lookDecals', 'floorLookAt', 'looksBiome', 'looksIssues', 'HAZ', 'hazCycle', 'hazClock', 'hazIn', 'hazAxes', 'RUNS', 'runOf', 'wanderAt', 'stageOf', 'rosterAt', 'oldAt', 'CAVE_PACKS',
+    'ZOOMS', 'zoomFix', 'SETTINGS', 'BIOMES', 'ARCH', 'FLOOR_LOOKS', 'floorLookOf', 'drawnLook', 'lookOwns', 'mapBiome', 'lookDecals', 'floorLookAt', 'looksBiome', 'looksIssues', 'HAZ', 'hazCycle', 'hazClock', 'hazIn', 'hazAxes', 'RUNS', 'runOf', 'wanderAt', 'stageOf', 'rosterAt', 'oldAt', 'CAVE_PACKS',
     'MAGMA_PACKS', 'DIFF', 'DIFF_ORDER', 'DEATH_MODES', 'DEATH_ORDER', 'deathPick', 'floorName', 'ENEMIES', 'BOSSES', 'bossPhase', 'bossMove', 'BAL', 'dmgAt', 'hpAt', 'ELITE',
     'eliteK', 'windOf', 'under', 'ELITE_MODS', 'eliteMods', 'modPool', 'TIPS', 'eliteName', 'ELITE_GROUP', 'ELITE_NAMES', 'SLOTS', 'SLOT_NAME', 'BASES',
     'ITEM_BAL', 'STASH', 'CRAFT', 'CAPTIVES', 'CAPTIVE_FLEE', 'captiveFleeAt', 'smoothWay', 'NOTES', 'STORY', 'QUESTS', 'questName', 'BOSS_QUEST_NAME', 'questReward', 'QUEST_GIVE', 'QUEST_SAY', 'turnFill', 'NAMED', 'storyChain', 'reqLvl',

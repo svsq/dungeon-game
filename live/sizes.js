@@ -28,6 +28,26 @@
     shackles_rb: 15, chain_floor_rb: 28, scroll_rb: 12, anvil_slab_rb: 30, rope_rb: 36, stairs_rb: 64, wd_ring_rb_a: 18, wd_ring_rb_b: 18,
     wd_chain_rb_a: 31, wd_chain_rb_b: 31, wd_cloth_rb: 40, wd_hole_rb_a: 13, wd_hole_rb_b: 13, wd_hole_rb_c: 13, wd_crack_rb_a: 20, wd_crack_rb_b: 18,
     wd_crack_rb_c: 14, wd_soot_rb_a: 38, wd_soot_rb_b: 34, wd_bracket_rb_a: 15, wd_bracket_rb_b: 15, wd_shelf_rb: 64,
+    edge_outer_gl_a: 64, edge_outer_gl_b: 64, edge_inner_gl_a: 64, edge_inner_gl_b: 64, edge_end_gl_a: 100,
+    edge_end_gl_b: 100, rack_sword_gl_a: 64, rack_spear_gl: 64, grindstone_gl: 64, shields_gl: 64,
+    barrel_cradle_gl_a: 64, wine_rack_gl_a: 64, ice_pile_gl: 64, cauldron_gl: 64, long_table_gl_a: 64,
+    brazier_gl: 64, dummy_gl: 64, stairs_gl: 64, rack_sword_gl_b: 64, rack_axe_gl: 64,
+    lantern_crate_gl_a: 64, lantern_crate_gl_b: 60, trough_gl: 40, arrows_crate_gl: 64, frost_crate_gl: 56,
+    ice_block_gl: 50, hoop_gl: 30, rope_gl_a: 40, rope_gl_b: 36, campring_gl: 40,
+    barrel_cradle_gl_b: 60, keg_gl_a: 46, keg_gl_b: 44, barrel_open_gl: 56, barrel_broken_gl: 64,
+    sacks_gl_a: 54, sacks_gl_b: 52, wine_rack_gl_b: 64, bowl_stone_gl: 46, bench_gl_a: 28,
+    bench_gl_b: 34, long_table_gl_b: 64, long_table_gl_c: 60, stool_gl_a: 40, stool_gl_b: 36,
+    desk_gl_a: 64, desk_gl_b: 60, spider_egg_gl_a: 42, spider_egg_gl_b: 38, wd_icicles_gl_a: 16,
+    wd_icicles_gl_b: 16, wd_icicles_gl_c: 16, wd_icicles_gl_d: 26, wd_icicles_gl_e: 26, wd_icicles_gl_f: 26,
+    wd_icicles_gl_g: 40, wd_icicles_gl_h: 40, wd_frost_gl_a: 36, wd_frost_gl_b: 30, wd_frost_gl_c: 24,
+    wd_vein_gl: 96, wd_ring_gl_a: 18, wd_ring_gl_b: 18, wd_post_gl_a: 38, wd_post_gl_b: 38,
+    wd_cloth_gl: 28, wd_hole_gl_a: 25, wd_hole_gl_b: 25, edge_plank_gl_a: 16, edge_plank_gl_b: 16,
+    edge_post_gl_a: 54, edge_rift_gl_a: 64, edge_rift_gl_b: 64, stairs_small_gl: 26, hatch_gl_a: 60, hatch_gl_b: 64, grate_gl_a: 36, grate_gl_b: 36,
+  };
+  // a long piece is drawn no wider than this (view px), lower than its height when its painting comes out wider than planned
+  const WIDTH_MAX = {
+    long_table_gl_a: 144, long_table_gl_b: 160, long_table_gl_c: 128, desk_gl_a: 136, desk_gl_b: 112, shields_gl: 104, ice_pile_gl: 104, campring_gl: 84,
+    rack_sword_gl_a: 96, barrel_cradle_gl_a: 88, barrel_cradle_gl_b: 84, barrel_broken_gl: 84, stairs_gl: 96, bench_gl_a: 64, bench_gl_b: 64,
   };
   // the long side of a floor decal in view px, by name; a decal with no entry takes DECAL_LONG_DEFAULT (times the decal's own scale)
   const DECAL_LONG_DEFAULT = 40;
@@ -41,11 +61,25 @@
     dc_shavings_rb: 28, dc_crumbs_rb: 20, dc_glass_rb: 22, dc_nails_rb: 16, carpet_rb: 64, web_nest_rb: 192,
     // the flat pieces a dressed floor lays into the floor as decals: their drawn width
     grate_small_rb_a: 53, grate_small_rb_b: 67, grate_big_rb: 104, hatch_rb_a: 76, hatch_rb_b: 92,
+    dc_icecrack_gl_a: 100, dc_icecrack_gl_b: 70, dc_icecrack_gl_c: 50, dc_icecrack_gl_d: 34,
+    dc_frostslab_gl_a: 88, dc_frostslab_gl_b: 70, dc_frostslab_gl_c: 50, dc_snowdrift_gl_a: 50,
+    dc_snowdrift_gl_b: 36, dc_snowdrift_gl_c: 24, dc_snowbank_gl_a: 112, dc_snowbank_gl_b: 88,
+    dc_snowbank_gl_c: 64, dc_snowprints_gl_a: 112, dc_snowprints_gl_b: 88, dc_snowprints_gl_c: 62,
+    dc_iceshard_gl_a: 31, dc_iceshard_gl_b: 24, dc_iceshard_gl_c: 16, dc_iceshard_gl_d: 10,
+    dc_icepuddle_gl_a: 100, dc_icepuddle_gl_b: 62, dc_melt_gl: 31, dc_grit_gl: 40,
+    dc_coins_gl: 30, dc_bottle_gl: 38, dc_strawspill_gl_a: 50, dc_strawspill_gl_b: 38,
+    dc_strawbed_gl_a: 128, dc_strawbed_gl_b: 100, dc_strawbed_gl_c: 75, dc_bones_gl_a: 24,
+    dc_bones_gl_b: 17, dc_bonepile_gl_a: 50, dc_bonepile_gl_b: 40, dc_rubble_gl_a: 38,
+    dc_rubble_gl_b: 28, dc_rubble_gl_c: 20, dc_winepuddle_gl: 88, dc_winedrops_gl_a: 24,
+    dc_winedrops_gl_b: 20, dc_bloodsplat_gl: 28, dc_grain_gl: 24, dc_ash_gl_a: 24,
+    dc_ash_gl_b: 38, dc_web_gl_a: 62, dc_web_gl_b: 40, web_nest_gl: 192,
+    dc_clods_gl: 28, dc_crumbs_gl: 20, dc_pelt_gl: 36, dc_splinters_gl: 28,
+    grate_gl_a: 50, grate_gl_b: 56, hatch_gl_a: 72, hatch_gl_b: 80, stairs_small_gl: 50,
   };
 
   const S = (window.SIZES = window.SIZES || {}), A = window.ASSETS || {};
-  window.SIZE_TABLES = { HEIGHT, DECAL_LONG, DECAL_LONG_DEFAULT };
-  for (const n in HEIGHT) if (A[n]) S[n] = [Math.round(HEIGHT[n] * A[n].w / A[n].h), HEIGHT[n]];
+  window.SIZE_TABLES = { HEIGHT, WIDTH_MAX, DECAL_LONG, DECAL_LONG_DEFAULT };
+  for (const n in HEIGHT) if (A[n]) { const w = HEIGHT[n] * A[n].w / A[n].h, k = Math.min(1, (WIDTH_MAX[n] || w) / w); S[n] = [Math.round(w * k), Math.round(HEIGHT[n] * k)]; }
   // a small slime is the slime's painting drawn smaller: its own name, so everything sized by 'en_' + type finds it
   const ALIAS = { en_slime_s: ['en_slime', 28], en_mimic: ['chest', 50] };
   for (const n in ALIAS) { const [src, h] = ALIAS[n]; if (A[src]) S[n] = [Math.round(h * A[src].w / A[src].h), h]; }
