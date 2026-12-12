@@ -26,7 +26,7 @@
   "prompt": "art/prompts/wd_chain_rb_a.txt",
   "ref": [
    "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
-   "art/gen/wall_rb_tex.png=the accepted wall face sheet of this look: its bricks, mortar and palette"
+   "art/gen/wd_chain_rb_b.png=the accepted sibling of this piece: copy its colours, edge treatment, outline and pixel size, not its shape"
   ],
   "size": "1024x1024",
   "alpha": "auto",
@@ -70,7 +70,7 @@
   "prompt": "art/prompts/wd_hole_rb_b.txt",
   "ref": [
    "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
-   "art/gen/wall_rb_tex.png=the accepted wall face sheet of this look: its bricks, mortar and palette"
+   "art/gen/wall_rb_tex.png=the accepted wall face sheet of this look: the size of one of its bricks is the size of the hole"
   ],
   "size": "1024x1024",
   "alpha": "auto",
@@ -81,7 +81,7 @@
   "prompt": "art/prompts/wd_hole_rb_c.txt",
   "ref": [
    "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
-   "art/gen/wall_rb_tex.png=the accepted wall face sheet of this look: its bricks, mortar and palette"
+   "art/gen/wall_rb_tex.png=the accepted wall face sheet of this look: the size of one of its bricks is the size of the hole"
   ],
   "size": "1024x1024",
   "alpha": "auto",

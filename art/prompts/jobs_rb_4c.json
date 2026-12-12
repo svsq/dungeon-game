@@ -73,7 +73,8 @@
   "name": "dc_strawbed_rb_b",
   "prompt": "art/prompts/dc_strawbed_rb_b.txt",
   "ref": [
-   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object"
+   "study/refs/ref_floor_redbrick.png=the approved red brick concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale and everything around the object",
+   "art/gen/dc_strawbed_rb_a.png=the accepted sibling of this piece: copy its colours, edge treatment, outline and pixel size, not its shape"
   ],
   "size": "1024x1024",
   "alpha": "auto",
