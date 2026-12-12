@@ -839,9 +839,37 @@
     { const S = structuredClone(states.find(([name]) => name === 'zone_magma')[1]); S.run.enteredT = S.t - 20; states.push(['zone_magma_late', S]); }
     // each dressed look of the looks run (data_runs.js, data_looks.js): its first floor's biggest hall; the camera on the floor above
     // the low rim with most rim cells in view; its light (the camera on the floor's ceiling grate daylight, or on the hall of its brightest
-    // own glow, the hero off in the dark beside the pools); one hall of each plan the look weighs, lit and empty, the camera on it
+    // own glow, the hero off in the dark beside the pools); one hall of each plan the look weighs, lit and empty, the camera on it;
+    // one frame of each terrain detail the look takes and of a hall of its boss floor, the top walls' details, and the way in as the
+    // fog leaves it. A detail the seeds searched never lay stays out of the list: tools/floorcheck.mjs names which states each look needs
     const lookRun = (S, entry) => { S.run = SIM.newRun(S, 'looks', 3); S.screen = 'play'; if (entry.from > 1) SIM.enterFloor(S, S.run, entry.from); return S.run; };
-    for (const entry of D.RUNS.looks.looks.filter((e) => D.FLOOR_LOOKS[e.look].dress.decals)) { const id = entry.look, LK = D.FLOOR_LOOKS[id];
+    const LOOK_SEEDS = 60, DECK_LEAD = 3, ARRIVAL_STEPS = 90;
+    const floorNear = (m, x, y) => { let best = null, far = Infinity;
+      for (let k = 0; k < m.cells.length; k++) if (m.cells[k] === 1) { const d = Math.hypot(((k % m.W) + 0.5) * TILE - x, (Math.floor(k / m.W) + 0.5) * TILE - y); if (d < far) { far = d; best = [((k % m.W) + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE]; } }
+      return best; };
+    const meanOf = (m, cells) => [cells.reduce((a, k) => a + (k % m.W + 0.5) * TILE, 0) / cells.length, cells.reduce((a, k) => a + (Math.floor(k / m.W) + 0.5) * TILE, 0) / cells.length];
+    const focusAt = (m, x, y, hero) => ({ x, y, hero: hero || floorNear(m, x, y) });
+    const inView = (a, b) => Math.abs(a.x - b.x) < SCX.VW / 2 && Math.abs(a.y - b.y) < SCX.VH / 2;
+    // the camera's centre and the hero's place for each kind of frame, read off a floor: null when the floor has none of it
+    const LOOK_RELIEF_KINDS = ['pit', 'rift'];
+    const LOOK_FOCUS = {
+      pit: (R) => { const r = R.map.rooms.find((q) => q.shape === 'pit'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
+      rift: (R) => { const c = R.map.crossings.find((q) => q.rift); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y, [x, y]); },
+      water: (R) => { const w = R.map.waterFeatures.filter((q) => q.kind === 'waterfall' || q.kind === 'spring').sort((a, b) => b.n - a.n)[0]; return w && focusAt(R.map, w.x, w.y); },
+      crossing: (R) => { const c = R.map.crossings.find((q) => !q.rift && q.kind !== 'neck'); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y); },
+      neck: (R) => { const c = R.map.crossings.find((q) => q.kind === 'neck'); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y); },
+      boss: (R) => { const r = R.map.rooms.find((q) => q.type === 'boss'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
+      wall: (R, LK) => { const hung = R.map.decor.filter((d) => d.wall && LK.dress.wall && LK.dress.wall.kinds[d.n]); if (!hung.length) return null;
+        const best = hung.map((d) => [hung.filter((o) => inView(d, o)).length, d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x, best.y + DECK_LEAD * TILE)); },
+    };
+    const lookNames = {};
+    const lookScene = (name, entry, find, seeds = LOOK_SEEDS) => { lookNames[entry.look].push(name); if (!keep(name, 'states')) return;
+      let found = false; const LK = D.FLOOR_LOOKS[entry.look];
+      const S = play((S) => { for (let seed = 1; seed <= seeds && !found; seed++) { S.run = SIM.newRun(S, 'looks', seed); const R = S.run;
+        for (let f = entry.from; f <= entry.to && !found; f++) { SIM.enterFloor(S, R, f); const at = find(R, LK); if (!at) continue; found = true;
+          const h = R.hero; [h.x, h.y] = at.hero; R.en = name.endsWith('_boss') ? R.en.filter((e) => D.BOSSES[e.type]) : []; R.msg = null; R.seen = R.seen.map(() => 1); R.rseen = R.rseen.map(() => 1); R.cam = [at.x - SCX.VW / 2, at.y - SCX.VH / 2]; } } });
+      if (found) states.push([name, S]); };
+    for (const entry of D.RUNS.looks.looks.filter((e) => D.FLOOR_LOOKS[e.look].dress.decals)) { const id = entry.look, LK = D.FLOOR_LOOKS[id]; lookNames[id] = ['zone_' + id, 'zone_' + id + '_rim', id + '_light', id + '_arrival'];
       { const S = play(), R = lookRun(S, entry), r = R.map.rooms.filter((q) => q.type !== 'start' && q.type !== 'secret').reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a)), h = R.hero;
         h.x = (r.x + r.w / 2) * TILE; h.y = (r.y + r.h / 2) * TILE; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; states.push(['zone_' + id, S]); }
       { const S = play(), R = lookRun(S, entry), m = R.map, h = R.hero, W = m.W, cx = (k) => (k % W) * TILE, cy = (k) => Math.floor(k / W) * TILE, reach = (k, q) => Math.abs(cx(q) - cx(k)) < SCX.VW / 2 && Math.abs(cy(q) - cy(k)) < SCX.VH / 2;
@@ -850,11 +878,11 @@
       const glowAmt = (d) => (LK.light.glow && LK.light.glow[d.n] ? LK.light.glow[d.n].amt * LK.light.glow[d.n].r : 0);
       states.push([id + '_light', play((S) => { const R = lookRun(S, entry), m = R.map, h = R.hero, glow = m.decor.filter(glowAmt).sort((a, b) => glowAmt(b) - glowAmt(a))[0];
         const q = (m.shafts || [])[0] || glow || m.spawn;
-        h.x = q.x + 3 * TILE; h.y = q.y + TILE; R.en = []; R.msg = null; R.seen.fill(1); R.rseen.fill(1); R.cam = [q.x - SCX.VW / 2, q.y - SCX.VH / 2]; })]);
-      for (const [plan] of Object.entries(LK.planWeight).filter(([, w]) => w > 0)) states.push([id + '_plan_' + plan, play((S) => { for (let seed = 1; seed <= 12; seed++) { S.run = SIM.newRun(S, 'looks', seed); const R = S.run;
-        for (let f = entry.from; f <= entry.to; f++) { SIM.enterFloor(S, R, f); const rm = R.map.rooms.filter((q) => q.plan === plan && q.type !== 'start').sort((a, b) => b.w * b.h - a.w * a.h)[0]; if (!rm) continue;
-          const h = R.hero; h.x = (rm.x + 0.5) * TILE; h.y = (rm.y + rm.h - 0.5) * TILE; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.rseen = R.rseen.map(() => 1);
-          R.cam = [(rm.x + rm.w / 2) * TILE - SCX.VW / 2, (rm.y + rm.h / 2) * TILE - SCX.VH / 2]; return; } } })]); }
+        [h.x, h.y] = floorNear(m, q.x + 3 * TILE, q.y + TILE); R.en = []; R.msg = null; R.seen.fill(1); R.rseen.fill(1); R.cam = [q.x - SCX.VW / 2, q.y - SCX.VH / 2]; })]);
+      for (const [plan] of Object.entries(LK.planWeight).filter(([, w]) => w > 0)) lookScene(id + '_plan_' + plan, entry, (R) => { const rm = R.map.rooms.filter((q) => q.plan === plan && q.type !== 'start').sort((a, b) => b.w * b.h - a.w * a.h)[0];
+        return rm && { x: (rm.x + rm.w / 2) * TILE, y: (rm.y + rm.h / 2) * TILE, hero: floorNear(R.map, (rm.x + 0.5) * TILE, (rm.y + rm.h - 0.5) * TILE) }; });
+      for (const kind of Object.keys(LOOK_FOCUS).filter((k) => !LOOK_RELIEF_KINDS.includes(k) || LK.relief[k])) lookScene(id + '_' + kind, entry, LOOK_FOCUS[kind]);
+      if (keep(id + '_arrival', 'states')) states.push([id + '_arrival', play((S) => { lookRun(S, entry); for (let i = 0; i < ARRIVAL_STEPS; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); })]); }
     // the magma caves' look (TASKS 402): a plateau backing onto the top wall, its face over the chasm and the lava below; a ridge
     // with the drop on both sides
     { const S = play(); plainMagma(S); S.screen = 'play'; const R = S.run, m = R.map, h = R.hero;
@@ -2427,6 +2455,7 @@
     out.actors.push(...['smith', 'keeper', 'guard', 'enchanter', 'sweeper', 'child', 'porter', 'mason', 'hen', 'cart'].map((r) => 'folk_' + r));
     for (const k of ['cycles', 'anim', 'attacks', 'blows']) if (out[k]) for (const n of Object.keys(out[k])) if (!keep(n, k)) delete out[k][n];
     out.states = out.states.filter(([n]) => keep(n, 'states'));
+    out.lookNames = lookNames;
     calm(out); return out;
   };
   SC.QA = (keep) => SIM.genApart(() => build(keep));
