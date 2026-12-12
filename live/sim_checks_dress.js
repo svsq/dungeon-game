@@ -67,6 +67,37 @@
       if (hung < WALL_SHARE * DR.rimHang.per8) out.push(`dress: ${hung.toFixed(2)} pieces under the rim to 8 cells of it against ${DR.rimHang.per8}`); }
   }
 
+  // a pile's pots: none has its own kind for its nearest neighbour in the pile (the dressing's `pile`)
+  function pileIssues(m, DR, tag, out) {
+    const piles = new Map(); for (const p of m.pots) if (p.stack !== undefined && DR.pile.includes(p.kind)) { if (!piles.has(p.stack)) piles.set(p.stack, []); piles.get(p.stack).push(p); }
+    for (const pile of piles.values()) for (const p of pile) { const others = pile.filter((q) => q !== p); if (!others.length) continue;
+      const by = others.reduce((a, q) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? q : a));
+      if (by.kind === p.kind) out.push(`${tag}: the ${p.kind} at ${p.x},${p.y} stands by a ${by.kind} in its pile`); }
+  }
+  // a hall one of its own pieces lights (`lightsHall`) keeps a light of the rule's `yields` only for a chest of its or for another room it reaches
+  function yieldIssues(m, L, tag, out) {
+    const rule = D.lightRuleOf(L), glow = L.light.glow || {}, LR = DGX.LIGHT_R, inBox = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+    const reaches = (o, [x, y, reach]) => Math.hypot(x - o.x, (y - o.y) / DGX.LIGHT_SQUASH) <= reach * TILE;
+    const lights = [...m.torches.map((t) => [t.x, t.y, LR[t.kind], t]), ...m.decor.filter((d) => LR[d.n]).map((d) => [d.x, d.y, LR[d.n], d]), ...m.shrines.map((q) => [q.x, q.y, LR.shrine, q])];
+    for (const r of m.rooms) { if (!m.decor.some((d) => d.r === r.id && !d.wall && (glow[d.n] || {}).lightsHall)) continue;
+      for (const s of m.decor.filter((d) => d.r === r.id && rule.yields.includes(d.n))) { const own = [s.x, s.y, LR[s.n]], rest = lights.filter((l) => l[3] !== s);
+        const forChest = m.chests.some((c) => inBox(r, Math.floor(c.x / TILE), Math.floor((c.y - 1) / TILE)) && !rest.some((l) => reaches(c, l)));
+        const forOther = m.rooms.some((q) => q !== r && Array.from({ length: q.w * q.h }, (_, i) => [q.x + (i % q.w), q.y + Math.floor(i / q.w)]).some(([x, y]) => m.cells[y * m.W + x] === 1 && reaches({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE }, own)));
+        if (!forChest && !forOther) out.push(`${tag}: a ${s.n} stays in room ${r.id}, which a piece of its own lights`); } }
+  }
+  // the details on a top wall's face keep DETAIL_GAP apart and hang behind a piece standing against the wall only over its top
+  function detailIssues(m, L, tag, out) {
+    const widths = Object.assign({}, L.dress.wall.kinds, ...Object.values(L.bossHalls).map((h) => (h.wall || {}).kinds || {}));
+    const face = (x, y) => m.cells[y * m.W + x] === 1 && rockAt(m, x, y - 1) && rockAt(m, x, y - 2);
+    const rowOf = (d) => { const x = Math.floor(d.x / TILE); for (let y = Math.ceil((d.y + 8) / TILE); y * TILE <= d.y + 8 + DGX.FACE_TOP; y++) if (face(x, y)) return y; return -1; };
+    const under = new Set(rimHangsOf(m, L.dress)), hung = m.decor.filter((d) => d.wall && widths[d.n] && !under.has(d)).map((d) => ({ d, w: widths[d.n].w, row: rowOf(d) }));
+    for (let i = 0; i < hung.length; i++) for (let j = i + 1; j < hung.length; j++) { const a = hung[i], b = hung[j];
+      if (a.row >= 0 && a.row === b.row && Math.abs(a.d.x - b.d.x) < (a.w + b.w) / 2 + DGX.DETAIL_GAP) out.push(`${tag}: ${a.d.n} and ${b.d.n} overlap on the wall at ${a.d.x},${b.d.x}`); }
+    for (const { d, w, row } of hung) { if (row < 0) continue;
+      const hides = m.decor.find((q) => q.solid && !q.wall && Math.abs(q.y - (row * TILE + DGX.BACK_FOOT)) < DGX.BACK_SLACK && Math.abs(q.x - d.x) < w / 2 + (D.PROP_W[q.n] || 0) / 2 && q.y - (D.PROP_H[q.n] || 2 * TILE) < d.y);
+      if (hides) out.push(`${tag}: ${d.n} hangs behind ${hides.n} at ${d.x},${d.y}`); }
+  }
+
   // a prop with several paintings shows more than one of them over the floors checked, once enough of it stand to tell
   const ALT_ENOUGH = 8;
   function altVariantIssues(floors, L, out) {
@@ -79,7 +110,7 @@
     const byLook = {};
     for (const sd of SEEDS) for (const f of FLOORS) { const m = layFloor('looks', sd, f), L = D.floorLookOf(m), tag = `dress ${L.id} ${sd}/${f}`;
       if (!L.dress.decals) { if (m.trim || m.decor.some((d) => d.span !== undefined || d.alt)) out.push(`${tag}: an undressed floor carries a dressing`); continue; }
-      placeIssues(m, L.dress, tag, out); (byLook[L.id] = byLook[L.id] || []).push(m);
+      placeIssues(m, L.dress, tag, out); pileIssues(m, L.dress, tag, out); yieldIssues(m, L, tag, out); detailIssues(m, L, tag, out); (byLook[L.id] = byLook[L.id] || []).push(m);
       const campaign = layFloor('campaign', sd, f);
       if (campaign.trim || campaign.decor.some((d) => d.span !== undefined || d.alt)) out.push(`campaign ${sd}/${f}: a floor of the campaign carries a dressing`); }
     for (const [id, floors] of Object.entries(byLook)) { amountIssues(floors, D.FLOOR_LOOKS[id].dress, out); altVariantIssues(floors, D.FLOOR_LOOKS[id], out); }

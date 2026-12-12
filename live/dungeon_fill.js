@@ -307,7 +307,9 @@
         if (plat) for (let i = 0; i < open.length; i++) { const a = lx - ox[i], b = (ly - oy[i]) / 0.8, q = Math.sqrt(a * a + b * b) / s; if (q !== q || q < near[i]) near[i] = q; }
         else for (let i = 0; i < open.length; i++) { const q = Math.hypot(lx - ox[i], (ly - oy[i]) / 0.8) / s; if (q !== q || q < near[i]) near[i] = q; } };
       for (const l of lights) shine(l);
-      const darkAt = (i) => (lights.length ? near[i] : 9) > LRULE.reach, covered = () => { let n = 0; for (let i = 0; i < open.length; i++) if (!darkAt(i)) n++; return n >= LRULE.cover * open.length; };
+      // (a dressed hall one of its own pieces lights, dungeon_dress.js, is covered by it: only its loot may take a light more)
+      const selfLit = decor.some((d) => d.r === r.id && !d.wall && ((look.light.glow || {})[d.n] || {}).lightsHall);
+      const darkAt = (i) => (lights.length ? near[i] : 9) > LRULE.reach, covered = () => { if (selfLit) return true; let n = 0; for (let i = 0; i < open.length; i++) if (!darkAt(i)) n++; return n >= LRULE.cover * open.length; };
       // (a rule that leaves the dark still lights every chest of the room within a light's whole reach: no loot is left in the dark)
       const chestCells = LRULE.cover < 1 ? open.map((c, i) => [c, i]).filter(([[x, y]]) => chests.some((q) => Math.floor(q.x / TILE) === x && Math.floor((q.y - 1) / TILE) === y)).map(([, i]) => i) : [];
       // (a plateau is a hall up to four times the cave's, TASKS 422: four times the lights it may take)
@@ -320,7 +322,10 @@
         return torches.some((t) => reachedBy([t.x, t.y, LIGHT_R[t.kind]])) || decor.some((d) => LIGHT_R[d.n] && reachedBy([d.x, d.y, LIGHT_R[d.n]])) || shrines.some((q) => reachedBy([q.x, q.y, LIGHT_R.shrine])) || extra.some(reachedBy); };
       for (let k = 0; k < (plat ? 48 : 12); k++) { let dark = null;
         let want = LRULE.reach, forLoot = false;
-        if (LRULE.cover < 1 && covered()) { const i = chestCells.find((q) => near[q] > 1 && !gave.has(q)); if (i === undefined) break; dark = [open[i][0], open[i][1], near[i], i]; want = 1; forLoot = true; }
+        // (a room's dark chest is the first spot a rule that leaves the dark lights: the one light then serves the room and its loot)
+        const darkChest = chestCells.find((q) => near[q] > 1 && !gave.has(q)), chestSpot = darkChest === undefined ? null : [open[darkChest][0], open[darkChest][1], near[darkChest], darkChest];
+        if (LRULE.cover < 1 && covered()) { if (!chestSpot) break; dark = chestSpot; want = 1; forLoot = true; }
+        else if (chestSpot && !bareRoom) { dark = chestSpot; want = 1; }
         else for (let i = 0; i < open.length; i++) { const v = lights.length ? near[i] : 9; if (darkAt(i) && !gave.has(i) && (!dark || v > dark[2])) dark = [open[i][0], open[i][1], v, i]; }
         if (!dark && bareLeft) { bareLeft = false; if (!floorLit()) { bareRoom = true; gave.clear(); k--; continue; } }
         if (!dark) break;
@@ -349,7 +354,7 @@
           priced('candles', [x, y, { x: wx(x), y: wy(y), n: 'candles', cell: [x, y] }]); };
         // (a torch post stands with its back to a wall, out of the way, never in a doorway a door shuts)
         if (prices.stand !== undefined && !cave && !wallOnly && r.type !== 'start') for (const [bx, by, bw, bh] of rectsOf(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++)
-          if (free(x, y) && !doorway(x, y) && !doorCells.has(key(x, y)) && N4.some(([dx, dy]) => at(x + dx, y + dy) === 0) && roomy(x, y, 'torch_stand')) priced('stand', [x, y, { x: wx(x), y: wy(y), n: 'torch_stand', solid: 1, r: r.id, cell: [x, y], big: 1 }]);
+          if (free(x, y) && !doorway(x, y) && !doorCells.has(key(x, y)) && N4.some(([dx, dy]) => at(x + dx, y + dy) === 0) && roomy(x, y, 'torch_stand') && !(at(x, y - 1) === 0 && hungAt(wx(x), y, half('torch_stand')))) priced('stand', [x, y, { x: wx(x), y: wy(y), n: 'torch_stand', solid: 1, r: r.id, cell: [x, y], big: 1 }]);
         if (!cave) for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (!wallOnly && free(x, y) && !doorway(x, y)) floorLights(x, y);
         if (!cave && !wallOnly) for (const [bx, by, bw, bh] of r.wings || []) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) if (free(x, y) && !doorway(x, y) && N4.every(([dx, dy]) => at(x + dx, y + dy) !== 6)) floorLights(x, y);
         const viable = cand.filter((c) => Math.hypot(c[3].x - wx(dark[0]), (c[3].y - wy(dark[1])) / 0.8) <= LIGHT_R[c[3].n || c[3].kind] * want * TILE);
@@ -1008,7 +1013,7 @@
     const fitDecal = (d) => { if (inCircle(d.x, d.y)) return; for (let s = d.s; s >= 0.5; s -= 0.05) if (onFloor(d.x, d.y, 20 * s)) { d.s = s; decals.push(d); return; } };
     // a dressed floor (dungeon_dress.js) lays its set pieces, wall details and rim pieces now that the hero's ways in are known, then its own decals
     const dress = hewn && look.dress.decals ? DGX.dresser({ look, seed, W, H, at, cells, rooms, wet, used, bulk, wide, key, free, claim, doorway, half, decor, pots, chests, torches, shrines, traps, doors,
-      spawn, exit, up, crossings, secrets, hangs, hungAt, tallAt, doorTop, waterFeatures, wx, wy, bossType, enemies }) : null;
+      spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies }) : null;
     const trim = dress ? dress.halls() : [];
     if (dress) dress.decals(fitDecal);
     else for (const r of rooms) { const decalPool = lookOf(r.zone || biome).decals, n = Math.round(r.w * r.h / (plat ? 4 : 6));

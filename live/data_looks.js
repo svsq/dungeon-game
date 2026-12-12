@@ -33,8 +33,9 @@
   // start room is lit for the step down from the town (two sconces, two posts, two candle groups by the stairs); cost: the kinds of light
   // added for a dark stretch, the cheapest nearest first (top, side: a wall sconce; brazier; stand: a torch post by a wall; candles),
   // a kind left out never added; bare: kinds priced like cost's, taken only by a room none of cost's kinds could light at all;
-  // lootCost: the same for a chest a rule leaves in the dark (cover under 1), lit within a light's whole reach
-  const LIGHT_RULE = { cover: 1, reach: 1, sconce: [3, 5], sconceP: 1, sticks: 3, posts: 0.8, candles: 0.6, arrival: true, cost: { top: 0, side: 0.5, brazier: 1.5, candles: 3 }, bare: {}, lootCost: {} };
+  // lootCost: the same for a chest a rule leaves in the dark (cover under 1), lit within a light's whole reach; yields: the lights laid
+  // here that a dressed hall takes back once a piece of its own set lights it (a glow with `lightsHall`, dungeon_dress.js)
+  const LIGHT_RULE = { cover: 1, reach: 1, sconce: [3, 5], sconceP: 1, sticks: 3, posts: 0.8, candles: 0.6, arrival: true, cost: { top: 0, side: 0.5, brazier: 1.5, candles: 3 }, bare: {}, lootCost: {}, yields: [] };
   const LIGHT_COSTS = ['top', 'side', 'brazier', 'stand', 'candles'];
   const lightRuleOf = (look) => ({ ...LIGHT_RULE, ...(look.light.rule || {}) });
   const define = (id, rec) => Object.assign(JSON.parse(JSON.stringify(LOOK_DEFAULTS)), rec, { id });
@@ -68,6 +69,8 @@
   // clear: a hall's middle square `middle` cells a side keeps nothing but the material (never more than the room less `margin` cells
   // each side), and nothing stands within `hero` cells of the spawn, the stairs, a door's cells, a trap's plate or the start's fire
   // litter: the chance each piece of a hall takes a small thing within `reach` cells of it (its plan's litter)
+  // apart: a piece or a small thing is laid by one of its own kind only when no cell `apart` cells off one takes it; pile: the pot
+  // kinds a pile of them takes in turn, so no pot stands by its own kind
   // wall: wall details on the faces of the top walls, `per8` for every 8 cells of face, each kind's width (view px), the height its
   // foot is hung at over the wall's foot [lowest, highest] and its weight p
   // edges: the rim's corner and end pieces by the bend they cover; pay: `n` set-piece halls a floor whose plan pays a chest of `tier`
@@ -83,12 +86,13 @@
     material: ['dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_drag_rb'],
     clear: { middle: 8, margin: 3, hero: 1 },
     litter: { p: 0.8, reach: 2 },
-    wall: { per8: 4, kinds: {
+    apart: 3, pile: ['barrel', 'crate'],
+    wall: { per8: 12, kinds: {
       wd_ring_rb_a: { w: 15, lift: [18, 26], p: 3 }, wd_ring_rb_b: { w: 15, lift: [18, 26], p: 2 }, wd_chain_rb_a: { w: 10, lift: [24, 30], p: 2 }, wd_chain_rb_b: { w: 10, lift: [24, 30], p: 1 },
       wd_cloth_rb: { w: 25, lift: [14, 20], p: 1 }, wd_hole_rb_a: { w: 21, lift: [8, 44], p: 2 }, wd_hole_rb_b: { w: 21, lift: [8, 44], p: 2 }, wd_hole_rb_c: { w: 21, lift: [8, 44], p: 2 },
       wd_crack_rb_a: { w: 38, lift: [6, 40], p: 2 }, wd_crack_rb_b: { w: 28, lift: [6, 40], p: 2 }, wd_crack_rb_c: { w: 20, lift: [6, 40], p: 2 },
       wd_bracket_rb_a: { w: 12, lift: [26, 34], p: 1 }, wd_bracket_rb_b: { w: 12, lift: [26, 34], p: 1 }, wd_shelf_rb: { w: 72, lift: [0, 0], p: 1 },
-      wd_soot_rb_a: { w: 50, lift: [22, 26], p: 1 }, wd_soot_rb_b: { w: 44, lift: [22, 26], p: 1 } } },
+      wd_soot_rb_a: { w: 50, lift: [22, 26], p: 1 }, wd_soot_rb_b: { w: 44, lift: [22, 26], p: 1 }, wd_web_rb_a: { w: 40, lift: [20, 34], p: 1 }, wd_web_rb_b: { w: 28, lift: [10, 40], p: 1 } } },
     edges: { outerL: ['edge_outer_rb_a'], outerR: ['edge_outer_rb_b'], innerL: ['edge_inner_rb_b'], innerR: ['edge_inner_rb_a'], endL: ['edge_end_rb_b'], endR: ['edge_end_rb_a'] },
     pay: { n: 1, tier: 2 },
     // the pieces that lie flat in the floor: laid as decals, so nothing walks behind them
@@ -99,15 +103,15 @@
   // the red brick floor's light (study/floors18/redbrick_elements.md §9: 8–9 sources a frame, lanterns on the floor, candles on a
   // table, the hearth under the cauldron, the stove's slits, a white patch from a ceiling grate; deep shadow between the pools):
   // rule, how the generator lights a room (over LIGHT_RULE); glow, the look's props that throw light (reach: cells, for the
-  // generator; up, r, amt, col: their pool in the scene; core: a small bright pool at the flame [r, amt];
+  // generator; lightsHall: the hall it stands in needs no light of the rule's `yields`; up, r, amt, col: their pool in the scene; core: a small bright pool at the flame [r, amt];
   // fire: the glow drawn over its cold painting [r, amt], embers: the sparks off it); stand: the light of a
   // standing light painted as one of the look's [r, amt, col]; shaft: the daylight from a ceiling grate (`plans` it falls into
   // first, its patch's `grid` of panes `pane` view px apart, `col`, `amt`, the dust column's height `up`, `reach` cells for the generator);
   // scene: the biome's light fields the look sets (scene.js, scene_light.js: ambient, fire colour and reach, the abyss's stone)
   const REDBRICK_LIGHT = {
-    rule: { cover: 0.08, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0.1, candles: 0.1, arrival: false, cost: { stand: 0 }, lootCost: { stand: 0, candles: 1 } },
+    rule: { cover: 0.08, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0.1, candles: 0.1, arrival: false, cost: { stand: 0 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'] },
     glow: {
-      hearth_ring_rb: { reach: 4, up: 22, r: 210, amt: 1.25, col: [1, 0.5, 0.16], core: [70, 1.6], fire: [22, 0.8], embers: 5 },
+      hearth_ring_rb: { reach: 4, lightsHall: true, up: 22, r: 210, amt: 1.25, col: [1, 0.5, 0.16], core: [70, 1.6], fire: [22, 0.8], embers: 5 },
       stove_rb: { reach: 2, up: 18, r: 110, amt: 0.7, col: [0.87, 0.48, 0.1], fire: [8, 0.6] },
     },
     stand: { lantern_rb_a: [215, 1.3, [1, 0.66, 0.22]], lantern_rb_b: [185, 1.15, [1, 0.66, 0.22]] },
@@ -178,7 +182,8 @@
     material: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c', 'dc_snowprints_gl_c', 'dc_grit_gl'],
     clear: { middle: 8, margin: 3, hero: 1 },
     litter: { p: 0.8, reach: 2 },
-    wall: { per8: 8, kinds: {
+    apart: 3, pile: ['barrel', 'crate'],
+    wall: { per8: 6.5, kinds: {
       wd_icicles_gl_a: ICICLES_SMALL, wd_icicles_gl_b: ICICLES_SMALL, wd_icicles_gl_c: ICICLES_SMALL, wd_icicles_gl_d: ICICLES_MID, wd_icicles_gl_e: ICICLES_MID, wd_icicles_gl_f: ICICLES_MID,
       wd_icicles_gl_g: ICICLES_LONG, wd_icicles_gl_h: ICICLES_LONG, wd_frost_gl_a: { w: 14, lift: [4, 20], p: 1.5 }, wd_frost_gl_b: { w: 14, lift: [4, 26], p: 1.5 }, wd_frost_gl_c: { w: 16, lift: [4, 32], p: 1.5 },
       wd_ring_gl_a: { w: 15, lift: [18, 26], p: 1 }, wd_ring_gl_b: { w: 15, lift: [18, 26], p: 1 }, wd_post_gl_a: { w: 12, lift: [0, 2], p: 0.5 }, wd_post_gl_b: { w: 12, lift: [0, 2], p: 0.5 },
@@ -193,10 +198,10 @@
   // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT
   const ICE_GLOW = [0.5, 0.78, 0.9], LANTERN_GL = [1, 0.72, 0.3];
   const GLACIER_LIGHT = {
-    rule: { cover: 0.04, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 } },
+    rule: { cover: 0.04, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'] },
     glow: {
-      brazier_gl: { reach: 4, up: 40, r: 230, amt: 1.6, col: [1, 0.62, 0.2], core: [70, 1.6], fire: [16, 0.9], embers: 4 },
-      campring_gl: { reach: 3, up: 14, r: 190, amt: 1.5, col: [1, 0.5, 0.12], core: [60, 1.5], fire: [18, 0.8], embers: 4 },
+      brazier_gl: { reach: 4, lightsHall: true, up: 40, r: 230, amt: 1.6, col: [1, 0.62, 0.2], core: [70, 1.6], fire: [16, 0.9], embers: 4 },
+      campring_gl: { reach: 3, lightsHall: true, up: 14, r: 190, amt: 1.5, col: [1, 0.5, 0.12], core: [60, 1.5], fire: [18, 0.8], embers: 4 },
       ice_pile_gl: { reach: 2, up: 30, r: 90, amt: 0.45, col: ICE_GLOW },
     },
     stand: { lantern_crate_gl_a: [220, 1.5, LANTERN_GL], lantern_crate_gl_b: [200, 1.4, LANTERN_GL] },
@@ -213,7 +218,7 @@
         { n: ['dc_bonepile_gl_a', 'dc_bonepile_gl_b', 'dc_bones_gl_a', 'dc_bones_gl_b'], at: 'wall', k: [3, 5] }, { n: ['ice_block_gl'], at: 'corner', k: [0, 1] }],
       litter: ['dc_bones_gl_a', 'dc_iceshard_gl_c', 'dc_pages_gl'],
       wall: { per8: 6, kinds: { wd_runes_gl: { w: 30, lift: [14, 30], p: 3 }, wd_icicles_gl_g: ICICLES_LONG, wd_icicles_gl_d: ICICLES_MID, wd_frost_gl_a: { w: 14, lift: [4, 20], p: 1 } } },
-      light: { glow: { ice_altar_gl: { reach: 3, up: 26, r: 180, amt: 0.9, col: [0.45, 0.72, 1], core: [52, 1.1] } } } },
+      light: { glow: { ice_altar_gl: { reach: 3, lightsHall: true, up: 26, r: 180, amt: 0.9, col: [0.45, 0.72, 1], core: [52, 1.1] } } } },
   };
   // a look's light with its boss halls' own lights over it
   const hallsLit = (light, halls) => { const own = (k) => Object.values(halls).map((h) => (h.light || {})[k]);
@@ -272,7 +277,7 @@
   const hallIssues = (h) => [typeof h.id === 'string' && h.id ? null : 'has no id', h.p > 0 ? null : 'has no weight', isRange(h.round, 1) ? null : 'has no corner range from 1',
     h.rag >= 0 ? null : 'has no edge waves', Array.isArray(h.edge) && h.edge.length === 2 && h.edge.every((v) => typeof v === 'number') ? null : 'has no edge noise'].filter(Boolean);
   // a dressing (REDBRICK_DRESS) is whole or absent: its decal shares, pools, clear squares, wall details and rim pieces
-  const DRESS_PARTS = ['decals', 'pools', 'material', 'clear', 'litter', 'wall', 'edges', 'pay'];
+  const DRESS_PARTS = ['decals', 'pools', 'material', 'clear', 'litter', 'apart', 'pile', 'wall', 'edges', 'pay'];
   // a set of wall details (a dressing's `wall`): each kind with its width, weight and lift
   const hangIssues = (spec) => Object.entries((spec || {}).kinds || {}).filter(([, q]) => !(q.w > 0 && q.p > 0 && Array.isArray(q.lift) && q.lift[0] <= q.lift[1])).map(([n]) => `hangs ${n} with no width, weight or lift`);
   const dressIssues = (DR) => { if (!Object.keys(DR).length) return []; const out = DRESS_PARTS.filter((k) => DR[k] === undefined).map((k) => `has no ${k}`);
