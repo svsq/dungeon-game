@@ -102,7 +102,25 @@
     for (let y = 1; y < m.H - 1; y++) for (let x = 0; x < m.W; x++) if (!m.cells[y * m.W + x] && m.cells[(y - 1) * m.W + x] && m.cells[(y + 1) * m.W + x]) { out.push(`${tag}: one-cell wall between floors at ${x},${y}`); return; }
   }
 
-  const FLOOR_ISSUES = [walkIssues, hallIssues, waterIssues, riftIssues, standIssues, rimIssues, thinWallIssues];
+  // a hero of the sim's own size walked along the path field, as a bot goes, from the spawn to the stairs, to each hall's middle and to each
+  // crossing: from cell centre to cell centre, every WALK_SAMPLE px, he meets no wall, block or wall prop (a door's cells open as he comes,
+  // a hall's middle may lie in a pit, so he goes to the floor nearest it). `rest` is where he stands in a cell, as the bot aims
+  const WALK_SAMPLE = 4, WALK_REPORTS = 3, REST = [TILE / 2, TILE / 2 + 2];
+  function stepWalkIssues(m, tag, out) {
+    const { flow, boxHit, K } = SIMX, doorCells = new Set(m.doors.flatMap((d) => d.cells.map(([x, y]) => y * m.W + x)));
+    const centre = (k) => [(k % m.W) * TILE + REST[0], Math.floor(k / m.W) * TILE + REST[1]], from = cellOf(m, m.spawn);
+    const nearestFloor = (x, y) => { let best = null; for (let k = 0; k < m.cells.length; k++) if (m.cells[k] === 1) { const d = Math.hypot((k % m.W + 0.5) * TILE - x, (Math.floor(k / m.W) + 0.5) * TILE - y); if (!best || d < best[0]) best = [d, k]; } return best[1]; };
+    const goals = [['the stairs', m.exit.ty * m.W + m.exit.tx], ...m.rooms.filter((r) => r.type !== 'secret').map((r) => [`room ${r.id}`, nearestFloor((r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE)]),
+      ...m.crossings.map((c, i) => [`crossing ${i} (${c.kind})`, c.cells[0]])];
+    let reports = 0;
+    for (const [what, goal] of goals) { const F = flow(m, goal % m.W, Math.floor(goal / m.W), 1); if (F[from] < 0) continue;
+      for (let k = from; F[k] > 0 && reports < WALK_REPORTS;) { const next = [1, -1, m.W, -m.W].map((o) => k + o).find((n) => F[n] === F[k] - 1), [x0, y0] = centre(k), [x1, y1] = centre(next), n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / WALK_SAMPLE);
+        for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (doorCells.has(cellOf(m, { x, y: y - REST[1] + TILE / 2 })) || !boxHit(m, x, y, K.R, false)) continue;
+          out.push(`${tag}: the walk to ${what} meets a wall at ${Math.floor(x / TILE)},${Math.floor(y / TILE)}`); reports++; break; }
+        k = next; } }
+  }
+
+  const FLOOR_ISSUES = [stepWalkIssues, walkIssues, hallIssues, waterIssues, riftIssues, standIssues, rimIssues, thinWallIssues];
 
   // the share of the floor's edge (a floor cell's side on rock) in straight runs of five cells and more
   const straightShare = (m) => { let sides = 0;
