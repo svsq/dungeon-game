@@ -93,7 +93,10 @@
     const RIM = new Set(LK.sheets.rim ? m.rim || [] : []);
     function rimStrip(x, y) { let x0 = x; while (RIM.has(y * m.W + x0 - 1)) x0--;
       const strips = LK.tile.rim / TILE, u0 = (x * TILE % TSR) / TSR, v0 = Math.floor(rnd(x0 * 7 + 3, y * 5 + 1) * strips) / strips;
-      L.sprite(LK.sheets.rim, x * TILE, y * TILE, { w: TILE, h: TILE, src: [u0, v0, u0 + TILE / TSR, v0 + 1 / strips], u: { grade: B.wallGrade || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] } }); }
+      L.sprite(LK.sheets.rim, x * TILE, y * TILE, { w: TILE, h: TILE, src: [u0, v0, u0 + TILE / TSR, v0 + 1 / strips], u: rimU }); }
+    const rimU = { grade: B.wallGrade || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] };
+    // the rim's bends (m.trim): a kit piece over each corner and free end, its foot on the rim's foot, its side on the bend's outer edge
+    function rimTrims() { for (const t of m.trim || []) { if (!window.ASSETS[t.n] || SIM.Q.hidden(m, t)) continue; const [w, h] = SZ(t.n); L.sprite(t.n, t.ax ? t.x - w : t.x, t.y - h, { w, h, u: rimU }); } }
     // the cells of the rooms' boxes: the floor outside them, in the corridors, is the look's path sheet
     const ROOM_CELLS = new Set(LK.sheets.floorPath ? m.rooms.flatMap((r) => Array.from({ length: r.w * r.h }, (_, i) => (r.y + Math.floor(i / r.w)) * m.W + r.x + i % r.w)) : []);
     const roomCell = (x, y) => ROOM_CELLS.has(y * m.W + x);
@@ -188,6 +191,7 @@
     const onRails = m.town ? railNear(railPts(m)) : () => false;
     // (a look's decals come in batches: a name with no painting in the manifest yet is left out, the map keeps it)
     for (const d of m.decals || []) { if (!window.ASSETS[d.n] || SIM.Q.hidden(m, d) || onRails(d.x, d.y, 20 * d.s * RAIL_CLEAR)) continue; const [w, h] = decalSize(d); L.sprite(d.n, d.x - w / 2, d.y - h / 2, { w, h, flip: !!d.f, u: { alpha: d.n === 'dc_web' ? 0.7 : 0.92 } }); }
+    rimTrims();
     // stains and scorch marks scattered on the floor
     for (let i = 0; i < m.W * m.H / 40; i++) { const x = Math.floor(rnd(i, m.seed % 97) * m.W), y = Math.floor(rnd(i + 0.5, m.seed % 89) * m.H);
       if (c(x, y) !== 1) continue; const wall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i2, j2]) => c(x + i2, y + j2) !== 1 && c(x + i2, y + j2) !== 3), r = Math.min(wall ? 12 : 99, 8 + 14 * rnd(i, 3));   // a stain by a wall stays off it
@@ -216,7 +220,8 @@
         for (let q = 0; q < 5; q++) { const y0 = foot + q * 8; if (c(x, Math.floor(y0 / TILE)) === 0) break; dark(X, y0, TILE, 8, [0.72, 0.52, 0.36, 0.22, 0.1][q]); } } }
     // wall decor: banners hang on the wall faces
     // (a plain banner hangs in the Y band: struck, it swings)
-    for (const d of m.decor) if (d.wall && d.n !== 'banner' && d.n !== 'shop_sign' && d.secret === undefined && !SIM.Q.hidden(m, d)) { const [w, h] = SZ(d.n); L.sprite(d.n, d.x - w / 2, d.y - h + 8, { w, h }); }
+    // (a look's wall details come in batches too: one with no painting yet is left out)
+    for (const d of m.decor) if (d.wall && window.ASSETS[d.n] && d.n !== 'banner' && d.n !== 'shop_sign' && d.secret === undefined && !SIM.Q.hidden(m, d)) { const [w, h] = SZ(d.n); L.sprite(d.n, d.x - w / 2, d.y - h + 8, { w, h }); }
     G.clip(null); G.bind(null);
   }
   // the fog's edge fades over ~2 cells instead of cutting along the grid; the fade spreads into rock but never onto unseen floor,
