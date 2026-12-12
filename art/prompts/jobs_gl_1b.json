@@ -1,0 +1,74 @@
+[
+ {
+  "name": "edge_outer_gl_a",
+  "prompt": "art/prompts/edge_outer_gl_a.txt",
+  "ref": [
+   "art/prompts/crop_gl_rim.png=a crop of the approved glacier concept: take only the material in it, its shapes, sizes, grain and palette; ignore its light and anything that is not that material",
+   "art/gen/wall_gl_tex.png=the accepted wall face sheet of this look: its blocks, joints and palette",
+   "art/gen/rim_gl_tex.png=the accepted rim strip sheet of this look: its snow cap row and one course of blocks"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "edge_outer_gl_b",
+  "prompt": "art/prompts/edge_outer_gl_b.txt",
+  "ref": [
+   "art/prompts/crop_gl_rim.png=a crop of the approved glacier concept: take only the material in it, its shapes, sizes, grain and palette; ignore its light and anything that is not that material",
+   "art/gen/wall_gl_tex.png=the accepted wall face sheet of this look: its blocks, joints and palette",
+   "art/gen/rim_gl_tex.png=the accepted rim strip sheet of this look: its snow cap row and one course of blocks"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "edge_inner_gl_a",
+  "prompt": "art/prompts/edge_inner_gl_a.txt",
+  "ref": [
+   "art/prompts/crop_gl_rim.png=a crop of the approved glacier concept: take only the material in it, its shapes, sizes, grain and palette; ignore its light and anything that is not that material",
+   "art/gen/wall_gl_tex.png=the accepted wall face sheet of this look: its blocks, joints and palette",
+   "art/gen/rim_gl_tex.png=the accepted rim strip sheet of this look: its snow cap row and one course of blocks"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "edge_inner_gl_b",
+  "prompt": "art/prompts/edge_inner_gl_b.txt",
+  "ref": [
+   "art/prompts/crop_gl_rim.png=a crop of the approved glacier concept: take only the material in it, its shapes, sizes, grain and palette; ignore its light and anything that is not that material",
+   "art/gen/wall_gl_tex.png=the accepted wall face sheet of this look: its blocks, joints and palette",
+   "art/gen/rim_gl_tex.png=the accepted rim strip sheet of this look: its snow cap row and one course of blocks"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "edge_end_gl_a",
+  "prompt": "art/prompts/edge_end_gl_a.txt",
+  "ref": [
+   "art/prompts/crop_gl_rim.png=a crop of the approved glacier concept: take only the material in it, its shapes, sizes, grain and palette; ignore its light and anything that is not that material",
+   "art/gen/wall_gl_tex.png=the accepted wall face sheet of this look: its blocks, joints and palette",
+   "art/gen/rim_gl_tex.png=the accepted rim strip sheet of this look: its snow cap row and one course of blocks"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "edge_end_gl_b",
+  "prompt": "art/prompts/edge_end_gl_b.txt",
+  "ref": [
+   "art/prompts/crop_gl_rim.png=a crop of the approved glacier concept: take only the material in it, its shapes, sizes, grain and palette; ignore its light and anything that is not that material",
+   "art/gen/wall_gl_tex.png=the accepted wall face sheet of this look: its blocks, joints and palette",
+   "art/gen/rim_gl_tex.png=the accepted rim strip sheet of this look: its snow cap row and one course of blocks"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ }
+]

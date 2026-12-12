@@ -1,0 +1,122 @@
+[
+ {
+  "name": "dc_strawspill_gl_a",
+  "prompt": "art/prompts/dc_strawspill_gl_a.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_strawspill_gl_b",
+  "prompt": "art/prompts/dc_strawspill_gl_b.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_strawbed_gl_a",
+  "prompt": "art/prompts/dc_strawbed_gl_a.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_strawbed_gl_b",
+  "prompt": "art/prompts/dc_strawbed_gl_b.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_strawbed_gl_c",
+  "prompt": "art/prompts/dc_strawbed_gl_c.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_bones_gl_a",
+  "prompt": "art/prompts/dc_bones_gl_a.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_bones_gl_b",
+  "prompt": "art/prompts/dc_bones_gl_b.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_bonepile_gl_a",
+  "prompt": "art/prompts/dc_bonepile_gl_a.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_bonepile_gl_b",
+  "prompt": "art/prompts/dc_bonepile_gl_b.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_rubble_gl_a",
+  "prompt": "art/prompts/dc_rubble_gl_a.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_rubble_gl_b",
+  "prompt": "art/prompts/dc_rubble_gl_b.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "dc_rubble_gl_c",
+  "prompt": "art/prompts/dc_rubble_gl_c.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ }
+]

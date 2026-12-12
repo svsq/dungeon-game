@@ -1,0 +1,12 @@
+[
+ {
+  "name": "rim_gl_tex",
+  "prompt": "art/prompts/rim_gl_tex.txt",
+  "ref": [
+   "art/prompts/crop_gl_rim.png=a crop of the approved glacier concept: take only the material in it, its shapes, sizes, grain and palette; ignore its light and anything that is not that material",
+   "art/gen/wall_gl_tex.png=the accepted high wall sheet of this look: its block size and palette"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto"
+ }
+]

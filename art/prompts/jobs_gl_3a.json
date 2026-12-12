@@ -1,0 +1,134 @@
+[
+ {
+  "name": "rack_sword_gl_b",
+  "prompt": "art/prompts/rack_sword_gl_b.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object",
+   "art/gen/barrel_cradle_gl_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight, snow caps and grime"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "rack_axe_gl",
+  "prompt": "art/prompts/rack_axe_gl.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object",
+   "art/gen/barrel_cradle_gl_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight, snow caps and grime"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "lantern_crate_gl_a",
+  "prompt": "art/prompts/lantern_crate_gl_a.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object",
+   "art/gen/barrel_cradle_gl_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight, snow caps and grime"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "lantern_crate_gl_b",
+  "prompt": "art/prompts/lantern_crate_gl_b.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object",
+   "art/gen/barrel_cradle_gl_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight, snow caps and grime"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "trough_gl",
+  "prompt": "art/prompts/trough_gl.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object",
+   "art/gen/barrel_cradle_gl_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight, snow caps and grime"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "arrows_crate_gl",
+  "prompt": "art/prompts/arrows_crate_gl.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object",
+   "art/gen/barrel_cradle_gl_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight, snow caps and grime"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "frost_crate_gl",
+  "prompt": "art/prompts/frost_crate_gl.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object",
+   "art/gen/barrel_cradle_gl_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight, snow caps and grime"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "ice_block_gl",
+  "prompt": "art/prompts/ice_block_gl.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object",
+   "art/gen/barrel_cradle_gl_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight, snow caps and grime"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "hoop_gl",
+  "prompt": "art/prompts/hoop_gl.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object",
+   "art/gen/barrel_cradle_gl_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight, snow caps and grime"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "rope_gl_a",
+  "prompt": "art/prompts/rope_gl_a.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object",
+   "art/gen/barrel_cradle_gl_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight, snow caps and grime"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "rope_gl_b",
+  "prompt": "art/prompts/rope_gl_b.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object",
+   "art/gen/barrel_cradle_gl_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight, snow caps and grime"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "pixel": true
+ },
+ {
+  "name": "campring_gl",
+  "prompt": "art/prompts/campring_gl.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the object named in the prompt, its shape, materials and palette; ignore its light, its glow, its scale, its diagonal layout and everything around the object",
+   "art/gen/barrel_cradle_gl_a.png=the accepted barrel of this look: its 3/4 projection, volume, outline weight, snow caps and grime"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true
+ }
+]
