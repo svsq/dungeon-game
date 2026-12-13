@@ -383,7 +383,7 @@
       set: [{ n: ['bench_rb_a', 'bench_rb_b', 'desk_rb_a'], at: 'back', k: [0, 1] }, { n: ['rope_rb', 'bucket_rb', 'stool_rb', 'side_table_rb', 'wicker_flask_rb', 'woodpile_rb'], at: 'wall', k: [2, 4] },
         { n: ['bottle_crate_rb_a', 'arrows_crate_rb', 'barrel_cradle_rb_b'], at: 'corner', k: [0, 1] },
         { n: ['bench_gl_a', 'bench_gl_b', 'desk_gl_b'], at: 'back', k: [0, 1] }, { n: ['rope_gl_a', 'rope_gl_b', 'keg_gl_a', 'stool_gl_a', 'frost_crate_gl', 'sacks_gl_b'], at: 'wall', k: [1, 3] },
-        { n: ['lantern_crate_gl_b', 'arrows_crate_gl', 'barrel_cradle_gl_b'], at: 'corner', k: [0, 1] }, { n: ['dc_strawbed_gl_a', 'dc_strawbed_gl_b', 'dc_strawbed_gl_c'], at: 'wall', k: [0, 1] }],
+        { n: ['arrows_crate_gl', 'barrel_cradle_gl_b'], at: 'corner', k: [0, 1] }, { n: ['dc_strawbed_gl_a', 'dc_strawbed_gl_b', 'dc_strawbed_gl_c'], at: 'wall', k: [0, 1] }],
       litter: ['dc_rubble_rb_b', 'dc_pebbles_rb', 'dc_rubble_gl_b', 'dc_clods_gl', 'hoop_gl'] },
     // the red brick halls (a look's props, data_looks.js): none fits a floor whose look has not those props. `floor` mode `center`: one piece at the room's middle;
     // min: the least [w, h] of a room's box the plan takes. On a dressed floor (dungeon_dress.js) `set` lays the hall's set piece after
@@ -423,7 +423,7 @@
     // its broken barrel, the spider's nest in a corner under its web
     icearmory: { need: ['rack_sword_gl_a'], w: 3, min: [7, 5], back: { n: ['rack_sword_gl_a', 'rack_sword_gl_b'], mode: 'row', max: 2 }, stacks: 1, bones: 1,
       set: [{ n: ['shields_gl'], at: ['back', 'wall'], k: [1, 1] }, { n: ['rack_spear_gl', 'rack_axe_gl'], at: 'back', k: [0, 1] }, { n: ['grindstone_gl'], at: ['wall', 'floor'], k: [1, 1] },
-        { n: ['trough_gl'], at: 'by', of: ['grindstone_gl'], side: 'beside', snug: 1, k: [1, 1] }, { n: ['lantern_crate_gl_a', 'lantern_crate_gl_b'], at: 'corner', k: [1, 1] },
+        { n: ['trough_gl'], at: 'by', of: ['grindstone_gl'], side: 'beside', snug: 1, k: [1, 1] }, { n: ['lantern_crate_gl_a'], at: 'corner', k: [1, 1] },
         { n: ['arrows_crate_gl', 'frost_crate_gl'], at: ['corner', 'wall'], k: [1, 2] }, { n: ['hatch_gl_a', 'hatch_gl_b'], at: 'floor', k: [0, 1] }],
       litter: ['dc_splinters_gl', 'dc_iceshard_gl_b', 'hoop_gl', 'rope_gl_a'] },
     garrison: { need: ['brazier_gl'], w: 3, min: [9, 6], stacks: 0, bones: 1,
@@ -448,13 +448,13 @@
     brewery: { need: ['barrel_open_gl'], w: 2, min: [8, 6], stacks: 1, bones: 0,
       set: [{ n: ['barrel_open_gl', 'keg_gl_a', 'keg_gl_b'], at: 'back', k: [2, 3] }, { n: ['campring_gl'], at: ['row', 'floor'], k: [0, 1] }, { n: ['cauldron_gl'], at: 'on', of: ['campring_gl'], k: [1, 1] },
         { n: ['sacks_gl_a', 'sacks_gl_b'], at: 'corner', k: [1, 2] }, { n: ['dc_grain_gl'], at: 'by', of: ['sacks_gl_a', 'sacks_gl_b'], side: 'below', k: [1, 1] },
-        { n: ['trough_gl'], at: 'wall', k: [0, 1] }, { n: ['lantern_crate_gl_b'], at: 'corner', k: [0, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
+        { n: ['trough_gl'], at: 'wall', k: [0, 1] }, { n: ['lantern_crate_gl_a'], at: 'corner', k: [0, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
       litter: ['dc_grain_gl', 'dc_strawspill_gl_b', 'hoop_gl', 'dc_winedrops_gl_b'] },
     icecellar: { need: ['wine_rack_gl_a'], w: 3, min: [8, 6], back: { n: ['wine_rack_gl_a', 'wine_rack_gl_b'], mode: 'row', max: 2 }, stacks: 0, bones: 0, pay: 1,
       set: [{ n: ['barrel_cradle_gl_a', 'barrel_cradle_gl_b'], at: 'row', depth: 3, mid: 1, k: [3, 4] }, { n: ['barrel_broken_gl'], at: ['wall', 'floor'], k: [1, 1] },
         { n: ['dc_winepuddle_gl'], at: 'by', of: ['barrel_broken_gl'], side: 'below', mid: 1, k: [1, 1] }, { n: ['dc_winedrops_gl_a', 'dc_winedrops_gl_b'], at: 'by', of: ['barrel_broken_gl'], side: 'beside', k: [1, 2] },
         { n: ['keg_gl_a', 'keg_gl_b'], at: 'by', of: ['barrel_cradle_gl_a', 'barrel_cradle_gl_b'], side: 'below', snug: 1, mid: 1, k: [1, 1] },
-        { n: ['lantern_crate_gl_a', 'lantern_crate_gl_b'], at: 'corner', k: [1, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
+        { n: ['lantern_crate_gl_a'], at: 'corner', k: [1, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
       litter: ['dc_bottle_gl', 'dc_winedrops_gl_b', 'hoop_gl'] },
     nest: { need: ['spider_egg_gl_a'], w: 1, min: [9, 7], bones: 3, pay: 1,
       set: [{ n: ['web_nest_gl'], at: 'corner', k: [1, 1] }, { n: ['spider_egg_gl_a', 'spider_egg_gl_b'], at: ['corner', 'wall'], open: 1, k: [2, 3] },
@@ -487,6 +487,9 @@
     altar: 56, gold: 52, goldpile: 32, barrel: 56, crate: 51, pot: 36, vase_a: 60, vase_b: 48, vase_c: 60, candlestick: 60, candelabra: 66, torch_stand: 76, crystal_cv: 84,
     stalag_a: 54, stalag_b: 74, boulder_a: 44, boulder_b: 32, wreck_cv: 50, tent_cv: 80, shroom_a: 40, shroom_b: 56, skel_cv: 44,
     anvil_tw: 40, forge_tw: 64, forge_mg: 64, basalt_a: 72, basalt_b: 44, boulder_mg_a: 44, boulder_mg_b: 32, obsidian_mg: 84, skel_mg: 44, banner_mg: 96, vent_mg: 22, arch_mg: 172, stairs: 64 };
+  // the fires of the standing lights from the foot's middle at their SIZES heights: [dx, up, w, h] in view px (wick tips and the
+  // post's basket); a look's painting of one has its own (data_looks.js light.flame)
+  const STAND_FLAME = { candlestick: [[0, 59, 9, 15]], candelabra: [[0, 64, 9, 15], [-16, 54, 8, 13], [16, 54, 8, 13]], torch_stand: [[0, 69, 18, 32]] };
   const PROP_MAT = { table: 'wood', rack: 'wood', bookshelf: 'wood', coffin: 'wood', shop_shelf: 'wood', shop_barrel: 'wood', shop_crate: 'wood',
     statue: 'stone', pillar: 'stone', grave: 'stone', cage: 'metal', brazier: 'metal', candlestick: 'metal', candelabra: 'metal', torch_stand: 'metal', shop_lantern: 'metal', shop_armor: 'metal', shop_weapons: 'metal',
     crystal: 'crystal', crystal_cv: 'crystal', shop_sacks: 'cloth', shop_gold: 'cloth', fire: 'fire', bones: 'bone',
@@ -516,5 +519,5 @@
   // it stays as it is); the wall they stand against is the drawn width's. One width for the generator's wall spans and their check
   const SHOP_PROP_W = { shop_shelf: 72, shop_armor: 47, shop_weapons: 65 };
   const backPropWidth = (n) => SHOP_PROP_W[n] || PROP_W[n];
-  Object.assign(D, { ROOM_PACKS, SHOP_PROP_W, backPropWidth, FLICK, PACK_AREA, STATUE_SECRET, SHELF_SECRET, COFFIN, WRECK, MIMIC, CHEST_TRAP, BOSS_CHEST, BIOMES, ARCH, HAZ, BRINK, hazCycle, hazClock, hazIn, hazAxes, surgeLevel, CAVE_PACKS, MAGMA_HALLS, EVENTS, MAGMA_PACKS, ROOM_SHAPES, CAVE_WATER, RIFT, RELIEF, ROOM_PLANS, PROP_W, PROP_H, PROP_MAT, FLOOR_MOD, FLOOR_MODS });
+  Object.assign(D, { ROOM_PACKS, SHOP_PROP_W, backPropWidth, FLICK, PACK_AREA, STATUE_SECRET, SHELF_SECRET, COFFIN, WRECK, MIMIC, CHEST_TRAP, BOSS_CHEST, BIOMES, ARCH, HAZ, BRINK, hazCycle, hazClock, hazIn, hazAxes, surgeLevel, CAVE_PACKS, MAGMA_HALLS, EVENTS, MAGMA_PACKS, ROOM_SHAPES, CAVE_WATER, RIFT, RELIEF, ROOM_PLANS, PROP_W, PROP_H, PROP_MAT, STAND_FLAME, FLOOR_MOD, FLOOR_MODS });
 })(typeof window !== 'undefined' ? window : globalThis);

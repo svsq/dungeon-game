@@ -1052,14 +1052,14 @@
     const underS = new Set(lavaUnder);
     if (plat) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === 1 && !underS.has(y * W + x) && [-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => at(x + dx, y + dy) === 0 || at(x + dx, y + dy) === 3)) && R() < 0.35)
       fitDecal({ x: (x + 0.2 + 0.6 * R()) * TILE, y: (y + 0.2 + 0.6 * R()) * TILE, n: ['dc_rubble', 'dc_ash_mg', 'dc_pebbles', 'dc_soot'][Math.floor(R() * 4)], f: R() < 0.5 ? 1 : 0, s: 0.6 + 0.4 * R() });
-    // cobwebs: the sprite is spun across a top-left corner, so a web hangs where the back wall's upper face meets a side wall
-    // (mirrored for the right one), its spun corner at the wall's top edge, not on the floor below; more of them in the crypt
-    // and the halls than in the fire depths
-    for (const r of rooms) { const p = lookOf(r.zone || biome).web;
-      for (const [x, s, f] of [[r.x, -1, 0], [r.x + r.w - 1, 1, 1]]) { if (at(x, r.y) !== 1 || at(x + s, r.y) !== 0 || at(x, r.y - 1) !== 0 || R() > p) continue;
-        const k = 0.95 + 0.35 * R(), w = 40 * k, cx = f ? (x + 1) * TILE - w / 2 : x * TILE + w / 2, x2 = f ? x - 1 : x + 1;
+    // cobwebs: a web hangs where the back wall's upper face meets a side wall, its spun corner at the wall's top edge, not on the
+    // floor below: a sprite spun across the other top corner (its look's `spun`, the left one unless set) is mirrored; more of them
+    // in the crypt and the halls than in the fire depths
+    for (const r of rooms) { const RL = lookOf(r.zone || biome), p = RL.web;
+      for (const [x, s] of [[r.x, -1], [r.x + r.w - 1, 1]]) { if (at(x, r.y) !== 1 || at(x + s, r.y) !== 0 || at(x, r.y - 1) !== 0 || R() > p) continue;
+        const k = 0.95 + 0.35 * R(), w = 40 * k, cx = s > 0 ? (x + 1) * TILE - w / 2 : x * TILE + w / 2, x2 = x - s;
         if ([x, x2].some((q) => at(q, r.y - 1) !== 0 || at(q, r.y - 2) !== 0) || hungAt(cx, r.y, w / 2) || tallAt(cx, r.y, w / 2)) continue;
-        const webs = lookOf(r.zone || biome).webs; decals.push({ x: cx, y: (r.y - 2) * TILE + 4 + w / 2, n: webs[(x + r.y) % webs.length], f, s: k }); } }
+        const n = RL.webs[(x + r.y) % RL.webs.length]; decals.push({ x: cx, y: (r.y - 2) * TILE + 4 + w / 2, n, f: s === DGX.spunSide(RL, n) ? 0 : 1, s: k }); } }
     if (!dress) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === 1 && !rooms.some((q) => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h) && R() < 0.06)
       fitDecal({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE, n: look.decals[Math.floor(R() * look.decals.length)], f: R() < 0.5 ? 1 : 0, s: 0.7 + 0.3 * R() });
     // a look's daylight from a ceiling grate (`light.shaft`): one patch a floor, in a hall of its plans if one has room for it, a row

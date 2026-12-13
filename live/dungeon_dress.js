@@ -127,12 +127,15 @@
     };
 
     const stains = [], flatTaken = new Set();
+    // the side of a corner cell its rock stands on (-1 left, 1 right): a web spun into a top corner faces it
+    const cornerSide = (x, y) => (rock(x - 1, y) ? -1 : rock(x + 1, y) ? 1 : 0);
     // one piece n of entry e at (x, y), `snug` the pieces it may stand close by: the piece laid, or null when the cell does not take it
     const laid = (list, o) => { list.push(o); return o; };
     const put = (r, e, at, n, x, y, by, snug) => {
       const k = y * W + x;
       if (at === 'on') return laid(decor, { x: by.x, y: by.y + 1, n, r: r.id });
-      if (isDecal(n)) { if (flatTaken.has(k) || hard.has(k) || !standable(r, e, x, y)) return null; flatTaken.add(k); return laid(stains, { x: wx(x), y: (y + 0.5) * TILE, n, f: Dz() < 0.5 ? 1 : 0, s: 1 }); }
+      if (isDecal(n)) { if (flatTaken.has(k) || hard.has(k) || !standable(r, e, x, y)) return null; flatTaken.add(k); const coin = Dz() < 0.5 ? 1 : 0, side = at === 'corner' && look.spun[n] ? cornerSide(x, y) : 0;
+        return laid(stains, { x: wx(x), y: (y + 0.5) * TILE, n, f: side ? (side === look.spun[n] ? 0 : 1) : coin, s: 1 }); }
       if (!standable(r, e, x, y) || !free(x, y) || hard.has(k)) return null;
       if (e.open) { used.add(key(x, y)); return laid(decor, { x: wx(x), y: wy(y), n, r: r.id }); }
       const back = at === 'back', s = spanOf(n), cs = spanCells(x, y, s);
@@ -253,5 +256,7 @@
     return { halls, decals };
   };
 
-  Object.assign(DGX, { dresser, spanOf, paintedAs, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, BACK_FOOT, BACK_SLACK });
+  // the top corner a look's web or nest is drawn spun into (-1 left, 1 right): left unless its look's `spun` says otherwise
+  const spunSide = (look, n) => (look.spun && look.spun[n]) || -1;
+  Object.assign(DGX, { dresser, spanOf, paintedAs, spunSide, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, BACK_FOOT, BACK_SLACK });
 })(typeof window !== 'undefined' ? window : globalThis);

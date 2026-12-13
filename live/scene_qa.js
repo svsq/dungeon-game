@@ -844,6 +844,8 @@
     // fog leaves it. A detail the seeds searched never lay stays out of the list: tools/floorcheck.mjs names which states each look needs
     const lookRun = (S, entry) => { S.run = SIM.newRun(S, 'looks', 3); S.screen = 'play'; if (entry.from > 1) SIM.enterFloor(S, S.run, entry.from); return S.run; };
     const LOOK_SEEDS = 60, DECK_LEAD = 3, ARRIVAL_STEPS = 90;
+    // a web shown by a light within this many cells of it
+    const WEB_LIT = 4;
     // the floor cell nearest (x, y), of the cells `within` takes when given
     const floorNear = (m, x, y, within = () => true) => { let best = null, far = Infinity;
       for (let k = 0; k < m.cells.length; k++) if (m.cells[k] === 1 && within(k)) { const d = Math.hypot(((k % m.W) + 0.5) * TILE - x, (Math.floor(k / m.W) + 0.5) * TILE - y); if (d < far) { far = d; best = [((k % m.W) + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE]; } }
@@ -862,6 +864,17 @@
       boss: (R) => { const r = R.map.rooms.find((q) => q.type === 'boss'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
       wall: (R, LK) => { const hung = R.map.decor.filter((d) => d.wall && LK.dress.wall && LK.dress.wall.kinds[d.n]); if (!hung.length) return null;
         const best = hung.map((d) => [hung.filter((o) => inView(d, o)).length, d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x, best.y + DECK_LEAD * TILE)); },
+      // the standing lights painted as the look's own (a lantern on a crate), their flames where the painting holds them, as many as one frame takes
+      lamp: (R, LK) => { const lit = R.map.decor.filter((d) => !d.wall && (LK.light.flame || {})[d.alt || d.n]); if (!lit.length) return null;
+        const best = lit.map((d) => [lit.filter((o) => inView(d, o)).length, d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x, best.y + DECK_LEAD * TILE)); },
+      // a web in a top corner, spun into it: one by a light that shows it first, then one by a right wall, where a picture spun the
+      // other way showed its fan to the wall
+      web: (R, LK) => { const m = R.map, W = m.W, rock = (x, y) => m.cells[y * W + x] === 0, lights = [...m.torches, ...m.decor.filter((d) => !d.wall && (LK.light.flame || {})[d.alt || d.n])];
+        const lit = (d) => lights.some((o) => Math.hypot(o.x - d.x, o.y - d.y) < WEB_LIT * TILE), right = (d) => (rock(Math.floor(d.x / TILE) + 1, Math.floor(d.y / TILE) + 2) ? 1 : 0);
+        // (a web by the map's top is framed at the frame's top, under the minimap)
+        const framed = (d) => d.y > SCX.VH / 2;
+        const webs = m.decals.filter((d) => LK.webs.includes(d.n) && rock(Math.floor(d.x / TILE), Math.floor(d.y / TILE)) && framed(d)).sort((a, b) => lit(b) - lit(a) || right(b) - right(a));
+        return webs[0] ? focusAt(R.map, webs[0].x, webs[0].y, floorNear(R.map, webs[0].x, webs[0].y + DECK_LEAD * TILE)) : null; },
     };
     const lookNames = {};
     const lookScene = (name, entry, find, seeds = LOOK_SEEDS) => { lookNames[entry.look].push(name); if (!keep(name, 'states')) return;

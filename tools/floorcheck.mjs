@@ -2,7 +2,8 @@
 // The floors of the looks run (TEST_RUNS «looks»): every QA state of each dressed look renders without a page error, from the same
 // state twice alike (GPU rounding aside), without touching the sim; the states each look must have are the ones SCENE.QA() names for
 // it (`lookNames`): a frame of the floor, its rim, its light, the way in, each hall plan it weighs, each terrain detail its relief takes,
-// a crossing, the boss floor's hall and the top walls' details. Each is staged where it says: the hero on floor, in view, the plan's hall
+// a crossing, the boss floor's hall, the top walls' details, its lamps and a web in a top corner; each web or nest picture is drawn spun
+// into the top corner its look's `spun` names. Each is staged where it says: the hero on floor, in view, the plan's hall
 // or the boss's under his feet, the frame not dark. The art a look names and the manifest lacks is listed per look; with --strict-art
 // it fails the run (until a look's art is all in, the scene leaves those pieces out). Exit 2 on any failure.
 import fs from 'node:fs';
@@ -55,6 +56,17 @@ try {
           for (const d of m.decals) named.add(d.n); for (const d of m.decor) { if (DATA.lookOwns(L, d.n)) named.add(d.n); if (d.alt) named.add(d.alt); } for (const q of m.trim || []) named.add(q.n); } }
       res[entry.look] = { named: named.size, missing: [...named].filter((n) => !ASSETS[n]).sort() }; }
     return res; });
+  // a look's webs and nests hang by the top corner they are drawn spun into (`spun`): the picture's alpha in its top corners says which
+  const spun = await page.evaluate(async () => { const out = [];
+    for (const entry of DATA.RUNS.looks.looks) { const L = DATA.FLOOR_LOOKS[entry.look]; if (!L.dress.decals) continue;
+      for (const n of new Set([...L.webs, ...Object.keys(L.spun)])) { if (!ASSETS[n]) continue;
+        const img = new Image(); img.src = 'assets/' + n + '.png'; await img.decode();
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+        const a = x.getImageData(0, 0, c.width, c.height).data, half = Math.floor(c.width / 2); let left = 0, right = 0;
+        for (let j = 0; j < Math.floor(c.height / 2); j++) for (let i = 0; i < c.width; i++) { const v = a[(j * c.width + i) * 4 + 3]; if (i < half) left += v; else right += v; }
+        const drawn = left >= right ? -1 : 1; if (drawn !== DGX.spunSide(L, n)) out.push(`${entry.look}: ${n} is drawn spun into the top ${drawn < 0 ? 'left' : 'right'} corner, its look says otherwise`); } }
+    return out; });
+  errors.push(...spun);
   for (const [id, a] of Object.entries(art)) { notes.push(`${id}: ${a.named - a.missing.length} of ${a.named} named pieces of art are in the manifest${a.missing.length ? ', missing: ' + a.missing.slice(0, 8).join(' ') + (a.missing.length > 8 ? ' …' : '') : ''}`);
     if (strictArt && a.missing.length) errors.push(`${id}: ${a.missing.length} pieces of art missing`); }
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ states: report, art, errors }, null, 2));

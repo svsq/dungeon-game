@@ -6,6 +6,8 @@
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
   const SEEDS = [1, 77, 4242, 5], FLOORS = [1, 2, 3, 4];
+  // a top corner's web hangs over the top wall (a web laid on the floor is a set piece's): its room's first row lies this many rows under the web's middle
+  const WEB_ROWS_OVER = 2;
   // over the floors checked: the decals a floor's 100 cells of floor against the dressing's per100 [least, most], the wall details per
   // 8 cells of top-wall face against its per8 at least, the wall details' kinds at least, the set-piece halls a floor at least
   const DECALS_SPAN = [0.6, 1.6], WALL_SHARE = 0.3, WALL_KINDS = 7, SET_HALLS = 1;
@@ -109,6 +111,14 @@
     for (const d of m.decor) { if (!d.solid || d.wall || ownLayout(d)) continue; const box = DGX.drawnBox(d.alt || d.n, d.x, d.y);
       if (keeper.sight.some((q) => Math.min(box[2], q[2]) - Math.max(box[0], q[0]) > L.dress.ways.pad && Math.min(box[3], q[3]) - Math.max(box[1], q[1]) > L.dress.ways.pad)) out.push(`${tag}: ${d.alt || d.n} is drawn over a way in or the stairs at ${d.x},${d.y}`); }
   }
+  // a web hung in a top corner faces it: mirrored when its picture is spun into the other corner (a look's `spun`), so its spun corner
+  // meets the walls' top edge, not the room
+  function webIssues(m, L, tag, out) {
+    const rock = (x, y) => x < 0 || y < 0 || x >= m.W || y >= m.H || m.cells[y * m.W + x] === 0;
+    for (const d of m.decals) { const x = Math.floor(d.x / TILE), y = Math.floor(d.y / TILE) + WEB_ROWS_OVER;
+      if (!L.webs.includes(d.n) || !rock(x, y - WEB_ROWS_OVER) || rock(x, y)) continue; const side = rock(x - 1, y) ? -1 : rock(x + 1, y) ? 1 : 0;
+      if (side && d.f !== (side === DGX.spunSide(L, d.n) ? 0 : 1)) out.push(`${tag}: ${d.n} at ${d.x},${d.y} hangs with its spun corner away from its wall`); }
+  }
   // every room behind a lock or a secret holds its reward: a chest, a heap of gold or an altar
   function rewardIssues(m, tag, out) {
     const inBox = (r, o) => { const x = Math.floor(o.x / TILE), y = Math.floor((o.y - 1) / TILE); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; };
@@ -129,7 +139,7 @@
     const byLook = {};
     for (const sd of SEEDS) for (const f of FLOORS) { const m = layFloor('looks', sd, f), L = D.floorLookOf(m), tag = `dress ${L.id} ${sd}/${f}`;
       if (!L.dress.decals) { if (m.trim || m.decor.some((d) => d.span !== undefined || d.alt)) out.push(`${tag}: an undressed floor carries a dressing`); continue; }
-      placeIssues(m, L.dress, tag, out); pileIssues(m, L.dress, tag, out); yieldIssues(m, L, tag, out); detailIssues(m, L, tag, out); wayIssues(m, L, tag, out); rewardIssues(m, tag, out);
+      placeIssues(m, L.dress, tag, out); pileIssues(m, L.dress, tag, out); yieldIssues(m, L, tag, out); detailIssues(m, L, tag, out); wayIssues(m, L, tag, out); rewardIssues(m, tag, out); webIssues(m, L, tag, out);
       (byLook[L.id] = byLook[L.id] || []).push(m);
       const campaign = layFloor('campaign', sd, f);
       if (campaign.trim || campaign.decor.some((d) => d.span !== undefined || d.alt)) out.push(`campaign ${sd}/${f}: a floor of the campaign carries a dressing`); }
