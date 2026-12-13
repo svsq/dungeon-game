@@ -39,8 +39,8 @@
     const hops = (from) => { const h = rooms.map(() => 99), q = [from.id]; h[from.id] = 0;
       while (q.length) { const a = q.shift(); for (const b of adj[a]) if (h[b] > h[a] + 1) { h[b] = h[a] + 1; q.push(b); } } return h; };
     // (a ledge or a ridge, TASKS 432, is no start nor stairs: too small for the stairs' guard and its pack, too narrow for the camp,
-    // whose hero came down past a ridge's edge into the lava)
-    const narrow = (r) => r.kind === 'ledge' || r.kind === 'ridge' || r.shape === 'closet';
+    // whose hero came down past a ridge's edge into the lava; nor a cave's chamber, a side room off its halls)
+    const narrow = (r) => r.kind === 'ledge' || r.kind === 'ridge' || r.shape === 'closet' || !!r.chamber;
     // (a hewn floor's pit halls keep their chasm: a role that would take one goes to another room, `roomsOf` the rooms a choice takes)
     const pitsAside = (choices, roomsOf) => { if (!hewn) return choices; const kept = choices.filter((c) => roomsOf(c).every((r) => r.shape !== 'pit')); return kept.length ? kept : choices; };
     let leaves = pitsAside(rooms.filter((r) => adj[r.id].length === 1 && !(boss && r.id === 0) && !r.pocket && !r.isle && !narrow(r) && !r.court), (r) => [r]);
@@ -82,7 +82,8 @@
     // the merchant's room, on every floor: the counter and his back wall need a solid top wall and no corridor mouth near them
     const isDoor = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const nx = x + i, ny = y + j;
       if (at(nx, ny) === 1 && !rooms.some((q) => nx >= q.x && nx < q.x + q.w && ny >= q.y && ny < q.y + q.h)) return true; } return false; };
-    const shopFits = (r) => { if (r.w < 8 || r.h < 6 || (r.shape && r.shape !== 'rect') || r.court) return false;
+    // (a cave's wide hall keeps its ragged rock: the merchant's built room is one of its chambers)
+    const shopFits = (r) => { if (r.w < 8 || r.h < 6 || (r.shape && r.shape !== 'rect') || r.court || r.wide) return false;
       for (let x = r.cx - 3; x <= r.cx + 3; x++) { if (Math.abs(x - r.cx) <= 2 && at(x, r.y - 1) !== 0) return false; for (let y = r.y; y <= r.y + 3; y++) if (isDoor(x, y)) return false; }
       return true; };
     // a rooms floor's start and stairs (TASKS 506): a leaf and a room at least WALK_FAR of the longest walk any leaf has to a room, not
@@ -112,7 +113,8 @@
     // (the order of `others` and the roll below stay as they were when hoards took the first of them, so floors keep their layout)
     if (cave) others.sort((a, b) => (b.pocket || 0) - (a.pocket || 0)); else others.sort((a, b) => (a.pocket || 0) + (a.court || 0) - (b.pocket || 0) - (b.court || 0));
     if (MX) others.sort((a, b) => (b.kind === 'ledge') - (a.kind === 'ledge'));
-    if (hewn) others.sort((a, b) => (a.shape === 'pit') - (b.shape === 'pit'));
+    // (a cave's chambers come first: the merchant's and the altar's built rooms, so its halls keep their ragged rock)
+    if (hewn) others.sort((a, b) => (a.shape === 'pit') - (b.shape === 'pit') || (b.chamber || 0) - (a.chamber || 0));
     if (plat) { const rank = (r) => (way.has(r.id) ? 2 : 0) + (deadEnd(r) ? 0 : 1); others.sort((a, b) => rank(a) - rank(b)); }
     // (a lake's islands first, TASKS 427)
     { const i = others.findIndex((r) => r.isle === 2) >= 0 ? others.findIndex((r) => r.isle === 2) : others.findIndex((r) => r.isle); if (i > 0) others.unshift(others.splice(i, 1)[0]); }
@@ -650,8 +652,8 @@
       // kept dry: the start, the merchant and the boss's hall with their rock round them (the shop's back wall stays two cells thick),
       // the pockets with their chests, every room's core (the fire, the stairs, the altar) and the map's rim
       const shut = rooms.filter((r) => r.type === 'start' || r.type === 'shop' || r.type === 'boss' || r.pocket);
-      const cores = rooms.map((r) => (r.pocket ? [r.cx - 1, r.cx, r.cy - 1, r.cy] : r.id === 0 && boss ? [r.cx - 4, r.cx + 3, r.cy - 4, r.cy + 5] : [r.cx - 1, r.cx + 2, r.cy - 1, r.cy + 3]));
-      const hewnDry = hewn ? DGX.hewnDryCells(rooms, W, H) : null;
+      const cores = rooms.map((r) => DGX.roomCore(r, boss));
+      const hewnDry = hewn ? DGX.hewnDryCells(rooms, W, H, GF.dryWays) : null;
       const dryAt = (x, y) => x < 3 || y < 4 || x > W - 4 || y > H - 4 || shopCorner(x, y) || shut.some((r) => inBox(r, x, y, r.type === 'shop' ? 3 : 2))
         || cores.some(([x0, x1, y0, y1]) => x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1) || (hewnDry !== null && hewnDry[y * W + x] === 1);
       // a smooth noise of a few cells' grain: the water's edge wanders by it

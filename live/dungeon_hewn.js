@@ -23,10 +23,11 @@
   const hewnLook = (look, cave) => (!cave && look.halls.length ? look : null);
   const cutsBox = (r) => !r.wings && !r.pocket && (!r.shape || CUT_SHAPES.has(r.shape));
   const pickWeighted = (list, rng) => { let t = rng() * list.reduce((a, q) => a + q.p, 0); for (const q of list) { t -= q.p; if (t < 0) return q; } return list[list.length - 1]; };
-  // the floor's forms: each cut room's drawn by weight from the look's halls, its corners' exponent from the form's range; the boss's
-  // room, when its look gives it a hall, takes that hall's form
-  const hallForms = (look, rooms, seed, bossRoom, bossForm) => { const rng = mul32(seed ^ FORM_SEED), nz = noise2(mul32(seed ^ EDGE_SEED), EDGE_GRAIN), out = new Map();
-    for (const r of rooms) if (cutsBox(r)) { const h = r === bossRoom ? bossForm : pickWeighted(look.halls, rng);
+  // the floor's forms: each cut room's drawn by weight from its list (formsOf: the look's halls, unless a floor of caves gives its big
+  // halls their own; an empty list leaves the room square), its corners' exponent from the form's range; the boss's room, when its
+  // look gives it a hall, takes that hall's form
+  const hallForms = (look, rooms, seed, bossRoom, bossForm, formsOf = () => look.halls) => { const rng = mul32(seed ^ FORM_SEED), nz = noise2(mul32(seed ^ EDGE_SEED), EDGE_GRAIN), out = new Map();
+    for (const r of rooms) if (cutsBox(r) && (r === bossRoom || formsOf(r).length)) { const h = r === bossRoom ? bossForm : pickWeighted(formsOf(r), rng);
       out.set(r, { id: h.id, round: h.round[0] + rng() * (h.round[1] - h.round[0]), rag: h.rag, edge: h.edge, nz, rng }); }
     return out; };
   // the halls a hewn floor's relief gives a pit (a pit room: the terrain stage lays its chasm, or keeps a room of another role whole):
@@ -56,15 +57,17 @@
     const besideBox = (x, y) => boxes.some(([bx, by, bw, bh]) => x >= bx - 1 && x <= bx + bw && y >= by - 1 && y <= by + bh);
     return { skip: (x, y) => hold[y * W + x] === 1, dig: (x, y) => inside(x, y) || !besideBox(x, y) }; };
   // the cells a hewn floor's water keeps off (the caves' water, dungeon_terrain.js): a cut hall's kept boxes, a shaped room whole (its
-  // wings, pit or drop are its own terrain), and the ring DOOR_REACH cells wide round every room's box, where its doors stand with
-  // rock either side
-  const hewnDryCells = (rooms, W, H) => { const dry = new Uint8Array(W * H), boxes = rooms.map((r) => [r.x, r.y, r.w, r.h]);
+  // wings, pit or drop are its own terrain), the ring DOOR_REACH cells wide round every room's box, where its doors stand with
+  // rock either side (a cave's wide hall, whose ways in are mouths no door fits, has none: the water may flood its mouths), and
+  // the cells `kept` the floor's plan keeps dry
+  const hewnDryCells = (rooms, W, H, kept = []) => { const dry = new Uint8Array(W * H), boxes = rooms.map((r) => [r.x, r.y, r.w, r.h]);
+    for (const k of kept) dry[k] = 1;
     const mark = ([bx, by, bw, bh], pad, only) => { for (let y = Math.max(0, by - pad); y < Math.min(H, by + bh + pad); y++) for (let x = Math.max(0, bx - pad); x < Math.min(W, bx + bw + pad); x++) if (only(x, y)) dry[y * W + x] = 1; };
     const all = () => true;
     for (const r of rooms) if (r.form) for (const b of keptBoxes(r)) mark(b, 0, all);
     for (const r of rooms) if (r.wings || r.pit || r.tier) for (const b of [[r.x, r.y, r.w, r.h], ...(r.wings || [])]) mark(b, 0, all);
     const outside = (x, y) => !boxes.some((b) => inBox(b, x, y));
-    for (const b of boxes) mark(b, DOOR_REACH, outside);
+    for (const r of rooms) if (!r.wide) mark([r.x, r.y, r.w, r.h], DOOR_REACH, outside);
     return dry; };
   // whether a thing standing on floor cell (x, y) would shut off a dead end behind it: a run of floor one cell wide, SPUR_REACH cells
   // long at most, that leads on from it to nowhere (a hewn hall's rough edge leaves niches a prop at their mouth would seal)

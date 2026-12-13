@@ -12,12 +12,13 @@
   // rim's strips, one strip's height a cell); tile: the px after which each of them repeats, whole cells; skin: the biome's colour
   // fields it overrides (floorGrade, wallGrade, topGrade, topTint: the grade and tint a sheet painted in its own colour takes);
   // propSize: name → [width, height, material] of the props only this look has, read into PROP_W, PROP_H and PROP_MAT; halls: the forms a hewn floor cuts its plain rooms to (none: the floor
-  // keeps the old straight-walled rooms); relief: a hewn floor's terrain details; light: its lights (REDBRICK_LIGHT); bossHalls: its bosses' halls (REDBRICK_BOSS_HALLS);
+  // keeps the old straight-walled rooms); cavern: a hewn floor laid as caves (REDBRICK_CAVERN; none: as rooms and corridors);
+  // relief: a hewn floor's terrain details; light: its lights (REDBRICK_LIGHT); bossHalls: its bosses' halls (REDBRICK_BOSS_HALLS);
   // webs: the cobweb decals its rooms' top corners take; banner: the chance a stretch of top wall hangs a banner; biomeProps: whether
   // its rooms draw on the biome's props as well as its own; alt: prop name → the paintings this look draws it as (the prop keeps its
   // name, light and sound); dress: a hewn floor's dressing (dungeon_dress.js), none for the looks laid the old way
   const LOOK_DEFAULTS = { web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {},
-    webs: ['dc_web'], banner: 0.5, biomeProps: true, alt: {}, dress: {} };
+    webs: ['dc_web'], banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null };
   const ZONE_BIOMES = ['crypt', 'arcane', 'dungeon'], ROOM_BIOMES = ['dungeon', 'crypt', 'lava', 'arcane'];
   const BIOME_LOOKS = {
     dungeon: { decals: ['dc_crack', 'dc_grime', 'dc_rubble', 'dc_slab', 'dc_straw', 'dc_shards', 'dc_leaves'], web: 0.35, lay: { rooms: 3, maze: 2 } },
@@ -46,7 +47,30 @@
   // and higher squarer; rag, how far the edge's waves wander; edge, the noise's [inset, swing] in cells), relief the terrain details
   // (RELIEF, data_world.js) with the knobs each sets over the defaults
   const fromBiome = (id, rec) => define(id, { ...FLOOR_LOOKS[rec.biome], zones: [], ...rec });
-  const HEWN_LAY = { rooms: 2, maze: 1, vaults: 3 };
+  // a hewn floor's layouts: their knobs on its content (the halls' monsters and chests); the floor's plan is its cavern's
+  const HEWN_LAY = { vaults: 1 };
+  // a hewn look's floor of caves (dungeon_caverns.js), a record of `cavern`: halls, [fewest, most] big halls (a boss's counted), the
+  // first the middle one of hub's box ([width range], [height range]), the rest of hall's, each set beside one laid before, gap cells
+  // of rock between their boxes, open to it by a mouth `mouth` cells wide; halls not joined keep gulf cells of dark between their boxes
+  // at least, and two set a gap apart side by side are joined as well with the chance `loops`; neck: n, [fewest, most] of the joins
+  // laid as necks, w wide over gap cells of rock to a hall of its `hall` box (the boss's hall hangs off the floor by one a door wide),
+  // the water kept `dry` cells off them (where a rift crosses the way); gate: n, [fewest, most] of the joins laid as gates, a door
+  // wide over gap cells of rock, the water kept `dry` cells off them; chamber: n, [fewest, most] small rooms of its `box`, each off
+  // a hall by a passage a door wide over `passage` cells of rock, `gulf` cells off the other boxes, cut to one of the look's halls'
+  // forms when `cut`, else a square built room; forms: the halls' forms, as a look's halls; smooth: the passes that round the rock;
+  // islet: rock inside the floor under this many cells is dug out; rough: the passes that break its long straight walls; pop and
+  // chest: the halls' monsters and chests over the layout's. shape: what its floors measure, the self-check's bounds (sim_checks_caverns.js): halls, the floor's share in
+  // stretches nine cells wide and more, at least; width, the floor's median width, at least; corridors, the share in narrow ways off
+  // the halls, at most; straight, the edge's share in straight runs [least, most]; water, its cells a floor; crossings over it a floor
+  const CAVERN_SHAPE_FIELDS = ['halls', 'width', 'corridors', 'water', 'crossings'];
+  const REDBRICK_CAVERN = { halls: [4, 6], hub: [[18, 22], [13, 15]], hall: [[14, 17], [11, 13]], gap: [1, 2], gulf: 4, mouth: [3, 7], loops: 0.6,
+    neck: { n: [1, 1], w: [2, 3], gap: [4, 6], hall: [[12, 15], [10, 12]], dry: 0 }, gate: { n: [0, 1], gap: [2, 3], dry: 1 },
+    chamber: { n: [3, 3], box: [[9, 11], [6, 9]], passage: [2, 3], gulf: 2, cut: 0 },
+    forms: [{ id: 'cavern', p: 1, round: [2.6, 3.4], rag: 1, edge: [0.2, 1.2] }], smooth: 1, islet: 30, rough: 3, pop: 1.6, chest: 0.5,
+    shape: { halls: 0.4, width: 7, corridors: 0.15, straight: [0.15, 0.4], water: 150, crossings: 1 } };
+  const GLACIER_CAVERN = { ...REDBRICK_CAVERN, hub: [[23, 29], [14, 17]], hall: [[16, 20], [13, 16]], mouth: [4, 8], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], gap: [7, 9], hall: [[12, 16], [10, 13]], dry: 3 }, chamber: { ...REDBRICK_CAVERN.chamber, box: [[9, 12], [7, 9]] },
+    forms: [{ id: 'icecave', p: 1, round: [3.4, 4.4], rag: 0.7, edge: [-0.2, 0.9] }],
+    shape: { halls: 0.6, width: 10, corridors: 0.08, straight: [0.15, 0.4], water: 150, crossings: 1 } };
   const REDBRICK_PROP_SIZE = {
       rack_sword_rb_a: [109, 64, 'wood'], rack_sword_rb_b: [84, 64, 'wood'], rack_spear_rb: [82, 64, 'wood'], stove_rb: [40, 64, 'metal'],
       shields_rb: [72, 64, 'metal'], barrel_cradle_rb_a: [73, 64, 'wood'], barrel_cradle_rb_b: [40, 60, 'wood'], wine_rack_rb_a: [67, 64, 'wood'],
@@ -224,7 +248,7 @@
   const hallsLit = (light, halls) => { const own = (k) => Object.values(halls).map((h) => (h.light || {})[k]);
     return { ...light, glow: Object.assign({}, light.glow, ...own('glow')), stand: Object.assign({}, light.stand, ...own('stand')) }; };
   Object.assign(FLOOR_LOOKS, {
-    redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE,
+    redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, cavern: REDBRICK_CAVERN, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE,
       sheets: { floor: 'floor_rb_tex', floorPath: 'floorpath_rb_tex', wall: 'wall_rb_tex', top: 'walltop_rb_tex', rim: 'rim_rb_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
       skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0], water: [0.09, 0.065, 0.05] },
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, guardroom: 3, winecellar: 3, dininghall: 3, cells: 2, dais: 1 },
@@ -233,7 +257,7 @@
       relief: { pit: { n: [1, 1] }, water: { goal: [0.07, 0.03], more: 0.08, lakes: [2, 3] } },
       webs: ['dc_web_rb_a', 'dc_web_rb_b'], banner: 0, biomeProps: false, dress: REDBRICK_DRESS, light: hallsLit(REDBRICK_LIGHT, REDBRICK_BOSS_HALLS), bossHalls: REDBRICK_BOSS_HALLS,
       alt: { torch_stand: ['lantern_rb_a'], candlestick: ['lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
-    glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE,
+    glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, cavern: GLACIER_CAVERN, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE,
       sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
       skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0], water: [0.05, 0.075, 0.11] },
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
@@ -271,11 +295,23 @@
 
   // what a registry or a map of floors to looks gets wrong, as lines for a check: unknown names, a look without its biome, a floor with none or two
   const LOOK_FIELDS = { biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object',
-    webs: 'array', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object' };
+    webs: 'array', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object' };
   const kindOf = (v) => (Array.isArray(v) ? 'array' : typeof v);
   const isRange = (a, low) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === 'number' && v >= low) && a[0] <= a[1];
   const hallIssues = (h) => [typeof h.id === 'string' && h.id ? null : 'has no id', h.p > 0 ? null : 'has no weight', isRange(h.round, 1) ? null : 'has no corner range from 1',
     h.rag >= 0 ? null : 'has no edge waves', Array.isArray(h.edge) && h.edge.length === 2 && h.edge.every((v) => typeof v === 'number') ? null : 'has no edge noise'].filter(Boolean);
+  // a cavern record (REDBRICK_CAVERN): its counts and boxes are ranges, its counts of cells and chances numbers, its forms a look's halls'
+  const CAVERN_RANGES = [['halls'], ['hub', 0], ['hub', 1], ['hall', 0], ['hall', 1], ['gap'], ['mouth'], ['neck', 'n'], ['neck', 'w'], ['neck', 'gap'], ['neck', 'hall', 0],
+    ['neck', 'hall', 1], ['gate', 'n'], ['gate', 'gap'], ['chamber', 'n'], ['chamber', 'box', 0], ['chamber', 'box', 1], ['chamber', 'passage'], ['shape', 'straight']];
+  const CAVERN_NUMBERS = [['gulf'], ['loops'], ['smooth'], ['islet'], ['rough'], ['pop'], ['chest'], ['neck', 'dry'], ['gate', 'dry'], ['chamber', 'gulf'], ['chamber', 'cut']];
+  const fieldAt = (o, path) => path.reduce((v, k) => (v === null || v === undefined ? v : v[k]), o);
+  const cavernIssues = (C) => { const out = [];
+    for (const path of CAVERN_RANGES) if (!isRange(fieldAt(C, path), 0)) out.push(`has no range ${path.join('.')}`);
+    for (const path of CAVERN_NUMBERS) if (!(typeof fieldAt(C, path) === 'number' && fieldAt(C, path) >= 0)) out.push(`has no ${path.join('.')}`);
+    for (const k of CAVERN_SHAPE_FIELDS) if (!(typeof (C.shape || {})[k] === 'number' && C.shape[k] >= 0)) out.push(`measures no ${k}`);
+    if (!Array.isArray(C.forms) || !C.forms.length) out.push('has no forms');
+    for (const h of C.forms || []) hallIssues(h).forEach((s) => out.push(`its form «${h.id}» ${s}`));
+    return out; };
   // a dressing (REDBRICK_DRESS) is whole or absent: its decal shares, pools, clear squares, wall details and rim pieces
   const DRESS_PARTS = ['decals', 'pools', 'material', 'clear', 'litter', 'apart', 'pile', 'wall', 'edges', 'pay'];
   // a set of wall details (a dressing's `wall`): each kind with its width, weight and lift
@@ -328,6 +364,7 @@
       for (const n of L.props || []) if (!D.PROP_W[n] && !BIOMES[L.biome].props.includes(n)) out.push(`look ${id}: the prop ${n} has no width`);
       for (const [old, names] of Object.entries(L.alt || {})) if (!Array.isArray(names) || !names.length || names.some((n) => !(L.props || []).includes(n))) out.push(`look ${id}: the prop ${old} is painted as a prop not of the look`);
       dressIssues(L.dress || {}).forEach((s) => out.push(`look ${id}: its dressing ${s}`));
+      if (L.cavern) { cavernIssues(L.cavern).forEach((s) => out.push(`look ${id}: its cavern ${s}`)); if (!L.halls.length) out.push(`look ${id}: a cavern on a look with no halls, which no floor lays hewn`); }
       for (const [boss, h] of Object.entries(L.bossHalls || {})) { if (!D.BOSSES[boss]) out.push(`look ${id}: the hall of «${boss}», which is not one of BOSSES`);
         bossHallIssues(h).forEach((s) => out.push(`look ${id}: the hall of ${boss} ${s}`));
         lightIssues(h.light || {}).forEach((s) => out.push(`look ${id}: the hall of ${boss}'s light ${s}`)); }

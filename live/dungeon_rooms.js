@@ -5,7 +5,23 @@
     D, mul32, noise2, rectsOf } = DGX;
   // a boss hall's box in cells, unless its floor's look gives the boss a hall of its own
   const BOSS_BOX = [18, 14];
+  // the box of a room's core (x0, x1, y0, y1), floor whatever its shape: the start's fire, the stairs or the altar stand on it, the
+  // boss's hall keeps a wider one round the boss
+  const roomCore = (r, boss) => (r.pocket ? [r.cx - 1, r.cx, r.cy - 1, r.cy] : r.id === 0 && boss ? [r.cx - 4, r.cx + 3, r.cy - 4, r.cy + 5] : [r.cx - 1, r.cx + 2, r.cy - 1, r.cy + 3]);
+  // a hewn room's floor (dungeon_hewn.js): its box cut to its form's rounded square, the corners' exponent the form's, the edge pushed
+  // in and out by waves (rag) and the noise's [inset, swing] in cells; its kept boxes floor whatever the cut
+  const cutToForm = (r, form, set, keep, W) => { const rnd = form.rng, EB = form.edge, ph = [0, 1, 2, 3].map(() => rnd() * 6.283), am = [0, 1, 2, 3].map((k) => (0.04 + 0.1 * rnd()) / (1 + 0.5 * k) * form.rag), hw = r.w / 2, hh = r.h / 2, rd = form.round;
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const u = (x + 0.5 - r.x - hw) / hw, v = (y + 0.5 - r.y - hh) / hh, a = Math.atan2(v, u);
+      let lim = 1.1; for (let k = 0; k < 4; k++) lim -= am[k] * (1 + Math.cos((k + 2) * a + ph[k]));
+      if (Math.pow(Math.abs(u) ** rd + Math.abs(v) ** rd, 1 / rd) < lim + (form.nz(x, y) - 0.5) * 2 * EB[1] / Math.min(hw, hh) + EB[0] / Math.min(hw, hh)) set(x, y, 1); }
+    for (const [bx, by, bw, bh] of DGX.keptBoxes(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) { set(x, y, 1); keep.add(y * W + x); } };
+  // a room's core dug and kept through the smoothing (`boxed`: inside its box only)
+  const digCore = (r, boss, boxed, set, keep, W) => { const [x0, x1, y0, y1] = roomCore(r, boss);
+    for (let y = boxed ? Math.max(y0, r.y) : y0; y <= (boxed ? Math.min(y1, r.y + r.h - 1) : y1); y++) for (let x = boxed ? Math.max(x0, r.x) : x0; x <= (boxed ? Math.min(x1, r.x + r.w - 1) : x1); x++) { set(x, y, 1); keep.add(y * W + x); } };
+  Object.assign(DGX, { BOSS_BOX, roomCore, cutToForm, digCore });
   DGX.rooms = (GF) => {
+    // a floor of caves (dungeon_caverns.js) lays its own halls, unless no try laid it and the floor falls back to the plain rooms
+    if (GF.hewn && GF.hewn.cavern && !(GF.opts.stage && GF.opts.stage.lay === 'rooms')) return DGX.cavernRooms(GF);
     const {
       AR, H, R, ST, W, boss, bossType, cave, depth, floor, hewn, lastTry, opts, plat, ri, seed, set, strict } = GF;
     // a rooms floor's boss hall: its look's own hall's box, or the plain one
@@ -210,21 +226,19 @@
     if (!cave) for (const r of rooms) if (!forms || !forms.has(r)) for (const [bx, by, bw, bh] of rectsOf(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) set(x, y, 1);
     const edgeNz = pl ? noise2(mul32(seed ^ 0x422e), 4) : null;
     // (form: a hewn room's, drawn from its own stream, its rounded square the look's and its back wall's middle and its middle kept)
-    const blob = (r, form) => { const rnd = form ? form.rng : R, KB = r.kind ? MX[r.kind] : {}, EB = form ? form.edge : KB.edge || TY.edge, ph = [0, 1, 2, 3].map(() => rnd() * 6.283), am = [0, 1, 2, 3].map((k) => (0.04 + 0.1 * rnd()) / (1 + 0.5 * k) * (form ? form.rag : pl ? (boss && r.id === 0 ? AR.arena.rag : TY.rag * (KB.rag || 1)) : 1)), hw = r.w / 2, hh = r.h / 2;
-      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const u = (x + 0.5 - r.x - hw) / hw, v = (y + 0.5 - r.y - hh) / hh, a = Math.atan2(v, u);
-        let lim = 1.1; for (let k = 0; k < 4; k++) lim -= am[k] * (1 + Math.cos((k + 2) * a + ph[k]));
-        // a plateau (TASKS 422) fills its box as a rounded square, its edge pushed in and out by a noise of a few cells' grain, so
-        // the close-set plateaus leave narrow channels between them, not the dark corners of ellipses, and their edges stay ragged
-        const sq = !!form || (pl && !r.pocket && !r.isle && !(boss && r.id === 0)), rd = sq && (form ? form.round : AR.round), nz = form ? form.nz : edgeNz;
-        if (sq ? Math.pow(Math.abs(u) ** rd + Math.abs(v) ** rd, 1 / rd) < lim + (nz(x, y) - 0.5) * 2 * EB[1] / Math.min(hw, hh) + EB[0] / Math.min(hw, hh) : Math.hypot(u, v) < lim) set(x, y, 1); }
-      if (form) for (const [bx, by, bw, bh] of DGX.keptBoxes(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) { set(x, y, 1); keep.add(y * W + x); }
-      const [x0, x1, y0, y1] = r.pocket ? [r.cx - 1, r.cx, r.cy - 1, r.cy] : r.id === 0 && boss ? [r.cx - 4, r.cx + 3, r.cy - 4, r.cy + 5] : [r.cx - 1, r.cx + 2, r.cy - 1, r.cy + 3];
+    const blob = (r, form) => { if (form) cutToForm(r, form, set, keep, W);
+      else { const KB = r.kind ? MX[r.kind] : {}, EB = KB.edge || TY.edge, ph = [0, 1, 2, 3].map(() => R() * 6.283), am = [0, 1, 2, 3].map((k) => (0.04 + 0.1 * R()) / (1 + 0.5 * k) * (pl ? (boss && r.id === 0 ? AR.arena.rag : TY.rag * (KB.rag || 1)) : 1)), hw = r.w / 2, hh = r.h / 2;
+        for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const u = (x + 0.5 - r.x - hw) / hw, v = (y + 0.5 - r.y - hh) / hh, a = Math.atan2(v, u);
+          let lim = 1.1; for (let k = 0; k < 4; k++) lim -= am[k] * (1 + Math.cos((k + 2) * a + ph[k]));
+          // a plateau (TASKS 422) fills its box as a rounded square, its edge pushed in and out by a noise of a few cells' grain, so
+          // the close-set plateaus leave narrow channels between them, not the dark corners of ellipses, and their edges stay ragged
+          const sq = pl && !r.pocket && !r.isle && !(boss && r.id === 0), rd = sq && AR.round;
+          if (sq ? Math.pow(Math.abs(u) ** rd + Math.abs(v) ** rd, 1 / rd) < lim + (edgeNz(x, y) - 0.5) * 2 * EB[1] / Math.min(hw, hh) + EB[0] / Math.min(hw, hh) : Math.hypot(u, v) < lim) set(x, y, 1); } }
       // (a ridge keeps a band three cells wide along its length: its ragged edge pinched it to a cell a big body could not pass)
       if (r.kind === 'ridge') { const long = r.w >= r.h; for (let t = long ? r.x + 1 : r.y + 1; t < (long ? r.x + r.w - 1 : r.y + r.h - 1); t++) for (let o = -1; o <= 1; o++) { const x = long ? t : r.cx + o, y = long ? r.cy + o : t; set(x, y, 1); keep.add(y * W + x); } }
       // (a narrow plateau's core stays inside its box: past it, it reached across the channel to the next; a hewn hall's, as past
       // its box it widened the corridor's mouth beyond a door's)
-      const boxed = r.kind || form;
-      for (let y = boxed ? Math.max(y0, r.y) : y0; y <= (boxed ? Math.min(y1, r.y + r.h - 1) : y1); y++) for (let x = boxed ? Math.max(x0, r.x) : x0; x <= (boxed ? Math.min(x1, r.x + r.w - 1) : x1); x++) { set(x, y, 1); keep.add(y * W + x); } };
+      digCore(r, boss, r.kind || form, set, keep, W); };
     if (cave) for (const r of rooms) blob(r);
     if (forms) for (const [r, form] of forms) { r.form = form.id; blob(r, form); }
     // a river's plateau runs its floor on to the bank along the river's bends (TASKS 428), TY.margin cells off it, between its box's
@@ -233,7 +247,7 @@
       for (let x = r.x + 2; x < r.x + r.w - 2; x++) { const b = dn ? Math.floor(riverB[x][0]) - TY.margin : Math.ceil(riverB[x][1]) + TY.margin;
         for (let y = dn ? r.y + r.h : r.y - 1; dn ? y < b : y > b; y += dn ? 1 : -1) { if (rooms.some((q) => q !== r && x >= q.x - AR.gap[0] && x < q.x + q.w + AR.gap[0] && y >= q.y - AR.gap[1] && y < q.y + q.h + AR.gap[1]) || holdHit(x, y, 1, 1)) break; set(x, y, 1); } } }
     Object.assign(GF, {
-      LY, MIX, MX, TY, apart, blob, fig, figAt, figHit, ftype, ftype2, holdHit, keep, lc, main, pl, riverB, riverY, rooms, shareOf, side,
+      LY, MIX, MX, TY, apart, blob, cavern: null, fig, figAt, figHit, ftype, ftype2, holdHit, keep, lc, main, pl, riverB, riverY, rooms, shareOf, side,
       terr });
   };
 })(typeof window !== 'undefined' ? window : globalThis);
