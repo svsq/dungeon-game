@@ -6,15 +6,12 @@ from DECAL_LONG in live/sizes.js; the shorter side follows the picture's own pro
 import re
 from pathlib import Path
 
-from decalsnap import CRACK, THREAD, run
+from decalsnap import CRACK, THREAD, WEB, run
 
 SIZES_FILE = Path('live/sizes.js')
 CAP_PX_PER_VIEW_PX = 2
-PENDING_NAMES = (
-    'dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_strawbed_gl_a', 'dc_strawbed_gl_b',
-    'dc_strawspill_gl_a', 'dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_grit_gl',
-)
-LINE_STYLES = {'dc_icecrack': CRACK, 'dc_strawbed': THREAD, 'dc_strawspill': THREAD}
+PENDING_NAMES = ('dc_web_gl_a', 'dc_web_gl_b', 'web_nest_gl')
+LINE_STYLES = {'dc_icecrack': CRACK, 'dc_strawbed': THREAD, 'dc_strawspill': THREAD, 'dc_web': WEB, 'web_nest': WEB}
 
 
 def decal_long_sides():
@@ -24,7 +21,7 @@ def decal_long_sides():
 
 def target_caps():
     long_sides = decal_long_sides()
-    return {name: (long_sides[name] * CAP_PX_PER_VIEW_PX,) * 2 for name in PENDING_NAMES}
+    return {name: (long_sides[name] * CAP_PX_PER_VIEW_PX,) * 2 for name in long_sides}
 
 
 if __name__ == '__main__':
