@@ -93,13 +93,19 @@
   // the floor cells a body two cells wide covers walking from the 2×2 of floor (cell 1) over cell `from`, stepping straight or
   // diagonally (a staircase two cells wide in every row and column passes): which of the cells `to` it never reaches (a plateaus'
   // ridge never narrows to one cell, TASKS 400)
-  function narrowTo(cells, W, H, from, to) {
+  function narrowTo(cells, W, H, from, to) { const cov = wideReach(cells, W, H, from); return to.filter((k) => !cov[k]); }
+  // the cells that body covers (1), the rest 0
+  function wideReach(cells, W, H, from) {
     const fat = (k) => k % W < W - 1 && cells[k] === 1 && cells[k + 1] === 1 && cells[k + W] === 1 && cells[k + W + 1] === 1, seen = new Uint8Array(W * H), cov = new Uint8Array(W * H), q = [];
     for (const k of [from, from - 1, from - W, from - W - 1]) if (k >= 0 && fat(k)) { seen[k] = 1; q.push(k); }
     for (let i = 0; i < q.length; i++) { const k = q[i]; cov[k] = cov[k + 1] = cov[k + W] = cov[k + W + 1] = 1;
       for (const d of [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1]) { const n = k + d; if (n >= 0 && n < W * (H - 1) && Math.abs((n % W) - (k % W)) <= 1 && !seen[n] && fat(n)) { seen[n] = 1; q.push(n); } } }
-    return to.filter((k) => !cov[k]);
+    return cov;
   }
+  // the walked cell (1 in `walk`) of room `r` nearest its middle, -1 when it has none: a pit hall's middle is the dark
+  function roomGoal(walk, W, r) { let best = -1, far = Infinity;
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const d = Math.hypot(x - r.cx, y - r.cy); if (walk[y * W + x] && d < far) { far = d; best = y * W + x; } }
+    return best; }
 
   // where a body no one walks (a cave's deep water, TASKS 302; the magma caves' lava, 401) cuts the floor, a crossing two cells wide
   // is laid along the shortest line over it from the floor reached from `from` to the nearest floor cut off, until nothing is: its
@@ -585,9 +591,9 @@
   // arrival gap and its pool of lava in view round it (in the magma wall a cell lower and aside, TASKS 1930)
   const arrivalAt = (up, biome) => (biome === 'magma' && !up.free ? [up.x + 34, up.y + 46 + TILE] : [up.x, up.y + 46]);
   Object.assign(D, { GEN_VERSION });
-  root.DUNGEON = { isPassageCell, shelfAgainstBackWall, worstDetour, lavaBridgeLands: (m, c) => DGX.lavaBridgeLands(m, c), chasmBridgeLands: (m, c) => DGX.chasmBridgeLands(m, c), onRim, byId, linkId, FOG_ARRIVE, arrivalAt, fogHash, fogNoise, inFogOval, fogReach, genFloor, specials, genTown, townWalk, TOWN, portalRing, roomAt, inRm, rectsOf, LIGHT_R, straightRuns, narrowTo, wayRooms, rewardsOf, riverWays, riverOk, riverAt, archLegs, onArchLeg, bridgeLands, backWallPropSpans };
+  root.DUNGEON = { isPassageCell, shelfAgainstBackWall, worstDetour, lavaBridgeLands: (m, c) => DGX.lavaBridgeLands(m, c), chasmBridgeLands: (m, c) => DGX.chasmBridgeLands(m, c), onRim, byId, linkId, FOG_ARRIVE, arrivalAt, fogHash, fogNoise, inFogOval, fogReach, genFloor, specials, genTown, townWalk, TOWN, portalRing, roomAt, inRm, rectsOf, LIGHT_R, straightRuns, narrowTo, wideReach, roomGoal, wayRooms, rewardsOf, riverWays, riverOk, riverAt, archLegs, onArchLeg, bridgeLands, backWallPropSpans };
   // what tryGen's stages (dungeon_rooms/links/terrain/fill.js, ARCHITECTURE.md §4.2) read from this file; in Node they are required here
-  Object.assign(DGX, { onRim, linkId, byId, archLegs, arrivalAt, onArchLeg, FOG_ARRIVE, fogReach, inFogOval, D, ENEMIES, LIGHT_R, NO_SHOP, TILE, WALK_FAR, crossCuts, layCrossing, worstDetour, inRm, lakeOk, lakeWays, mul32, shuffleBy, narrowTo, noise2, rectsOf, rewardsOf,
+  Object.assign(DGX, { onRim, linkId, byId, archLegs, arrivalAt, onArchLeg, FOG_ARRIVE, fogReach, inFogOval, D, ENEMIES, LIGHT_R, NO_SHOP, TILE, WALK_FAR, crossCuts, layCrossing, worstDetour, inRm, lakeOk, lakeWays, mul32, shuffleBy, narrowTo, wideReach, roomGoal, noise2, rectsOf, rewardsOf,
     riverAt, riverOk, riverWays, straightRuns, wayRooms });
   if (typeof module !== 'undefined') { for (const f of require('./modules.js').parts.dungeon) require('./' + f); module.exports = root.DUNGEON; }
 })(typeof window !== 'undefined' ? window : globalThis);

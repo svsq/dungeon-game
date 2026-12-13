@@ -1,10 +1,11 @@
 // live/sim_checks_caverns.js — selfCheck's part for the floors of caves (a hewn look's `cavern`, dungeon_caverns.js): over the floors
 // checked, each look's floors keep the shape its cavern's `shape` asks for (the halls' share of the floor, the median width, the
 // corridors' share, the straight edge within its band, the water and the crossings a floor), and every floor has no rock enclosed in
-// it and no walk round deep water longer than its relief's `detour` allows. The shape is read as the geometry critic's tool reads it
-// (tools/measure/floors_fidelity/shape.py), so the two give the same numbers. Node only, like sim_checks.js.
+// it, no walk round deep water longer than its relief's `detour` allows and no way to a room narrower than two cells. The shape is
+// read as the geometry critic's tool reads it (tools/measure/floors_fidelity/shape.py), so the two give the same numbers. Node only,
+// like sim_checks.js.
 (function (root) {
-  const SIMX = root.SIMX, { D, DG } = SIMX, DGX = root.DGX;
+  const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
   const SEEDS = [1, 77, 4242, 5], FLOORS = [1, 2, 3, 4];
   // the critic's widths: a hall cell lies in a disk HALL_MIN cells across; a corridor cell in a stretch NARROW_MAX across at most and
   // more than NECK_REACH cells off any stretch WIDE_MIN across (a short neck between two halls is no corridor); a straight edge is a
@@ -70,6 +71,11 @@
       const worst = DG.worstDetour(m.W, body, walk, deep, rule);
       if (worst) return `the walk round the water from ${worst.a % m.W},${Math.floor(worst.a / m.W)} is ${worst.round < 0 ? 'cut off' : worst.round + ' steps'} against ${worst.over} over it`; }
     return null; };
+  // a body two cells wide walks from the spawn to the stairs and into every room but a secret one (the water stage keeps the walk
+  // that wide past its deep water, dungeon_terrain.js)
+  const narrowIssue = (m) => { const walk = Uint8Array.from(m.cells, (c) => (WALKED.has(c) ? 1 : 0)), from = Math.floor(m.spawn.y / TILE) * m.W + Math.floor(m.spawn.x / TILE);
+    const reach = DG.wideReach(walk, m.W, m.H, from), goals = [['the stairs', m.exit.ty * m.W + m.exit.tx], ...m.rooms.filter((r) => r.type !== 'secret').map((r) => [`the ${r.type} room ${r.id}`, DG.roomGoal(walk, m.W, r)])];
+    const lost = goals.find(([, k]) => k < 0 || !reach[k]); return lost ? `${lost[0]} is out of reach of a body two cells wide` : null; };
 
   function cavernShapeCheck(out) {
     const byLook = {};
@@ -81,6 +87,7 @@
       const islets = shape.islets.filter((n) => n < C.islet); if (islets.length) out.push(`${tag}: rock enclosed in the floor, ${islets.join(', ')} cells`);
       const water = D.reliefOf(look, 'water'), issue = water && water.detour && detourIssue(m, water.detour);
       if (issue) out.push(`${tag}: ${issue}`);
+      const narrow = narrowIssue(m); if (narrow) out.push(`${tag}: ${narrow}`);
       (byLook[m.look] = byLook[m.look] || { C, list: [] }).list.push(shape); }
     for (const [look, { C, list }] of Object.entries(byLook)) { const at = (key) => mean(list.map((q) => q[key])), S = C.shape, tag = `cavern ${look}`;
       if (at('halls') < S.halls) out.push(`${tag}: halls ${at('halls').toFixed(2)} of the floor, under ${S.halls}`);

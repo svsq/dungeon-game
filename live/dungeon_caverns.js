@@ -154,6 +154,8 @@
     rock.smooth(C.smooth); rock.dropUnreached(); fillIslets(GF, C.islet); rock.tidy();
     const P = DGX.roughPlan(rooms, cells, W, H); rock.breakRuns(P.skip, C.rough, P.dig);
     fillIslets(GF, C.islet); rock.tidy(); rock.dropUnreached();
+    // (no way it lays is narrower than a door: a pinch the rounding of the rock left one cell wide lays the floor again)
+    if (DGX.narrowTo(cells, W, H, rooms[0].cy * W + rooms[0].cx, rooms.map((r) => r.cy * W + r.cx)).length) return null;
     const edges = cavernWays.map((w) => [w.a, w.b, DGX.roomDist(rooms[w.a], rooms[w.b])]), adj = rooms.map(() => []);
     for (const [a, b] of edges) { adj[a].push(b); adj[b].push(a); }
     // (the water keeps `dry` cells off a neck and a gate, as its look sets: a neck is where its rift crosses the way, into the rock

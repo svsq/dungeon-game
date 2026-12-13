@@ -3,7 +3,7 @@
 (function (root) {
   const DGX = root.DGX, {
     D, NO_SHOP, TILE, WALK_FAR, crossCuts, inRm, lakeOk, lakeWays, layCrossing, mul32, narrowTo, noise2, onRim, riverAt, riverOk, riverWays, straightRuns,
-    wayRooms, shuffleBy } = DGX;
+    wayRooms, shuffleBy, wideReach, roomGoal } = DGX;
   // how far past a bridge's end its landing is looked for, as DUNGEON.bridgeLands does
   const LANDING_REACH = 4;
   const walkCell = (c) => c === 1 || c === 4 || c === 5;
@@ -795,6 +795,22 @@
         if (o) waterFeatures[i] = Object.assign(o, { n: q.n, body: q.body }); else waterFeatures.splice(i, 1); }
       // a floor with too little water for a flooded cave (a few small halls, no room for lakes) is laid out anew
       if (!settle() || share() < least) return null;
+      // a hewn floor's walk stays two cells wide past its water (its relief's `wide`, the passes it takes): where the deep water squeezes
+      // the walk from the start to a room to one cell, the deep water beside the squeeze turns to shallows; a floor still squeezed
+      // after the passes is laid again (before the crossings over long detours: they only add to the walk, and see the water as left)
+      if (waterPlan.wide) { const from = start.cy * W + start.cx;
+        const walkTo = (g, to) => { const prev = new Int32Array(W * H).fill(-1), q = [from]; prev[from] = from;
+          for (let i = 0; i < q.length && prev[to] < 0; i++) for (const d of D4) { const n = q[i] + d; if (prev[n] < 0 && g[n]) { prev[n] = q[i]; q.push(n); } }
+          const way = []; if (prev[to] >= 0) for (let k = to; k !== from; k = prev[k]) way.push(k); return way.reverse(); };
+        const roomy = (g, k) => [0, 1, W, W + 1].some((o) => g[k - o] && g[k - o + 1] && g[k - o + W] && g[k - o + W + 1]);
+        for (let pass = 0; ; pass++) { const g = Uint8Array.from(cells, (c, k) => (c === 1 && !deep[k] ? 1 : 0)), cov = wideReach(g, W, H, from);
+          const to = rooms.map((r) => roomGoal(g, W, r)).find((k) => k >= 0 && !cov[k]); if (to === undefined) break;
+          const way = walkTo(g, to), entry = way.findIndex((k) => !cov[k]); if (pass >= waterPlan.wide || entry < 0) return null;
+          // (the squeeze runs from the last cell the body covers to the first cell past it that lies in a 2×2 of the walk)
+          let opened = 0;
+          for (let i = Math.max(0, entry - 1); i < way.length && (i <= entry || !roomy(g, way[i])); i++)
+            for (const d of D8) if (deep[way[i] + d] && !cross[way[i] + d]) { deep[way[i] + d] = 0; opened++; }
+          if (!opened) return null; } }
       // a hewn floor walks over its water, not round it (its relief's `detour`): where the walk round a deep body between two shore cells
       // is more than `most` times the way over, a crossing is laid on the way over, the worst first, `crossings` a floor at most
       if (waterPlan.detour) { const rule = waterPlan.detour, wade = (k) => deep[k] === 1;
@@ -810,6 +826,10 @@
           // (a sliver of deep water the crossing cut off from its shallows is waded as shallows)
           for (const part of shorelessDeep()) for (const k of part) deep[k] = 0; }
         if (worstOf()) return null; }
+      // a hewn floor's crossing left over no deep water (by the squeezes widened, or the slivers a later crossing cut off) is waded as
+      // shallows
+      if (hewn) for (let i = crossings.length - 1; i >= 0; i--) { const c = crossings[i]; if (c.kind === 'neck' || c.cells.some((k) => D4.some((d) => deep[k + d]))) continue;
+        for (const k of c.cells) cross[k] = 0; crossings.splice(i, 1); }
       // a lava cave's water is lava, running where its streams ran; its crossings stand over the lava, its sources pour or well
       // lava (a fall down a top wall, a vent for a breach or a spring); its bodies are the lakes and rivers of the plateaus' lava
       if (lc) { for (let k = 0; k < W * H; k++) if (wt[k]) { if (cross[k]) { lavaUnder.push(k); if (flowW[k] >= 0) flow[k] = flowW[k]; }
