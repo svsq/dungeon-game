@@ -132,6 +132,8 @@
     // hall as big as three of the old rooms reads as three of them side by side
     furnish: 45,
     ways: WAYS,
+    // a locked room lays its reward before its furniture (dungeon_fill.js layReward)
+    rewardFirst: true,
   };
   // the red brick floor's light (study/floors18/redbrick_elements.md §9: 8–9 sources a frame, lanterns on the floor, candles on a
   // table, the hearth under the cauldron, the stove's slits, a white patch from a ceiling grate; deep shadow between the pools):
@@ -225,7 +227,7 @@
     edges: { outerL: ['edge_outer_gl_a'], outerR: ['edge_outer_gl_b'], innerL: ['edge_inner_gl_b'], innerR: ['edge_inner_gl_a'], endL: ['edge_end_gl_b'], endR: ['edge_end_gl_a'] },
     pay: { n: 1, tier: 2 },
     flat: ['grate_gl_a', 'grate_gl_b', 'hatch_gl_a', 'hatch_gl_b', 'stairs_small_gl', 'web_nest_gl', 'ritual_circle_gl'],
-    repeat: 0.35, furnish: 70, ways: WAYS,
+    repeat: 0.35, furnish: 70, ways: WAYS, rewardFirst: true,
   };
   // the glacier floor's light (glacier_elements.md §9: 8 sources a frame, lanterns on crates, a brazier, the fire under the kitchen's
   // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT

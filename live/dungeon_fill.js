@@ -513,6 +513,13 @@
         if (cave || r.form ? at(x - 1, y) !== 0 && at(x + 1, y) !== 0 && at(x, y + 1) !== 0 : !(x === r.x && at(x - 1, y) === 0) && !(x === r.x + r.w - 1 && at(x + 1, y) === 0) && !(y === r.y + r.h - 1 && at(x, y + 1) === 0)) continue;
         if (free(x, y) && !doorway(x, y) && roomy(x, y, n)) c.push([x, y]); }
       if (!c.length) return null; const p = c[Math.floor(R() * c.length)]; used.add(key(...p)); claim(...p, n); return p; };
+    // a room's chests and a secret or locked room's gold
+    // a locked room pays for its key: one chest of the secret rooms' tier and another of the hoards', often a heap of gold
+    const layReward = (r) => {
+      const nc = Math.min(1 + Math.floor(r.w * r.h / 30), r.locked ? 2 : r.islet || r.type === 'secret' ? 1 : r.type === 'boss' ? 0 : r.type === 'start' ? (runFloor === 1 ? 1 : 0) : r.pocket && !cave ? (R() < 0.55 ? 1 : 0) : R() < ((LY && LY.chest) || CHEST_OFF_WAY) && !way.has(r.id) ? 1 : 0);
+      for (let i = 0; i < nc; i++) { const p = (r.type === 'secret' ? spot(r, 1, 0, true) : null) || wallSpot(r, 'chest') || spot(r, 1, 0, true); if (p) chests.push({ x: wx(p[0]), y: wy(p[1]), tier: r.type === 'secret' ? 4 : r.islet || (r.locked && i === 0) ? 3 : r.locked || (r.pocket && !cave) ? 2 : 1, open: 0 }); }
+      // a heap of gold is a secret or a locked room's reward only (a rich one), never left lying in the open
+      if (r.type === 'secret' || (r.locked && R() < 0.6)) { const p = spot(r, 1, 0, 'gold'); if (p) pots.push({ x: wx(p[0]), y: wy(p[1]), kind: 'gold', hp: 1, rich: 1 }); } };
     for (const r of rooms) { if (r.type === 'shop') continue; secOpen = r.type === 'secret';
       const area = r.w * r.h, zb = r.zone || biome;
       // an accent zone is lit by hearths of its colour in the corners (and mid-sides of a long room), the arcane one round a crystal
@@ -524,6 +531,9 @@
         for (const [x, y] of spots) { const sx = Math.sign(r.cx - x), sy = Math.sign(r.cy - y), p = [[x, y], [x + sx, y], [x, y + sy], [x + sx, y + sy]].find(([a, b]) => clear(a, b) && roomy(a, b, 'brazier'));
           if (p) { claim(p[0], p[1], 'brazier'); torches.push({ x: wx(p[0]), y: wy(p[1]), kind: 'brazier', r: r.id }); } }
         if (r.zone === 'arcane' && clear(r.cx, r.cy) && roomy(r.cx, r.cy, 'crystal')) { claim(r.cx, r.cy, 'crystal'); decor.push({ x: wx(r.cx), y: wy(r.cy), n: 'crystal', solid: 1, r: r.id }); } }
+      // (a look that lays a locked room's reward first, `dress.rewardFirst`: a small locked room's piles took every spot its chest needed)
+      const rewardFirst = r.locked && look.dress.rewardFirst;
+      if (rewardFirst) layReward(r);
       if (r.type !== 'secret' && r.type !== 'islet' && !cave) furnish(r, zb);   // a secret room is a small cache: its chest and gold need the space
       if (r.type === 'combat' || r.type === 'exit') {
         let n = Math.min(Math.floor(area / D.PACK_AREA), 2 + Math.floor(depth / 2) + ri(0, 3) + (r.type === 'exit' ? 2 : 0));
@@ -556,12 +566,7 @@
         if (plat) { const L = AR.arena, a0 = R() * 6.283; let n = 0;
           for (let i = 0; i < 24 && n < L.cover; i++) { const a = a0 + i * 6.283 / L.cover + (i >= L.cover ? 0.3 : 0), rr = 0.62, x = Math.round(r.cx + 0.5 + Math.cos(a) * (L.lake[0] + (r.w / 2 - L.lake[0]) * rr) - 0.5), y = Math.round(r.cy + 0.5 + Math.sin(a) * (L.lake[1] + (r.h / 2 - L.lake[1]) * rr) - 0.5);
             if (!free(x, y, 1) || doorway(x, y) || Math.abs(x - sx) <= 2 && Math.abs(y - sy) <= 2 || wide.some(([ex, ey, eh]) => Math.abs(ey - y) <= 1 && Math.abs(ex - wx(x)) < eh + half('basalt_a') + 4)) continue; claim(x, y, 'basalt_a'); decor.push({ x: wx(x), y: wy(y), n: n % 2 ? 'basalt_b' : 'basalt_a', solid: 1, r: r.id, cover: 1 }); n++; } } for (let i = 0; i < (bossType === 'boss' || bossType === 'boss_necro' ? Math.round(4 * D.BAL.pop) : 0); i++) { const p = spot(r, 2); if (p) addEnemy(bossType === 'boss_necro' ? 'skeleton' : pick((cave ? roster : plain).filter((t) => t !== 'brute' && !ENEMIES[t].lurk && !ENEMIES[t].deep)), p[0], p[1], r.id); } }
-      // chests
-      // a locked room pays for its key: one chest of the secret rooms' tier and another of the hoards', often a heap of gold
-      const nc = Math.min(1 + Math.floor(r.w * r.h / 30), r.locked ? 2 : r.islet || r.type === 'secret' ? 1 : r.type === 'boss' ? 0 : r.type === 'start' ? (runFloor === 1 ? 1 : 0) : r.pocket && !cave ? (R() < 0.55 ? 1 : 0) : R() < ((LY && LY.chest) || CHEST_OFF_WAY) && !way.has(r.id) ? 1 : 0);
-      for (let i = 0; i < nc; i++) { const p = (r.type === 'secret' ? spot(r, 1, 0, true) : null) || wallSpot(r, 'chest') || spot(r, 1, 0, true); if (p) chests.push({ x: wx(p[0]), y: wy(p[1]), tier: r.type === 'secret' ? 4 : r.islet || (r.locked && i === 0) ? 3 : r.locked || (r.pocket && !cave) ? 2 : 1, open: 0 }); }
-      // a heap of gold is a secret or a locked room's reward only (a rich one), never left lying in the open
-      if (r.type === 'secret' || (r.locked && R() < 0.6)) { const p = spot(r, 1, 0, 'gold'); if (p) pots.push({ x: wx(p[0]), y: wy(p[1]), kind: 'gold', hp: 1, rich: 1 }); }
+      if (!rewardFirst) layReward(r);
       // torches on the top wall face (cells above the room's first row that are rock), every 4–5 tiles, between the tall props
       if (!cave) for (let x = r.x + 1 + ri(0, 1); x < r.x + r.w - 1; x += ri(...LRULE.sconce)) { const ty = topWallY(r, x);
         if (!at(x, ty - 1) && at(x, ty) && !tallAt(wx(x), ty, HANG.wall) && !doorTop(wx(x), ty, HANG.wall) && (LRULE.sconceP >= 1 || R() < LRULE.sconceP)) torches.push({ x: x * TILE + TILE / 2, y: ty * TILE - 26, kind: 'wall', r: r.id }); }

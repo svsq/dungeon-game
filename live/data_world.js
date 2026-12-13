@@ -380,7 +380,7 @@
     crypt: { need: ['coffin', 'grave'], w: 3, back: { n: ['statue', 'pillar'], mode: 'pairs', max: 1 }, floor: { n: ['coffin', 'grave'], mode: 'rows' }, bones: 2 },
     sanctum: { need: ['crystal'], w: 3, back: { n: ['bookshelf', 'statue'], mode: 'pairs', max: 1 }, floor: { n: ['crystal'], mode: 'pair' } },
     store: { need: [], w: 2, stacks: 2, table: 0.3, bones: 1, side: 'pot',
-      set: [{ n: ['bench_rb_a', 'bench_rb_b', 'desk_rb_a'], at: 'back', k: [0, 1] }, { n: ['rope_rb', 'bucket_rb', 'stool_rb', 'side_table_rb', 'wicker_flask_rb', 'woodpile_rb'], at: 'wall', k: [1, 3] },
+      set: [{ n: ['bench_rb_a', 'bench_rb_b', 'desk_rb_a'], at: 'back', k: [0, 1] }, { n: ['rope_rb', 'bucket_rb', 'stool_rb', 'side_table_rb', 'wicker_flask_rb', 'woodpile_rb'], at: 'wall', k: [2, 4] },
         { n: ['bottle_crate_rb_a', 'arrows_crate_rb', 'barrel_cradle_rb_b'], at: 'corner', k: [0, 1] },
         { n: ['bench_gl_a', 'bench_gl_b', 'desk_gl_b'], at: 'back', k: [0, 1] }, { n: ['rope_gl_a', 'rope_gl_b', 'keg_gl_a', 'stool_gl_a', 'frost_crate_gl', 'sacks_gl_b'], at: 'wall', k: [1, 3] },
         { n: ['lantern_crate_gl_b', 'arrows_crate_gl', 'barrel_cradle_gl_b'], at: 'corner', k: [0, 1] }, { n: ['dc_strawbed_gl_a', 'dc_strawbed_gl_b', 'dc_strawbed_gl_c'], at: 'wall', k: [0, 1] }],
