@@ -120,15 +120,25 @@
   const BREAKABLE = {
     wreck_cv: { of: () => true, whole: () => true, hit: (S, R, d) => hitWreck(S, R, d) },
     bookshelf: { of: (m, d) => d.secret !== undefined, whole: (m, d) => !m.secrets[d.secret].open, hit: (S, R, d) => hitShelf(S, R, R.map.secrets[d.secret]) } };
+  // what a broken pot pays, by its kind: a pot of gold its coins, a vase coins and maybe a potion, any other pot (a crate, a barrel)
+  // coins or, failing them, maybe a potion. A floor look's breakable prop pays as the pot its record names
+  const POTION_TOSS = 0.7, PLAIN_POT_GOLD = 0.6;
+  const POT_DROPS = {
+    gold: (R, x, y, p) => { for (let k = 0; k < (p.rich ? 6 : p.kind === 'goldpile' ? 2 : 3); k++) drop(R, x, y, { kind: 'gold', n: ri(R, 4, 8) + dep(R) * 2 }); },
+    vase: (R, x, y) => { drop(R, x, y, { kind: 'gold', n: ri(R, 4, 9) + dep(R) * 2 }); if (rnd(R) < POT.vase) SIMX.dropPotion(R, x, y, POTION_TOSS); },
+    pot: (R, x, y) => { if (rnd(R) < PLAIN_POT_GOLD) drop(R, x, y, { kind: 'gold', n: ri(R, 2, 5) + dep(R) }); else if (rnd(R) < POT.pot) SIMX.dropPotion(R, x, y, POTION_TOSS); } };
+  const potDropOf = (kind) => (kind === 'gold' || kind === 'goldpile' ? 'gold' : kind.startsWith('vase') ? 'vase' : 'pot');
+  // a floor look's breakable prop (data_looks.js `breaks`): its blows counted, the last one breaks it and it pays as its pot
+  const lookBreak = (m, d) => D.floorLookOf(m).breaks[d.n];
+  function hitLookProp(S, R, d) { const B = lookBreak(R.map, d); d.hits = (d.hits || 0) + 1; if (d.hits < B.hp) return;
+    breakDecor(S, R, d, B.kind); POT_DROPS[B.loot](R, d.x, d.y, d); }
+  for (const look of Object.values(D.FLOOR_LOOKS)) for (const n of Object.keys(look.breaks)) BREAKABLE[n] = { of: (m, d) => !!lookBreak(m, d), whole: () => true, hit: hitLookProp };
   const breakKind = (m, d) => { const B = BREAKABLE[d.n]; return B && B.of(m, d) ? B : null; };
   const breakable = (m, d) => { const B = breakKind(m, d); return !!B && !d.broken && B.whole(m, d); };
   function breakPots(S, R, x, y, rad, ax, arc) {
     for (const p of R.pots) { if (p.hp <= 0) continue; const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy);
       if (d > rad + POT_REACH) continue; if (arc !== undefined && Math.abs(angDiff(Math.atan2(dy, dx), ax)) > arc / 2 + 0.3) continue; if (!losClear(R.map, x, y, p.x, p.y)) continue;
-      p.hp = 0; p.brokeT = S.t; ev(S, { k: 'break', x: p.x, y: p.y, kind: p.kind });
-      if (p.kind === 'gold' || p.kind === 'goldpile') { for (let k = 0; k < (p.rich ? 6 : p.kind === 'goldpile' ? 2 : 3); k++) drop(R, p.x, p.y, { kind: 'gold', n: ri(R, 4, 8) + dep(R) * 2 }); }
-      else if (p.kind.startsWith('vase')) { drop(R, p.x, p.y, { kind: 'gold', n: ri(R, 4, 9) + dep(R) * 2 }); if (rnd(R) < POT.vase) SIMX.dropPotion(R, p.x, p.y, 0.7); }
-      else if (rnd(R) < 0.6) drop(R, p.x, p.y, { kind: 'gold', n: ri(R, 2, 5) + dep(R) }); else if (rnd(R) < POT.pot) SIMX.dropPotion(R, p.x, p.y, 0.7); }
+      p.hp = 0; p.brokeT = S.t; ev(S, { k: 'break', x: p.x, y: p.y, kind: p.kind }); POT_DROPS[potDropOf(p.kind)](R, p.x, p.y, p); }
   }
   // big props don't break: each blow rocks, rings or chips them (scene.js), with a pause per prop so one swing is one knock
   // the townsfolk and hens in the way of a blow (TASKS 1033): it harms none of them, but each answers it: a townsman flinches and
@@ -175,9 +185,12 @@
     const x = d.x, y = [d.y + 30, d.y - 26, d.y + 42].find((v) => !SIMX.solidAt(m, x, v, true)); if (y === undefined) return; m.coffinR[room] = 1; const E = ENEMIES.skeleton, f = dep(R), hp = Math.round(E.hp * BAL.hp * dif(R, 'hp') * D.hpAt(f));
     R.en.push({ id: R.nextId++, type: 'skeleton', x, y, vx: 0, vy: 0, hp, max: hp, dmg: E.dmg * BAL.dmg * 1.35 * D.dmgAt(f) * STAGE(R).mob, elite: 0, room, st: 'rise', t0: S.t, riseD: D.COFFIN.rise, coffinT: S.t, coffX: d.x, coffY: d.y, face: R.hero.x >= x ? 1 : -1, aimA: 0, cdT: S.t + D.COFFIN.rise + 0.3, hitT: -9, deadT: -1, dist: 0, kbx: 0, kby: 0, burn: 0, burnT: 0, summ: 'amb', spawnT: S.t, seenT: S.t, hx: x, hy: y, ft: -9 });
     d.openT = S.t; ev(S, { k: 'summon', x: d.x, y: d.y - 14 }); R.msg = { s: TXT('sim_world.coffin.msg'), t: S.t, d: 2 }; }
+  // a prop broken where it stands: drawn no more (or as its wreckage), the cells it held let go, the break heard
+  const spanKeys = (m, d) => { const s = d.span || 0, row = Math.floor(d.y / TILE) * m.W; return Array.from({ length: 2 * s + 1 }, (_, i) => row + Math.floor((d.x + (i - s) * TILE) / TILE)); };
+  function breakDecor(S, R, d, kind) { d.broken = 1; d.brokeT = S.t; d.solid = 0; mapw.blockLift(R.map, ...spanKeys(R.map, d)); ev(S, { k: 'break', x: d.x, y: d.y, kind }); }
   // a wreck gives way to its third blow (TASKS 1361): what was left aboard, or who was
   function hitWreck(S, R, d) { const m = R.map, W0 = D.WRECK; d.hits = (d.hits || 0) + 1; if (d.hits < W0.hp) return;
-    d.broken = 1; d.brokeT = S.t; d.solid = 0; const k = Math.floor(d.y / TILE) * m.W + Math.floor(d.x / TILE); mapw.blockDrop(m, k); ev(S, { k: 'break', x: d.x, y: d.y, kind: 'crate' }); R.trauma = Math.min(1, R.trauma + 0.3);
+    breakDecor(S, R, d, 'crate'); R.trauma = Math.min(1, R.trauma + 0.3);
     if (rnd(R) < W0.loot) { drop(R, d.x, d.y + 10, { kind: 'item', item: rollItem(R, dep(R), W0.q, undefined, W0) }); drop(R, d.x, d.y + 10, { kind: 'gold', n: ri(R, 8, 16) + dep(R) * 2 }); return; }
     if (cleared(R)) return;
     const E = ENEMIES.ghost, f = dep(R), n = ri(R, W0.ghosts[0], W0.ghosts[1]), hp = Math.round(E.hp * BAL.hp * dif(R, 'hp') * D.hpAt(f)), room = DG.roomAt(m, d.x, d.y);
@@ -237,6 +250,10 @@
     const keeps = R.drops.filter((d) => d.kind === 'qitem' && !d.got).map((d) => ({ x: d.x, y: d.y, n: 1, at: where(d.x, d.y, d.rest === DROP_REST && !(d.fly > 0)), chest: 0, quest: 1 }))
       .concat(R.chests.filter((c) => !c.open && c.quest).map((c) => ({ x: c.x, y: c.y, n: 1, at: where(c.x, c.y), chest: 1, quest: 1 })));
     return { total: f.lootN, got: f.loot, lying, boxed, list: items.concat(chests, keeps), stuck: items.concat(chests, keeps).filter((o) => o.at === 'stuck').length, off: f.lootN - f.loot - lying - boxed }; }
+  // debug: what the floor's standing props answer a blow with: of those its look breaks (`breaks`), how many still stand to be broken,
+  // and of all standing props how many break at all
+  function touchAudit(R) { const m = R.map, standing = m.decor.filter((d) => d.solid && !d.wall && !hidden(m, d)), named = standing.filter((d) => lookBreak(m, d));
+    return { standing: standing.length, breaks: standing.filter((d) => breakable(m, d)).length, named: named.length, whole: named.filter((d) => breakable(m, d)).length }; }
   // a blow tears the webs in its reach (the feet of the hero's own web too), fire burns them
   function tearWebs(S, R, x, y, rad, ax, arc, fire) {
     for (const egg of R.eggs || []) if (egg.hp > 0 && Math.hypot(egg.x - x, egg.y - y) < rad + 15 && (!arc || Math.abs(angDiff(Math.atan2(egg.y - y, egg.x - x), ax)) < arc / 2) && losClear(R.map, x, y, egg.x, egg.y)) {
@@ -423,6 +440,6 @@
 
   Object.assign(SIMX, { looseVolley, setTrap,
     usePotion, wearIfFree, bossFight, readStep, useItem, castAbility, heroShot, stepTraps, breakPots, FOLK_OUCH, hitFolk, hitProps, hitChests,
-    openSecret, shelfOf, heroOnPath, secretHow, puzzleNear, usePuzzle, debugSecrets, lootAudit, tearWebs, sweepShot, boltPropHit, boltPropAt, BREAKABLE, breakable, springAmbush, summonPack, doorAt, doorNear, openDoor, hitDoors, leafCells, leafHeld, stepLeaves,
+    openSecret, shelfOf, heroOnPath, secretHow, puzzleNear, usePuzzle, debugSecrets, lootAudit, touchAudit, POT_DROPS, tearWebs, sweepShot, boltPropHit, boltPropAt, BREAKABLE, breakable, springAmbush, summonPack, doorAt, doorNear, openDoor, hitDoors, leafCells, leafHeld, stepLeaves,
     leverNear, pullLever, secretUnder, openChest, chestLoot, bossLoot, stepChestTraps, stepStatues, mimicLoot, hitWreck, coffinWakes });
 })(typeof window !== 'undefined' ? window : globalThis);

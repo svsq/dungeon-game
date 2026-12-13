@@ -74,7 +74,33 @@
     } finally { delete D.FLOOR_LOOKS.probe_look; delete D.RUNS[mode]; }
   }
 
+  // a look's breakable props (data_looks.js `breaks`): every one standing on its floors breaks, takes its blows and no fewer, lets its cells go,
+  // pays only as its pot does (coins or a potion) and keeps the floor's books; a look without the field (the caves, the magma) breaks none of its props
+  const BREAK_SEEDS = [1, 2, 3], BREAK_GAP = 1, OWN_BREAKABLES = ['wreck_cv', 'bookshelf'], POTIONS = ['hp_potion', 'mp_potion'];
+  function breaksCheck(out) {
+    const named = {};
+    for (const sd of BREAK_SEEDS) for (let f = 1; f <= D.RUNS.looks.floors; f++) { const S = spawn(0, {}); S.run = newRun(S, 'looks', sd); if (f > 1) SIMX.enterFloor(S, S.run, f); S.screen = 'play';
+      const R = S.run, m = R.map, A = SIMX.touchAudit(R), tag = `breaks: looks ${sd}/${f}`; named[m.look] = (named[m.look] || 0) + A.named;
+      if (A.whole !== A.named) out.push(`${tag}: ${A.named - A.whole} of the look's ${A.named} breakable props do not break`);
+      const d = m.decor.find((o) => SIMX.breakable(m, o) && D.floorLookOf(m).breaks[o.n]); if (!d) continue;
+      const B = D.floorLookOf(m).breaks[d.n], blocked0 = m.block.length, drops0 = R.drops.length, hit = () => { S.t += BREAK_GAP; SIMX.BREAKABLE[d.n].hit(S, R, d); };
+      for (let i = 1; i < B.hp; i++) { hit(); if (d.broken || !d.solid) out.push(`${tag}: ${d.n} broke on blow ${i} of ${B.hp}`); }
+      S.ev = []; hit();
+      if (!d.broken || d.solid || SIMX.breakable(m, d)) out.push(`${tag}: ${d.n} still stands after its ${B.hp} blows`);
+      if (m.block.length !== blocked0 - (2 * (d.span || 0) + 1)) out.push(`${tag}: broken ${d.n} lets ${blocked0 - m.block.length} cells go, not its ${2 * (d.span || 0) + 1}`);
+      if (SIMX.solids(R).some((o) => o.x === d.x && o.y === d.y)) out.push(`${tag}: broken ${d.n} still stands in the way`);
+      if (!S.ev.some((e) => e.k === 'break' && e.kind === B.kind)) out.push(`${tag}: ${d.n} broke unheard`);
+      for (const o of R.drops.slice(drops0)) if (!(o.kind === 'gold' || (o.kind === 'item' && POTIONS.includes(o.item.b)))) out.push(`${tag}: ${d.n} pays ${o.kind} ${o.item ? o.item.b : ''}, more than a pot`);
+      if (SIMX.lootAudit(R).off) out.push(`${tag}: breaking ${d.n} puts the floor's books off by ${SIMX.lootAudit(R).off}`); }
+    for (const id of Object.keys(D.FLOOR_LOOKS)) if (Object.keys(D.FLOOR_LOOKS[id].breaks).length && named[id] === 0) out.push(`breaks: no breakable prop of ${id} on ${BREAK_SEEDS.length} seeds`);
+    for (const mode of ['cave', 'magma']) for (const sd of BREAK_SEEDS) { const S = spawn(0, {}), R = newRun(S, mode, sd), m = R.map;
+      const odd = m.decor.filter((o) => SIMX.breakable(m, o) && !OWN_BREAKABLES.includes(o.n)); if (odd.length) out.push(`breaks: ${mode} ${sd} breaks ${odd.map((o) => o.n).join(', ')}`); }
+    const bad = { ...D.FLOOR_LOOKS, bad_breaks: { ...D.FLOOR_LOOKS.redbrick, id: 'bad_breaks', breaks: { statue: { hp: 0, loot: 'pot', kind: 'crate', debris: ['wood', 1, 1] } } } };
+    if (D.looksIssues(bad, {}).filter((s) => s.includes('bad_breaks')).length < 2) out.push('breaks: a breakable that is no prop of its look and takes no blow is not caught');
+  }
+
   SIMX.checks.add('floorLooksRegistryCheck', registryCheck);
+  SIMX.checks.add('floorLooksBreaksCheck', breaksCheck, { slow: true });
   SIMX.checks.add('floorLooksFloorsCheck', floorsCheck, { slow: true });
   SIMX.checks.add('floorLooksMappingCheck', mappingCheck);
   SIMX.checks.add('floorLooksPropSizeCheck', propSizeCheck);

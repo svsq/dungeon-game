@@ -864,6 +864,9 @@
       boss: (R) => { const r = R.map.rooms.find((q) => q.type === 'boss'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
       wall: (R, LK) => { const hung = R.map.decor.filter((d) => d.wall && LK.dress.wall && LK.dress.wall.kinds[d.n]); if (!hung.length) return null;
         const best = hung.map((d) => [hung.filter((o) => inView(d, o)).length, d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x, best.y + DECK_LEAD * TILE)); },
+      // a breakable of the look broken long ago (data_looks.js `breaks`): no prop left, its planks lying where they fell
+      broken: (R, LK) => { const d = R.map.decor.find((o) => o.solid && !o.wall && LK.breaks[o.n]); if (!d) return null; Object.assign(d, { broken: 1, brokeT: -9, solid: 0 });
+        return focusAt(R.map, d.x, d.y, floorNear(R.map, d.x, d.y + DECK_LEAD * TILE)); },
       // the standing lights painted as the look's own (a lantern on a crate), their flames where the painting holds them, as many as one frame takes
       lamp: (R, LK) => { const lit = R.map.decor.filter((d) => !d.wall && (LK.light.flame || {})[d.alt || d.n]); if (!lit.length) return null;
         const best = lit.map((d) => [lit.filter((o) => inView(d, o)).length, d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x, best.y + DECK_LEAD * TILE)); },

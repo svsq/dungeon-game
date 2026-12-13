@@ -17,9 +17,10 @@
   // webs: the cobweb decals its rooms' top corners take; spun: the top corner a web or a nest of its is drawn spun into (-1 left, 1 right;
   // unset: left), so a web hung in the other corner, or laid in a hall's corner on that side, is mirrored; banner: the chance a stretch of top wall hangs a banner; biomeProps: whether
   // its rooms draw on the biome's props as well as its own; alt: prop name → the paintings this look draws it as (the prop keeps its
-  // name, light and sound); dress: a hewn floor's dressing (dungeon_dress.js), none for the looks laid the old way
+  // name, light and sound); dress: a hewn floor's dressing (dungeon_dress.js), none for the looks laid the old way; breaks: its props a
+  // blow breaks (CASK), none for a look whose props only rock
   const LOOK_DEFAULTS = { web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {},
-    webs: ['dc_web'], spun: {}, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null };
+    webs: ['dc_web'], spun: {}, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {} };
   const ZONE_BIOMES = ['crypt', 'arcane', 'dungeon'], ROOM_BIOMES = ['dungeon', 'crypt', 'lava', 'arcane'];
   const BIOME_LOOKS = {
     dungeon: { decals: ['dc_crack', 'dc_grime', 'dc_rubble', 'dc_slab', 'dc_straw', 'dc_shards', 'dc_leaves'], web: 0.35, lay: { rooms: 3, maze: 2 } },
@@ -72,6 +73,14 @@
   const GLACIER_CAVERN = { ...REDBRICK_CAVERN, hub: [[23, 29], [14, 17]], hall: [[16, 20], [13, 16]], mouth: [4, 8], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], gap: [7, 9], hall: [[12, 16], [10, 13]], dry: 3 }, chamber: { ...REDBRICK_CAVERN.chamber, box: [[9, 12], [7, 9]] },
     forms: [{ id: 'icecave', p: 1, round: [3.4, 4.4], rag: 0.7, edge: [-0.2, 0.9] }],
     shape: { halls: 0.6, width: 10, corridors: 0.08, straight: [0.15, 0.4], water: 150, crossings: 1 } };
+  // a breakable prop: hp, the blows it takes; loot, the pot whose drops it pays (sim_world.js POT_DROPS); kind, the break it sounds as;
+  // debris, what it leaves on the floor [material, pieces, spread] (scene_actors.js DEBRIS_LOOK). The lamps on crates stay whole: their
+  // light is the hall's
+  const CASK = { hp: 2, loot: 'pot', kind: 'barrel', debris: ['wood', 10, 1.3] }, CRATE = { hp: 1, loot: 'pot', kind: 'crate', debris: ['wood', 8, 1] },
+    SMALL = { hp: 1, loot: 'pot', kind: 'crate', debris: ['wood', 5, 0.8] };
+  const REDBRICK_BREAKS = { barrel_cradle_rb_a: CASK, barrel_cradle_rb_b: CASK, bottle_crate_rb_a: CRATE, bottle_crate_rb_b: CRATE, arrows_crate_rb: CRATE, bucket_rb: SMALL, wicker_flask_rb: SMALL };
+  const GLACIER_BREAKS = { barrel_cradle_gl_a: CASK, barrel_cradle_gl_b: CASK, barrel_open_gl: CASK, keg_gl_a: CRATE, keg_gl_b: CRATE, frost_crate_gl: CRATE, arrows_crate_gl: CRATE,
+    sacks_gl_a: SMALL, sacks_gl_b: SMALL };
   const REDBRICK_PROP_SIZE = {
       rack_sword_rb_a: [109, 64, 'wood'], rack_sword_rb_b: [84, 64, 'wood'], rack_spear_rb: [82, 64, 'wood'], stove_rb: [40, 64, 'metal'],
       shields_rb: [72, 64, 'metal'], barrel_cradle_rb_a: [73, 64, 'wood'], barrel_cradle_rb_b: [40, 60, 'wood'], wine_rack_rb_a: [67, 64, 'wood'],
@@ -270,7 +279,7 @@
   const hallsLit = (light, halls) => { const own = (k) => Object.values(halls).map((h) => (h.light || {})[k]);
     return { ...light, glow: Object.assign({}, light.glow, ...own('glow')), stand: Object.assign({}, light.stand, ...own('stand')), flame: Object.assign({}, light.flame, ...own('flame')) }; };
   Object.assign(FLOOR_LOOKS, {
-    redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, cavern: REDBRICK_CAVERN, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE,
+    redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, cavern: REDBRICK_CAVERN, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE, breaks: REDBRICK_BREAKS,
       sheets: { floor: 'floor_rb_tex', floorPath: 'floorpath_rb_tex', wall: 'wall_rb_tex', top: 'walltop_rb_tex', rim: 'rim_rb_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
       skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0], water: [0.09, 0.065, 0.05] },
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, guardroom: 3, winecellar: 3, dininghall: 3, cells: 2, dais: 1 },
@@ -279,7 +288,7 @@
       relief: { pit: { n: [1, 1] }, water: { goal: [0.22, 0.04], more: 0.24, lakes: [2, 3], lowlands: [1, 2] } },
       webs: ['dc_web_rb_a', 'dc_web_rb_b'], spun: { dc_web_rb_a: -1, dc_web_rb_b: -1 }, banner: 0, biomeProps: false, dress: REDBRICK_DRESS, light: hallsLit(REDBRICK_LIGHT, REDBRICK_BOSS_HALLS), bossHalls: REDBRICK_BOSS_HALLS,
       alt: { torch_stand: ['lantern_rb_a'], candlestick: ['lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
-    glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, cavern: GLACIER_CAVERN, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE,
+    glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, cavern: GLACIER_CAVERN, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE, breaks: GLACIER_BREAKS,
       sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
       skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0], water: [0.05, 0.075, 0.11] },
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
@@ -318,7 +327,7 @@
 
   // what a registry or a map of floors to looks gets wrong, as lines for a check: unknown names, a look without its biome, a floor with none or two
   const LOOK_FIELDS = { biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object',
-    webs: 'array', spun: 'object', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object' };
+    webs: 'array', spun: 'object', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object' };
   const kindOf = (v) => (Array.isArray(v) ? 'array' : typeof v);
   const isRange = (a, low) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === 'number' && v >= low) && a[0] <= a[1];
   const hallIssues = (h) => [typeof h.id === 'string' && h.id ? null : 'has no id', h.p > 0 ? null : 'has no weight', isRange(h.round, 1) ? null : 'has no corner range from 1',
@@ -377,6 +386,10 @@
     const LW = Lt.lows; if (LW && !(LW.r > 0 && LW.amt > 0 && LW.step >= 1 && COLOUR(LW.col))) out.push('its lowlands have no pool');
     const S = Lt.shaft; if (S && !(Array.isArray(S.plans) && S.grid > 0 && S.pane > 0 && S.amt > 0 && S.reach > 0 && COLOUR(S.col))) out.push('its shaft has no patch');
     return out; };
+  // a breakable prop (CASK): one of the look's own, with its blows, its pot, its break and its debris
+  const breakIssues = (L, n, B) => [(L.propSize || {})[n] ? null : 'is no prop of the look', Number.isInteger(B.hp) && B.hp >= 1 ? null : 'takes no whole number of blows',
+    typeof B.loot === 'string' && typeof B.kind === 'string' ? null : 'pays no pot or breaks as nothing',
+    Array.isArray(B.debris) && B.debris.length === 3 && typeof B.debris[0] === 'string' && Number.isInteger(B.debris[1]) && B.debris[1] > 0 && B.debris[2] > 0 ? null : 'leaves no [material, pieces, spread]'].filter(Boolean);
   const looksIssues = (looks, runs) => { const out = [];
     for (const [id, L] of Object.entries(looks)) {
       if (L.id !== id) out.push(`look ${id}: its id reads «${L.id}»`);
@@ -390,6 +403,7 @@
       for (const k of new Set(['floor', 'wall', 'top', ...Object.keys(L.sheets || {})])) if (!Number.isInteger((L.tile || {})[k]) || L.tile[k] < 1) out.push(`look ${id}: the ${k} repeat period is not a whole number of cells`);
       for (const [k, name] of Object.entries(L.sheets || {})) if (typeof name !== 'string' || !name) out.push(`look ${id}: the ${k} sheet has no texture name`);
       for (const [n, v] of Object.entries(L.propSize || {})) if (!(Array.isArray(v) && v.length === 3 && Number.isInteger(v[0]) && Number.isInteger(v[1]) && v[0] > 0 && v[1] > 0 && typeof v[2] === 'string')) out.push(`look ${id}: the prop ${n} has no [width, height, material]`);
+      for (const [n, B] of Object.entries(L.breaks || {})) breakIssues(L, n, B).forEach((s) => out.push(`look ${id}: the breakable ${n} ${s}`));
       for (const n of L.props || []) if (!D.PROP_W[n] && !BIOMES[L.biome].props.includes(n)) out.push(`look ${id}: the prop ${n} has no width`);
       for (const [old, names] of Object.entries(L.alt || {})) if (!Array.isArray(names) || !names.length || names.some((n) => !(L.props || []).includes(n))) out.push(`look ${id}: the prop ${old} is painted as a prop not of the look`);
       // (a standing light painted as one of the look's burns where that painting holds its fire: a lantern on a crate burnt at a torch's height, over the crate)

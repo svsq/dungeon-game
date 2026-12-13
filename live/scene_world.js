@@ -7,6 +7,11 @@
     archNear, archWalk, deathOf, decalSize, deepTex, drawCart, drawDrop, drawEnemy, drawFolk, drawFolkRig, drawHero, drawProp, emitted, fallU, flameAt, knockOf, lavaGlowTex, lavaTex, lavaUnder, openTex,
     rnd, sinkOf, topTint, topUniforms, torchCol, waterTex, zoneAt } = SCX;
   const HERO_RIM = { x: 0, y: 0 };
+  // what a broken prop leaves on the floor: [material, pieces, spread, the seed's weights on x and y]. A broken bookcase (TASKS 1852)
+  // goes to planks as a crate's, wider, the books it held lying among them; a floor look's breakable as its record says (data_looks.js `breaks`)
+  const isShelf = (d) => d.n === 'bookshelf' && d.secret !== undefined, LOOK_DEBRIS_SEED = [3, 7];
+  const OWN_DEBRIS = { wreck_cv: () => ['wreck', 14, 1.8, 5, 3], bookshelf: (d) => (isShelf(d) ? ['wood', 12, 1.6, 7, 5] : null) };
+  const debrisOf = (m, d) => { if (OWN_DEBRIS[d.n]) return OWN_DEBRIS[d.n](d); const B = D.floorLookOf(m).breaks[d.n]; return B ? [...B.debris, ...LOOK_DEBRIS_SEED] : null; };
   // a colossus's crack in local (along, across) world px, one shape for the wind-up's hairlines and the split that runs (TASKS 1749):
   // kinks, side branches, chips and lifted bits of tile hashed on the colossus and its aim, its width widest at the feet
   // (cached per crack or per winding colossus, not per frame: a weak map, as the render may not write the sim's objects)
@@ -310,18 +315,16 @@
     for (const e of ST.ev) { const a = GT - e.t; if (e.k !== 'rockfall' || a < 0 || a >= 2.4 || !vis(e.x, e.y)) continue; const [w0, h0] = SZ('dc_rubble'), k = 56 / Math.max(w0, h0);
       L.sprite('dc_rubble', sx(e.x) - w0 * k / 2, sy(e.y) - h0 * k / 2 + 2, { w: w0 * k, h: h0 * k, u: { alpha: 1 - SS(1.4, 2.4, a) } }); }
     // spilt coins are baked into the floor; stamped again as emitters so the fire's orange can't take their yellow
-    const brokenPots = R.pots.filter((p) => p.hp <= 0 && p.kind !== 'gold' && p.kind !== 'goldpile' && vis(p.x, p.y) && !SIM.Q.hidden(m, p)), brokenWrecks = m.decor.filter((d) => d.n === 'wreck_cv' && d.broken && vis(d.x, d.y)), brokenShelves = m.decor.filter((d) => d.n === 'bookshelf' && d.secret !== undefined && d.broken && vis(d.x, d.y));
+    const brokenPots = R.pots.filter((p) => p.hp <= 0 && p.kind !== 'gold' && p.kind !== 'goldpile' && vis(p.x, p.y) && !SIM.Q.hidden(m, p)), brokenDecor = m.decor.filter((d) => d.broken && debrisOf(m, d) && vis(d.x, d.y)), brokenShelves = brokenDecor.filter(isShelf);
     const potDebris = (p, air) => { const wood = p.kind === 'barrel' || p.kind === 'crate'; debris(sx(p.x), sy(p.y), p.x * 3 + p.y * 7, GT - (p.brokeT ?? -9), wood ? 'wood' : 'clay', wood ? 8 : 6, 1, air, (dx, dy) => inWet(p.x + dx, p.y + dy), t); };
-    const wreckDebris = (d, air) => debris(sx(d.x), sy(d.y), d.x * 5 + d.y * 3, GT - (d.brokeT ?? -9), 'wreck', 14, 1.8, air, (dx, dy) => inWet(d.x + dx, d.y + dy), t);
-    // a broken bookcase (TASKS 1852): its planks as a crate's, wider, and the books it held lying among them once they have fallen
-    const shelfDebris = (d, air) => debris(sx(d.x), sy(d.y), d.x * 7 + d.y * 5, GT - (d.brokeT ?? -9), 'wood', 12, 1.6, air, (dx, dy) => inWet(d.x + dx, d.y + dy), t);
+    const decorDebris = (d, air) => { const [mat, n, spread, sx0, sy0] = debrisOf(m, d); debris(sx(d.x), sy(d.y), d.x * sx0 + d.y * sy0, GT - (d.brokeT ?? -9), mat, n, spread, air, (dx, dy) => inWet(d.x + dx, d.y + dy), t); };
     const BOOK_COL = [[0.45, 0.1, 0.08], [0.12, 0.2, 0.4], [0.3, 0.32, 0.12], [0.38, 0.24, 0.12]];
     const shelfBooks = (d) => { const al = SS(0.75, 1.05, GT - (d.brokeT ?? -9)); if (al <= 0) return; const sd = d.x * 3 + d.y;
       for (let j = 0; j < 9; j++) { const bx = sx(d.x) + (rnd(sd, j) - 0.5) * 88, by = sy(d.y) - 2 + rnd(sd, j + 9) * 16, rot = (rnd(sd, j + 18) - 0.5) * 2.4, w = 9 + 3 * rnd(sd, j + 27), hh = 6 + 2 * rnd(sd, j + 36), col = BOOK_COL[j % 4];
         L.shadow(bx, by + 3, w * 0.6, 2.5, 0.35 * al); L.solid(ev2(bx), ev2(by), w, hh, col, rot, w / 2, hh / 2, al); L.solid(ev2(bx), ev2(by), w, 1.5, [0.75, 0.68, 0.52], rot, w / 2, hh / 2 - 1, 0.7 * al); } };
     for (const p of brokenPots) potDebris(p, false);
-    for (const d of brokenWrecks) wreckDebris(d, false);
-    for (const d of brokenShelves) { shelfDebris(d, false); shelfBooks(d); }
+    for (const d of brokenDecor) decorDebris(d, false);
+    for (const d of brokenShelves) shelfBooks(d);
     for (const d of m.decals) if (d.n === 'dc_coins' && vis(d.x, d.y) && !SIM.Q.hidden(m, d)) { const [w, h] = decalSize(d);
       emitted((a) => L.sprite(d.n, sx(d.x) - w / 2, sy(d.y) - h / 2, { w, h, flip: !!d.f, u: { alpha: 0.92 * a, tint: GOLD_TINT } })); }
     // flat decor (bones) and blood / scorch decals from events
@@ -502,8 +505,7 @@
       drawProp(gold ? 'chest_open_gold' : own ? ownN : op > 0.5 ? 'chest_open' : 'chest', sx(c.x) + (op > 0.5 ? cl.dx || 0 : 0), sy(c.y), { dy: 4 + trapDy, j: trapJ || (c.open ? chestRecoil(c, ao) : null), u: c.bangT !== undefined && GT >= c.bangT ? { grade: [0.5, 0.75, 0, 0.75], tint: [0.28, 0.24, 0.22, 0.6] } : gold || own ? (c.hex !== undefined && !c.open ? { grade: [0.85, 0.8, 0, 1], tint: [0.25, 0.5, 0.12, 0.4] } : { grade: [1, 1, 0, 1] }) : cl.u });
       if (c.sealed) { const [pw0, ph0] = SZ('padlock'), pw = pw0 * 0.7, ph = ph0 * 0.7, a = 0.5 + 0.5 * Math.sin(t * 2.4), px = sx(c.x) - 2 - pw / 2, py = sy(c.y) - 56; G.blend('add'); L.glow(sx(c.x) - 2, py + ph / 2, 20, [1, 0.25, 0.15], 0.12 + 0.12 * a); G.blend(); L.inked(() => L.sprite('padlock', px, py, { w: pw, h: ph }), { r: 2, n: 8, col: [0.09, 0.04, 0.04], dy: 0 }); } }]);
     for (const p of brokenPots) if (GT - (p.brokeT ?? -9) < DEBRIS_END) Y.push([p.y + 30, () => potDebris(p, true)]);
-    for (const d of brokenWrecks) if (GT - (d.brokeT ?? -9) < DEBRIS_END) Y.push([d.y + 30, () => wreckDebris(d, true)]);
-    for (const d of brokenShelves) if (GT - (d.brokeT ?? -9) < DEBRIS_END) Y.push([d.y + 30, () => shelfDebris(d, true)]);
+    for (const d of brokenDecor) if (GT - (d.brokeT ?? -9) < DEBRIS_END) Y.push([d.y + 30, () => decorDebris(d, true)]);
     for (const p of R.pots) { if (!vis(p.x, p.y) || hid(p)) continue; if (p.hp > 0) Y.push([p.y, () => { L.shadow(sx(p.x), sy(p.y) + 2, 14, 5, 0.45); drawProp(PROP_H[p.kind], sx(p.x), sy(p.y), { dy: 4 });
       if (p.kind === 'gold' || p.kind === 'goldpile') emitted((a) => drawProp(PROP_H[p.kind], sx(p.x), sy(p.y), { dy: 4, u: { alpha: a, tint: GOLD_TINT } })); }]); }
     // lean: the flame's tip shifted sideways (px), its base stays on the wick
