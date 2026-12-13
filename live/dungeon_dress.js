@@ -175,14 +175,17 @@
         const by = pile.slice(0, i).reduce((a, q) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? q : a));
         p.kind = PK[(PK.indexOf(by.kind) + 1) % PK.length]; } };
     // a hall whose own piece lights it (a glow with `lightsHall`) lets the rule's laid lights (`yields`) give way, unless a chest of
-    // the hall would be left out of every light's whole reach or the light reaches into another room (it may be that room's only light)
+    // the hall would be left out of every light's whole reach or the light reaches into another room (it may be that room's only light);
+    // a hall lit stretch by stretch (partsOf) only in the stretches such a piece stands in
     const LT = look.light, LRULE = D.lightRuleOf(look), LIGHT_R = DGX.LIGHT_R;
     const reachesFrom = (o, list) => list.some(([x, y, reach]) => Math.hypot(x - o.x, (y - o.y) / LIGHT_SQUASH) <= reach * TILE);
-    const giveWay = (r) => { if (!decor.some((d) => d.r === r.id && !d.wall && ((LT.glow || {})[d.n] || {}).lightsHall)) return;
+    const giveWay = (r) => { const stretches = partsOf(r), stretchOf = (o) => stretches.findIndex((p) => DGX.standsIn(p, o));
+      const lit = new Set(decor.filter((d) => d.r === r.id && !d.wall && ((LT.glow || {})[d.n] || {}).lightsHall).map(stretchOf).filter((i) => i >= 0)); if (!lit.size) return;
       const lightsBut = (gone) => [...torches.map((t) => [t.x, t.y, LIGHT_R[t.kind]]), ...decor.filter((d) => d !== gone && LIGHT_R[d.n]).map((d) => [d.x, d.y, LIGHT_R[d.n]]), ...shrines.map((s) => [s.x, s.y, LIGHT_R.shrine])];
       const intoOther = (s) => rooms.some((q) => q !== r && cellsOf(q, () => true).some(([x, y]) => reachesFrom({ x: wx(x), y: wy(y) }, [[s.x, s.y, LIGHT_R[s.n]]])));
-      for (const s of decor.filter((d) => d.r === r.id && LRULE.yields.includes(d.n))) {
+      for (const s of decor.filter((d) => d.r === r.id && LRULE.yields.includes(d.n) && lit.has(stretchOf(d)))) {
         const left = lightsBut(s); if (!intoOther(s) && chests.every((c) => !inBox(r, Math.floor(c.x / TILE), Math.floor((c.y - 1) / TILE)) || reachesFrom(c, left))) decor.splice(decor.indexOf(s), 1); } };
+    const yieldLights = () => { for (const r of rooms) giveWay(r); };
     const pay = (setRooms) => { let n = DR.pay.n;
       for (const r of shuffled(setRooms)) { if (n <= 0) break; if (chests.some((c) => inBox(r, Math.floor(c.x / TILE), Math.floor((c.y - 1) / TILE)))) continue;
         const piece = decor.find((d) => d.r === r.id && d.solid && !d.wall); if (!piece) continue;
@@ -230,7 +233,7 @@
         // (a big hall lays its plan's set in each stretch the fill furnished, dungeon_fill.js partsOf)
         const pieces = partsOf(r).reduce((n, part) => n + laySet(part, P, own), 0);
         if (pieces > 0) { r.set = 1; if (P.pay) setRooms.push(r); } litter(r, P, own); }
-      pay(setRooms); unpile(); for (const r of rooms) giveWay(r);
+      pay(setRooms); unpile(); yieldLights();
       if (bossHall && bossHall.wall) for (const r of rooms) if (r.type === 'boss') wallDetails(bossHall.wall, (x, y) => inBox(r, x, y));
       wallDetails(DR.wall, anyPiece); hangDetails(); repaint();
       const rimPieces = trims(); rimHangs(); return rimPieces; };
@@ -253,7 +256,7 @@
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === 1 && !wet.has(y * W + x) && !rooms.some((q) => inBox(q, x, y)) && !zone.has(y * W + x) && Dd() < DC.path) lay(x, y, dpick(PL.path));
       for (const s of stains) fitDecal(s); };
 
-    return { halls, decals };
+    return { halls, decals, yieldLights };
   };
 
   // the top corner a look's web or nest is drawn spun into (-1 left, 1 right): left unless its look's `spun` says otherwise

@@ -76,15 +76,17 @@
       const by = others.reduce((a, q) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? q : a));
       if (by.kind === p.kind) out.push(`${tag}: the ${p.kind} at ${p.x},${p.y} stands by a ${by.kind} in its pile`); }
   }
-  // a hall one of its own pieces lights (`lightsHall`) keeps a light of the rule's `yields` only for a chest of its or for another room it reaches
+  // a hall one of its own pieces lights (`lightsHall`) keeps a light of the rule's `yields` only for a chest of its or for another room it
+  // reaches; a hall lit stretch by stretch (its `parts`) is held to it only in the stretches such a piece stands in
   function yieldIssues(m, L, tag, out) {
     const rule = D.lightRuleOf(L), glow = L.light.glow || {}, LR = DGX.LIGHT_R, inBox = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+    const stretchOf = (r, o) => (r.parts || [[r.x, r.y, r.w, r.h]]).findIndex(([x, y, w, h]) => DGX.standsIn({ x, y, w, h }, o));
     const reaches = (o, [x, y, reach]) => Math.hypot(x - o.x, (y - o.y) / DGX.LIGHT_SQUASH) <= reach * TILE;
     const lights = [...m.torches.map((t) => [t.x, t.y, LR[t.kind], t]), ...m.decor.filter((d) => LR[d.n]).map((d) => [d.x, d.y, LR[d.n], d]), ...m.shrines.map((q) => [q.x, q.y, LR.shrine, q])];
-    for (const r of m.rooms) { if (!m.decor.some((d) => d.r === r.id && !d.wall && (glow[d.n] || {}).lightsHall)) continue;
-      for (const s of m.decor.filter((d) => d.r === r.id && rule.yields.includes(d.n))) { const own = [s.x, s.y, LR[s.n]], rest = lights.filter((l) => l[3] !== s);
+    for (const r of m.rooms) { const lit = new Set(m.decor.filter((d) => d.r === r.id && !d.wall && (glow[d.n] || {}).lightsHall).map((d) => stretchOf(r, d)).filter((i) => i >= 0));
+      for (const s of m.decor.filter((d) => d.r === r.id && rule.yields.includes(d.n) && lit.has(stretchOf(r, d)))) { const own = [s.x, s.y, LR[s.n]], rest = lights.filter((l) => l[3] !== s);
         const forChest = m.chests.some((c) => inBox(r, Math.floor(c.x / TILE), Math.floor((c.y - 1) / TILE)) && !rest.some((l) => reaches(c, l)));
-        const forOther = m.rooms.some((q) => q !== r && Array.from({ length: q.w * q.h }, (_, i) => [q.x + (i % q.w), q.y + Math.floor(i / q.w)]).some(([x, y]) => m.cells[y * m.W + x] === 1 && reaches({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE }, own)));
+        const forOther = m.rooms.some((q) => q !== r && Array.from({ length: q.w * q.h }, (_, i) => [q.x + (i % q.w), q.y + Math.floor(i / q.w)]).some(([x, y]) => m.cells[y * m.W + x] === 1 && reaches({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE + DGX.CELL_FOOT }, own)));
         if (!forChest && !forOther) out.push(`${tag}: a ${s.n} stays in room ${r.id}, which a piece of its own lights`); } }
   }
   // the details on a top wall's face keep DETAIL_GAP apart and hang behind a piece standing against the wall only over its top
