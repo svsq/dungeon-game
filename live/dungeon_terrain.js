@@ -923,6 +923,8 @@
       const shopRoom = rooms.find((q) => q.type === 'shop') || NO_SHOP;
       const inShop = (x, y) => x >= shopRoom.x - 1 && x <= shopRoom.x + shopRoom.w && y >= shopRoom.y - 1 && y <= shopRoom.y + shopRoom.h;
       const rockAt = (x, y) => x >= 2 && y >= (pl ? 0 : 3) && x <= W - 3 && y <= H - 3 && at(x, y) === 0 && !srcRock.has(y * W + x);
+      // a hewn hall's box is rock in its cut corners: a cache dug there stood in the hall's box, and its floor read as a way into the hall
+      const inHallBox = (x, y, w, h) => rooms.some((q) => q.form && x < q.x + q.w && x + w > q.x && y < q.y + q.h && y + h > q.y);
       for (let k = 0; k < 8000 && secrets.length < want; k++) {
         // (a plateau's caches are sought only along the wall's foot, the rows a host floor under it can stand on)
         const hx = ri(2, W - 3), hy = pl ? ri(AR.cacheRows + 5, AR.cliff) : ri(3, H - 3), [dx, dy, dir] = DIRS[pl ? 0 : ((v) => (!cave && v < 0.55 ? 0 : Math.min(3, Math.floor((cave ? v : (v - 0.55) / 0.45) * 4))))(R())], px = dy ? 1 : 0, py = dx ? 1 : 0;
@@ -940,7 +942,7 @@
         // a plateau arena's box is mostly rock round its blob: a cache dug beside it would read as a way into it and take a door
         if (plat && boss && rx - 2 <= exitR.x + exitR.w && rx + rw + 2 >= exitR.x && ry - 2 <= exitR.y + exitR.h && ry + rh + 2 >= exitR.y) ok = false;
         // nor in a lake's rock (TASKS 427): it all goes to lava, and a block of dark left standing in it gave the cache away
-        if (figHit(rx - 2, ry - 2, rw + 4, rh + 4)) ok = false;
+        if (figHit(rx - 2, ry - 2, rw + 4, rh + 4) || inHallBox(rx, ry, rw, rh)) ok = false;
         // (never off another cache: its tell's cells took the one cell its chest stands on)
         if ((roomOf(hx, hy) || {}).type === 'secret') ok = false;
         // a plateau's cache is dug up into the top wall (TASKS 425): solid rock over it up to the map's edge, the wall coming down
@@ -970,7 +972,8 @@
         for (let u = u0 + 1; u + 2 <= u0 + wid0 - 2; u++) { const hx = dy ? u : far, hy = dy ? far : u, C = (d, l) => [hx + dx * d + px * l, hy + dy * d + py * l];
           const box = (d0, d1, l0, l1) => { for (let d = d0; d <= d1; d++) for (let l = l0; l <= l1; l++) if (!rockAt(...C(d, l))) return false; return true; };
           const D2 = 3, S2 = 3, lo = -Math.floor(Nr() * 2), d02 = 3, d12 = d02 + D2 - 1; if (!box(1, d12 + 2, -2, 3) || !box(d02, d12, lo, lo + S2 - 1)) continue;
-          const [ax, ay] = C(d02, lo), [bx, by] = C(d12, lo + S2 - 1); fit.push([hx, hy, Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax) + 1, Math.abs(by - ay) + 1]); }
+          const [ax, ay] = C(d02, lo), [bx, by] = C(d12, lo + S2 - 1), cache = [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax) + 1, Math.abs(by - ay) + 1];
+          if (!inHallBox(...cache)) fit.push([hx, hy, ...cache]); }
         if (!fit.length) continue; const [hx, hy, rx, ry, rw, rh] = fit[Math.floor(Nr() * fit.length)], C = (d, l) => [hx + dx * d + px * l, hy + dy * d + py * l], sr = { x: rx, y: ry, w: rw, h: rh, cx: rx + (rw >> 1), cy: ry + (rh >> 1), type: 'secret', id: rooms.length, inner: 1 };
         rooms.push(sr); for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) set(x, y, 1);
         const wall = [], hide = [], front = [];
