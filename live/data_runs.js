@@ -2,7 +2,7 @@
 // One of the DATA files (ARCHITECTURE.md §4.2): pure data and pure helpers, no state; data.js checks the set.
 (function (root) {
   const D = root.DATA || (root.DATA = {});
-  const { ARCH, BAL, BIOMES, BOSSES, ELITE, FLOOR_MOD, FLOOR_MODS, SHOP, floorLookAt, floorLookOf, looksBiome, mix32 } = D;
+  const { ARCH, BAL, BIOMES, BOSSES, ELITE, FLOOR_LOOKS, FLOOR_MOD, FLOOR_MODS, SHOP, floorLookAt, floorLookOf, looksBiome, mix32 } = D;
   const GUARD = { hp: 2.2, dmg: 1 };
   const RUNS = {
     // pop: monsters a room by floor over the plain count (TASKS 505: the 2nd and 4th, the bosses' floors of 56×42 and 64×48, came easier than the floors before them); elite: the share of elites by floor (the 4th's nine rooms held half the 3rd's elites)
@@ -34,8 +34,10 @@
   // dressed by the look the run's list gives it; the campaign itself keeps the biomes
   const LOOKS_RUN = { floors: 4, looks: [{ look: 'redbrick', from: 1, to: 2 }, { look: 'glacier', from: 3, to: 4 }] };
   const campaignHead = (list) => list.slice(0, LOOKS_RUN.floors);
+  // each looked floor's map: its look's cavern's size where it sets one, else the campaign's floor's
+  const looksSize = (list, sizes) => sizes.map((size, i) => { const C = FLOOR_LOOKS[floorLookAt(list, i + 1)].cavern; return (C && C.size) || size; });
   RUNS.looks = { name: TXT('RUNS.looks.name'), won: TXT('RUNS.looks.won'), wonText: TXT('RUNS.looks.wonText'), endLine: TXT('RUNS.looks.endLine'), floors: LOOKS_RUN.floors, depth: 0, lvl: 1, looks: LOOKS_RUN.looks,
-    size: campaignHead(RUNS.campaign.size), rooms: campaignHead(RUNS.campaign.rooms), pop: campaignHead(RUNS.campaign.pop), elite: campaignHead(RUNS.campaign.elite), biome: looksBiome(LOOKS_RUN.looks),
+    size: looksSize(LOOKS_RUN.looks, campaignHead(RUNS.campaign.size)), rooms: campaignHead(RUNS.campaign.rooms), pop: campaignHead(RUNS.campaign.pop), elite: campaignHead(RUNS.campaign.elite), biome: looksBiome(LOOKS_RUN.looks),
     boss: RUNS.campaign.boss, guard: {}, exit: RUNS.campaign.exit, title: TXT('RUNS.looks.title'), seal: TXT('RUNS.looks.seal') };
   // the endless descent (R-05, TASKS 348–349; a test button in the menu for now, after the serpent later, TASKS 354): no last floor.
   // Floors come in pairs, each pair one biome drawn from the run's seed (repeats allowed, the caves among them); the second floor of

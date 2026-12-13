@@ -1,6 +1,7 @@
 // live/sim_checks_caverns.js — selfCheck's part for the floors of caves (a hewn look's `cavern`, dungeon_caverns.js): over the floors
 // checked, each look's floors keep the shape its cavern's `shape` asks for (the halls' share of the floor, the median width, the
-// corridors' share, the straight edge within its band, the water and the crossings a floor), and every floor has no rock enclosed in
+// corridors' share, the straight edge within its band, the water and the crossings a floor, its big halls no fewer than the cavern's
+// least), every floor is laid on its cavern's map size, and every floor has no rock enclosed in
 // it, no walk round deep water longer than its relief's `detour` allows and no way to a room narrower than two cells. The shape is
 // read as the geometry critic's tool reads it (tools/measure/floors_fidelity/shape.py), so the two give the same numbers. Node only,
 // like sim_checks.js.
@@ -83,13 +84,15 @@
       try { m = layFloor(sd, f); } catch (e) { out.push(`${tag}: not laid: ${e.message}`); continue; }
       const look = D.FLOOR_LOOKS[m.look], C = look && look.cavern;
       if (!C) continue;
-      const shape = caveShape(m);
+      if (C.size && (m.W !== C.size[0] || m.H !== C.size[1])) out.push(`${tag}: laid on ${m.W}×${m.H}, not its cavern's ${C.size.join('×')}`);
+      const shape = { ...caveShape(m), bigHalls: m.rooms.filter((r) => r.type !== 'secret' && !r.chamber).length };
       const islets = shape.islets.filter((n) => n < C.islet); if (islets.length) out.push(`${tag}: rock enclosed in the floor, ${islets.join(', ')} cells`);
       const water = D.reliefOf(look, 'water'), issue = water && water.detour && detourIssue(m, water.detour);
       if (issue) out.push(`${tag}: ${issue}`);
       const narrow = narrowIssue(m); if (narrow) out.push(`${tag}: ${narrow}`);
       (byLook[m.look] = byLook[m.look] || { C, list: [] }).list.push(shape); }
     for (const [look, { C, list }] of Object.entries(byLook)) { const at = (key) => mean(list.map((q) => q[key])), S = C.shape, tag = `cavern ${look}`;
+      if (at('bigHalls') < C.halls[0]) out.push(`${tag}: ${at('bigHalls').toFixed(1)} big halls a floor, under ${C.halls[0]}`);
       if (at('halls') < S.halls) out.push(`${tag}: halls ${at('halls').toFixed(2)} of the floor, under ${S.halls}`);
       if (at('width') < S.width) out.push(`${tag}: median width ${at('width').toFixed(1)}, under ${S.width}`);
       if (at('corridors') > S.corridors) out.push(`${tag}: corridors ${at('corridors').toFixed(2)} of the floor, over ${S.corridors}`);

@@ -1,14 +1,14 @@
 // live/sim_checks_looklight.js — selfCheck's part for a look's light rule (data_looks.js `light`, dungeon_fill.js lightRoom): on the
-// floors of the looks run whose look leaves the dark between its lights, the lights a floor carries stay within the rule's range, its
+// floors of the looks run whose look leaves the dark between its lights, the lights to its floor stay within the rule's range, its
 // rooms keep their share of floor within the rule's reach, a chest outside a cache lies within a light's whole reach, a standing light
 // is painted as one of the look's own, and the daylight of a ceiling grate falls on free dry floor. The campaign's floors light every
 // corner as before and carry no daylight. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
   const SEEDS = [1, 77, 4242, 5, 9, 12], FLOORS = [1, 2, 3, 4];
-  // over the floors checked: the lights a floor [least, most], the rooms left wholly out of reach a floor at most, the share of the
-  // chests out of a cache left out of every light's reach at most
-  const LIGHTS_SPAN = [8, 24], DARK_ROOMS = 0.5, DARK_CHESTS = 0.15;
+  // over the floors checked: the lights to every 1000 cells of a floor's floor [least, most] (a bigger floor carries more of them), the
+  // rooms left wholly out of reach a floor at most, the share of the chests out of a cache left out of every light's reach at most
+  const LIGHTS_SPAN = [8, 24], LIGHTS_PER = 1000, DARK_ROOMS = 0.5, DARK_CHESTS = 0.15;
   // a light's pool is an ellipse, its height this share of its width (dungeon_fill.js lightRoom)
   const SQUASH = 0.8;
   const layFloor = (mode, runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode, runSeed, from: 1, town: 0 });
@@ -35,13 +35,13 @@
       if (rule.cover >= 1) { if (m.shafts) out.push(`${tag}: a floor lit to every corner carries daylight`); continue; }
       const lights = lightsOf(m, L), rooms = m.rooms.filter((r) => r.type !== 'secret'), chests = m.chests.filter((c) => (roomOf(m, c.x, c.y) || {}).type !== 'secret');
       const stat = (byLook[L.id] = byLook[L.id] || { lights: [], dark: [], chests: 0, darkChests: 0, share: [], cover: rule.cover });
-      stat.lights.push(lights.length); stat.dark.push(rooms.filter((r) => roomShare(m, r, lights, 1) === 0).length); stat.share.push(mean(rooms.map((r) => roomShare(m, r, lights, rule.reach))));
+      stat.lights.push(lights.length * LIGHTS_PER / Math.max(1, m.cells.filter((c) => c === 1).length)); stat.dark.push(rooms.filter((r) => roomShare(m, r, lights, 1) === 0).length); stat.share.push(mean(rooms.map((r) => roomShare(m, r, lights, rule.reach))));
       stat.chests += chests.length; stat.darkChests += chests.filter((c) => !reaches(lights, c.x, c.y, 1)).length;
       for (const d of m.decor) if (DGX.LIGHT_R[d.n] && L.alt[d.n] && !d.alt) out.push(`${tag}: a ${d.n} is drawn in the old paint, not as one of its look's`);
       if (L.light.shaft) shaftIssues(m, tag, out);
       if (layFloor('campaign', sd, f).shafts) out.push(`campaign ${sd}/${f}: a floor of the campaign carries daylight`); }
     for (const [id, q] of Object.entries(byLook)) { const n = mean(q.lights), dark = mean(q.dark), share = mean(q.share);
-      if (n < LIGHTS_SPAN[0] || n > LIGHTS_SPAN[1]) out.push(`light ${id}: ${n.toFixed(1)} lights a floor, not ${LIGHTS_SPAN[0]}–${LIGHTS_SPAN[1]}`);
+      if (n < LIGHTS_SPAN[0] || n > LIGHTS_SPAN[1]) out.push(`light ${id}: ${n.toFixed(1)} lights to ${LIGHTS_PER} cells of floor, not ${LIGHTS_SPAN[0]}–${LIGHTS_SPAN[1]}`);
       if (dark > DARK_ROOMS) out.push(`light ${id}: ${dark.toFixed(2)} rooms a floor out of every light's reach`);
       if (share < q.cover) out.push(`light ${id}: a room keeps ${share.toFixed(2)} of its floor within the rule's reach, under its cover ${q.cover}`);
       if (q.darkChests > DARK_CHESTS * q.chests) out.push(`light ${id}: ${q.darkChests} of ${q.chests} chests out of every light's reach`); }

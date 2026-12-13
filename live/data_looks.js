@@ -51,7 +51,8 @@
   const fromBiome = (id, rec) => define(id, { ...FLOOR_LOOKS[rec.biome], zones: [], ...rec });
   // a hewn floor's layouts: their knobs on its content (the halls' monsters and chests); the floor's plan is its cavern's
   const HEWN_LAY = { vaults: 1 };
-  // a hewn look's floor of caves (dungeon_caverns.js), a record of `cavern`: halls, [fewest, most] big halls (a boss's counted), the
+  // a hewn look's floor of caves (dungeon_caverns.js), a record of `cavern`: size, the floor's map [width, height] in cells, over its
+  // run's (the halls keep their boxes, a map that holds more of them lays more); halls, [fewest, most] big halls (a boss's counted), the
   // first the middle one of hub's box ([width range], [height range]), the rest of hall's, each set beside one laid before, gap cells
   // of rock between their boxes, open to it by a mouth `mouth` cells wide; halls not joined keep gulf cells of dark between their boxes
   // at least, and two set a gap apart side by side are joined as well with the chance `loops`; neck: n, [fewest, most] of the joins
@@ -65,12 +66,12 @@
   // stretches nine cells wide and more, at least; width, the floor's median width, at least; corridors, the share in narrow ways off
   // the halls, at most; straight, the edge's share in straight runs [least, most]; water, its cells a floor; crossings over it a floor
   const CAVERN_SHAPE_FIELDS = ['halls', 'width', 'corridors', 'water', 'crossings'];
-  const REDBRICK_CAVERN = { halls: [4, 6], hub: [[18, 22], [13, 15]], hall: [[14, 17], [11, 13]], gap: [1, 2], gulf: 4, mouth: [3, 7], loops: 0.6,
+  const REDBRICK_CAVERN = { size: [68, 50], halls: [5, 7], hub: [[18, 22], [13, 15]], hall: [[14, 17], [11, 13]], gap: [1, 2], gulf: 4, mouth: [3, 7], loops: 0.6,
     neck: { n: [1, 1], w: [2, 3], gap: [4, 6], hall: [[12, 15], [10, 12]], dry: 0 }, gate: { n: [0, 1], gap: [2, 3], dry: 1 },
-    chamber: { n: [3, 3], box: [[9, 11], [6, 9]], passage: [2, 3], gulf: 2, cut: 0 },
+    chamber: { n: [4, 4], box: [[9, 11], [6, 9]], passage: [2, 3], gulf: 2, cut: 1 },
     forms: [{ id: 'cavern', p: 1, round: [2.6, 3.4], rag: 1, edge: [0.2, 1.2] }], smooth: 1, islet: 30, rough: 3, pop: 1.6, chest: 0.5,
     shape: { halls: 0.4, width: 7, corridors: 0.15, straight: [0.15, 0.4], water: 150, crossings: 1 } };
-  const GLACIER_CAVERN = { ...REDBRICK_CAVERN, hub: [[23, 29], [14, 17]], hall: [[16, 20], [13, 16]], mouth: [4, 8], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], gap: [7, 9], hall: [[12, 16], [10, 13]], dry: 3 }, chamber: { ...REDBRICK_CAVERN.chamber, box: [[9, 12], [7, 9]] },
+  const GLACIER_CAVERN = { ...REDBRICK_CAVERN, size: [80, 60], hub: [[23, 29], [14, 17]], hall: [[16, 20], [13, 16]], mouth: [4, 8], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], gap: [7, 9], hall: [[12, 16], [10, 13]], dry: 3 }, chamber: { ...REDBRICK_CAVERN.chamber, box: [[9, 12], [7, 9]] },
     forms: [{ id: 'icecave', p: 1, round: [3.4, 4.4], rag: 0.7, edge: [-0.2, 0.9] }],
     shape: { halls: 0.6, width: 10, corridors: 0.08, straight: [0.15, 0.4], water: 150, crossings: 1 } };
   // a breakable prop: hp, the blows it takes; loot, the pot whose drops it pays (sim_world.js POT_DROPS); kind, the break it sounds as;
@@ -126,7 +127,7 @@
     clear: { middle: 8, margin: 3, hero: 1 },
     litter: { p: 1, reach: 2 },
     apart: 3, pile: ['barrel', 'crate'],
-    wall: { per8: 12, kinds: {
+    wall: { per8: 14, kinds: {
       wd_ring_rb_a: { w: 15, lift: [18, 26], p: 3 }, wd_ring_rb_b: { w: 15, lift: [18, 26], p: 2 }, wd_chain_rb_a: { w: 10, lift: [24, 30], p: 2 }, wd_chain_rb_b: { w: 10, lift: [24, 30], p: 1 },
       wd_cloth_rb: { w: 25, lift: [14, 20], p: 1 }, wd_hole_rb_a: { w: 21, lift: [8, 44], p: 2 }, wd_hole_rb_b: { w: 21, lift: [8, 44], p: 2 }, wd_hole_rb_c: { w: 21, lift: [8, 44], p: 2 },
       wd_crack_rb_a: { w: 38, lift: [6, 40], p: 2 }, wd_crack_rb_b: { w: 28, lift: [6, 40], p: 2 }, wd_crack_rb_c: { w: 20, lift: [6, 40], p: 2 },
@@ -249,7 +250,7 @@
   // in shadow; the fires are a paler orange than the brick's, as a full orange turned the blue stone olive and the snow yellow)
   const ICE_GLOW = [0.5, 0.78, 0.9], LANTERN_GL = [1, 0.84, 0.62];
   const GLACIER_LIGHT = {
-    rule: { cover: 0.04, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'] },
+    rule: { cover: 0.06, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'] },
     glow: {
       brazier_gl: { reach: 4, lightsHall: true, up: 40, r: 230, amt: 1.6, col: [1, 0.62, 0.2], core: [70, 1.6], fire: [16, 0.9], embers: 4 },
       campring_gl: { reach: 3, lightsHall: true, up: 14, r: 190, amt: 1.5, col: [1, 0.5, 0.12], core: [60, 1.5], fire: [18, 0.8], embers: 4 },
@@ -341,6 +342,7 @@
     for (const path of CAVERN_RANGES) if (!isRange(fieldAt(C, path), 0)) out.push(`has no range ${path.join('.')}`);
     for (const path of CAVERN_NUMBERS) if (!(typeof fieldAt(C, path) === 'number' && fieldAt(C, path) >= 0)) out.push(`has no ${path.join('.')}`);
     for (const k of CAVERN_SHAPE_FIELDS) if (!(typeof (C.shape || {})[k] === 'number' && C.shape[k] >= 0)) out.push(`measures no ${k}`);
+    if (C.size !== undefined && !(Array.isArray(C.size) && C.size.length === 2 && C.size.every((v) => Number.isInteger(v) && v > 0))) out.push('has a map size that is no [width, height] in cells');
     if (!Array.isArray(C.forms) || !C.forms.length) out.push('has no forms');
     for (const h of C.forms || []) hallIssues(h).forEach((s) => out.push(`its form «${h.id}» ${s}`));
     return out; };
