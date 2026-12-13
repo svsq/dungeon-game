@@ -844,8 +844,9 @@
     // fog leaves it. A detail the seeds searched never lay stays out of the list: tools/floorcheck.mjs names which states each look needs
     const lookRun = (S, entry) => { S.run = SIM.newRun(S, 'looks', 3); S.screen = 'play'; if (entry.from > 1) SIM.enterFloor(S, S.run, entry.from); return S.run; };
     const LOOK_SEEDS = 60, DECK_LEAD = 3, ARRIVAL_STEPS = 90;
-    const floorNear = (m, x, y) => { let best = null, far = Infinity;
-      for (let k = 0; k < m.cells.length; k++) if (m.cells[k] === 1) { const d = Math.hypot(((k % m.W) + 0.5) * TILE - x, (Math.floor(k / m.W) + 0.5) * TILE - y); if (d < far) { far = d; best = [((k % m.W) + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE]; } }
+    // the floor cell nearest (x, y), of the cells `within` takes when given
+    const floorNear = (m, x, y, within = () => true) => { let best = null, far = Infinity;
+      for (let k = 0; k < m.cells.length; k++) if (m.cells[k] === 1 && within(k)) { const d = Math.hypot(((k % m.W) + 0.5) * TILE - x, (Math.floor(k / m.W) + 0.5) * TILE - y); if (d < far) { far = d; best = [((k % m.W) + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE]; } }
       return best; };
     const meanOf = (m, cells) => [cells.reduce((a, k) => a + (k % m.W + 0.5) * TILE, 0) / cells.length, cells.reduce((a, k) => a + (Math.floor(k / m.W) + 0.5) * TILE, 0) / cells.length];
     const focusAt = (m, x, y, hero) => ({ x, y, hero: hero || floorNear(m, x, y) });
@@ -880,7 +881,9 @@
         const q = (m.shafts || [])[0] || glow || m.spawn;
         [h.x, h.y] = floorNear(m, q.x + 3 * TILE, q.y + TILE); R.en = []; R.msg = null; R.seen.fill(1); R.rseen.fill(1); R.cam = [q.x - SCX.VW / 2, q.y - SCX.VH / 2]; })]);
       for (const [plan] of Object.entries(LK.planWeight).filter(([, w]) => w > 0)) lookScene(id + '_plan_' + plan, entry, (R) => { const rm = R.map.rooms.filter((q) => q.plan === plan && q.type !== 'start').sort((a, b) => b.w * b.h - a.w * a.h)[0];
-        return rm && { x: (rm.x + rm.w / 2) * TILE, y: (rm.y + rm.h / 2) * TILE, hero: floorNear(R.map, (rm.x + 0.5) * TILE, (rm.y + rm.h - 0.5) * TILE) }; });
+        // (a cave's hall is cut ragged, so the floor nearest its box's corner may be a neighbour's: the hero stands inside the box)
+        const inBox = (k) => k % R.map.W >= rm.x && k % R.map.W < rm.x + rm.w && Math.floor(k / R.map.W) >= rm.y && Math.floor(k / R.map.W) < rm.y + rm.h;
+        return rm && { x: (rm.x + rm.w / 2) * TILE, y: (rm.y + rm.h / 2) * TILE, hero: floorNear(R.map, (rm.x + 0.5) * TILE, (rm.y + rm.h - 0.5) * TILE, inBox) }; });
       for (const kind of Object.keys(LOOK_FOCUS).filter((k) => !LOOK_RELIEF_KINDS.includes(k) || LK.relief[k])) lookScene(id + '_' + kind, entry, LOOK_FOCUS[kind]);
       if (keep(id + '_arrival', 'states')) states.push([id + '_arrival', play((S) => { lookRun(S, entry); for (let i = 0; i < ARRIVAL_STEPS; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); })]); }
     // the magma caves' look (TASKS 402): a plateau backing onto the top wall, its face over the chasm and the lava below; a ridge
