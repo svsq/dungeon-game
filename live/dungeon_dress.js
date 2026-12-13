@@ -50,7 +50,7 @@
   // ctx: the fill stage's floor and its helpers (dungeon_fill.js)
   const dresser = (ctx) => {
     const { look, seed, W, H, at, rooms, wet, used, bulk, wide, key, free, claim, doorway, half, decor, pots, chests, torches, shrines, traps, doors,
-      spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies, partsOf } = ctx;
+      spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies, partsOf, ways } = ctx;
     const DR = look.dress, Dz = mul32(seed ^ DRESS_SEED), dri = (lo, hi) => lo + Math.floor(Dz() * (hi - lo + 1)), pick = (list) => list[Math.floor(Dz() * list.length)];
     const inBox = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
     const rock = (x, y) => { const c = at(x, y); return c === 0 || c === undefined; };
@@ -137,7 +137,7 @@
       if (e.open) { used.add(key(x, y)); return laid(decor, { x: wx(x), y: wy(y), n, r: r.id }); }
       const back = at === 'back', s = spanOf(n), cs = spanCells(x, y, s);
       if (!cs.every(([cx, cy]) => standable(r, e, cx, cy) && free(cx, cy) && !hard.has(cy * W + cx) && (!back || rock(cx, cy - 1)))) return false;
-      if (!roomyFor(x, y, n, snug) || (back && hungAt(wx(x), y, half(n))) || !keepsRoom(r, cs)) return null;
+      if (!roomyFor(x, y, n, snug) || (back && hungAt(wx(x), y, half(n))) || !ways.fits(n, wx(x), back ? y * TILE + BACK_FOOT : wy(y), cs, e.mid) || !keepsRoom(r, cs)) return null;
       claim(x, y, n); for (const [cx, cy] of cs) { used.add(key(cx, cy)); bulk.add(key(cx, cy)); harden(cx, cy); }
       if (back) { used.add(key(x, y + 1)); bulk.add(key(x, y + 1)); }
       return laid(decor, { x: wx(x), y: back ? y * TILE + BACK_FOOT : wy(y), n, solid: 1, r: r.id, ...(s ? { span: s } : {}), ...(e.cover ? { cover: 1 } : {}) }); };
@@ -158,7 +158,7 @@
     // a wide piece the plan laid takes the cells under its drawn width, as far as the room lets it
     const spread = (r) => { for (const d of decor) { if (d.r !== r.id || !d.solid || d.wall || d.span !== undefined) continue; const x = Math.floor(d.x / TILE), y = Math.floor((d.y - 1) / TILE);
       for (let s = spanOf(d.n); s > 0; s--) { const side = spanCells(x, y, s).filter(([cx]) => cx !== x);
-        if (side.every(([cx, cy]) => inBox(r, cx, cy) && at(cx, cy) === 1 && !hard.has(cy * W + cx) && !doorway(cx, cy) && !wet.has(cy * W + cx)) && keepsRoom(r, side)) {
+        if (side.every(([cx, cy]) => inBox(r, cx, cy) && at(cx, cy) === 1 && !hard.has(cy * W + cx) && !doorway(cx, cy) && !wet.has(cy * W + cx) && !ways.lane.has(cy * W + cx)) && keepsRoom(r, side)) {
           for (const [cx, cy] of side) { used.add(key(cx, cy)); bulk.add(key(cx, cy)); harden(cx, cy); } d.span = s; break; } } } };
     const litter = (r, P, ownPiece) => { const own = (P.litter || []).filter(ownPiece); if (!own.length) return; const L = DR.litter;
       for (const d of decor.filter((q) => q.r === r.id && q.solid && !q.wall)) { if (Dz() >= L.p) continue; const drawn = pick(own), ax = Math.floor(d.x / TILE), ay = Math.floor((d.y - 1) / TILE);
@@ -183,7 +183,7 @@
     const pay = (setRooms) => { let n = DR.pay.n;
       for (const r of shuffled(setRooms)) { if (n <= 0) break; if (chests.some((c) => inBox(r, Math.floor(c.x / TILE), Math.floor((c.y - 1) / TILE)))) continue;
         const piece = decor.find((d) => d.r === r.id && d.solid && !d.wall); if (!piece) continue;
-        const spot = ANCHORS.by(r, { of: [piece.n], reach: BY_REACH + 1 }).find(([x, y]) => standable(r, { mid: 1 }, x, y) && free(x, y) && !hard.has(y * W + x) && roomyFor(x, y, 'chest', []) && keepsRoom(r, [[x, y]]));
+        const spot = ANCHORS.by(r, { of: [piece.n], reach: BY_REACH + 1 }).find(([x, y]) => standable(r, { mid: 1 }, x, y) && free(x, y) && !hard.has(y * W + x) && roomyFor(x, y, 'chest', []) && ways.fits('chest', wx(x), wy(y), [[x, y]], true) && keepsRoom(r, [[x, y]]));
         if (!spot) continue; claim(spot[0], spot[1], 'chest'); harden(spot[0], spot[1]); chests.push({ x: wx(spot[0]), y: wy(spot[1]), tier: DR.pay.tier, open: 0 }); r.paid = 1; n--; } };
 
     // the top walls' faces: details hung by weight, `per8` of them to every 8 cells of face, kept off the sconces, the doors, the

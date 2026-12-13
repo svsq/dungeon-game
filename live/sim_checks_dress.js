@@ -98,6 +98,25 @@
       if (hides) out.push(`${tag}: ${d.n} hangs behind ${hides.n} at ${d.x},${d.y}`); }
   }
 
+  // the ways a dressed floor keeps (dungeon_ways.js): nothing solid stands on a hall's lanes, and no solid piece is drawn over an
+  // opening, a passage out of it, the stairs or their way in (a shop's or a cache's own pieces keep their layout)
+  function wayIssues(m, L, tag, out) {
+    const at = (x, y) => (x < 0 || y < 0 || x >= m.W || y >= m.H ? undefined : m.cells[y * m.W + x]), keeper = DGX.wayKeeper({ look: L, W: m.W, at, rooms: m.rooms, exit: m.exit });
+    const things = [...m.decor.filter((d) => d.solid && !d.wall).map((d) => ({ n: d.n, d, cells: Array.from({ length: 2 * (d.span || 0) + 1 }, (_, i) => footCell(m, d) - (d.span || 0) + i) })),
+      ...m.chests.map((c) => ({ n: 'chest', cells: [footCell(m, c)] })), ...m.pots.map((p) => ({ n: p.kind, cells: [footCell(m, p)] }))];
+    for (const q of things) { const k = q.cells.find((c) => keeper.lane.has(c)); if (k !== undefined) out.push(`${tag}: a ${q.n} stands on a hall's way in at ${k % m.W},${Math.floor(k / m.W)}`); }
+    const ownLayout = (d) => d.r !== undefined && L.dress.ways.skip.includes(m.rooms[d.r].type);
+    for (const d of m.decor) { if (!d.solid || d.wall || ownLayout(d)) continue; const box = DGX.drawnBox(d.alt || d.n, d.x, d.y);
+      if (keeper.sight.some((q) => Math.min(box[2], q[2]) - Math.max(box[0], q[0]) > L.dress.ways.pad && Math.min(box[3], q[3]) - Math.max(box[1], q[1]) > L.dress.ways.pad)) out.push(`${tag}: ${d.alt || d.n} is drawn over a way in or the stairs at ${d.x},${d.y}`); }
+  }
+  // every room behind a lock or a secret holds its reward: a chest, a heap of gold or an altar
+  function rewardIssues(m, tag, out) {
+    const inBox = (r, o) => { const x = Math.floor(o.x / TILE), y = Math.floor((o.y - 1) / TILE); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; };
+    const shut = [...m.locks.map((q) => ['locked', q.room]), ...m.secrets.map((q) => ['secret', q.room])];
+    for (const [kind, id] of shut) { const r = m.rooms[id];
+      if (![...m.chests, ...m.pots.filter((p) => p.rich || p.kind === 'goldpile'), ...m.shrines].some((o) => inBox(r, o))) out.push(`${tag}: the ${kind} room ${id} holds no reward`); }
+  }
+
   // a prop with several paintings shows more than one of them over the floors checked, once enough of it stand to tell
   const ALT_ENOUGH = 8;
   function altVariantIssues(floors, L, out) {
@@ -110,7 +129,8 @@
     const byLook = {};
     for (const sd of SEEDS) for (const f of FLOORS) { const m = layFloor('looks', sd, f), L = D.floorLookOf(m), tag = `dress ${L.id} ${sd}/${f}`;
       if (!L.dress.decals) { if (m.trim || m.decor.some((d) => d.span !== undefined || d.alt)) out.push(`${tag}: an undressed floor carries a dressing`); continue; }
-      placeIssues(m, L.dress, tag, out); pileIssues(m, L.dress, tag, out); yieldIssues(m, L, tag, out); detailIssues(m, L, tag, out); (byLook[L.id] = byLook[L.id] || []).push(m);
+      placeIssues(m, L.dress, tag, out); pileIssues(m, L.dress, tag, out); yieldIssues(m, L, tag, out); detailIssues(m, L, tag, out); wayIssues(m, L, tag, out); rewardIssues(m, tag, out);
+      (byLook[L.id] = byLook[L.id] || []).push(m);
       const campaign = layFloor('campaign', sd, f);
       if (campaign.trim || campaign.decor.some((d) => d.span !== undefined || d.alt)) out.push(`campaign ${sd}/${f}: a floor of the campaign carries a dressing`); }
     for (const [id, floors] of Object.entries(byLook)) { amountIssues(floors, D.FLOOR_LOOKS[id].dress, out); altVariantIssues(floors, D.FLOOR_LOOKS[id], out); }

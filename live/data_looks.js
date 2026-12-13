@@ -98,6 +98,11 @@
   // wall: wall details on the faces of the top walls, `per8` for every 8 cells of face, each kind's width (view px), the height its
   // foot is hung at over the wall's foot [lowest, highest] and its weight p
   // edges: the rim's corner and end pieces by the bend they cover; pay: `n` set-piece halls a floor whose plan pays a chest of `tier`
+  // ways: what a hall keeps open (dungeon_ways.js): nothing solid on its lanes between its openings nor `throat` cells in from one, no
+  // drawing over an opening, over a passage `mouth` cells out of it, over the stairs or the `front` rows before them by more than `pad`
+  // view px; a piece drawn `wall` view px wide or wider stands within `near` cells of the rock or deep water unless its plan lets it
+  // into the middle; rooms of the types `skip` keep their own layout
+  const WAYS = { throat: 3, mouth: 2, front: 2, pad: 4, wall: 48, near: 1, skip: ['shop', 'secret'] };
   const REDBRICK_DRESS = {
     decals: { per100: 30, foot: 0.4, fight: 0.3, light: 0.12, path: 0.14 },
     pools: {
@@ -109,7 +114,7 @@
     },
     material: ['dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_drag_rb'],
     clear: { middle: 8, margin: 3, hero: 1 },
-    litter: { p: 0.8, reach: 2 },
+    litter: { p: 1, reach: 2 },
     apart: 3, pile: ['barrel', 'crate'],
     wall: { per8: 12, kinds: {
       wd_ring_rb_a: { w: 15, lift: [18, 26], p: 3 }, wd_ring_rb_b: { w: 15, lift: [18, 26], p: 2 }, wd_chain_rb_a: { w: 10, lift: [24, 30], p: 2 }, wd_chain_rb_b: { w: 10, lift: [24, 30], p: 1 },
@@ -126,6 +131,7 @@
     // a room is furnished to its plan and lit once for every this many cells of its dry floor (dungeon_fill.js partsOf): a cave's
     // hall as big as three of the old rooms reads as three of them side by side
     furnish: 45,
+    ways: WAYS,
   };
   // the red brick floor's light (study/floors18/redbrick_elements.md §9: 8–9 sources a frame, lanterns on the floor, candles on a
   // table, the hearth under the cauldron, the stove's slits, a white patch from a ceiling grate; deep shadow between the pools):
@@ -208,7 +214,7 @@
     },
     material: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c', 'dc_snowprints_gl_c', 'dc_grit_gl'],
     clear: { middle: 8, margin: 3, hero: 1 },
-    litter: { p: 0.8, reach: 2 },
+    litter: { p: 1, reach: 2 },
     apart: 3, pile: ['barrel', 'crate'],
     wall: { per8: 6.5, kinds: {
       wd_icicles_gl_a: ICICLES_SMALL, wd_icicles_gl_b: ICICLES_SMALL, wd_icicles_gl_c: ICICLES_SMALL, wd_icicles_gl_d: ICICLES_MID, wd_icicles_gl_e: ICICLES_MID, wd_icicles_gl_f: ICICLES_MID,
@@ -219,7 +225,7 @@
     edges: { outerL: ['edge_outer_gl_a'], outerR: ['edge_outer_gl_b'], innerL: ['edge_inner_gl_b'], innerR: ['edge_inner_gl_a'], endL: ['edge_end_gl_b'], endR: ['edge_end_gl_a'] },
     pay: { n: 1, tier: 2 },
     flat: ['grate_gl_a', 'grate_gl_b', 'hatch_gl_a', 'hatch_gl_b', 'stairs_small_gl', 'web_nest_gl', 'ritual_circle_gl'],
-    repeat: 0.35, furnish: 70,
+    repeat: 0.35, furnish: 70, ways: WAYS,
   };
   // the glacier floor's light (glacier_elements.md §9: 8 sources a frame, lanterns on crates, a brazier, the fire under the kitchen's
   // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT
@@ -325,6 +331,7 @@
     out.push(...hangIssues(DR.wall), ...hangIssues(DR.rimHang));
     if (DR.rimHang && !(DR.rimHang.per8 > 0)) out.push('hangs nothing under its rim');
     if (DR.furnish !== undefined && !(DR.furnish > 0)) out.push('furnishes its rooms by no count of cells');
+    if (DR.ways && !(['throat', 'mouth', 'front', 'pad', 'wall', 'near'].every((k) => DR.ways[k] >= 0) && Array.isArray(DR.ways.skip))) out.push('keeps its ways by no counts');
     return out; };
   // a boss hall (REDBRICK_BOSS_HALLS): its box, its form, its pieces each with a place the dressing knows and a count, its wall details and its lights
   const SET_PLACES = ['back', 'wall', 'corner', 'row', 'mid', 'floor', 'by', 'on', 'ring'], HALL_LEAST = 8;

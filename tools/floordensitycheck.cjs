@@ -15,14 +15,16 @@ const FILE = 'tools/golden/floordensity.json', TOLERANCE = 0.1, MEAN_DIGITS = 3;
 // tools/measure/darkrooms.cjs, where the brick leaves half a room a floor dark), and the necromancer's hall lights itself with its
 // braziers, altar and candles: about three lights a screen over the brick's, so its band runs three over the brick's.
 const LIT_CORE = [0.2, 0.35];
+// propsOnWayShare: the floor critics' bar (study/critique/floors_game_r1.md, defect 5) for the props on the lines between a hall's ways in
+const WAY_SHARE = 0.05;
 const TARGETS = {
   redbrick: {
-    propsPerScreen: [45, 50], propsPerRoom: [6, 8], propKindsPerScreen: [20, null], sameNeighbourShare: [null, 0.1], decalsPer100Tiles: [22, 26], smallThingsPerScreen: [120, null],
+    propsPerScreen: [45, 50], propsPerRoom: [6, 8], propKindsPerScreen: [20, null], sameNeighbourShare: [null, 0.1], propsOnWayShare: [null, WAY_SHARE], decalsPer100Tiles: [22, 26], smallThingsPerScreen: [120, null],
     smallThingKinds: [20, null], wallDetailKinds: [7, null], wallDetailsPer8Face: [5, null], lightsPerScreen: [8, 12], litCoreShare: LIT_CORE, straightWallShare: [0.25, 0.45],
     cornersPer100Edges: [37.5, 62.5], terrainFeatures: [4, null], setHalls: [2, null],
   },
   glacier: {
-    propsPerScreen: [45, 50], propsPerRoom: [6, 8], propKindsPerScreen: [22, null], sameNeighbourShare: [null, 0.1], decalsPer100Tiles: [22, 26], smallThingsPerScreen: [120, null],
+    propsPerScreen: [45, 50], propsPerRoom: [6, 8], propKindsPerScreen: [22, null], sameNeighbourShare: [null, 0.1], propsOnWayShare: [null, WAY_SHARE], decalsPer100Tiles: [22, 26], smallThingsPerScreen: [120, null],
     smallThingKinds: [20, null], wallDetailKinds: [7, null], wallDetailsPer8Face: [5, null], lightsPerScreen: [8, 15], litCoreShare: LIT_CORE, straightWallShare: [0.2, 0.4],
     cornersPer100Edges: [41.25, 68.75], terrainFeatures: [4, null], setHalls: [2, null],
   },

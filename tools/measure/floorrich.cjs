@@ -120,6 +120,19 @@ function litFloorShare(map, floorCells, lights, reachFraction = 1) {
   return floorCells.length ? lit.size / floorCells.length : 0;
 }
 
+// the share of the blocking cells in the halls (solid props, pots, chests) that stand on a hall's lanes: the shortest walks over its
+// floor between every two of its openings (live/dungeon_ways.js, as the generator keeps them)
+const WAYLESS_ROOMS = new Set(['shop', 'secret']);
+function propsOnWayShare(map) {
+  const { W } = map, DGX = globalThis.DGX, floor = (x, y) => map.cells[y * W + x] === FLOOR_CELL;
+  const blocked = new Set([...map.block, ...map.pots.map((p) => Math.floor(p.y / TILE) * W + Math.floor(p.x / TILE))]);
+  let inHalls = 0, onWay = 0;
+  for (const room of map.rooms) { if (WAYLESS_ROOMS.has(room.type)) continue;
+    const lane = DGX.lanesOf(room, W, floor, DGX.openingsOf(room, W, floor));
+    for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) { const k = y * W + x; if (!blocked.has(k)) continue; inHalls++; if (lane.has(k)) onWay++; } }
+  return inHalls ? onWay / inHalls : 0;
+}
+
 function nearestSameKindShare(props) {
   if (props.length < 2) return 0;
   let same = 0;
@@ -313,6 +326,8 @@ const METRICS = [
     measure: ({ props }) => new Set(props.map((prop) => prop.kind)).size },
   { id: 'sameNeighbourShare', section: 'Пропсы', label: 'Доля пропсов, чей ближайший сосед того же вида', digits: 2, scope: 'floor',
     measure: ({ props }) => nearestSameKindShare(props) },
+  { id: 'propsOnWayShare', section: 'Пропсы', label: 'Доля занятых клеток залов на осевых линиях между входами', digits: 3, scope: 'floor',
+    measure: ({ map }) => propsOnWayShare(map) },
 
   { id: 'lightsPerScreen', section: 'Свет', label: 'Источников света на экран (факелы, жаровни, светящиеся пропсы)', digits: 1, scope: 'screen',
     measure: (snapshot) => snapshot.lights.length },

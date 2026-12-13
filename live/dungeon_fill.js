@@ -11,6 +11,8 @@
   // the salt of the stream a look's ceiling grate's daylight is placed from; the rows under a hall's top wall its patch falls in
   const SHAFT_SALT = 0x5a4f7, SHAFT_ROWS = [1, 4];
   const WALKED = new Set([1, 4, 5]);
+  // a pile's pot as it is drawn at its biggest, for the room it needs
+  const PILE_DRAWN = 'barrel';
   const DGX = root.DGX, {
     D, ENEMIES, LIGHT_R, NO_SHOP, TILE, archLegs, byId, inRm, linkId, onArchLeg, lakeOk, lakeWays, mul32, narrowTo, rectsOf, rewardsOf, riverAt, riverOk, riverWays, shuffleBy } = DGX;
   // a pack's plan cut down to lim: an entry marked keep is cut last (a small nest's cut took its one priest, TASKS 1647), and a hall's
@@ -61,7 +63,8 @@
     // each keeps its drawn width (PROP_W) clear of every other one in its own row and the rows in front and behind
     const bulk = new Set(), roomyCell = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (bulk.has(key(x + i, y + j))) return false; return true; };
     const wide = [], half = (n) => (D.PROP_W[n] || D.PROP_W.chest) / 2;
-    const roomy = (x, y, n = 'chest', px = wx(x)) => roomyCell(x, y) && !wide.some(([ex, ey, eh]) => Math.abs(ey - y) <= 1 && Math.abs(ex - px) < eh + half(n) + 4);
+    // (and on a dressed floor it keeps the halls' ways open and draws over no opening and no stairs, dungeon_ways.js)
+    const roomy = (x, y, n = 'chest', px = wx(x)) => roomyCell(x, y) && !wide.some(([ex, ey, eh]) => Math.abs(ey - y) <= 1 && Math.abs(ex - px) < eh + half(n) + 4) && ways.fits(n, px, wy(y), [[x, y]], true);
     const claim = (x, y, n = 'chest', px = wx(x)) => { used.add(key(x, y)); bulk.add(key(x, y)); wide.push([px, y, half(n)]); };
     // a hewn hall's walls run inside its box (its form, dungeon_hewn.js): a piece meant for the box's edge at (x, y), its wall the
     // way (dx, dy), moves in to the first cell off the rock (null: the rock runs through the box); a built room's edge is its wall
@@ -126,6 +129,7 @@
     // stairs / boss altar
     const sx = exitR.cx, sy = exitR.cy + (boss ? (plat ? Math.ceil(AR.arena.lake[1]) + 2 : 4) : 0); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 2; i++) used.add(key(sx + i, sy + j));
     const exit = { x: sx * TILE + TILE, y: sy * TILE + TILE / 2, tx: sx, ty: sy };
+    const ways = DGX.wayKeeper({ look, W, at, rooms, exit });
     // the campaign's last floor (TASKS 354): beside the portal out, the stairs on down into the endless descent, shut till the
     // serpent falls; on open floor to the portal's right, else the spot of its room nearest the portal that has room (the altar
     // stands on its left)
@@ -489,7 +493,7 @@
       let stacks = r.type === 'start' ? Math.min(1, P.stacks || 0) : P.stacks || 0;
       for (const [bx, by, ix, iy] of corners) { if (stacks <= 0) break; const corner = cornerward(r, bx, by, ix, iy); if (!corner) continue;
         const [x0, y0] = corner; if (at(x0 - ix, y0) !== 0 || at(x0, y0 - iy) !== 0) continue;
-        const cells = [[x0, y0], [x0 + ix, y0], [x0, y0 + iy]].slice(0, 2 + (R() < 0.6 ? 1 : 0)).filter(([x, y]) => inR(x, y) && free(x, y) && !doorway(x, y) && roomyCell(x, y) && !wide.some(([ex, ey, eh]) => Math.abs(ey - y) <= 1 && Math.abs(ex - wx(x)) < eh + 28));
+        const cells = [[x0, y0], [x0 + ix, y0], [x0, y0 + iy]].slice(0, 2 + (R() < 0.6 ? 1 : 0)).filter(([x, y]) => inR(x, y) && free(x, y) && !doorway(x, y) && roomyCell(x, y) && !wide.some(([ex, ey, eh]) => Math.abs(ey - y) <= 1 && Math.abs(ex - wx(x)) < eh + 28) && ways.fits(PILE_DRAWN, wx(x), wy(y), [[x, y]], true));
         if (cells.length < 2 || !keeps(cells)) continue; stacks--; stackN++;
         for (const [x, y] of cells) { const kind = R() < 0.5 ? 'barrel' : 'crate'; used.add(key(x, y)); bulk.add(key(x, y)); pots.push({ x: wx(x), y: wy(y), kind, hp: 1, stack: stackN }); }
         for (const [x, y] of cells) wide.push([wx(x), y, 24]); }
@@ -1027,7 +1031,7 @@
     const fitDecal = (d) => { if (inCircle(d.x, d.y)) return; for (let s = d.s; s >= 0.5; s -= 0.05) if (onFloor(d.x, d.y, 20 * s)) { d.s = s; decals.push(d); return; } };
     // a dressed floor (dungeon_dress.js) lays its set pieces, wall details and rim pieces now that the hero's ways in are known, then its own decals
     const dress = hewn && look.dress.decals ? DGX.dresser({ look, seed, W, H, at, cells, rooms, wet, used, bulk, wide, key, free, claim, doorway, half, decor, pots, chests, torches, shrines, traps, doors,
-      spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies, partsOf }) : null;
+      spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies, partsOf, ways }) : null;
     const trim = dress ? dress.halls() : [];
     if (dress) dress.decals(fitDecal);
     else for (const r of rooms) { const decalPool = lookOf(r.zone || biome).decals, n = Math.round(r.w * r.h / (plat ? 4 : 6));
