@@ -60,7 +60,7 @@
       hatch_rb_a: [76, 50, 'wood'], hatch_rb_b: [92, 58, 'wood'], chain_table_rb: [139, 64, 'wood'], spider_egg_rb_a: [37, 40, 'cloth'],
       spider_egg_rb_b: [37, 36, 'cloth'], bowl_rb: [20, 10, 'wood'], shackles_rb: [28, 15, 'metal'], chain_floor_rb: [32, 28, 'metal'],
       scroll_rb: [26, 12, 'cloth'], anvil_slab_rb: [45, 30, 'metal'], rope_rb: [50, 36, 'cloth'],
-      cocoon_rb_a: [30, 56, 'cloth'], cocoon_rb_b: [48, 32, 'cloth'], egg_clutch_rb: [56, 40, 'cloth'],
+      cocoon_rb_a: [21, 56, 'cloth'], cocoon_rb_b: [66, 32, 'cloth'], egg_clutch_rb: [66, 40, 'cloth'],
   };
   // the red brick floor's dressing (dungeon_dress.js; numbers from study/floors18/redbrick_elements.md):
   // decals: `per100` laid a room for every 100 cells of its floor, `foot` the share of them at a wall's foot, `fight` the share of a
@@ -142,19 +142,19 @@
   const REDBRICK_DECALS = ['dc_webfloor_rb', 'dc_bonepile_rb', 'dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_bloodsplat_rb_a', 'dc_bloodsplat_rb_b', 'dc_bloodsplat_rb_c', 'dc_blooddrops_rb_a', 'dc_blooddrops_rb_b', 'dc_pebbles_rb', 'dc_bones_rb_a', 'dc_bones_rb_b', 'dc_strawspill_rb_a', 'dc_strawspill_rb_b', 'dc_cloth_rb_a', 'dc_cloth_rb_b', 'dc_crumbs_rb', 'dc_moss_rb', 'dc_wax_rb', 'dc_shavings_rb',
     'dc_bloodpuddle_rb_a', 'dc_bloodpuddle_rb_b', 'dc_strawbed_rb_a', 'dc_strawbed_rb_b', 'dc_embers_rb'];
   const GLACIER_PROP_SIZE = {
-      rack_sword_gl_a: [96, 64, 'wood'], rack_spear_gl: [68, 64, 'wood'], grindstone_gl: [64, 64, 'stone'], shields_gl: [104, 64, 'metal'],
-      barrel_cradle_gl_a: [88, 64, 'wood'], wine_rack_gl_a: [80, 64, 'wood'], ice_pile_gl: [104, 64, 'crystal'], cauldron_gl: [60, 64, 'metal'],
-      long_table_gl_a: [144, 64, 'wood'], brazier_gl: [46, 64, 'metal'], dummy_gl: [48, 64, 'wood'], stairs_gl: [96, 64, 'stone'],
-      rack_sword_gl_b: [84, 64, 'wood'], rack_axe_gl: [70, 64, 'wood'], lantern_crate_gl_a: [52, 64, 'wood'], lantern_crate_gl_b: [48, 60, 'wood'],
-      trough_gl: [64, 40, 'wood'], arrows_crate_gl: [64, 64, 'wood'], frost_crate_gl: [56, 56, 'wood'], ice_block_gl: [52, 50, 'crystal'],
-      hoop_gl: [48, 30, 'metal'], rope_gl_a: [34, 40, 'cloth'], rope_gl_b: [40, 36, 'cloth'], campring_gl: [84, 40, 'stone'],
-      barrel_cradle_gl_b: [84, 60, 'wood'], keg_gl_a: [38, 46, 'wood'], keg_gl_b: [42, 44, 'wood'], barrel_open_gl: [46, 56, 'wood'],
-      barrel_broken_gl: [84, 64, 'wood'], sacks_gl_a: [60, 54, 'cloth'], sacks_gl_b: [56, 52, 'cloth'], wine_rack_gl_b: [76, 64, 'wood'],
-      bowl_stone_gl: [50, 46, 'stone'], bench_gl_a: [64, 28, 'wood'], bench_gl_b: [64, 34, 'wood'], long_table_gl_b: [160, 64, 'wood'],
-      long_table_gl_c: [128, 60, 'wood'], stool_gl_a: [40, 40, 'wood'], stool_gl_b: [38, 36, 'wood'], desk_gl_a: [136, 64, 'wood'],
-      desk_gl_b: [112, 60, 'wood'], spider_egg_gl_a: [30, 42, 'cloth'], spider_egg_gl_b: [28, 38, 'cloth'], stairs_small_gl: [50, 26, 'stone'],
-      hatch_gl_a: [72, 60, 'wood'], hatch_gl_b: [80, 64, 'wood'], grate_gl_a: [50, 36, 'metal'], grate_gl_b: [56, 36, 'metal'],
-      ice_altar_gl: [96, 64, 'crystal'], sarcophagus_gl_a: [56, 64, 'crystal'], sarcophagus_gl_b: [88, 48, 'crystal'], lectern_gl: [36, 56, 'wood'], ice_column_gl: [44, 80, 'crystal'],
+      rack_sword_gl_a: [96, 47, 'wood'], rack_spear_gl: [68, 49, 'wood'], grindstone_gl: [56, 64, 'stone'], shields_gl: [104, 50, 'metal'],
+      barrel_cradle_gl_a: [88, 63, 'wood'], wine_rack_gl_a: [73, 64, 'wood'], ice_pile_gl: [92, 64, 'crystal'], cauldron_gl: [60, 54, 'metal'],
+      long_table_gl_a: [144, 59, 'wood'], brazier_gl: [52, 64, 'metal'], dummy_gl: [48, 64, 'wood'], stairs_gl: [96, 59, 'stone'],
+      rack_sword_gl_b: [79, 64, 'wood'], rack_axe_gl: [70, 51, 'wood'], lantern_crate_gl_a: [41, 64, 'wood'], lantern_crate_gl_b: [66, 46, 'wood'],
+      trough_gl: [64, 28, 'wood'], arrows_crate_gl: [67, 64, 'wood'], frost_crate_gl: [54, 56, 'wood'], ice_block_gl: [52, 50, 'crystal'],
+      hoop_gl: [48, 19, 'metal'], rope_gl_a: [34, 30, 'cloth'], rope_gl_b: [40, 23, 'cloth'], campring_gl: [89, 40, 'stone'],
+      barrel_cradle_gl_b: [66, 60, 'wood'], keg_gl_a: [33, 46, 'wood'], keg_gl_b: [39, 44, 'wood'], barrel_open_gl: [42, 56, 'wood'],
+      barrel_broken_gl: [84, 60, 'wood'], sacks_gl_a: [60, 44, 'cloth'], sacks_gl_b: [57, 47, 'cloth'], wine_rack_gl_b: [80, 64, 'wood'],
+      bowl_stone_gl: [50, 37, 'stone'], bench_gl_a: [63, 22, 'wood'], bench_gl_b: [64, 22, 'wood'], long_table_gl_b: [160, 63, 'wood'],
+      long_table_gl_c: [128, 59, 'wood'], stool_gl_a: [40, 40, 'wood'], stool_gl_b: [38, 36, 'wood'], desk_gl_a: [120, 64, 'wood'],
+      desk_gl_b: [111, 50, 'wood'], spider_egg_gl_a: [30, 42, 'cloth'], spider_egg_gl_b: [30, 38, 'cloth'], stairs_small_gl: [49, 23, 'stone'],
+      hatch_gl_a: [70, 60, 'wood'], hatch_gl_b: [79, 56, 'wood'], grate_gl_a: [54, 36, 'metal'], grate_gl_b: [58, 36, 'metal'],
+      ice_altar_gl: [96, 56, 'crystal'], sarcophagus_gl_a: [46, 64, 'crystal'], sarcophagus_gl_b: [87, 37, 'crystal'], lectern_gl: [38, 56, 'wood'], ice_column_gl: [44, 80, 'crystal'],
   };
   const GLACIER_DECALS = ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c',
     'dc_snowdrift_gl_a', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowbank_gl_a', 'dc_snowbank_gl_b', 'dc_snowbank_gl_c', 'dc_snowprints_gl_a', 'dc_snowprints_gl_b', 'dc_snowprints_gl_c',
