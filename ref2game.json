@@ -56,7 +56,11 @@
    "colossusE__*",
    "town_*__*",
    "waystone*",
-   "edge_*_rb_*"
+   "edge_*_rb_*",
+   "edge_outer_gl_*",
+   "edge_inner_gl_*",
+   "edge_end_gl_*",
+   "edge_rift_gl_*"
   ],
   "skip": [
    "*_sheet",
