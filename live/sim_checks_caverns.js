@@ -1,0 +1,97 @@
+// live/sim_checks_caverns.js — selfCheck's part for the floors of caves (a hewn look's `cavern`, dungeon_caverns.js): over the floors
+// checked, each look's floors keep the shape its cavern's `shape` asks for (the halls' share of the floor, the median width, the
+// corridors' share, the straight edge within its band, the water and the crossings a floor), and every floor has no rock enclosed in
+// it and no walk round deep water longer than its relief's `detour` allows. The shape is read as the geometry critic's tool reads it
+// (tools/measure/floors_fidelity/shape.py), so the two give the same numbers. Node only, like sim_checks.js.
+(function (root) {
+  const SIMX = root.SIMX, { D, DG } = SIMX, DGX = root.DGX;
+  const SEEDS = [1, 77, 4242, 5], FLOORS = [1, 2, 3, 4];
+  // the critic's widths: a hall cell lies in a disk HALL_MIN cells across; a corridor cell in a stretch NARROW_MAX across at most and
+  // more than NECK_REACH cells off any stretch WIDE_MIN across (a short neck between two halls is no corridor); a straight edge is a
+  // run of STRAIGHT_RUN cells and more along one side
+  const HALL_MIN = 9, NARROW_MAX = 3, WIDE_MIN = 7, NECK_REACH = 2, STRAIGHT_RUN = 5;
+  const CLOSED = new Set([0, 4]), WALKED = new Set([1, 5]);
+  const layFloor = (runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode: 'looks', runSeed, from: 1, town: 0 });
+  const mean = (list) => list.reduce((a, v) => a + v, 0) / Math.max(1, list.length);
+  const median = (list) => { const s = list.slice().sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+
+  // the squared distance from each open cell to the nearest closed one (0 on a closed cell)
+  const closedDist2 = (open, W, H) => { const d2 = new Float64Array(W * H);
+    for (let k = 0; k < W * H; k++) { if (!open[k]) continue; const x = k % W, y = Math.floor(k / W); let best = Infinity;
+      for (let r = 1; r * r < best; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+        const nx = x + i, ny = y + j, closed = nx < 0 || ny < 0 || nx >= W || ny >= H ? false : !open[ny * W + nx];
+        if (closed && i * i + j * j < best) best = i * i + j * j; }
+      d2[k] = best; }
+    return d2; };
+  // the width of the widest disk-fitting stretch each open cell lies in: 2r - 1 for a disk of radius r
+  const localWidth = (open, W, H) => { const d2 = closedDist2(open, W, H), width = new Int32Array(W * H);
+    const most = Math.floor(Math.sqrt(d2.reduce((a, v) => (v < Infinity ? Math.max(a, v) : a), 0)));
+    for (let r = 1; r <= most; r++) { const reach = (r - 1) * (r - 1) + 0.5, offs = [];
+      for (let j = -(r - 1); j <= r - 1; j++) for (let i = -(r - 1); i <= r - 1; i++) if (i * i + j * j <= reach) offs.push([i, j]);
+      for (let k = 0; k < W * H; k++) { if (d2[k] < r * r) continue; const x = k % W, y = Math.floor(k / W);
+        for (const [i, j] of offs) { const n = (y + j) * W + x + i; if (open[n]) width[n] = 2 * r - 1; } } }
+    return width; };
+  // the floor's edge in runs along each side, for its straight share
+  const edgeRuns = (open, W, H) => { const runs = [], at = (x, y) => x >= 0 && y >= 0 && x < W && y < H && open[y * W + x];
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { const lines = dy ? H : W, along = dy ? W : H;
+      for (let l = 0; l < lines; l++) { let n = 0;
+        for (let a = 0; a < along; a++) { const [x, y] = dy ? [a, l] : [l, a];
+          if (at(x, y) && !at(x + dx, y + dy)) n++; else if (n) { runs.push(n); n = 0; } }
+        if (n) runs.push(n); } }
+    return runs; };
+  // rock enclosed in the floor: the pieces of closed cells (four ways) no border of the map reaches
+  const islets = (open, W, H) => { const seen = new Uint8Array(W * H), out = [];
+    for (let k0 = 0; k0 < W * H; k0++) { if (open[k0] || seen[k0]) continue; const part = [k0]; seen[k0] = 1; let border = false;
+      for (let i = 0; i < part.length; i++) { const k = part[i], x = k % W, y = Math.floor(k / W); if (!x || !y || x === W - 1 || y === H - 1) border = true;
+        for (const [i2, j2] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + i2, ny = y + j2, n = ny * W + nx;
+          if (nx >= 0 && ny >= 0 && nx < W && ny < H && !open[n] && !seen[n]) { seen[n] = 1; part.push(n); } } }
+      if (!border) out.push(part.length); }
+    return out; };
+  const deepWater = (m) => { const pits = new Set(m.pits); return (k) => m.cells[k] === 6 && !pits.has(k); };
+  const realCrossings = (m) => m.crossings.filter((c) => !c.rift && !c.chasm && c.kind !== 'neck').length;
+
+  // a floor's shape as the critic's tool reads it
+  const caveShape = (m) => { const { W, H } = m, open = Uint8Array.from(m.cells, (c) => (CLOSED.has(c) ? 0 : 1)), width = localWidth(open, W, H);
+    const cells = [...open.keys()].filter((k) => open[k]), widths = cells.map((k) => width[k]), runs = edgeRuns(open, W, H), edges = runs.reduce((a, n) => a + n, 0);
+    const wideNear = (k) => { const x = k % W, y = Math.floor(k / W);
+      for (let j = -NECK_REACH; j <= NECK_REACH; j++) for (let i = -NECK_REACH; i <= NECK_REACH; i++) { const nx = x + i, ny = y + j;
+        if (i * i + j * j <= NECK_REACH * NECK_REACH && nx >= 0 && ny >= 0 && nx < W && ny < H && width[ny * W + nx] >= WIDE_MIN) return true; }
+      return false; };
+    const deep = deepWater(m), water = m.water.length + m.cells.reduce((a, c, k) => a + (deep(k) ? 1 : 0), 0);
+    return { halls: widths.filter((w) => w >= HALL_MIN).length / cells.length, width: median(widths),
+      corridors: cells.filter((k) => width[k] <= NARROW_MAX && !wideNear(k)).length / cells.length,
+      straight: runs.filter((n) => n >= STRAIGHT_RUN).reduce((a, n) => a + n, 0) / Math.max(1, edges),
+      water, crossings: realCrossings(m), islets: islets(open, W, H) }; };
+
+  // the walk round a deep body against the way over it, as the water stage lays its crossings (dungeon_terrain.js)
+  const detourIssue = (m, rule) => { const deep = deepWater(m), walk = (k) => WALKED.has(m.cells[k]), seen = new Uint8Array(m.W * m.H);
+    for (let k0 = 0; k0 < m.W * m.H; k0++) { if (!deep(k0) || seen[k0]) continue; const body = [k0]; seen[k0] = 1;
+      for (let i = 0; i < body.length; i++) for (const d of [1, -1, m.W, -m.W]) { const n = body[i] + d; if (deep(n) && !seen[n]) { seen[n] = 1; body.push(n); } }
+      const worst = DG.worstDetour(m.W, body, walk, deep, rule);
+      if (worst) return `the walk round the water from ${worst.a % m.W},${Math.floor(worst.a / m.W)} is ${worst.round < 0 ? 'cut off' : worst.round + ' steps'} against ${worst.over} over it`; }
+    return null; };
+
+  function cavernShapeCheck(out) {
+    const byLook = {};
+    for (const sd of SEEDS) for (const f of FLOORS) { const tag = `cavern ${sd}/${f}`; let m;
+      try { m = layFloor(sd, f); } catch (e) { out.push(`${tag}: not laid: ${e.message}`); continue; }
+      const look = D.FLOOR_LOOKS[m.look], C = look && look.cavern;
+      if (!C) continue;
+      const shape = caveShape(m);
+      const islets = shape.islets.filter((n) => n < C.islet); if (islets.length) out.push(`${tag}: rock enclosed in the floor, ${islets.join(', ')} cells`);
+      const water = D.reliefOf(look, 'water'), issue = water && water.detour && detourIssue(m, water.detour);
+      if (issue) out.push(`${tag}: ${issue}`);
+      (byLook[m.look] = byLook[m.look] || { C, list: [] }).list.push(shape); }
+    for (const [look, { C, list }] of Object.entries(byLook)) { const at = (key) => mean(list.map((q) => q[key])), S = C.shape, tag = `cavern ${look}`;
+      if (at('halls') < S.halls) out.push(`${tag}: halls ${at('halls').toFixed(2)} of the floor, under ${S.halls}`);
+      if (at('width') < S.width) out.push(`${tag}: median width ${at('width').toFixed(1)}, under ${S.width}`);
+      if (at('corridors') > S.corridors) out.push(`${tag}: corridors ${at('corridors').toFixed(2)} of the floor, over ${S.corridors}`);
+      if (at('straight') < S.straight[0] || at('straight') > S.straight[1]) out.push(`${tag}: straight edge ${at('straight').toFixed(2)}, off ${S.straight.join('–')}`);
+      if (at('water') < S.water) out.push(`${tag}: ${at('water').toFixed(0)} water cells a floor, under ${S.water}`);
+      if (at('crossings') < S.crossings) out.push(`${tag}: ${at('crossings').toFixed(1)} crossings a floor, under ${S.crossings}`); }
+    if (!Object.keys(byLook).length) out.push('cavern: no floor of the looks run is laid as caves');
+  }
+
+  SIMX.checks.kit.caveShape = caveShape;
+  SIMX.checks.add('cavernShapeCheck', cavernShapeCheck, { slow: true });
+})(typeof window !== 'undefined' ? window : globalThis);
