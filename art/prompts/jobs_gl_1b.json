@@ -55,7 +55,7 @@
    "art/gen/wall_gl_tex.png=the accepted wall face sheet of this look: its blocks, joints and palette",
    "art/gen/rim_gl_tex.png=the accepted rim strip sheet of this look: its snow cap row and one course of blocks"
   ],
-  "size": "1024x1024",
+  "size": "1024x1536",
   "alpha": "auto",
   "pixel": true
  },
@@ -67,7 +67,7 @@
    "art/gen/wall_gl_tex.png=the accepted wall face sheet of this look: its blocks, joints and palette",
    "art/gen/rim_gl_tex.png=the accepted rim strip sheet of this look: its snow cap row and one course of blocks"
   ],
-  "size": "1024x1024",
+  "size": "1024x1536",
   "alpha": "auto",
   "pixel": true
  }
