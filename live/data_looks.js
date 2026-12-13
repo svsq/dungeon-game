@@ -123,6 +123,9 @@
     flat: ['grate_small_rb_a', 'grate_small_rb_b', 'grate_big_rb', 'hatch_rb_a', 'hatch_rb_b', 'carpet_rb', 'web_nest_rb'],
     // a plan already laid on the floor is drawn again at this share of its weight
     repeat: 0.35,
+    // a room is furnished to its plan and lit once for every this many cells of its dry floor (dungeon_fill.js partsOf): a cave's
+    // hall as big as three of the old rooms reads as three of them side by side
+    furnish: 45,
   };
   // the red brick floor's light (study/floors18/redbrick_elements.md §9: 8–9 sources a frame, lanterns on the floor, candles on a
   // table, the hearth under the cauldron, the stove's slits, a white patch from a ceiling grate; deep shadow between the pools):
@@ -216,7 +219,7 @@
     edges: { outerL: ['edge_outer_gl_a'], outerR: ['edge_outer_gl_b'], innerL: ['edge_inner_gl_b'], innerR: ['edge_inner_gl_a'], endL: ['edge_end_gl_b'], endR: ['edge_end_gl_a'] },
     pay: { n: 1, tier: 2 },
     flat: ['grate_gl_a', 'grate_gl_b', 'hatch_gl_a', 'hatch_gl_b', 'stairs_small_gl', 'web_nest_gl', 'ritual_circle_gl'],
-    repeat: 0.35,
+    repeat: 0.35, furnish: 70,
   };
   // the glacier floor's light (glacier_elements.md §9: 8 sources a frame, lanterns on crates, a brazier, the fire under the kitchen's
   // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT
@@ -321,6 +324,7 @@
     for (const n of DR.material || []) if (!(DR.pools.wear || []).includes(n)) out.push(`takes ${n} into the clear middles, which is not of its wear`);
     out.push(...hangIssues(DR.wall), ...hangIssues(DR.rimHang));
     if (DR.rimHang && !(DR.rimHang.per8 > 0)) out.push('hangs nothing under its rim');
+    if (DR.furnish !== undefined && !(DR.furnish > 0)) out.push('furnishes its rooms by no count of cells');
     return out; };
   // a boss hall (REDBRICK_BOSS_HALLS): its box, its form, its pieces each with a place the dressing knows and a count, its wall details and its lights
   const SET_PLACES = ['back', 'wall', 'corner', 'row', 'mid', 'floor', 'by', 'on', 'ring'], HALL_LEAST = 8;

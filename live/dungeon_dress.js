@@ -50,7 +50,7 @@
   // ctx: the fill stage's floor and its helpers (dungeon_fill.js)
   const dresser = (ctx) => {
     const { look, seed, W, H, at, rooms, wet, used, bulk, wide, key, free, claim, doorway, half, decor, pots, chests, torches, shrines, traps, doors,
-      spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies } = ctx;
+      spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies, partsOf } = ctx;
     const DR = look.dress, Dz = mul32(seed ^ DRESS_SEED), dri = (lo, hi) => lo + Math.floor(Dz() * (hi - lo + 1)), pick = (list) => list[Math.floor(Dz() * list.length)];
     const inBox = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
     const rock = (x, y) => { const c = at(x, y); return c === 0 || c === undefined; };
@@ -224,7 +224,9 @@
     const halls = () => { const setRooms = [];
       for (const r of rooms) { if (r.type === 'shop' || r.type === 'secret') continue; spread(r);
         const P = planOf(r); if (!P || !P.set) continue; const own = P === bossHall ? anyPiece : inPool;
-        if (laySet(r, P, own) > 0) { r.set = 1; if (P.pay) setRooms.push(r); } litter(r, P, own); }
+        // (a big hall lays its plan's set in each stretch the fill furnished, dungeon_fill.js partsOf)
+        const pieces = partsOf(r).reduce((n, part) => n + laySet(part, P, own), 0);
+        if (pieces > 0) { r.set = 1; if (P.pay) setRooms.push(r); } litter(r, P, own); }
       pay(setRooms); unpile(); for (const r of rooms) giveWay(r);
       if (bossHall && bossHall.wall) for (const r of rooms) if (r.type === 'boss') wallDetails(bossHall.wall, (x, y) => inBox(r, x, y));
       wallDetails(DR.wall, anyPiece); hangDetails(); repaint();
