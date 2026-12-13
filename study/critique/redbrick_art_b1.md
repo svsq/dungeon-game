@@ -452,3 +452,7 @@
 > a small corner cobweb, wider than it is tall: three straight silk strands fan out from one top corner point, with two curved cross threads joining them like a fan, a torn gap at one end and two threads hanging loose below; every thread is 2 art pixels wide, never a single long line and never a cross or a T shape; dusty grey-cream silk (#c8b89a, shadows #a47f84), proportion 28:36, filling about 80% of the canvas.
 
 Запасной путь без генерации: `wd_web_rb_a` уже принят и имеет веерную форму; для `_b` поставить его зеркало (`sizes.js` `wd_web_rb_b: 36`) через небольшой скрипт отражения перед `prep.py`.
+
+## Дополнение к раунду 7: `wd_web_rb_b` (коммит `3efbd417`)
+
+`wd_web_rb_b` теперь отражённая копия принятой `wd_web_rb_a`, файл 1024×1024 без снапа. На стене в масштабе игры (30×36 view px) это серо-лиловая сеть нитей, читается как паутина, не «Т», не розовая. От `_a` отличается только размером и отражением: на одной стене два рядом заметны как один рисунок. Принять; в игре ставить `_b` в других местах, не рядом с `_a`. Красный кирпич закрыт: отклонённых файлов нет.
