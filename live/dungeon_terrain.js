@@ -909,6 +909,10 @@
         // (rock one cell thick between the rift and a floor would hang as a strip of masonry: it becomes rift, as by a river)
         for (let pass = 0; pass < 2; pass++) for (const [x0, y0] of rift.slice()) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const x = x0 + i, y = y0 + j;
           if (at(x, y) === 0 && !arenaWall(x, y) && !T.body.stops(x, y) && at(x, y - 1) && at(x, y + 1) && at(x, y - 1) !== 4 && at(x, y + 1) !== 4) { set(x, y, T.body.cell); rift.push([x, y]); } }
+        // (rock the rift leaves enclosed in the floor, under its relief's `islet` cells, goes into it as well: a block standing between
+        // the dark and the hall read as rubble, not as the cave's rock)
+        if (T.islet) for (const k of DGX.enclosedRock(cells, W, H, T.islet)) { const x = k % W, y = Math.floor(k / W);
+          if (!arenaWall(x, y) && !T.body.stops(x, y)) { set(x, y, T.body.cell); rift.push([x, y]); } }
         const thinBy = ([x0, y0]) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (at(x0 + i, y0 + j) === 0 && at(x0 + i, y0 + j - 1) && at(x0 + i, y0 + j + 1)) return true; return false; };
         if (before && (rift.some(thinBy) || walkedTo() > lostBefore)) { before.forEach((was, k) => { cells[k] = was; }); continue; }
         for (const [x, y] of rift) T.body.lay(x, y, hor);

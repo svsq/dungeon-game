@@ -357,7 +357,7 @@
   const RIFT = { run: 6, off: 2, span: [3, 4], reach: [2, 4], apart: 12 };
   // a hewn floor's terrain details by kind (a floor look's relief, data_looks.js, names the kinds it takes and may set their knobs
   // over these). pit: `n` [fewest, most] halls of at least `size` cells round a chasm (a pit room); rift: `n` [fewest, most] rifts
-  // into the dark across its ways, its knobs RIFT's; water: the caves' lakes, pools and streams with their crossings, its knobs
+  // into the dark across its ways, its knobs RIFT's, and islet: rock it leaves enclosed under this many cells goes into it; water: the caves' lakes, pools and streams with their crossings, its knobs
   // CAVE_WATER's, and onWay: a lake laid on its link's corridor (the corridor's nearest cell this many cells round the link's
   // middle), off the rooms' boxes; lowlands: [fewest, most] of a floor of caves' mouths between halls flooded (lowland: the
   // ragged oval's radii r [[x range], [y range]], its least cells, how `near` the walk from the start to the stairs its mouth lies);
@@ -366,7 +366,7 @@
   // goes under it
   const RELIEF = {
     pit: { n: [1, 1], size: [10, 8] },
-    rift: { ...RIFT, n: [1, 1], run: 4, span: [2, 3], off: 1, cut: 2 },
+    rift: { ...RIFT, n: [1, 1], run: 4, span: [2, 3], off: 1, cut: 2, islet: 30 },
     water: { goal: [0.05, 0.03], least: 0, more: 0.06, lakes: [1, 2], bigArea: 0, pools: 2, streams: 2, refill: 0, onWay: 6, lowlands: [0, 0],
       lowland: { r: [[6, 9], [4, 6]], least: 30, near: 8 }, detour: { most: 2.5, reach: 12, least: 3, crossings: 10 }, islet: 30 },
   };
