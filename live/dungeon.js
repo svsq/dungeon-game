@@ -120,29 +120,53 @@
         if (walk(n)) { prev[n] = q[i]; end = n; break; } if (over(n)) { prev[n] = q[i]; q.push(n); } }
       if (end < 0) return false;
       const path = []; for (let k = prev[end]; k >= 0 && over(k); k = prev[k]) path.push(k);
-      const a = path[path.length - 1], b = path[0], hor = Math.abs(a % W - b % W) >= Math.abs(Math.floor(a / W) - Math.floor(b / W)), s = hor ? W : 1;
-      // two cells wide: the second row on the side where the body goes on
-      const side = path.filter((k) => over(k + s)).length >= path.filter((k) => over(k - s)).length ? s : -s;
-      let cs = path.concat(path.filter((k) => over(k + side)).map((k) => k + side));
-      let kind = kindOf(path.length);
-      // a bridge runs straight (TASKS 306): a way over that bends is crossed low instead
-      const straight = new Set(path.map((k) => (hor ? Math.floor(k / W) : k % W))).size === 1;
-      if (kind === 'bridge' && !straight) kind = low;
-      // a straight crossing reaches the shore with both its rows (TASKS 306): the second row goes on the side whose ends meet the
-      // shore soonest, and the body still under either row past the way's ends goes under the crossing too; a deck that stopped with
-      // one row over the body read as broken off in its middle
-      let clean = false;
-      if (kind !== short && straight) { const step = hor ? 1 : W, lo = path.reduce((a, k) => Math.min(a, k)), hi = path.reduce((a, k) => Math.max(a, k));
-        const reach = (sd, from, dir) => { for (let e = 0; e <= 4; e++) { const k = from + dir * step * e; if (!cells[k] || !cells[k + sd]) return -1; if (!over(k) && !over(k + sd)) return e; } return -1; };
-        let best = null;
-        for (const sd of [side, -side]) { if (path.some((k) => !cells[k + sd])) continue; const a = reach(sd, lo - step, -1), b = reach(sd, hi + step, 1);
-          if (a >= 0 && b >= 0 && (!best || a + b < best[1] + best[2])) best = [sd, a, b]; }
-        if (best) { const [sd, a, b] = best; cs = []; clean = true;
-          for (let k = lo - a * step; k <= hi + b * step; k += step) for (const c of [k, k + sd]) if (over(c)) cs.push(c); } }
-      if (kind === 'bridge' && !clean) kind = low;
-      for (const k of cs) take(k, kind);
-      out.push({ kind, cells: cs, axis: hor ? 'x' : 'y', clean: clean ? 1 : 0 }); }
+      layCrossing(W, cells, path, over, take, kindOf, low, short, out); }
     return false;
+  }
+  // a crossing two cells wide laid along `path`, the cells of the body in a line from one shore to the other (crossCuts' arguments)
+  function layCrossing(W, cells, path, over, take, kindOf, low, short, out) {
+    const a = path[path.length - 1], b = path[0], hor = Math.abs(a % W - b % W) >= Math.abs(Math.floor(a / W) - Math.floor(b / W)), s = hor ? W : 1;
+    // two cells wide: the second row on the side where the body goes on
+    const side = path.filter((k) => over(k + s)).length >= path.filter((k) => over(k - s)).length ? s : -s;
+    let cs = path.concat(path.filter((k) => over(k + side)).map((k) => k + side));
+    let kind = kindOf(path.length);
+    // a bridge runs straight: a way over that bends is crossed low instead
+    const straight = new Set(path.map((k) => (hor ? Math.floor(k / W) : k % W))).size === 1;
+    if (kind === 'bridge' && !straight) kind = low;
+    // a straight crossing reaches the shore with both its rows: the second row goes on the side whose ends meet the
+    // shore soonest, and the body still under either row past the way's ends goes under the crossing too; a deck that stopped with
+    // one row over the body read as broken off in its middle
+    let clean = false;
+    if (kind !== short && straight) { const step = hor ? 1 : W, lo = path.reduce((a, k) => Math.min(a, k)), hi = path.reduce((a, k) => Math.max(a, k));
+      const reach = (sd, from, dir) => { for (let e = 0; e <= 4; e++) { const k = from + dir * step * e; if (!cells[k] || !cells[k + sd]) return -1; if (!over(k) && !over(k + sd)) return e; } return -1; };
+      let best = null;
+      for (const sd of [side, -side]) { if (path.some((k) => !cells[k + sd])) continue; const a = reach(sd, lo - step, -1), b = reach(sd, hi + step, 1);
+        if (a >= 0 && b >= 0 && (!best || a + b < best[1] + best[2])) best = [sd, a, b]; }
+      if (best) { const [sd, a, b] = best; cs = []; clean = true;
+        for (let k = lo - a * step; k <= hi + b * step; k += step) for (const c of [k, k + sd]) if (over(c)) cs.push(c); } }
+    if (kind === 'bridge' && !clean) kind = low;
+    for (const k of cs) take(k, kind);
+    out.push({ kind, cells: cs, axis: hor ? 'x' : 'y', clean: clean ? 1 : 0 });
+  }
+  // a body of water's worst detour: of the pairs of its shore cells (walked cells beside it) `least` to `reach` steps apart over the
+  // water, the one whose walk round is the most times longer than the way over, past `most` times (rule: a hewn relief's `detour`),
+  // with the cells of the way over in order; null when no pair walks round that far. walk(k): a cell walked; wade(k): a cell of the
+  // water, crossed going over
+  function worstDetour(W, body, walk, wade, rule) {
+    const shore = [...new Set(body.flatMap((k) => [1, -1, W, -W].map((d) => k + d)).filter(walk))];
+    const steps = (from, go, most, prev) => { const d = new Map([[from, 0]]), q = [from];
+      for (let i = 0; i < q.length; i++) { const k = q[i], s = d.get(k); if (s >= most) continue;
+        for (const o of [1, -1, W, -W]) { const n = k + o; if (!d.has(n) && go(n)) { d.set(n, s + 1); if (prev) prev.set(n, k); q.push(n); } } }
+      return d; };
+    const roundMost = Math.ceil(rule.reach * rule.most);
+    let worst = null;
+    for (const a of shore) { const over = steps(a, (k) => walk(k) || wade(k), rule.reach), round = steps(a, walk, roundMost);
+      for (const b of shore) { const o = over.get(b); if (b <= a || o === undefined || o < rule.least) continue;
+        const r = round.get(b), ratio = r === undefined ? Infinity : r / o;
+        if (ratio > rule.most && (!worst || ratio > worst.ratio)) worst = { a, b, over: o, round: r === undefined ? -1 : r, ratio }; } }
+    if (worst) { const prev = new Map(); steps(worst.a, (k) => walk(k) || wade(k), rule.reach, prev); const way = [];
+      for (let k = worst.b; k !== undefined && k !== worst.a; k = prev.get(k)) way.push(k); way.push(worst.a); worst.way = way.reverse(); }
+    return worst;
   }
   function bridgeLands(m, bridge, wet, deck) {
     if (!bridge.span) return false;
@@ -561,9 +585,9 @@
   // arrival gap and its pool of lava in view round it (in the magma wall a cell lower and aside, TASKS 1930)
   const arrivalAt = (up, biome) => (biome === 'magma' && !up.free ? [up.x + 34, up.y + 46 + TILE] : [up.x, up.y + 46]);
   Object.assign(D, { GEN_VERSION });
-  root.DUNGEON = { isPassageCell, shelfAgainstBackWall, lavaBridgeLands: (m, c) => DGX.lavaBridgeLands(m, c), chasmBridgeLands: (m, c) => DGX.chasmBridgeLands(m, c), onRim, byId, linkId, FOG_ARRIVE, arrivalAt, fogHash, fogNoise, inFogOval, fogReach, genFloor, specials, genTown, townWalk, TOWN, portalRing, roomAt, inRm, rectsOf, LIGHT_R, straightRuns, narrowTo, wayRooms, rewardsOf, riverWays, riverOk, riverAt, archLegs, onArchLeg, bridgeLands, backWallPropSpans };
+  root.DUNGEON = { isPassageCell, shelfAgainstBackWall, worstDetour, lavaBridgeLands: (m, c) => DGX.lavaBridgeLands(m, c), chasmBridgeLands: (m, c) => DGX.chasmBridgeLands(m, c), onRim, byId, linkId, FOG_ARRIVE, arrivalAt, fogHash, fogNoise, inFogOval, fogReach, genFloor, specials, genTown, townWalk, TOWN, portalRing, roomAt, inRm, rectsOf, LIGHT_R, straightRuns, narrowTo, wayRooms, rewardsOf, riverWays, riverOk, riverAt, archLegs, onArchLeg, bridgeLands, backWallPropSpans };
   // what tryGen's stages (dungeon_rooms/links/terrain/fill.js, ARCHITECTURE.md §4.2) read from this file; in Node they are required here
-  Object.assign(DGX, { onRim, linkId, byId, archLegs, arrivalAt, onArchLeg, FOG_ARRIVE, fogReach, inFogOval, D, ENEMIES, LIGHT_R, NO_SHOP, TILE, WALK_FAR, crossCuts, inRm, lakeOk, lakeWays, mul32, shuffleBy, narrowTo, noise2, rectsOf, rewardsOf,
+  Object.assign(DGX, { onRim, linkId, byId, archLegs, arrivalAt, onArchLeg, FOG_ARRIVE, fogReach, inFogOval, D, ENEMIES, LIGHT_R, NO_SHOP, TILE, WALK_FAR, crossCuts, layCrossing, worstDetour, inRm, lakeOk, lakeWays, mul32, shuffleBy, narrowTo, noise2, rectsOf, rewardsOf,
     riverAt, riverOk, riverWays, straightRuns, wayRooms });
   if (typeof module !== 'undefined') { for (const f of require('./modules.js').parts.dungeon) require('./' + f); module.exports = root.DUNGEON; }
 })(typeof window !== 'undefined' ? window : globalThis);
