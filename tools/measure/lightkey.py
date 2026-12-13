@@ -6,7 +6,9 @@
 Each game frame is cut to the play area between the HUD panels (CROP, view px of a 1920x1080 frame). The concept frame's void is
 black; the game's abyss is the biome's dark stone in flat mottled tones (scene_core.js abyss), so a game frame's void is the dark
 flat pixels (luma under ABYSS_LUMA, spread under ABYSS_SPREAD over ABYSS_WINDOW px) and the dark ones no warmer than blue (luma
-under COOL_LUMA: the cool abyss of the biomes), opened and kept in regions of MIN_VOID_REGION px and more. The numbers over the rest are detail_gap.py's.
+under COOL_LUMA: the cool abyss of the biomes) that are flat as well (spread under COOL_SPREAD: on a cold look the shadowed floor is
+dark and bluish too, and only its stones' seams tell it from the abyss), opened and kept in regions of MIN_VOID_REGION px and more.
+The numbers over the rest are detail_gap.py's.
 """
 import sys
 from pathlib import Path
@@ -23,6 +25,7 @@ ABYSS_LUMA = 18
 COOL_LUMA = 24
 ABYSS_WINDOW = 9
 ABYSS_SPREAD = 2.5
+COOL_SPREAD = 2.0
 KEYS = ('shadow_share', 'light_contrast', 'light_pools')
 CAVE_REFS = ('cave water', 'cave lava')
 
@@ -41,7 +44,7 @@ def abyss_mask(rgb):
     luma = detail_gap.luma_of(rgb)
     mean = ndimage.uniform_filter(luma, ABYSS_WINDOW)
     spread = np.sqrt(np.maximum(ndimage.uniform_filter(luma * luma, ABYSS_WINDOW) - mean * mean, 0))
-    cool = (luma < COOL_LUMA) & (rgb[..., 0] <= rgb[..., 2] + 1)
+    cool = (luma < COOL_LUMA) & (rgb[..., 0] <= rgb[..., 2] + 1) & (spread < COOL_SPREAD)
     flat = ndimage.binary_opening(((luma < ABYSS_LUMA) & (spread < ABYSS_SPREAD)) | cool, iterations=2)
     labels, count = ndimage.label(flat)
     sizes = ndimage.sum(np.ones_like(labels), labels, range(1, count + 1))

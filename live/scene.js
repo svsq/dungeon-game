@@ -13,6 +13,10 @@
     LAVA_D.set(m, { g, d }); return d; };
   // the small bright pool at a standing light's flame [r, amt]
   const STAND_CORE = [44, 1.3];
+  // where a look's lowlands keep their cold light: the middle of each crossing and every `step`-th cell of water each way
+  const LOWLANDS = new WeakMap(), lowlandsOf = (m, step) => { if (LOWLANDS.has(m)) return LOWLANDS.get(m); const at = (k) => [(k % m.W + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE];
+    const middles = (m.crossings || []).filter((c) => c.cells.length).map((c) => c.cells.map(at).reduce(([ax, ay], [x, y]) => [ax + x / c.cells.length, ay + y / c.cells.length], [0, 0]));
+    const out = [...middles, ...(m.water || []).filter((k) => (k % m.W) % step === 0 && Math.floor(k / m.W) % step === 0).map(at)]; LOWLANDS.set(m, out); return out; };
   SC.render = (t) => {
     G.drop();   // (third review of PR 62)
     const ST = SC.state || SIM.Q.idle(), GT = ST.t, R = ST.run;
@@ -94,6 +98,7 @@
     // of TL: fireTint takes a fire's colour back off the actors, and taken off a cold light it painted the hero red
     const GL = []; for (const d of m.decor) { const g = glowOf(d); if (!g || hid(d)) continue; const col = B[g.col] || GLOW_COL[g.col], b = glowBeat(d, t);
       GL.push([d.x, d.y - g.up, g.r, col, g.amt * b, 2.6]); GL.push([d.x, d.y - g.up, g.r * 0.4, col, g.amt * 1.8 * b, 2.4]); }
+    const LOWS = LOOK_LIGHT.lows; if (LOWS) for (const [x, y] of lowlandsOf(m, LOWS.step)) GL.push([x, y, LOWS.r, LOWS.col, LOWS.amt, 2.6]);
     for (const p of R.pots) if ((p.kind === 'gold' || p.kind === 'goldpile') && p.hp > 0 && !hid(p)) TL.push([p.x, p.y - 10, 110, [1, 0.78, 0.4], 0.35]);
     for (const c of R.chests) if (c.tier >= 3 && !c.open && !hid(c)) TL.push([c.x, c.y - 14, 130, [1, 0.72, 0.35], 0.55 + 0.15 * Math.sin(t * 2.4)]);
     for (const e of R.en) if (e.type === 'mimic' && e.tier >= 3 && e.deadT < 0) TL.push([e.x, e.y - 14, 130, [1, 0.72, 0.35], 0.55 + 0.15 * Math.sin(t * 2.4)]);

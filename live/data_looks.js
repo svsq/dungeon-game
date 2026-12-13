@@ -143,6 +143,9 @@
   // fire: the glow drawn over its cold painting [r, amt], embers: the sparks off it); stand: the light of a
   // standing light painted as one of the look's [r, amt, col]; flame: where that painting holds its fire, as STAND_FLAME (data_world.js); shaft: the daylight from a ceiling grate (`plans` it falls into
   // first, its patch's `grid` of panes `pane` view px apart, `col`, `amt`, the dust column's height `up`, `reach` cells for the generator);
+  // lows: the cold light the ice and the water keep in the dark, a soft pool [r, amt, col] over each crossing between the halls and over
+  // the flooded lowlands, one to every `step` cells of water each way; tone: a painting's colour scaled down [r, g, b], for the pale ice
+  // that, lit as the floor, stood out brighter than the hero and the boss;
   // scene: the biome's light fields the look sets (scene.js, scene_light.js: ambient, fire colour and reach, the abyss's stone)
   const REDBRICK_LIGHT = {
     rule: { cover: 0.08, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0.1, candles: 0.1, arrival: false, cost: { stand: 0 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'] },
@@ -232,8 +235,10 @@
     repeat: 0.35, furnish: 70, ways: WAYS, rewardFirst: true,
   };
   // the glacier floor's light (glacier_elements.md §9: 8 sources a frame, lanterns on crates, a brazier, the fire under the kitchen's
-  // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT
-  const ICE_GLOW = [0.5, 0.78, 0.9], LANTERN_GL = [1, 0.72, 0.3];
+  // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT.
+  // (the ambient is the red brick's: at half of it the floor's median luma was 16 against the brick's 27, and three fifths of it lay
+  // in shadow; the fires are a paler orange than the brick's, as a full orange turned the blue stone olive and the snow yellow)
+  const ICE_GLOW = [0.5, 0.78, 0.9], LANTERN_GL = [1, 0.84, 0.62];
   const GLACIER_LIGHT = {
     rule: { cover: 0.04, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'] },
     glow: {
@@ -243,7 +248,9 @@
     },
     stand: { lantern_crate_gl_a: [220, 1.5, LANTERN_GL], lantern_crate_gl_b: [200, 1.4, LANTERN_GL] },
     flame: { lantern_crate_gl_a: [[0, 36, 6, 10]], lantern_crate_gl_b: [[26, 14, 5, 9]] },
-    scene: { amb: [0.08, 0.11, 0.18], ambK: 0.9, ambLvl: 0.45, torch: [1, 0.6, 0.22], torchR: 0.7, candle: [1, 0.62, 0.26], candleP: 1, rock: [0.018, 0.026, 0.045] },
+    lows: { r: 210, amt: 0.55, col: ICE_GLOW, step: 4 },
+    tone: { ice_column_gl: [0.68, 0.74, 0.82], ice_altar_gl: [0.8, 0.84, 0.9] },
+    scene: { amb: [0.08, 0.11, 0.18], ambK: 0.9, ambLvl: 0.88, torch: [1, 0.76, 0.5], torchR: 0.7, candle: [1, 0.78, 0.54], candleP: 1, rock: [0.018, 0.026, 0.045] },
   };
   // the necromancer's hall in the ice, read as REDBRICK_BOSS_HALLS: a ritual circle ringed with candles at its middle, an altar of ice
   // between two braziers and the dead sealed in ice at its back, lecterns with their books, bones, and ice columns the fight shelters behind
@@ -256,7 +263,8 @@
         { n: ['dc_bonepile_gl_a', 'dc_bonepile_gl_b', 'dc_bones_gl_a', 'dc_bones_gl_b'], at: 'wall', k: [3, 5] }, { n: ['ice_block_gl'], at: 'corner', k: [0, 1] }],
       litter: ['dc_bones_gl_a', 'dc_iceshard_gl_c', 'dc_pages_gl'],
       wall: { per8: 6, kinds: { wd_runes_gl: { w: 30, lift: [14, 30], p: 3 }, wd_icicles_gl_g: ICICLES_LONG, wd_icicles_gl_d: ICICLES_MID, wd_frost_gl_a: { w: 14, lift: [4, 20], p: 1 } } },
-      light: { glow: { ice_altar_gl: { reach: 3, lightsHall: true, up: 26, r: 180, amt: 0.9, col: [0.45, 0.72, 1], core: [52, 1.1] } } } },
+      // (the altar's ice glows under the boss and the hero: brighter, it drew the eye off the fight)
+      light: { glow: { ice_altar_gl: { reach: 3, lightsHall: true, up: 26, r: 180, amt: 0.45, col: [0.45, 0.72, 1], core: [40, 0.45] } } } },
   };
   // a look's light with its boss halls' own lights over it
   const hallsLit = (light, halls) => { const own = (k) => Object.values(halls).map((h) => (h.light || {})[k]);
@@ -365,6 +373,8 @@
     for (const [n, q] of Object.entries(Lt.stand || {})) if (!(Array.isArray(q) && q[0] > 0 && q[1] > 0 && COLOUR(q[2]))) out.push(`the standing light ${n} has no pool`);
     for (const n of Object.keys(Lt.stand || {})) if (!(Lt.flame || {})[n]) out.push(`the standing light ${n} has no flame`);
     for (const [n, fs] of Object.entries(Lt.flame || {})) if (!(Array.isArray(fs) && fs.length && fs.every((f) => Array.isArray(f) && f.length === 4 && f.every((v) => typeof v === 'number') && f[1] > 0 && f[2] > 0 && f[3] > 0))) out.push(`the flame of ${n} is not [dx, up, w, h] in view px`);
+    for (const [n, col] of Object.entries(Lt.tone || {})) if (!(COLOUR(col) && col.every((v) => v > 0 && v <= 1))) out.push(`the tone of ${n} is no colour to scale down by`);
+    const LW = Lt.lows; if (LW && !(LW.r > 0 && LW.amt > 0 && LW.step >= 1 && COLOUR(LW.col))) out.push('its lowlands have no pool');
     const S = Lt.shaft; if (S && !(Array.isArray(S.plans) && S.grid > 0 && S.pane > 0 && S.amt > 0 && S.reach > 0 && COLOUR(S.col))) out.push('its shaft has no patch');
     return out; };
   const looksIssues = (looks, runs) => { const out = [];
