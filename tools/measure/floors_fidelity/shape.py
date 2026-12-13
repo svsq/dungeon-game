@@ -212,8 +212,12 @@ def main():
                 in_box[q['y']:q['y'] + q['h'], q['x']:q['x'] + q['w']] = True
             r['floor_outside_room_boxes'] = float((open_mask & ~in_box).sum() / max(1, open_mask.sum()))
             r['room_box_fill'] = float(np.mean([open_mask[q['y']:q['y'] + q['h'], q['x']:q['x'] + q['w']].mean() for q in m['rooms']]))
+            pits = set(m['pits'])
+            r['water_cells'] = len(m['water']) + sum(1 for k, c in enumerate(m['cells']) if c == '6' and k not in pits)
+            r['crossings'] = sum(1 for c in m.get('crossings', []) if not c['rift'])
             per.append(r)
-        rows[kind] = {k: float(np.mean([p[k] for p in per])) for k in per[0]} | {'n': len(per)}
+        if per:
+            rows[kind] = {k: float(np.mean([p[k] for p in per])) for k in per[0]} | {'n': len(per)}
     for name, (file, cave) in REFS.items():
         cells, floor = ref_masks(name, file, cave, out)
         r = metrics(floor); r['screen_floor_share'] = float(floor.mean()); r['map_share_of_frame'] = float(cells.mean()); r['n'] = 1
