@@ -930,6 +930,16 @@
       for (const kind of Object.keys(LOOK_FOCUS).filter((k) => !LOOK_RELIEF_KINDS.includes(k) || LK.relief[k])) lookScene(id + '_' + kind, entry, LOOK_FOCUS[kind]);
       for (const dir of LK.doorSides) lookScene(id + '_door_' + dir, entry, doorFocus(dir));
       if (keep(id + '_arrival', 'states')) states.push([id + '_arrival', play((S) => { lookRun(S, entry); for (let i = 0; i < ARRIVAL_STEPS; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); })]); }
+    // a hero a charge set down in the seam between two rows of a dining hall's props (a table over a bench), a few steps later: standing clear of both
+    const SEAM_PLAN = 'dininghall', SEAM_STEPS = 12, SEAM_PROBE = { step: 4, shoves: 120, lavaOk: true };
+    const betweenRows = (sol, o) => new Set(sol.filter((q) => SIMX.inSolid(o.x, o.y, SIMX.K.R, q)).map((q) => q.y)).size > 1;
+    if (keep('looks_seam_escape', 'states')) { let found = false;
+      const S = play((S) => { for (let seed = 1; seed <= LOOK_SEEDS && !found; seed++) { S.run = SIM.newRun(S, 'looks', seed); const R = S.run;
+        for (let f = 1; f <= D.RUNS.looks.floors && !found; f++) { SIM.enterFloor(S, R, f); const m = R.map;
+          const sol = SIMX.solids(R), seam = SIMX.propSeams(m, sol, SIMX.K.R, SEAM_PROBE).find((o) => (m.rooms[DUNGEON.roomAt(m, o.x, o.y)] || {}).plan === SEAM_PLAN && betweenRows(sol, o)); if (!seam) continue; found = true;
+          const h = R.hero; Object.assign(h, { x: seam.x, y: seam.y, vx: 0, vy: 0, dashT: -9, ifr: 1e9 }); R.en = []; R.msg = null; R.seen.fill(1); R.rseen.fill(1);
+          for (let i = 0; i < SEAM_STEPS; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); SIMX.snapCam(R); } } });
+      if (found) states.push(['looks_seam_escape', S]); }
     // the magma caves' look (TASKS 402): a plateau backing onto the top wall, its face over the chasm and the lava below; a ridge
     // with the drop on both sides
     { const S = play(); plainMagma(S); S.screen = 'play'; const R = S.run, m = R.map, h = R.hero;

@@ -194,6 +194,53 @@
       if (d < 0.01) { dx = 0; dy = d = 1; }
       move(m, o, s.x + dx / d * rr - o.x, s.y + dy / d * rr / FEET_SQUASH - o.y, r, mon); }
   }
+  // the first spot round (x, y) that passes `fits`, ring by ring outwards
+  function nearestSpot(x, y, fits, ring) {
+    for (let k = ring.step; k <= ring.reach; k += ring.step) for (let i = 0; i < ring.dirs; i++) { const a = i * 2 * Math.PI / ring.dirs, px = x + Math.cos(a) * k, py = y + Math.sin(a) * k; if (fits(px, py)) return [px, py]; }
+    return null;
+  }
+  const WALL_ESCAPE = { step: 2, reach: 20, dirs: 8 };
+  // Two rows of prop bodies closer than the feet are wide shove a body caught between them back and forth for ever, and a hollow inside a
+  // cluster of props holds it with nowhere to walk; the way out may lie past the end of a row or over one, a table's length away. The
+  // slack lets a body sliding along a row keep its fraction of a pixel inside without being set aside every tick.
+  const PROP_ESCAPE = { step: 2, reach: 3 * TILE, dirs: 16 }, PROP_CONTACT_SLACK = 1, POCKET = { step: 4, extent: 1.5 * TILE };
+  const caughtInProps = (x, y, r, sol) => sol.some((s) => inSolid(x, y, r - PROP_CONTACT_SLACK, s));
+  const nearProps = (x, y, reach, sol) => sol.filter((s) => Math.abs(s.x - x) < reach + s.r && Math.abs(s.y - y) < reach + s.r);
+  const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  // the spots clear of the props and taken by `fits` joined to (x, y) on a grid all lie within POCKET.extent of it: a hollow only a move
+  // passing the props gets into
+  function inPropPocket(x, y, r, sol, fits) {
+    const near = nearProps(x, y, POCKET.extent + r, sol), open = (i, j) => { const px = x + i * POCKET.step, py = y + j * POCKET.step; return !near.some((s) => inSolid(px, py, r, s)) && fits(px, py); };
+    const far = POCKET.extent / POCKET.step, seen = new Set(['0,0']), todo = [[0, 0]];
+    while (todo.length) { const [i, j] = todo.pop();
+      for (const [a, b] of SIDES) { const ni = i + a, nj = j + b, key = ni + ',' + nj; if (seen.has(key) || !open(ni, nj)) continue;
+        if (Math.max(Math.abs(ni), Math.abs(nj)) >= far) return false; seen.add(key); todo.push([ni, nj]); } }
+    return true;
+  }
+  const trappedInProps = (x, y, r, sol, fits) => caughtInProps(x, y, r, sol) || (sol.some((s) => inSolid(x, y, r, s)) && inPropPocket(x, y, r, sol, fits));
+  // a body trapped in the props after its shove takes back its step along one axis, or the whole step, when it began clear at `from` (a
+  // walk into a seam stops at its mouth and slides, as at a wall: set out of it ahead, it would walk back in at every step), else it goes
+  // onto the nearest spot clear of them and out of any hollow that `fits` takes (walls, lava, the line to it)
+  function propEscape(o, r, sol, fits, from) {
+    if (!trappedInProps(o.x, o.y, r, sol, fits)) return false;
+    const back = from && !trappedInProps(from.x, from.y, r, sol, fits) && [[o.x, from.y], [from.x, o.y], [from.x, from.y]].find(([x, y]) => fits(x, y) && !trappedInProps(x, y, r, sol, fits));
+    if (back) { [o.x, o.y] = back; return true; }
+    const near = nearProps(o.x, o.y, PROP_ESCAPE.reach + POCKET.extent + r, sol), spot = nearestSpot(o.x, o.y, (x, y) => !near.some((s) => inSolid(x, y, r, s)) && fits(x, y) && !inPropPocket(x, y, r, near, fits), PROP_ESCAPE);
+    if (spot) [o.x, o.y] = spot;
+    return !!spot;
+  }
+  // the spots a body set down by a move that passes the props (a charge, a dash, a knock-back) stays trapped in after `shoves` shoves,
+  // sampled every `step` px round each prop body; one spot per cell
+  function propSeams(m, sol, r, { step, shoves, lavaOk }) {
+    const seen = new Set(), cells = new Set(), out = [], tight = sol.filter((s) => s.tight);
+    for (const s0 of tight) for (let y = s0.y - s0.r - r; y <= s0.y + s0.r + r; y += step) for (let x = s0.x - s0.r - r; x <= s0.x + s0.r + r; x += step) {
+      const key = Math.round(x / step) + ',' + Math.round(y / step); if (seen.has(key)) continue; seen.add(key);
+      if (boxHit(m, x, y, r, undefined, lavaOk) || !sol.some((s) => inSolid(x, y, r, s))) continue;
+      const o = { x, y }, near = nearProps(x, y, 2 * TILE, sol); for (let i = 0; i < shoves; i++) shove(m, o, r, false, near);
+      const k = Math.floor(o.y / TILE) * m.W + Math.floor(o.x / TILE); if (cells.has(k) || !trappedInProps(o.x, o.y, r, near, (px, py) => !boxHit(m, px, py, r, undefined, lavaOk))) continue;
+      cells.add(k); out.push(o); }
+    return out;
+  }
   // a point blocks the line only if the wall is there both at it and 8 px up: two actors hugging the same wall can still reach
   // each other along its face, and a line through a wall still crosses a whole blocked cell
   // a step from one cell to its diagonal neighbour between two walls slips through their shared corner: that corner is shut too
@@ -335,6 +382,6 @@
     D, DG, TILE, ENEMIES, BAL, eliteK, windOf, under, ELITE_MODS, BASES, CONSUMABLES, RARITY, AFFIXES, ABILITIES, META, UI, DT, VIEW, VIEW_H, viewFor, setView, uiDy,
     zoomOf, WIN, toPx, K, EEL_MOUTH, rnd, ri, pick, ev, queueMsg, msgChain, showQueuedMsg, FROM, sealOf, RUN, STAGE, dep, lastFloor, exitKind, campaignDone, dif, who, statsOf, initStats, tally, deathOf, hardcore,
     logFloor, add, potCount, angDiff, cell, inRoom1, inStart, CRUST, thinSet, crustSet, crustAt, chasm, solidAt, dropCell, pushable,
-    brinkOf, atBrink, onLava, WADE, inWater, onPlate, WEB, webAt, GOO, ORB, soaked, gooAt, boxHit, move, shove, inSolid, solidC, pinch,
+    brinkOf, atBrink, onLava, WADE, inWater, onPlate, WEB, webAt, GOO, ORB, soaked, gooAt, boxHit, move, shove, inSolid, nearestSpot, WALL_ESCAPE, trappedInProps, propEscape, propSeams, solidC, pinch,
     losClear, nearOnSegment, overLava, doorLock, doorTwin, flow, homeFlow, wallPropCells, reveal, clampCam, snapCam, camAimY, camEdges, CAM_FEET, CAM_LOOK });
 })(typeof window !== 'undefined' ? window : globalThis);

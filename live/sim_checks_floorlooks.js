@@ -104,10 +104,26 @@
     if (D.looksIssues(bad, {}).filter((s) => s.includes('bad_breaks')).length < 2) out.push('breaks: a breakable that is no prop of its look and takes no blow is not caught');
   }
 
+  // a hero a charge, a dash or a knock-back sets down in a seam between prop bodies, where their shoves cancel, gets out: every seam of
+  // the looks run's floors has a spot clear of the props to be set on, and in the play step he stands clear of them after one tick
+  const SEAM_PROBE = { step: 4, shoves: 120, lavaOk: true }, QUIET = { px: 960, py: 540, keys: [] };
+  function seamsCheck(out) {
+    const r = SIMX.K.R; let tried = 0;
+    for (const sd of SEEDS) for (let f = 1; f <= D.RUNS.looks.floors; f++) { const S = spawn(0, {}); S.run = newRun(S, 'looks', sd); if (f > 1) SIMX.enterFloor(S, S.run, f); S.screen = 'play';
+      const R = S.run, m = R.map, sol = SIMX.solids(R), tag = `seams: looks ${sd}/${f}`;
+      for (const seam of SIMX.propSeams(m, sol, r, SEAM_PROBE)) { const o = { ...seam }, fits = (x, y) => !SIMX.boxHit(m, x, y, r, undefined, true) && SIMX.losClear(m, seam.x, seam.y, x, y);
+        if (!SIMX.propEscape(o, r, sol, fits)) out.push(`${tag}: no way out of the props at (${(seam.x / SIMX.TILE).toFixed(1)}, ${(seam.y / SIMX.TILE).toFixed(1)})`); }
+      const seam = SIMX.propSeams(m, sol, r, SEAM_PROBE)[0]; if (!seam || tried) continue; tried++;
+      const h = R.hero; [h.x, h.y] = [seam.x, seam.y]; h.vx = h.vy = 0; h.dashT = -9; R.en = []; SIMX.step(S, QUIET);
+      if (SIMX.trappedInProps(h.x, h.y, r, SIMX.solids(R), (x, y) => !SIMX.boxHit(m, x, y, r, undefined, true))) out.push(`${tag}: the hero set in a seam at (${(seam.x / SIMX.TILE).toFixed(1)}, ${(seam.y / SIMX.TILE).toFixed(1)}) is still in the props after a step`); }
+    if (!tried) out.push(`seams: no seam between props on ${SEEDS.length} seeds of the looks run, the check proves nothing`);
+  }
+
   SIMX.checks.add('floorLooksRegistryCheck', registryCheck);
   SIMX.checks.add('floorLooksBreaksCheck', breaksCheck, { slow: true });
   SIMX.checks.add('floorLooksFloorsCheck', floorsCheck, { slow: true });
   SIMX.checks.add('floorLooksMappingCheck', mappingCheck);
+  SIMX.checks.add('floorLooksSeamsCheck', seamsCheck, { slow: true });
   SIMX.checks.add('floorLooksPropSizeCheck', propSizeCheck);
   SIMX.checks.add('floorLooksNewRecordCheck', newRecordCheck, { slow: true });
 })(typeof window !== 'undefined' ? window : globalThis);

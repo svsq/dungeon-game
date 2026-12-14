@@ -287,13 +287,14 @@
     // a hero whose box the ground closed over (a railed bank's edge under his heels, TASKS 1833) could not take a step any way: back to
     // where he last stood free, else the nearest free spot he can walk to in a line (a blind nudge could pass a thin wall, PR 56 review)
     const lk = !m.cliff || onLava(m, h), shut = (x, y) => SIMX.boxHit(m, x, y, K.R, undefined, lk);
-    if (!held && shut(h.x, h.y)) { const fits = (x, y) => !shut(x, y) && losClear(m, h.x, h.y, x, y) && (lk || !SIMX.overLava(m, h.x, h.y, x, y));
-      if (h.fx != null && Math.hypot(h.fx - h.x, h.fy - h.y) <= 20 && fits(h.fx, h.fy)) { h.x = h.fx; h.y = h.fy; }
-      else for (let k = 2, done = 0; k <= 20 && !done; k += 2) for (let i = 0; i < 8 && !done; i++) { const x = h.x + Math.cos(i * Math.PI / 4) * k, y = h.y + Math.sin(i * Math.PI / 4) * k; if (fits(x, y)) { h.x = x; h.y = y; done = 1; } } }
+    const fits = (x, y) => !shut(x, y) && losClear(m, h.x, h.y, x, y) && (lk || !SIMX.overLava(m, h.x, h.y, x, y));
+    if (!held && shut(h.x, h.y)) {
+      if (h.fx != null && Math.hypot(h.fx - h.x, h.fy - h.y) <= SIMX.WALL_ESCAPE.reach && fits(h.fx, h.fy)) { h.x = h.fx; h.y = h.fy; }
+      else { const spot = SIMX.nearestSpot(h.x, h.y, fits, SIMX.WALL_ESCAPE); if (spot) [h.x, h.y] = spot; } }
     const stop = stag && !stag.vx && !stag.vy, ox = h.x, oy = h.y; const [bx, by] = move(m, h, stop ? 0 : mvx * DT, stop ? 0 : mvy * DT, K.R); if (bx) h.vx = 0; if (by) h.vy = 0;
     // a drowned's grab draws the hero a step toward it at an even pace
     if (h.pull) { const P = h.pull, sp = Math.min(P.n / P.T * DT, P.n - P.done); move(m, h, P.x * sp, P.y * sp, K.R); P.done += sp; if (P.done >= P.n - 0.01) h.pull = null; }
-    shove(m, h, K.R, false, SIMX.solids(R));
+    { const sol = SIMX.solids(R); shove(m, h, K.R, false, sol); if (!held && !dashing) SIMX.propEscape(h, K.R, sol, fits, { x: ox, y: oy }); }
     // (only firm ground on foot: a spot taken mid-dash or mid-leap could be over the chasm or the lava, PR 56 review 2)
     if (!dashing && !held && !h.sunk && !onLava(m, h) && !SIMX.chasm(m, Math.floor(h.x / TILE), Math.floor(h.y / TILE)) && !SIMX.boxHit(m, h.x, h.y, K.R, undefined, !m.cliff)) { h.fx = h.x; h.fy = h.y; }
     { const w = webAt(m, h); if (w && h.web !== m.webs.indexOf(w)) ev(S, { k: 'web', x: w.x, y: w.y, i: m.webs.indexOf(w) }); h.web = w ? m.webs.indexOf(w) : -1; }
