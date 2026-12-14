@@ -17,7 +17,7 @@ for (const [mode, floors] of MODES)
   for (const seed of SEEDS) for (const f of floors) {
     const m = DG.genFloor(floorSeed(seed, f), f, { mode, runSeed: seed, from: 1, town: 0 });
     maps.push({ kind: kindOf(mode, f, m), mode, floor: f, seed, W: m.W, H: m.H, cells: Array.from(m.cells).join(''),
-      water: m.water || [], pits: m.pits || [], rooms: m.rooms.map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h, type: r.type, shape: r.shape || null, form: r.form ? (r.form.id || 1) : null })),
+      water: m.water || [], pits: m.pits || [], rooms: m.rooms.map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h, type: r.type, shape: r.shape || null, chamber: r.chamber ? 1 : 0, form: r.form ? (r.form.id || 1) : null })),
       crossings: (m.crossings || []).map((c) => ({ kind: c.kind, n: c.cells.length, rift: c.rift ? 1 : 0 })),
       spawn: [Math.floor(m.spawn.x / 32), Math.floor(m.spawn.y / 32)], exit: [m.exit.tx, m.exit.ty], look: m.look || null });
   }
