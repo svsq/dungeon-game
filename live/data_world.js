@@ -375,6 +375,7 @@
       lowland: { r: [[6, 9], [4, 6]], least: 30, near: 8 }, detour: { most: 2.5, reach: 12, least: 3, gain: 10, crossings: 2 }, islet: 30, wide: 12,
       cross: { most: 8, landing: 2, apart: 6, sliver: 40, passes: 16 } },
   };
+  const SET_ROOMY = 75;
   const ROOM_PLANS = {
     arena: { need: [], w: 0, bones: 0 },
     armory: { need: ['rack'], w: 3, back: { n: ['rack'], mode: 'row', max: 3 }, stacks: 1, table: 0.4, bones: 1 },
@@ -397,7 +398,8 @@
     // middle, `floor` anywhere off the middle, `by` round a piece of `of` (`side` above, below or beside it, within `reach` cells; `snug`
     // stands close against it, `straight` keeps to its column), `on` over a piece of `of`; `mid` lets a piece into the hall's clear
     // middle, `open` leaves it walked over (not solid). litter: the small things its pieces take round them; pay: the plan's set piece
-    // pays a chest (data_looks.js dress.pay)
+    // pays a chest (data_looks.js dress.pay); least: the fewest cells of dry floor in the stretch for the entry to be laid at all (a small
+    // hall keeps its table and benches and leaves out the hearth that would crowd it)
     guardroom: { need: ['rack_sword_rb_a'], w: 3, min: [7, 5], back: { n: ['rack_sword_rb_a'], mode: 'row', max: 2 }, floor: { n: ['round_table_rb'], mode: 'center' }, stacks: 1, bones: 1,
       set: [{ n: ['shields_rb'], at: ['back', 'wall'], k: [1, 1] }, { n: ['rack_spear_rb', 'rack_sword_rb_b'], at: 'back', k: [0, 1] }, { n: ['stool_rb'], at: 'by', of: ['round_table_rb'], side: 'beside', snug: 1, mid: 1, k: [1, 2] },
         { n: ['arrows_crate_rb'], at: 'corner', k: [1, 1] }, { n: ['desk_rb_a', 'desk_rb_b'], at: 'wall', k: [0, 1] }, { n: ['stove_rb'], at: 'back', k: [0, 1] }, { n: ['anvil_slab_rb'], at: 'wall', k: [0, 1] }],
@@ -409,7 +411,7 @@
       litter: ['dc_glass_rb', 'dc_glass_rb', 'bowl_rb'] },
     dininghall: { need: ['long_table_rb_a'], w: 3, min: [9, 6], stacks: 0, bones: 1,
       set: [{ n: ['long_table_rb_a', 'long_table_rb_c'], at: 'mid', mid: 1, k: [1, 1] }, { n: ['bench_rb_a', 'bench_rb_b'], at: 'by', of: ['long_table_rb_a', 'long_table_rb_c'], side: 'above', snug: 1, mid: 1, k: [1, 1] },
-        { n: ['bench_rb_a', 'bench_rb_b'], at: 'by', of: ['long_table_rb_a', 'long_table_rb_c'], side: 'below', snug: 1, mid: 1, k: [1, 2] }, { n: ['hearth_ring_rb'], at: ['back', 'row', 'floor'], k: [1, 1] }, { n: ['stove_rb'], at: 'back', k: [0, 1] },
+        { n: ['bench_rb_a', 'bench_rb_b'], at: 'by', of: ['long_table_rb_a', 'long_table_rb_c'], side: 'below', snug: 1, mid: 1, k: [1, 2] }, { n: ['hearth_ring_rb'], at: ['back', 'row', 'floor'], k: [1, 1], least: SET_ROOMY }, { n: ['stove_rb'], at: 'back', k: [0, 1], least: SET_ROOMY },
         { n: ['cauldron_rb'], at: 'on', of: ['hearth_ring_rb'], k: [1, 1] }, { n: ['dc_embers_rb'], at: 'by', of: ['hearth_ring_rb'], side: 'below', k: [1, 2] },
         { n: ['woodpile_rb'], at: 'by', of: ['hearth_ring_rb', 'stove_rb'], side: 'beside', k: [1, 1] }, { n: ['bucket_rb', 'side_table_rb'], at: 'wall', k: [0, 1] }, { n: ['hatch_rb_a', 'hatch_rb_b'], at: 'floor', k: [0, 1] }],
       litter: ['bowl_rb', 'dc_crumbs_rb', 'dc_grease_rb'] },
@@ -446,7 +448,7 @@
       set: [{ n: ['long_table_gl_a', 'long_table_gl_b', 'long_table_gl_c'], at: 'mid', mid: 1, k: [1, 1] },
         { n: ['bench_gl_a', 'bench_gl_b'], at: 'by', of: ['long_table_gl_a', 'long_table_gl_b', 'long_table_gl_c'], side: 'above', snug: 1, mid: 1, k: [1, 1] },
         { n: ['bench_gl_a', 'bench_gl_b'], at: 'by', of: ['long_table_gl_a', 'long_table_gl_b', 'long_table_gl_c'], side: 'below', snug: 1, mid: 1, k: [1, 2] },
-        { n: ['campring_gl'], at: ['back', 'row', 'floor'], k: [1, 1] }, { n: ['cauldron_gl'], at: 'on', of: ['campring_gl'], k: [1, 1] },
+        { n: ['campring_gl'], at: ['back', 'row', 'floor'], k: [1, 1], least: SET_ROOMY }, { n: ['cauldron_gl'], at: 'on', of: ['campring_gl'], k: [1, 1] },
         { n: ['dc_ash_gl_a', 'dc_ash_gl_b'], at: 'by', of: ['campring_gl'], side: 'below', k: [1, 2] }, { n: ['sacks_gl_a', 'keg_gl_a'], at: 'by', of: ['campring_gl'], side: 'beside', k: [0, 1] },
         { n: ['bowl_stone_gl'], at: 'wall', k: [0, 1] }, { n: ['hatch_gl_a', 'hatch_gl_b'], at: 'floor', k: [0, 1] }],
       litter: ['dc_crumbs_gl', 'dc_bones_gl_a', 'dc_pelt_gl', 'dc_splinters_gl'] },
@@ -456,7 +458,7 @@
         { n: ['trough_gl'], at: 'wall', k: [0, 1] }, { n: ['lantern_crate_gl_a'], at: 'corner', k: [0, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
       litter: ['dc_grain_gl', 'dc_strawspill_gl_b', 'hoop_gl', 'dc_winedrops_gl_b'] },
     icecellar: { need: ['wine_rack_gl_a'], w: 3, min: [8, 6], back: { n: ['wine_rack_gl_a', 'wine_rack_gl_b'], mode: 'row', max: 2 }, stacks: 0, bones: 0, pay: 1,
-      set: [{ n: ['barrel_cradle_gl_a', 'barrel_cradle_gl_b'], at: 'row', depth: 3, mid: 1, k: [3, 4] }, { n: ['barrel_broken_gl'], at: ['wall', 'floor'], k: [1, 1] },
+      set: [{ n: ['barrel_cradle_gl_a', 'barrel_cradle_gl_b'], at: 'row', depth: 3, mid: 1, k: [3, 4] }, { n: ['barrel_broken_gl'], at: ['wall', 'floor'], k: [1, 1], least: SET_ROOMY },
         { n: ['dc_winepuddle_gl'], at: 'by', of: ['barrel_broken_gl'], side: 'below', mid: 1, k: [1, 1] }, { n: ['dc_winedrops_gl_a', 'dc_winedrops_gl_b'], at: 'by', of: ['barrel_broken_gl'], side: 'beside', k: [1, 2] },
         { n: ['keg_gl_a', 'keg_gl_b'], at: 'by', of: ['barrel_cradle_gl_a', 'barrel_cradle_gl_b'], side: 'below', snug: 1, mid: 1, k: [1, 1] },
         { n: ['lantern_crate_gl_a'], at: 'corner', k: [1, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],

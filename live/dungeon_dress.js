@@ -177,8 +177,9 @@
     const layOne = (r, e, n, mine) => { for (const at of [].concat(e.at)) for (const [x, y, by] of apartFirst(n, ANCHORS[at](r, e, mine))) {
       const snug = [...(at === 'row' ? mine : []), ...(e.snug && by ? [by] : [])], piece = put(r, e, at, n, x, y, by, snug); if (piece) return piece; } return null; };
     // an entry's names are taken in turn from a drawn first, so the pieces it lays side by side differ
-    const laySet = (r, P, own) => { let count = 0;
-      for (const e of P.set) { const names = e.n.filter(own), mine = []; if (!names.length) continue;
+    const dryFloor = (r) => { let n = 0; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (at(x, y) === 1 && !wet.has(y * W + x)) n++; return n; };
+    const laySet = (r, P, own) => { let count = 0; const dry = dryFloor(r);
+      for (const e of P.set) { const names = e.n.filter(own), mine = []; if (!names.length || dry < (e.least || 0)) continue;
         for (let i = 0, k = dri(e.k[0], e.k[1]), first = dri(0, names.length - 1); i < k; i++) { const piece = layOne(r, e, names[(first + i) % names.length], mine); if (piece) { count++; mine.push(piece); } } }
       return count; };
     // a wide piece the plan laid takes the cells under its drawn width, as far as the room lets it
