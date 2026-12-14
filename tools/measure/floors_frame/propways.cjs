@@ -7,6 +7,8 @@
 //  centre — a solid prop at CENTRE_GAP cells or more from every non-floor cell of its room (stands in the middle, off the walls)
 //  plug — a solid prop BIG_W view px wide or wider whose cells touch, above or below, a narrow way (a walkable run NARROW cells wide or
 //    less across, for WAY.length cells straight away from the prop, so gaps between props do not count); plugView — such a way above the prop that the prop's painted box hides by COVER_SHARE of a cell or more
+//    (counted with the prop cells narrowing the way); plugsHidingWayUpByRule — the generator's own rule for it (dungeon_ways.js
+//    `hidesWayUp`, the way's rock only), pieces of the rooms that keep their own layout (a look's `ways.skip`, the shop) left out
 //  blockedCellShare — the share of the rooms' floor cells that props block
 //  detour — the walk between a room's mouths with props against without, (blocked path / free path), over rooms with 2+ mouths
 const vm = require('vm'), fs = require('fs'), path = require('path');
@@ -14,7 +16,7 @@ const ROOT = path.resolve(__dirname, '../../..');
 const sandbox = { window: {} }; vm.createContext(sandbox);
 for (const f of ['assets.js', 'sizes.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'live', f), 'utf8'), sandbox);
 const SIZES = sandbox.window.SIZES;
-const DG = require(path.join(ROOT, 'live/dungeon.js')), D = require(path.join(ROOT, 'live/data.js')), TILE = D.TILE;
+const DG = require(path.join(ROOT, 'live/dungeon.js')), D = require(path.join(ROOT, 'live/data.js')), DGX = globalThis.DGX, TILE = D.TILE;
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; };
 const SEEDS = +arg('--seeds', 20), FLOORS = arg('--floors', '1,2,3,4').split(',').map(Number), TOP = +arg('--top', 12);
 const WALL_H = 64, COVER_SHARE = 0.4, CENTRE_GAP = +arg('--gap', 2), BIG_W = 48, NARROW = 3, WAY = [1, 2, 3];
@@ -27,11 +29,13 @@ const bfs = (m, from, blocked) => { const dist = new Int32Array(m.W * m.H).fill(
   return dist; };
 const out = {}, worst = [];
 for (const f of FLOORS) { const acc = { rooms: 0, mouths: 0, topMouths: 0, coverTop: 0, nearMouth: 0, solids: 0, centre: 0, detourSum: 0, detourN: 0, detourBad: 0, cut: 0 };
-  let lookId; acc.big = 0; acc.plug = 0; acc.plugView = 0; const plugs = [];
+  let lookId; acc.big = 0; acc.plug = 0; acc.plugView = 0; acc.byRule = 0; const plugs = [];
   for (let sd = 1; sd <= SEEDS; sd++) { const m = layFloor(sd, f); lookId = m.look; const at = (x, y) => (x < 0 || y < 0 || x >= m.W || y >= m.H ? 0 : m.cells[y * m.W + x]);
     const blocked = new Set(m.block || []), solids = m.decor.filter((d) => d.solid && !d.wall);
     const walk = (x, y) => at(x, y) === 1 && !blocked.has(y * m.W + x);
     const runAcross = (x, y, horizontal) => { let n = 1; for (const s of [-1, 1]) for (let i = 1; i <= NARROW; i++) { if (!(horizontal ? walk(x + s * i, y) : walk(x, y + s * i))) break; n++; } return n; };
+    const L = D.floorLookOf(m), keeper = DGX.wayKeeper({ look: L, W: m.W, at, rooms: m.rooms, exit: m.exit }), ownLayout = (d) => d.r !== undefined && L.dress.ways && L.dress.ways.skip.includes(m.rooms[d.r].type);
+    for (const d of solids) if (!ownLayout(d) && keeper.hidesWayUp(d.alt || d.n, d.x, d.y)) acc.byRule++;
     for (const d of solids) { const sz = SZ(d.alt || d.n); if (!sz || sz[0] < BIG_W) continue; acc.big++;
       const y = Math.floor(d.y / TILE), x0 = Math.floor((d.x - sz[0] / 2 + 4) / TILE), x1 = Math.floor((d.x + sz[0] / 2 - 4) / TILE); let plug = false, view = false;
       for (let x = x0; x <= x1; x++) for (const dy of [-1, 1]) { if (!WAY.every((i) => walk(x, y + dy * i) && runAcross(x, y + dy * i, true) <= NARROW)) continue; plug = true;
@@ -64,7 +68,7 @@ for (const f of FLOORS) { const acc = { rooms: 0, mouths: 0, topMouths: 0, cover
     mouthsWithSolidInFront: +(acc.nearMouth / Math.max(1, acc.mouths)).toFixed(3), solidPropsInRoomsPerFloor: +(acc.solids / SEEDS).toFixed(1),
     centreShare: +(acc.centre / Math.max(1, acc.solids)).toFixed(3), meanDetour: +(acc.detourSum / Math.max(1, acc.detourN)).toFixed(3),
     detourOver1_5: acc.detourBad, mouthPairsCut: acc.cut, blockedCellShare: +((acc.blockedN || 0) / Math.max(1, acc.cellsN || 0)).toFixed(3), bigSolidsPerFloor: +(acc.big / SEEDS).toFixed(1), plugsPerFloor: +(acc.plug / SEEDS).toFixed(2),
-    plugsHidingWayUpPerFloor: +(acc.plugView / SEEDS).toFixed(2) };
+    plugsHidingWayUpPerFloor: +(acc.plugView / SEEDS).toFixed(2), plugsHidingWayUpByRulePerFloor: +(acc.byRule / SEEDS).toFixed(2) };
   const byP = {}; for (const q of plugs) byP[q.prop] = (byP[q.prop] || 0) + 1; out[f].plugByProp = Object.entries(byP).sort((a, b) => b[1] - a[1]).slice(0, 14);
   out[f].plugExamples = plugs.filter((q) => q.hidesWayUp).slice(0, 4); }
 const byProp = {}; for (const w of worst) byProp[w.prop] = (byProp[w.prop] || 0) + 1;

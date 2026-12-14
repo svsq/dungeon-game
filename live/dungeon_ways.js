@@ -41,7 +41,7 @@
   DGX.wayKeeper = ({ look, W, at, rooms, exit }) => {
     const K = look.dress && look.dress.ways;
     const paintOf = (n, px, py) => (look.alt && look.alt[n] ? DGX.paintedAs(look, { n, x: px, y: py }) : n);
-    if (!K) return { lane: new Set(), sight: [], openings: new Map(), fits: () => true, paintOf };
+    if (!K) return { lane: new Set(), sight: [], openings: new Map(), fits: () => true, hidesWayUp: () => false, paintOf };
     const floor = (x, y) => at(x, y) === 1, wallAt = (x, y) => { const c = at(x, y); return c === 0 || c === undefined || c === DEEP; };
     const lane = new Set(), sight = [], openings = new Map();
     for (const r of rooms) { if (K.skip.includes(r.type)) continue; const ops = openingsOf(r, W, floor); openings.set(r.id, ops);
@@ -54,11 +54,18 @@
     // (the stairs are drawn round their spot, a little up, and the rows before them are their way in)
     sight.push([exit.x - D.PROP_W.stairs / 2, exit.y - D.PROP_H.stairs / 2 - STAIRS_LIFT, exit.x + D.PROP_W.stairs / 2, (exit.ty + 1 + K.front) * TILE]);
     const byWall = (cells) => cells.some(([x, y]) => { for (let j = -K.near; j <= K.near; j++) for (let i = -K.near; i <= K.near; i++) if (wallAt(x + i, y + j)) return true; return false; });
+    // a wide piece drawn over a narrow way up out of the cells under it: the way reads as shut although its cells are free
+    const narrowAcross = (x, y) => { let n = 1; for (const s of [-1, 1]) for (let i = 1; i <= K.plug.wide && floor(x + s * i, y); i++) n++; return n <= K.plug.wide; };
+    const wayUp = (x, y) => { for (let i = 0; i < K.plug.run; i++) if (!floor(x, y - i) || !narrowAcross(x, y - i)) return false; return true; };
+    const hidesWayUp = (paint, px, py) => { const box = drawnBox(paint, px, py); if (box[2] - box[0] < K.wall) return false;
+      const y = Math.floor(py / TILE) - 1; if (Math.min((y + 1) * TILE, box[3]) - Math.max(y * TILE, box[1]) < K.plug.cover * TILE) return false;
+      for (let x = Math.floor((box[0] + K.plug.edge) / TILE); x <= Math.floor((box[2] - K.plug.edge) / TILE); x++) if (wayUp(x, y)) return true;
+      return false; };
     const fits = (n, px, py, cells, mid) => { if (cells.some(([x, y]) => lane.has(y * W + x))) return false;
       const paint = paintOf(n, px, py), box = drawnBox(paint, px, py);
-      if (sight.some((q) => overlaps(box, q, K.pad))) return false;
+      if (sight.some((q) => overlaps(box, q, K.pad)) || hidesWayUp(paint, px, py)) return false;
       return mid || (D.PROP_W[paint] || 0) < K.wall || byWall(cells); };
-    return { lane, sight, openings, fits, paintOf };
+    return { lane, sight, openings, fits, hidesWayUp, paintOf };
   };
   Object.assign(DGX, { openingsOf, lanesOf, drawnBox, DEEP_CELL: DEEP });
 })(typeof window !== 'undefined' ? window : globalThis);

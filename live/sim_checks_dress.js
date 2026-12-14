@@ -103,7 +103,8 @@
   }
 
   // the ways a dressed floor keeps (dungeon_ways.js): nothing solid stands on a hall's lanes, and no solid piece is drawn over an
-  // opening, a passage out of it, the stairs or their way in (a shop's or a cache's own pieces keep their layout)
+  // opening, a passage out of it, the stairs or their way in, nor a wide one over a narrow way up out of its cells (a shop's or a
+  // cache's own pieces keep their layout)
   function wayIssues(m, L, tag, out) {
     const at = (x, y) => (x < 0 || y < 0 || x >= m.W || y >= m.H ? undefined : m.cells[y * m.W + x]), keeper = DGX.wayKeeper({ look: L, W: m.W, at, rooms: m.rooms, exit: m.exit });
     const things = [...m.decor.filter((d) => d.solid && !d.wall).map((d) => ({ n: d.n, d, cells: Array.from({ length: 2 * (d.span || 0) + 1 }, (_, i) => footCell(m, d) - (d.span || 0) + i) })),
@@ -111,7 +112,8 @@
     for (const q of things) { const k = q.cells.find((c) => keeper.lane.has(c)); if (k !== undefined) out.push(`${tag}: a ${q.n} stands on a hall's way in at ${k % m.W},${Math.floor(k / m.W)}`); }
     const ownLayout = (d) => d.r !== undefined && L.dress.ways.skip.includes(m.rooms[d.r].type);
     for (const d of m.decor) { if (!d.solid || d.wall || ownLayout(d)) continue; const box = DGX.drawnBox(d.alt || d.n, d.x, d.y);
-      if (keeper.sight.some((q) => Math.min(box[2], q[2]) - Math.max(box[0], q[0]) > L.dress.ways.pad && Math.min(box[3], q[3]) - Math.max(box[1], q[1]) > L.dress.ways.pad)) out.push(`${tag}: ${d.alt || d.n} is drawn over a way in or the stairs at ${d.x},${d.y}`); }
+      if (keeper.sight.some((q) => Math.min(box[2], q[2]) - Math.max(box[0], q[0]) > L.dress.ways.pad && Math.min(box[3], q[3]) - Math.max(box[1], q[1]) > L.dress.ways.pad)) out.push(`${tag}: ${d.alt || d.n} is drawn over a way in or the stairs at ${d.x},${d.y}`);
+      if (keeper.hidesWayUp(d.alt || d.n, d.x, d.y)) out.push(`${tag}: ${d.alt || d.n} is drawn over a narrow way up at ${d.x},${d.y}`); }
   }
   // a web hung in a top corner faces it: mirrored when its picture is spun into the other corner (a look's `spun`), so its spun corner
   // meets the walls' top edge, not the room

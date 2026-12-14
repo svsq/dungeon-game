@@ -148,8 +148,10 @@
   // ways: what a hall keeps open (dungeon_ways.js): nothing solid on its lanes between its openings nor `throat` cells in from one, no
   // drawing over an opening, over a passage `mouth` cells out of it, over the stairs or the `front` rows before them by more than `pad`
   // view px; a piece drawn `wall` view px wide or wider stands within `near` cells of the rock or deep water unless its plan lets it
-  // into the middle; rooms of the types `skip` keep their own layout
-  const WAYS = { throat: 3, mouth: 2, front: 2, pad: 4, wall: 48, near: 1, skip: ['shop', 'secret'] };
+  // into the middle; rooms of the types `skip` keep their own layout; plug: such a piece is not drawn over a narrow way up from its
+  // cells (floor `run` rows straight up, each `wide` cells across or less) by `cover` of the way's first cell, its drawing's `edge` px
+  // at each side left out
+  const WAYS = { throat: 3, mouth: 2, front: 2, pad: 4, wall: 48, near: 1, skip: ['shop', 'secret'], plug: { run: 3, wide: 3, cover: 0.4, edge: 4 } };
   const REDBRICK_DRESS = {
     decals: { per100: 30, foot: 0.4, fight: 0.3, light: 0.12, path: 0.14 },
     pools: {
