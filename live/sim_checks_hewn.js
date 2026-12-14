@@ -7,7 +7,8 @@
   const SIMX = root.SIMX, { D, DG, ENEMIES, TILE } = SIMX, DGX = root.DGX;
   const SEEDS = [1, 77, 4242, 5], FLOORS = [1, 2, 3, 4];
   // over the floors checked: the share of the edge in straight runs at most, the relief details a floor at least, the share of the
-  // campaign's chests and doors on the floors of the same numbers kept at least, the share of a rift's look's floors it crosses
+  // campaign's chests and doors on the floors of the same numbers kept at least (a look laid as caves keeps its cavern's share of the
+  // doors), the share of a rift's look's floors it crosses
   const STRAIGHT_MAX = 0.5, RELIEF_MIN = 4, CHESTS_KEPT = 0.7, DOORS_KEPT = 0.6, RIFT_SHARE = 0.5;
   const WALKED = new Set([1, 4, 5]), ROCK = new Set([0, 4]), FALL_KINDS = new Set(['waterfall', 'breach', 'spring']), STREAMLESS_ROLES = ['start', 'shop', 'secret', 'boss'];
   const layFloor = (mode, runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode, runSeed, from: 1, town: 0 });
@@ -138,7 +139,10 @@
       if (rifts ? crossed < RIFT_SHARE : crossed > 0) out.push(`hewn ${look}: a rift crosses ${Math.round(crossed * 100)} % of its floors`); }
     const hewnMean = (count) => mean(floors.map((q) => count(q.hewn))), plainMean = (count) => mean(floors.map((q) => count(q.campaign)));
     if (hewnMean((m) => m.chests.length) < CHESTS_KEPT * plainMean((m) => m.chests.length)) out.push(`hewn: ${hewnMean((m) => m.chests.length).toFixed(1)} chests a floor against the campaign's ${plainMean((m) => m.chests.length).toFixed(1)}`);
-    if (hewnMean(doorsOf) < DOORS_KEPT * plainMean(doorsOf)) out.push(`hewn: ${hewnMean(doorsOf).toFixed(1)} doors a floor against the campaign's ${plainMean(doorsOf).toFixed(1)}`);
+    // (a look laid as caves opens its halls to each other: only its chambers off a passage take doors, the share its cavern keeps)
+    for (const [look, list] of Object.entries(byLook)) { const C = D.FLOOR_LOOKS[look].cavern, kept = C ? C.shape.doors : DOORS_KEPT;
+      const got = mean(list.map((q) => doorsOf(q.hewn))), plain = mean(list.map((q) => doorsOf(q.campaign)));
+      if (got < kept * plain) out.push(`hewn ${look}: ${got.toFixed(1)} doors a floor against the campaign's ${plain.toFixed(1)}`); }
   }
 
   function hewnFloorsCheck(out) {
