@@ -685,42 +685,47 @@ void main(){ vec2 p = floor(v_uv * u_sz / 2.0) * 2.0 + 1.0 - u_org, nrm = vec2(-
   float a = clamp((fill + edge * (0.5 + 0.4 * u_q)) * pulse + inside * ready * 0.2 * (u_kind > 0.5 ? ray : 1.0), 0.0, 0.8) * u_fade;
   vec3 col = mix(vec3(0.86, 0.26, 0.15), vec3(1.0, 0.8, 0.55), clamp(edge * 0.9 + ready * 0.5 + (u_kind > 0.5 ? crest * ray * front * 0.25 : 0.0), 0.0, 1.0));
   o = vec4(col * a, a); }`;
+  // u_frozen 1 (a frozen look's water, data_looks.js): the source stands still as ice where it fell, no drops, rings or mist
   // a cave's water source (TASKS 304), drawn round its point u_src. A fall (u_kind 0) runs over the rock's top to the lip of the face
   // the bake laid under it and pours down it into the water: streaks racing down, foam boiling at its foot, spray thrown up, mist
   // drifting off, rings spreading. A breach (1) gushes out of a side wall (u_dir: towards the wall), a spring (2) boils up by it.
   // u_mode 1 is the foam's and the white water's glint, drawn with the emit blend so it shows in the dark
   const CAVE_SRC = CAVE_EDGE + `
-uniform vec4 u_box; uniform vec2 u_src, u_dir; uniform float u_kind, u_seed, u_mode;
-void main(){ vec2 w = floor((u_box.xy + v_uv * u_box.zw) / 2.0) * 2.0 + 1.0; vec3 col = vec3(0.0); float a = 0.0, glow = 0.0; vec2 base;
+const float FROZEN_GLOW = 0.3;
+// a frozen source's water as ice: its light and dark kept, its hue the pale blue of the ice
+vec3 iceOf(vec3 c){ float l = dot(c, vec3(0.3, 0.5, 0.2)); return mix(vec3(0.42, 0.56, 0.66), vec3(0.9, 0.96, 1.0), smoothstep(0.2, 0.75, l)); }
+uniform vec4 u_box; uniform vec2 u_src, u_dir; uniform float u_kind, u_seed, u_mode, u_frozen;
+void main(){ vec2 w = floor((u_box.xy + v_uv * u_box.zw) / 2.0) * 2.0 + 1.0; float T = u_t * (1.0 - u_frozen); vec3 col = vec3(0.0); float a = 0.0, glow = 0.0; vec2 base;
   float R = u_kind < 0.5 ? 30.0 : u_kind < 1.5 ? 22.0 : 20.0;
   if (u_kind < 0.5) { float x0 = floor(u_src.x / 2.0) * 2.0 + 1.0, foot = u_src.y + 16.0;
     for (int k = 0; k < 40; k++) { float y = u_src.y - 48.0 + float(k) * 2.0; if (isOpen(vec2(x0, y))) { foot = y; break; } }
     float land = foot + 24.0; for (int k = 0; k < 26; k++) { float y = foot + float(k) * 2.0; if (waterAt(vec2(x0, y)) > 0.5) { land = y; break; } }
-    float lip = foot - faceH(x0), dx = w.x - u_src.x, y = w.y, wob = (vnoise(vec2(y / 6.0 - u_t * 3.0, u_seed)) - 0.5) * 3.0;
+    float lip = foot - faceH(x0), dx = w.x - u_src.x, y = w.y, wob = (vnoise(vec2(y / 6.0 - T * 3.0, u_seed)) - 0.5) * 3.0;
     float hw = y < lip ? 3.0 + 4.0 * smoothstep(lip - 34.0, lip, y) + (vnoise(vec2(y / 4.0, u_seed + 9.0)) - 0.5) * 3.0 : 9.0 + 4.0 * (y - lip) / max(land - lip, 1.0);
     if (y >= lip - 34.0 && y < land + 2.0 && abs(dx - wob) < hw) {
-      if (y < lip - 2.0) { float s = step(0.6, vnoise(vec2(dx / 2.5, (y - u_t * 50.0) / 9.0)));
+      if (y < lip - 2.0) { float s = step(0.6, vnoise(vec2(dx / 2.5, (y - T * 50.0) / 9.0)));
         col = mix(vec3(0.08, 0.22, 0.25), vec3(0.35, 0.52, 0.52), s); a = 0.9 * smoothstep(lip - 36.0, lip - 22.0, y); glow = 0.15 * s; }
       else if (y < lip + 1.0) { col = vec3(0.7, 0.86, 0.84); a = 0.95; glow = 0.7; }
-      else { float s = vnoise(vec2(dx / 2.0, (y - u_t * 160.0) / 12.0));
+      else { float s = vnoise(vec2(dx / 2.0, (y - T * 160.0) / 12.0));
         col = s > 0.6 ? vec3(0.76, 0.9, 0.88) : s > 0.38 ? vec3(0.36, 0.6, 0.62) : vec3(0.17, 0.4, 0.44);
         if (abs(dx - wob) > hw - 2.0) col *= 0.75;
         a = 0.94; glow = s > 0.6 ? 0.8 : s > 0.38 ? 0.35 : 0.15; } }
     base = vec2(u_src.x, land + 4.0); }
   else { base = u_src - u_dir * (u_kind < 1.5 ? 24.0 : 12.0);
     if (u_kind < 1.5) { vec2 v = w - u_src, side = vec2(-u_dir.y, u_dir.x); float along = -dot(v, u_dir), across = dot(v, side) - along * along * 0.025 * abs(u_dir.x);
-      if (along >= -2.0 && along < 24.0 && abs(across) < 5.0 + along * 0.2) { float s = vnoise(vec2(across / 2.0, (along - u_t * 90.0) / 8.0));
+      if (along >= -2.0 && along < 24.0 && abs(across) < 5.0 + along * 0.2) { float s = vnoise(vec2(across / 2.0, (along - T * 90.0) / 8.0));
         col = s > 0.58 ? vec3(0.76, 0.9, 0.88) : s > 0.36 ? vec3(0.36, 0.6, 0.62) : vec3(0.17, 0.4, 0.44); a = 0.92; glow = s > 0.58 ? 0.8 : 0.3; } } }
   vec2 r = (w - base) * vec2(1.0, 2.0); float rl = length(r);
-  if (a < 0.5 && (waterAt(w) > 0.5 || rl < R * 0.45)) {
-    float churn = vnoise(w / 3.0 + vec2(0.0, -u_t * 6.0)) * 0.8 + 0.45 - rl / R + (u_kind > 1.5 ? 0.5 * step(0.6, sin(u_t * 7.0 + hash(floor(w / 4.0)) * 20.0)) - 0.25 : 0.0);
+  if (a < 0.5 && (u_frozen < 0.5 && waterAt(w) > 0.5 || rl < R * 0.45)) {
+    float churn = vnoise(w / 3.0 + vec2(0.0, -T * 6.0)) * 0.8 + 0.45 - rl / R + (u_kind > 1.5 ? 0.5 * step(0.6, sin(T * 7.0 + hash(floor(w / 4.0)) * 20.0)) - 0.25 : 0.0);
     if (churn > 0.35) { col = churn > 0.55 ? vec3(0.66, 0.8, 0.78) : vec3(0.36, 0.5, 0.5); a = 0.85; glow = churn > 0.55 ? 0.45 : 0.15; }
-    else if (rl < R * 1.7 && abs(fract(rl / 12.0 - u_t * 0.9 + u_seed) - 0.5) < 0.05) { col = vec3(0.36, 0.5, 0.5); a = 0.6 * (1.0 - rl / (R * 1.7)); glow = 0.3; } }
-  for (int j = 0; j < 9; j++) { float k = float(j), h1 = hash(vec2(k, u_seed)), age = fract(u_t * (1.1 + 0.5 * h1) + h1);
+    else if (u_frozen < 0.5 && rl < R * 1.7 && abs(fract(rl / 12.0 - T * 0.9 + u_seed) - 0.5) < 0.05) { col = vec3(0.36, 0.5, 0.5); a = 0.6 * (1.0 - rl / (R * 1.7)); glow = 0.3; } }
+  for (int j = 0; j < 9; j++) { float k = float(j), h1 = hash(vec2(k, u_seed)), age = fract(T * (1.1 + 0.5 * h1) + h1);
     vec2 dp = base + vec2((hash(vec2(k, 3.0 + u_seed)) - 0.5) * R * 1.4 * age, -sin(age * 3.14159) * (5.0 + (u_kind < 0.5 ? 14.0 : 6.0) * hash(vec2(k, 7.0))));
-    if (age < 0.9 && abs(w.x - dp.x) < 1.5 && abs(w.y - dp.y) < 1.5) { col = vec3(0.62, 0.78, 0.76); a = 0.9; glow = 0.4; } }
+    if (u_frozen < 0.5 && age < 0.9 && abs(w.x - dp.x) < 1.5 && abs(w.y - dp.y) < 1.5) { col = vec3(0.62, 0.78, 0.76); a = 0.9; glow = 0.4; } }
+  if (u_frozen > 0.5) { col = iceOf(col); glow *= FROZEN_GLOW; }
   vec4 pm = vec4(col * a, a);
-  if (u_kind < 0.5) { vec2 m = (w - base + vec2(0.0, 8.0)) / vec2(42.0, 24.0); float mi = fbm(w / 9.0 + vec2(u_seed, u_t * 0.8)) * (1.0 - length(m));
+  if (u_kind < 0.5 && u_frozen < 0.5) { vec2 m = (w - base + vec2(0.0, 8.0)) / vec2(42.0, 24.0); float mi = fbm(w / 9.0 + vec2(u_seed, T * 0.8)) * (1.0 - length(m));
     float st = mi > 0.42 ? 0.32 : mi > 0.3 ? 0.2 : mi > 0.2 ? 0.08 : 0.0; pm = vec4(vec3(0.55, 0.68, 0.7) * st, st) + pm * (1.0 - st); }
   if (pm.a <= 0.0) discard;
   o = u_mode > 0.5 ? vec4(col * glow * 0.5 * a, glow * 0.5 * a) : pm; }`;
@@ -811,10 +816,16 @@ void main(){ vec2 w = floor((u_box.xy + v_uv * u_box.zw) / 2.0) * 2.0 + 1.0; vec
   if (glow <= 0.0) discard; o = vec4(col * glow * 0.6 * a, glow * 0.6 * a); }`;
   // a fountain's jet from the mask's mouth into its basin: a thin twisting pour on the art grid, drops thrown out where it lands,
   // rings spreading in the basin. Box 48 x 64 view px, the mouth at the top, the basin's water at u_fall px; u_wide widens the pour
-  // (a cave's fall down a wall face)
+  // (a cave's fall down a wall face). u_frozen 1: the pour frozen where it fell, an icicle thick at the mouth and thinning to the ice in
+  // the basin, a pale core down it and a low mound of ice where it meets the basin; nothing moves, no rings or drops
   const JET = `
-uniform float u_seed, u_fall, u_wide;
+uniform float u_seed, u_fall, u_wide, u_frozen;
 void main(){ vec2 p = floor(v_uv * vec2(48.0, 64.0) / 2.0) * 2.0 + 1.0 - vec2(24.0, 0.0); float a = 0.0; vec3 col = vec3(0.0);
+  if (u_frozen > 0.5) { float k = clamp(p.y / max(u_fall, 1.0), 0.0, 1.0), width = mix(4.5, 2.0, k), curve = 1.5 * sin(p.y * 0.22 + u_seed);
+    if (p.y < u_fall && abs(p.x - curve) < width) { a = 0.95; col = abs(p.x - curve) < 1.5 ? vec3(0.9, 0.96, 1.0) : p.x < curve ? vec3(0.62, 0.76, 0.86) : vec3(0.4, 0.52, 0.64); }
+    vec2 r = (p - vec2(0.0, u_fall + 1.0)) * vec2(1.0, 2.2);
+    if (length(r) < 9.0 && p.y >= u_fall - 4.0) { a = 0.95; col = r.y < 0.0 ? vec3(0.85, 0.93, 0.98) : vec3(0.55, 0.68, 0.8); }
+    if (a == 0.0) discard; o = vec4(col * a, a); return; }
   if (p.y < u_fall) { float width = (2.0 + p.y / u_fall * 1.5) * (1.0 + u_wide), curve = 1.5 * sin(p.y * 0.22 - u_t * 9.0 + u_seed);
     if (abs(p.x - curve) < width) { a = 0.85; col = vec3(0.12, 0.24, 0.24) + step(0.45, sin(p.y * 0.8 - u_t * 24.0)) * vec3(0.2, 0.24, 0.2); } }
   vec2 r = (p - vec2(0.0, u_fall + 2.0)) * vec2(1.0, 2.6);

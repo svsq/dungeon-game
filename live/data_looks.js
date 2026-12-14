@@ -297,7 +297,7 @@
   };
   // the glacier's water: frozen. The shallows a sheet of pale ice lighter than the slabs, the deep water open holes in it, dark blue-green
   // under a pale rim of ice; no wet band, the ice's own rim marks the drop
-  const GLACIER_WATER = { shallow: [0.29, 0.34, 0.38], deep: [0.05, 0.14, 0.18], lip: [0.78, 0.86, 0.92], brink: [0.7, 0.82, 0.9], see: 0.7, bank: 0, shine: 0.35, flow: 0, own: 0.08, frozen: true, basin: 'water_basin' };
+  const GLACIER_WATER = { shallow: [0.29, 0.34, 0.38], deep: [0.05, 0.14, 0.18], lip: [0.78, 0.86, 0.92], brink: [0.7, 0.82, 0.9], see: 0.7, bank: 0, shine: 0.35, flow: 0, own: 0.08, frozen: true, basin: 'water_basin_ice' };
   // the necromancer's hall in the ice, read as REDBRICK_BOSS_HALLS: a ritual circle ringed with candles at its middle, an altar of ice
   // between two braziers and the dead sealed in ice at its back, lecterns with their books, bones, and ice columns the fight shelters behind
   const GLACIER_BOSS_HALLS = {

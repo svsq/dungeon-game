@@ -860,7 +860,8 @@
     const LOOK_FOCUS = {
       pit: (R) => { const r = R.map.rooms.find((q) => q.shape === 'pit'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
       rift: (R) => { const c = R.map.crossings.find((q) => q.rift); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y, [x, y]); },
-      water: (R) => { const w = R.map.waterFeatures.filter((q) => q.kind === 'waterfall' || q.kind === 'spring').sort((a, b) => b.n - a.n)[0]; return w && focusAt(R.map, w.x, w.y); },
+      // (a frozen look draws no spring under its ice: its frame is of a fall frozen down a wall)
+      water: (R, LK) => { const w = R.map.waterFeatures.filter((q) => q.kind === 'waterfall' || q.kind === 'spring' && !(LK.water && LK.water.frozen)).sort((a, b) => b.n - a.n)[0]; return w && focusAt(R.map, w.x, w.y); },
       crossing: (R) => { const c = R.map.crossings.find((q) => !q.rift && q.kind !== 'neck'); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y); },
       neck: (R) => { const c = R.map.crossings.find((q) => q.kind === 'neck'); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y); },
       // the floor, the shallows and the deep water side by side: the deep cell with the most of both shallows and dry floor round it
@@ -869,6 +870,9 @@
           for (let j = -DEPTHS_REACH; j <= DEPTHS_REACH; j++) for (let i = -DEPTHS_REACH; i <= DEPTHS_REACH; i++) { const n = k + j * W + i; if (m.cells[n] !== 1) continue; if (wet.has(n)) shallow++; else dry++; }
           if (shallow * dry > most) { most = shallow * dry; best = k; } }
         return best < 0 ? null : focusAt(m, (best % W + 0.5) * TILE, (Math.floor(best / W) + 0.5) * TILE); },
+      // a fountain: its mask on a top wall pouring into its basin, the hero beside it
+      fountain: (R) => { const q = R.map.waterFeatures.find((f) => f.kind === 'fountain'); if (!q) return null; const top = R.map.rooms[q.room].y * TILE;
+        return focusAt(R.map, q.x, top + DECK_LEAD * TILE, floorNear(R.map, q.x + 2 * TILE, top + 2 * TILE)); },
       boss: (R) => { const r = R.map.rooms.find((q) => q.type === 'boss'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
       wall: (R, LK) => { const hung = R.map.decor.filter((d) => d.wall && LK.dress.wall && LK.dress.wall.kinds[d.n]); if (!hung.length) return null;
         const best = hung.map((d) => [hung.filter((o) => inView(d, o)).length, d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x, best.y + DECK_LEAD * TILE)); },
