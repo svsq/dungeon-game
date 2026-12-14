@@ -840,8 +840,8 @@
     // each dressed look of the looks run (data_runs.js, data_looks.js): its first floor's biggest hall; the camera on the floor above
     // the low rim with most rim cells in view; its light (the camera on the floor's ceiling grate daylight, or on the hall of its brightest
     // own glow, the hero off in the dark beside the pools); one hall of each plan the look weighs, lit and empty, the camera on it;
-    // one frame of each terrain detail the look takes and of a hall of its boss floor, the top walls' details, and the way in as the
-    // fog leaves it. A detail the seeds searched never lay stays out of the list: tools/floorcheck.mjs names which states each look needs
+    // one frame of each terrain detail the look takes and of a hall of its boss floor, the top walls' details, an open door in each wall
+    // its look stands doors in, and the way in as the fog leaves it. A detail the seeds searched never lay stays out of the list: tools/floorcheck.mjs names which states each look needs
     const lookRun = (S, entry) => { S.run = SIM.newRun(S, 'looks', 3); S.screen = 'play'; if (entry.from > 1) SIM.enterFloor(S, S.run, entry.from); return S.run; };
     const LOOK_SEEDS = 60, DECK_LEAD = 3, ARRIVAL_STEPS = 90;
     // a web shown by a light within this many cells of it
@@ -895,6 +895,9 @@
         const webs = m.decals.filter((d) => LK.webs.includes(d.n) && rock(Math.floor(d.x / TILE), Math.floor(d.y / TILE)) && framed(d)).sort((a, b) => lit(b) - lit(a) || right(b) - right(a));
         return webs[0] ? focusAt(R.map, webs[0].x, webs[0].y, floorNear(R.map, webs[0].x, webs[0].y + DECK_LEAD * TILE)) : null; },
     };
+    // an open door in a wall of the side given, its leaf swung back against its wall
+    const doorFocus = (dir) => (R) => { const m = R.map, d = m.doors.find((q) => q.dir === dir); if (!d) return null; Object.assign(d, { open: 1, openT: -9 });
+      return focusAt(m, d.x, d.y, floorNear(m, d.x + DECK_LEAD * TILE, d.y + TILE)); };
     const lookNames = {};
     const lookScene = (name, entry, find, seeds = LOOK_SEEDS) => { lookNames[entry.look].push(name); if (!keep(name, 'states')) return;
       let found = false; const LK = D.FLOOR_LOOKS[entry.look];
@@ -917,6 +920,7 @@
         const inBox = (k) => k % R.map.W >= rm.x && k % R.map.W < rm.x + rm.w && Math.floor(k / R.map.W) >= rm.y && Math.floor(k / R.map.W) < rm.y + rm.h;
         return rm && { x: (rm.x + rm.w / 2) * TILE, y: (rm.y + rm.h / 2) * TILE, hero: floorNear(R.map, (rm.x + 0.5) * TILE, (rm.y + rm.h - 0.5) * TILE, inBox) }; });
       for (const kind of Object.keys(LOOK_FOCUS).filter((k) => !LOOK_RELIEF_KINDS.includes(k) || LK.relief[k])) lookScene(id + '_' + kind, entry, LOOK_FOCUS[kind]);
+      for (const dir of LK.doorSides) lookScene(id + '_door_' + dir, entry, doorFocus(dir));
       if (keep(id + '_arrival', 'states')) states.push([id + '_arrival', play((S) => { lookRun(S, entry); for (let i = 0; i < ARRIVAL_STEPS; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); })]); }
     // the magma caves' look (TASKS 402): a plateau backing onto the top wall, its face over the chasm and the lava below; a ridge
     // with the drop on both sides

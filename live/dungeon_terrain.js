@@ -1184,7 +1184,7 @@
           const ox = x + dx, oy = y + dy; if (at(ox, oy) === 1 && pastBox(r, ox, oy) && (!r.form || at(x, y) === 1)) { ms.push([ox, oy, dir, dx, dy]); left.add(oy * W + ox); } }
         // cells come in wall order, so each pair is met at its first cell: two side by side, rock either side, the corridor going on
         // straight past them, and rock beside its first cell past the door where the open leaf rests
-        for (const [x, y, dir, dx, dy] of ms) { if (!left.has(y * W + x)) continue; const ax = dy ? 1 : 0, ay = dx ? 1 : 0, x2 = x + ax, y2 = y + ay;
+        for (const [x, y, dir, dx, dy] of ms) { if (!left.has(y * W + x)) continue; if (!look.doorSides.includes(dir)) return null; const ax = dy ? 1 : 0, ay = dx ? 1 : 0, x2 = x + ax, y2 = y + ay;
           if (!left.has(y2 * W + x2) || at(x - ax, y - ay) !== 0 || at(x + 2 * ax, y + 2 * ay) !== 0 || at(x - ax + dx, y - ay + dy) !== 0) return null;
           for (const [px, py] of [[x, y], [x2, y2]]) if (at(px + dx, py + dy) !== 1 || inAny(px + dx, py + dy) || busy.has(py * W + px) || busy.has((py + dy) * W + px + dx)) return null;
           left.delete(y * W + x); left.delete(y2 * W + x2);
@@ -1211,7 +1211,8 @@
       const inR = (x, y) => x >= exitR.x && x < exitR.x + exitR.w && y >= exitR.y && y < exitR.y + exitR.h;
       const mouths = new Map();
       for (let y = exitR.y; y < exitR.y + exitR.h; y++) for (let x = exitR.x; x < exitR.x + exitR.w; x++) for (const [dx, dy, dir] of [[0, -1, 'u'], [0, 1, 'd'], [-1, 0, 'l'], [1, 0, 'r']]) {
-        const ox = x + dx, oy = y + dy; if (!inR(ox, oy) && at(ox, oy) === 1) mouths.set(key(ox, oy), { x: ox, y: oy, dir });
+        // (a hewn hall's box is partly rock: floor past its rock is no way in)
+        const ox = x + dx, oy = y + dy; if (!inR(ox, oy) && at(ox, oy) === 1 && (!hewn || at(x, y) === 1)) mouths.set(key(ox, oy), { x: ox, y: oy, dir });
       }
       for (const p of mouths.values()) {
         const side = p.dir === 'l' || p.dir === 'r', mate = mouths.get(key(p.x + (side ? 0 : 1), p.y + (side ? 1 : 0)));
@@ -1227,6 +1228,8 @@
       // arena edge is ragged rock (its leaves are a task of their own)
       const ad = doors.filter((d) => d.arena);
       if (strict && !cave && ad.some((d, i) => ad.some((o, j) => j > i && o.dir === d.dir && Math.abs(o.x - d.x) + Math.abs(o.y - d.y) < 4 * TILE))) return null;
+      // (nor one with a way in through a wall its look stands no door in)
+      if (!lastTry && ad.some((d) => !look.doorSides.includes(d.dir))) return null;
     }
     // a bridge over lava with an end that reaches no floor (a lava cave's water crossing whose shallows turned to lava, a deck run into
     // the rock) is a pier to nowhere: it goes back to lava unless the floor it touches would fall apart without it

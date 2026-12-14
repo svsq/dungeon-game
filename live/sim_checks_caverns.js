@@ -5,7 +5,7 @@
 // several forms and of sizes far apart. Every floor is laid on its cavern's map size, and every floor has no rock enclosed in it, no
 // walk round deep water longer than its relief's `detour` allows, no way to a room narrower than two cells and no crossing over the
 // water that runs crooked, ends at a wall, in the water or by another crossing, or lays its stones too close; every form a look
-// cuts its rooms to is one its kind's shaper reads. The shape is read as the geometry critic's tools read it
+// cuts its rooms to is one its kind's shaper reads; every door stands in a wall its look takes doors in, rock either side. The shape is read as the geometry critic's tools read it
 // (tools/measure/floors_fidelity/shape.py, plan.py), so they give the same numbers. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
@@ -120,6 +120,14 @@
     const reach = DG.wideReach(walk, m.W, m.H, from), goals = [['the stairs', m.exit.ty * m.W + m.exit.tx], ...m.rooms.filter((r) => r.type !== 'secret').map((r) => [`the ${r.type} room ${r.id}`, DG.roomGoal(walk, m.W, r)])];
     const lost = goals.find(([, k]) => k < 0 || !reach[k]); return lost ? `${lost[0]} is out of reach of a body two cells wide` : null; };
 
+  // a door stands in a wall its look takes doors in, rock either side of its opening, so its jambs and the wall its open leaf lies
+  // against are there
+  const doorIssues = (m, look) => { const out = [], rock = (x, y) => m.cells[y * m.W + x] === 0;
+    for (const d of m.doors) { const [x0, y0] = d.cells[0], [x1, y1] = d.cells[d.cells.length - 1], across = d.dir === 'l' || d.dir === 'r' ? [0, 1] : [1, 0], where = `a door at ${x0},${y0}`;
+      if (!look.doorSides.includes(d.dir)) out.push(`${where} stands in a '${d.dir}' wall, which the look keeps doors out of`);
+      if (!rock(x0 - across[0], y0 - across[1]) || !rock(x1 + across[0], y1 + across[1])) out.push(`${where} has no rock either side of its opening`); }
+    return out; };
+
   function cavernShapeCheck(out) {
     const byLook = {};
     for (const sd of SEEDS) for (const f of FLOORS) { const tag = `cavern ${sd}/${f}`; let m;
@@ -133,6 +141,7 @@
       if (issue) out.push(`${tag}: ${issue}`);
       const narrow = narrowIssue(m); if (narrow) out.push(`${tag}: ${narrow}`);
       if (water && water.cross) for (const issue of crossingIssues(m, water.cross, look.water && look.water.ford)) out.push(`${tag}: ${issue}`);
+      for (const issue of doorIssues(m, look)) out.push(`${tag}: ${issue}`);
       (byLook[m.look] = byLook[m.look] || { C, list: [] }).list.push(shape); }
     for (const [look, { C, list }] of Object.entries(byLook)) { const at = (key) => mean(list.map((q) => q[key])), S = C.shape, tag = `cavern ${look}`;
       if (at('bigHalls') < C.halls[0]) out.push(`${tag}: ${at('bigHalls').toFixed(1)} big halls a floor, under ${C.halls[0]}`);
@@ -150,6 +159,9 @@
     // (a crossing laid on the map's corner rock, two lanes wide, lands nowhere: the check sees it)
     const m = layFloor(SEEDS[0], FLOORS[0]), water = D.reliefOf(D.FLOOR_LOOKS[m.look], 'water'), W = m.W, rockCorner = [W + 1, W + 2, 2 * W + 1, 2 * W + 2];
     if (water && !crossingIssues({ ...m, crossings: [{ kind: 'ford', axis: 'x', cells: rockCorner }] }, water.cross, null).length) out.push('cavern: a crossing on the rock is not caught');
+    // (a door in a bottom wall its look keeps doors out of, its opening in the open floor: both are seen)
+    const look = D.FLOOR_LOOKS[m.look], open = m.cells.findIndex((c, k) => c === 1 && [k - 1, k + 1, k + 2].every((n) => m.cells[n] === 1)), loose = { dir: 'd', cells: [[open % W, Math.floor(open / W)], [open % W + 1, Math.floor(open / W)]] };
+    if (doorIssues({ ...m, doors: [loose] }, look).length < (look.doorSides.includes('d') ? 1 : 2)) out.push('cavern: a door off its look\'s walls or in the open floor is not caught');
   }
 
   // every form a look cuts its rooms to (its cavern's, its halls', its boss halls') is one its kind's shaper reads, and the shapers
