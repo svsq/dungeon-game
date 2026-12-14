@@ -1,4 +1,4 @@
-// node tools/measure/floors_game/setpieces.cjs [--seeds 1-40]
+// node tools/measure/floors_game/setpieces.cjs [--seeds 1-40]   (CASES=N lists N cases, 40 by default)
 // The big set pieces of the looks run's floors (the hearth with its cauldron, the stove, the long tables, the cage fences, the dais,
 // the camp ring) against the ways out of their hall: for each, the hall's openings whose cells lie under the piece's drawn box widened
 // by a cell, or straight above it within two rows (a way up seen behind it), and the stairs within its box.
@@ -27,4 +27,4 @@ for (let seed = a; seed <= b; seed++) for (const f of [1, 2, 3, 4]) { const m = 
     const stairs = m.exit.tx >= x0 - 1 && m.exit.tx <= x1 + 1 && m.exit.ty >= yTop - 1 && m.exit.ty <= yFoot + 1; if (stairs) t.stairs++;
     if (behind || stairs) cases.push(`s${seed} f${f} ${n} ${Math.round(w)}x${Math.round(h)}px foot (${(d.x / TILE).toFixed(1)},${(d.y / TILE).toFixed(1)}) cells ${x0}-${x1} rows ${yTop}-${yFoot}: ${behind ? 'way behind at ' + behind : ''}${stairs ? ' stairs at ' + m.exit.tx + ',' + m.exit.ty : ''}`); } }
 for (const [n, t] of Object.entries(tally).sort((p, q) => q[1].n - p[1].n)) console.log(`${n}: ${t.n} laid, a way out behind ${t.wayBehind}, by the stairs ${t.stairs}, blocks ${t.blockedCells}/${t.drawnCells} of its drawn foot-row cells`);
-console.log(cases.length + ' cases'); for (const c of cases.slice(0, 40)) console.log('  ' + c);
+console.log(cases.length + ' cases'); for (const c of cases.slice(0, +(process.env.CASES || 40))) console.log('  ' + c);
