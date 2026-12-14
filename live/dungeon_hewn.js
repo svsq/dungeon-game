@@ -12,6 +12,9 @@
   const DOOR_REACH = 2, DOOR_LEAVES = 2;
   // the longest dead end of floor one cell wide a thing must not shut off by standing at its mouth
   const SPUR_REACH = 3, N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  // a pit room's chasm keeps PIT_BACK rows of floor under its back wall and PIT_RING cells of floor round its other sides; a form
+  // that leaves it fewer than PIT_LEAST cells digs none
+  const PIT_BACK = 3, PIT_RING = 2, PIT_LEAST = 6;
   // the edge noise's grain in cells, and the streams the forms and the noise are drawn from, apart from the floor's own
   const EDGE_GRAIN = 3, FORM_SEED = 0x6b31c7, EDGE_SEED = 0x6b31d9, PIT_SEED = 0x6b31e3;
   // the shapes whose box is cut: a plain room (the boss's has none), a long or a small one; a shaped room keeps its wings, pit or tier
@@ -23,21 +26,31 @@
   const hewnLook = (look, cave) => (!cave && look.halls.length ? look : null);
   const cutsBox = (r) => !r.wings && !r.pocket && (!r.shape || CUT_SHAPES.has(r.shape));
   const pickWeighted = (list, rng) => { let t = rng() * list.reduce((a, q) => a + q.p, 0); for (const q of list) { t -= q.p; if (t < 0) return q; } return list[list.length - 1]; };
-  // the floor's forms: each cut room's drawn by weight from its list (formsOf: the look's halls, unless a floor of caves gives its big
-  // halls their own; an empty list leaves the room square), its corners' exponent from the form's range; the boss's room, when its
-  // look gives it a hall, takes that hall's form
+  // the floor's forms: each cut room's drawn by weight from its list (formsOf: the look's halls, unless a floor of caves gives its
+  // rooms their own; an empty list leaves the room square), its corners' exponent from the form's range, its kind's knobs the form
+  // record's own (dungeon_forms.js); the boss's room, when its look gives it a hall, takes that hall's form
   const hallForms = (look, rooms, seed, bossRoom, bossForm, formsOf = () => look.halls) => { const rng = mul32(seed ^ FORM_SEED), nz = noise2(mul32(seed ^ EDGE_SEED), EDGE_GRAIN), out = new Map();
     for (const r of rooms) if (cutsBox(r) && (r === bossRoom || formsOf(r).length)) { const h = r === bossRoom ? bossForm : pickWeighted(formsOf(r), rng);
-      out.set(r, { id: h.id, round: h.round[0] + rng() * (h.round[1] - h.round[0]), rag: h.rag, edge: h.edge, nz, rng }); }
+      out.set(r, { id: h.id, kind: h.kind, spec: h, round: h.round[0] + rng() * (h.round[1] - h.round[0]), rag: h.rag, edge: h.edge, nz, rng }); }
     return out; };
   // the halls a hewn floor's relief gives a pit (a pit room: the terrain stage lays its chasm, or keeps a room of another role whole):
   // plain rooms of at least the relief's size, n of them drawn
   const pitHalls = (rooms, spec, seed, boss) => { if (!spec) return; const rng = mul32(seed ^ PIT_SEED), n = spec.n[0] + Math.floor(rng() * (spec.n[1] - spec.n[0] + 1));
     const cand = rooms.filter((r) => r.shape === 'rect' && !r.pocket && !(boss && r.id === 0) && r.w >= spec.size[0] && r.h >= spec.size[1]);
     for (let i = 0; i < n && cand.length; i++) cand.splice(Math.floor(rng() * cand.length), 1)[0].shape = 'pit'; };
-  // the boxes a cut room keeps open: the middle of its back wall and its middle square
-  const keptBoxes = (r) => { const half = Math.min(BACK_HALF, (r.w >> 1) - 1), cw = Math.min(CLEAR, r.w - 2), ch = Math.min(CLEAR, r.h - 2);
-    return [[r.cx - half, r.y, 2 * half + 1, Math.min(BACK_ROWS, r.h)], [r.cx - (cw >> 1), r.cy - (ch >> 1), cw, ch]]; };
+  // the boxes a cut room keeps open: the middle of its back wall, where a merchant's counter and shelves stand whatever his room's
+  // form, and its middle square (a pit room's middle is its chasm)
+  const keptBoxes = (r) => { const half = Math.min(BACK_HALF, (r.w >> 1) - 1), cw = Math.min(CLEAR, r.w - 2), ch = Math.min(CLEAR, r.h - 2), back = [r.cx - half, r.y, 2 * half + 1, Math.min(BACK_ROWS, r.h)];
+    return r.shape === 'pit' ? [back] : [back, [r.cx - (cw >> 1), r.cy - (ch >> 1), cw, ch]]; };
+  // a pit room's chasm (the terrain stage digs it): the cells of its box PIT_RING cells off its sides and PIT_BACK rows under its top,
+  // where the back wall's things stand; a room cut to a form takes only the floor PIT_RING cells off its rock all round, so the chasm
+  // follows the form's edge
+  const pitCells = (r, at) => { const out = [];
+    const ringed = (x, y) => { for (let j = -PIT_RING; j <= PIT_RING; j++) for (let i = -PIT_RING; i <= PIT_RING; i++) if (at(x + i, y + j) !== 1) return false; return true; };
+    for (let y = r.y + PIT_BACK; y < r.y + r.h - PIT_RING; y++) for (let x = r.x + PIT_RING; x < r.x + r.w - PIT_RING; x++) if (!r.form || ringed(x, y)) out.push([x, y]);
+    return r.form && out.length < PIT_LEAST ? [] : out; };
+  // the cells of a cut room's kept boxes
+  const keptCells = (r) => DGX.keptBoxes(r).flatMap(([bx, by, bw, bh]) => Array.from({ length: bw * bh }, (_, i) => [bx + (i % bw), by + Math.floor(i / bw)]));
   const inBox = ([bx, by, bw, bh], x, y) => x >= bx && x < bx + bw && y >= by && y < by + bh;
   // the roughening of a hewn floor's walls (breakRuns, dungeon_links.js): skip, the cells it leaves be (every room's kept boxes, a room
   // of WHOLE_SHAPES whole, and DOOR_REACH cells all round each way into a room narrow enough for a door); dig, the rock it may dig a
@@ -84,5 +97,5 @@
       if (open) out.push(y * W + x); }
     return out; };
 
-  Object.assign(DGX, { hewnLook, cutsBox, hallForms, pitHalls, keptBoxes, roughPlan, hewnDryCells, shutsSpur, rimCells, HEWN: { BACK_HALF, BACK_ROWS, CLEAR, DOOR_REACH } });
+  Object.assign(DGX, { hewnLook, cutsBox, pickWeighted, hallForms, pitHalls, keptBoxes, keptCells, pitCells, roughPlan, hewnDryCells, shutsSpur, rimCells, HEWN: { BACK_HALF, BACK_ROWS, CLEAR, DOOR_REACH } });
 })(typeof window !== 'undefined' ? window : globalThis);

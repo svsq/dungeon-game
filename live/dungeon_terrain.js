@@ -154,8 +154,10 @@
     // a pit room's chasm (TASKS 374): the middle of a fight's room, two cells of floor round it (the top three, where the back wall's
     // props stand), deep water's cell (no walking, sight and blows pass over); any other role keeps its floor whole
     const pits = [];
-    if (!cave) for (const r of rooms) if (r.shape === 'pit') { if (r.type !== 'combat' || r.zone) { r.shape = 'rect'; continue; }
-      for (let y = r.y + 3; y < r.y + r.h - 2; y++) for (let x = r.x + 2; x < r.x + r.w - 2; x++) { set(x, y, 6); pits.push(y * W + x); } r.pit = 1; }
+    // (a room cut to a form too small for a chasm keeps its floor; one that keeps it whole keeps its middle open as every cut room)
+    if (!cave) for (const r of rooms) if (r.shape === 'pit') { const chasm = r.type === 'combat' && !r.zone ? DGX.pitCells(r, at) : [];
+      if (!chasm.length) { r.shape = 'rect'; if (r.form) for (const [x, y] of DGX.keptCells(r)) set(x, y, 1); continue; }
+      for (const [x, y] of chasm) { set(x, y, 6); pits.push(y * W + x); } r.pit = 1; }
     // a two-level hall (TASKS 375): the gallery its top rows (4–5), then a drop two cells high (deep water's cell: no walking, sight and
     // blows pass), the floor below; the steps down a gap two cells wide in the drop; the drop's rows are ones no corridor comes in
     // at from the side (it would end at the drop); a room with none, or another role, keeps its floor whole

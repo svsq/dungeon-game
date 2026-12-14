@@ -8,13 +8,11 @@
   // the box of a room's core (x0, x1, y0, y1), floor whatever its shape: the start's fire, the stairs or the altar stand on it, the
   // boss's hall keeps a wider one round the boss
   const roomCore = (r, boss) => (r.pocket ? [r.cx - 1, r.cx, r.cy - 1, r.cy] : r.id === 0 && boss ? [r.cx - 4, r.cx + 3, r.cy - 4, r.cy + 5] : [r.cx - 1, r.cx + 2, r.cy - 1, r.cy + 3]);
-  // a hewn room's floor (dungeon_hewn.js): its box cut to its form's rounded square, the corners' exponent the form's, the edge pushed
-  // in and out by waves (rag) and the noise's [inset, swing] in cells; its kept boxes floor whatever the cut
-  const cutToForm = (r, form, set, keep, W) => { const rnd = form.rng, EB = form.edge, ph = [0, 1, 2, 3].map(() => rnd() * 6.283), am = [0, 1, 2, 3].map((k) => (0.04 + 0.1 * rnd()) / (1 + 0.5 * k) * form.rag), hw = r.w / 2, hh = r.h / 2, rd = form.round;
-    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const u = (x + 0.5 - r.x - hw) / hw, v = (y + 0.5 - r.y - hh) / hh, a = Math.atan2(v, u);
-      let lim = 1.1; for (let k = 0; k < 4; k++) lim -= am[k] * (1 + Math.cos((k + 2) * a + ph[k]));
-      if (Math.pow(Math.abs(u) ** rd + Math.abs(v) ** rd, 1 / rd) < lim + (form.nz(x, y) - 0.5) * 2 * EB[1] / Math.min(hw, hh) + EB[0] / Math.min(hw, hh)) set(x, y, 1); }
-    for (const [bx, by, bw, bh] of DGX.keptBoxes(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) { set(x, y, 1); keep.add(y * W + x); } };
+  // a hewn room's floor (dungeon_hewn.js): its box cut to its form (its kind's shaper, dungeon_forms.js); its kept boxes floor
+  // whatever the cut
+  const cutToForm = (r, form, set, keep, W) => { const inside = DGX.formFloorTest(r, form);
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (inside(x, y)) set(x, y, 1);
+    for (const [x, y] of DGX.keptCells(r)) { set(x, y, 1); keep.add(y * W + x); } };
   // a room's core dug and kept through the smoothing (`boxed`: inside its box only)
   const digCore = (r, boss, boxed, set, keep, W) => { const [x0, x1, y0, y1] = roomCore(r, boss);
     for (let y = boxed ? Math.max(y0, r.y) : y0; y <= (boxed ? Math.min(y1, r.y + r.h - 1) : y1); y++) for (let x = boxed ? Math.max(x0, r.x) : x0; x <= (boxed ? Math.min(x1, r.x + r.w - 1) : x1); x++) { set(x, y, 1); keep.add(y * W + x); } };
