@@ -844,6 +844,8 @@
     // its look stands doors in, and the way in as the fog leaves it. A detail the seeds searched never lay stays out of the list: tools/floorcheck.mjs names which states each look needs
     const lookRun = (S, entry) => { S.run = SIM.newRun(S, 'looks', 3); S.screen = 'play'; if (entry.from > 1) SIM.enterFloor(S, S.run, entry.from); return S.run; };
     const LOOK_SEEDS = 60, DECK_LEAD = 3, ARRIVAL_STEPS = 90;
+    // the fewest fires of a boss hall framed by its fires
+    const BOSS_FIRES = 2;
     // a web shown by a light within this many cells of it
     const WEB_LIT = 4;
     // how many cells round a deep cell the frame of the floor, the shallows and the deep water side by side counts them
@@ -874,8 +876,11 @@
     const focusAt = (m, x, y, hero) => ({ x, y, hero: hero || floorNear(m, x, y) });
     const inView = (a, b) => Math.abs(a.x - b.x) < SCX.VW / 2 && Math.abs(a.y - b.y) < SCX.VH / 2;
     const crossingFocus = (m, kind) => { const c = m.crossings.filter(kind).sort((a, b) => b.cells.length - a.cells.length)[0]; if (!c) return null; const [x, y] = meanOf(m, c.cells); return focusAt(m, x, y); };
+    // the pieces of a look's boss halls that burn (a glow with `fire`)
+    const hallFires = (LK) => Object.values(LK.bossHalls || {}).flatMap((h) => h.set.flatMap((e) => e.n)).filter((n) => ((LK.light.glow || {})[n] || {}).fire);
+    // the kinds of frame a look has only when its data asks for them
+    const LOOK_KIND_WANTED = { pit: (LK) => LK.relief.pit, rift: (LK) => LK.relief.rift, bossfire: (LK) => hallFires(LK).length > 0 };
     // the camera's centre and the hero's place for each kind of frame, read off a floor: null when the floor has none of it
-    const LOOK_RELIEF_KINDS = ['pit', 'rift'];
     const LOOK_FOCUS = {
       pit: (R) => { const r = R.map.rooms.find((q) => q.shape === 'pit'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
       rift: (R) => { const c = R.map.crossings.find((q) => q.rift); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y, [x, y]); },
@@ -896,6 +901,12 @@
       fountain: (R) => { const q = R.map.waterFeatures.find((f) => f.kind === 'fountain'); if (!q) return null; const top = R.map.rooms[q.room].y * TILE;
         return focusAt(R.map, q.x, top + DECK_LEAD * TILE, floorNear(R.map, q.x + 2 * TILE, top + 2 * TILE)); },
       boss: (R) => { const r = R.map.rooms.find((q) => q.type === 'boss'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
+      // the boss hall's own fires (its set's glowing pieces that burn, a brazier's), at least BOSS_FIRES of them, the camera on them with
+      // the wall behind: the fire's warmth on the floor, the wall and its snow kept to the look's own stone
+      bossfire: (R, LK) => { const m = R.map, r = m.rooms.find((q) => q.type === 'boss'); if (!r) return null;
+        const fires = m.decor.filter((d) => ((LK.light.glow || {})[d.n] || {}).fire && DUNGEON.roomAt(m, d.x, d.y) === r.id); if (fires.length < BOSS_FIRES) return null;
+        const x = fires.reduce((a, d) => a + d.x, 0) / fires.length, y = fires.reduce((a, d) => a + d.y, 0) / fires.length;
+        return focusAt(m, x, y + DECK_LEAD * TILE, floorNear(m, x, y + DECK_LEAD * TILE)); },
       // the longest run of wall face over the floor, its whole length in view
       backwall: (R) => { const m = R.map, W = m.W, face = (k) => m.cells[k] === 0 && m.cells[k + W] === 1; let best = null, run = 0;
         for (let k = W; k < m.cells.length - W; k++) { run = face(k) && k % W ? run + 1 : 0; if (run && (!best || run > best.run)) best = { run, k }; }
@@ -948,7 +959,7 @@
         // (a cave's hall is cut ragged, so the floor nearest its box's corner may be a neighbour's: the hero stands inside the box)
         const inBox = (k) => k % R.map.W >= rm.x && k % R.map.W < rm.x + rm.w && Math.floor(k / R.map.W) >= rm.y && Math.floor(k / R.map.W) < rm.y + rm.h;
         return rm && { x: (rm.x + rm.w / 2) * TILE, y: (rm.y + rm.h / 2) * TILE, hero: floorNear(R.map, (rm.x + 0.5) * TILE, (rm.y + rm.h - 0.5) * TILE, inBox) }; });
-      for (const kind of Object.keys(LOOK_FOCUS).filter((k) => !LOOK_RELIEF_KINDS.includes(k) || LK.relief[k])) lookScene(id + '_' + kind, entry, LOOK_FOCUS[kind]);
+      for (const kind of Object.keys(LOOK_FOCUS).filter((k) => !LOOK_KIND_WANTED[k] || LOOK_KIND_WANTED[k](LK))) lookScene(id + '_' + kind, entry, LOOK_FOCUS[kind]);
       for (const dir of LK.doorSides) lookScene(id + '_door_' + dir, entry, doorFocus(dir));
       if (keep(id + '_arrival', 'states')) states.push([id + '_arrival', play((S) => { lookRun(S, entry); for (let i = 0; i < ARRIVAL_STEPS; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); })]); }
     // a hero a charge set down in the seam between two rows of a dining hall's props (a table over a bench), a few steps later: standing clear of both

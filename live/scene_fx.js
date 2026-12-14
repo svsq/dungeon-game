@@ -100,7 +100,7 @@
     // a floor look's fire in a prop drawn cold (a hearth, a stove's slits): its glow at the flame and its sparks
     const GLOWS = D.floorLookOf(m).light.glow || {};
     for (const d of m.decor) { const g = GLOWS[d.n]; if (!g || !g.fire || hid(d) || !vis(d.x, d.y) || !known(d.x, d.y)) continue; const f = flick(d.x + d.y);
-      L.glow(sx(d.x), sy(d.y) - g.up, g.fire[0], g.col, g.fire[1] * f, 2.6); if (g.embers) embers(d.x, d.y - g.up, g.embers, g.fire[0] * 2, g.col, d.x * 3 + d.y); }
+      const flameCol = g.flameCol || g.col; L.glow(sx(d.x), sy(d.y) - g.up, g.fire[0], flameCol, g.fire[1] * f, 2.6); if (g.embers) embers(d.x, d.y - g.up, g.embers, g.fire[0] * 2, flameCol, d.x * 3 + d.y); }
     // (TASKS 1923: over a lake's columns these specks sat on the tops as a white dot on nearly each; the leaping sparks below stay)
     const lk = SIM.Q.rev(m); let LC = LAKE.get(m); if (!LC || LC.k !== lk) LAKE.set(m, LC = { k: lk, at: new Map() });
     const inLake = (x, y) => { const c = y * m.W + x; let v = LC.at.get(c); if (v === undefined) { v = true; for (let j = -1; j <= 1 && v; j++) for (let i = -1; i <= 1; i++) if (SIM.Q.cell(m, x + i, y + j) !== 3) { v = false; break; } LC.at.set(c, v); } return v; };

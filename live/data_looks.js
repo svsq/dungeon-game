@@ -192,7 +192,7 @@
   // table, the hearth under the cauldron, the stove's slits, a white patch from a ceiling grate; deep shadow between the pools):
   // rule, how the generator lights a room (over LIGHT_RULE); glow, the look's props that throw light (reach: cells, for the
   // generator; lightsHall: the hall it stands in needs no light of the rule's `yields`; up, r, amt, col: their pool in the scene; core: a small bright pool at the flame [r, amt];
-  // fire: the glow drawn over its cold painting [r, amt], embers: the sparks off it); stand: the light of a
+  // fire: the glow drawn over its cold painting [r, amt], in flameCol when given, the pool's col being paler; embers: the sparks off it); stand: the light of a
   // standing light painted as one of the look's [r, amt, col]; flame: where that painting holds its fire, as STAND_FLAME (data_world.js); shaft: the daylight from a ceiling grate (`plans` it falls into
   // first, its patch's `grid` of panes `pane` view px apart, `col`, `amt`, the dust column's height `up`, `reach` cells for the generator);
   // lows: the light the water throws back in the dark, a soft pool [r, amt, col] over its banks, one to every `step` cells of the floor
@@ -299,11 +299,15 @@
   // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT.
   // (the ambient is the red brick's: at half of it the floor's median luma was 16 against the brick's 27, and three fifths of it lay
   // in shadow; the fires are a paler orange than the brick's, as a full orange turned the blue stone olive and the snow yellow)
-  const ICE_GLOW = [0.5, 0.78, 0.9], LANTERN_GL = [1, 0.84, 0.62];
+  // (the light is not saturated further, litSat 1 as the dungeon's: the crypt's 1.6 and a blue ambient turned the grey-blue stone cobalt;
+  // the ice's glow likewise paler)
+  const ICE_GLOW = [0.66, 0.78, 0.88], LANTERN_GL = [1, 0.84, 0.62];
+  // a brazier's own flame, and the paler pool it throws (its full orange turned the necromancer's back wall olive and its snow beige)
+  const FIRE_GL = [1, 0.62, 0.2], FIRE_POOL_GL = [1, 0.74, 0.48];
   const GLACIER_LIGHT = {
     rule: { cover: 0.1, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'], standGap: LOOK_STAND_GAP },
     glow: {
-      brazier_gl: { reach: 4, lightsHall: true, up: 40, r: 230, amt: 1.6, col: [1, 0.62, 0.2], core: [70, 1.6], fire: [16, 0.9], embers: 4 },
+      brazier_gl: { reach: 4, lightsHall: true, up: 40, r: 230, amt: 1.6, col: FIRE_POOL_GL, flameCol: FIRE_GL, core: [70, 1.6], fire: [16, 0.9], embers: 4 },
       campring_gl: { reach: 3, lightsHall: true, up: 14, r: 190, amt: 1.5, col: [1, 0.5, 0.12], core: [60, 1.5], fire: [18, 0.8], embers: 4 },
       ice_pile_gl: { reach: 2, up: 30, r: 90, amt: 0.45, col: ICE_GLOW },
     },
@@ -311,7 +315,7 @@
     flame: { lantern_crate_gl_a: [[0, 36, 6, 10]], lantern_crate_gl_b: [[26, 14, 5, 9]], lantern_keg_gl: [[0, 38, 6, 10]] },
     lows: { r: 210, amt: 0.4, col: ICE_GLOW, step: 5 },
     tone: { ice_column_gl: [0.68, 0.74, 0.82], ice_altar_gl: [0.8, 0.84, 0.9] },
-    scene: { amb: [0.08, 0.11, 0.18], ambK: 0.9, ambLvl: 0.88, torch: [1, 0.76, 0.5], torchR: 0.7, candle: [1, 0.78, 0.54], candleP: 1, rock: [0.018, 0.026, 0.045] },
+    scene: { amb: [0.11, 0.13, 0.18], ambK: 0.9, ambLvl: 0.88, torch: [1, 0.76, 0.5], torchR: 0.7, candle: [1, 0.78, 0.54], candleP: 1, rock: [0.018, 0.026, 0.045], litSat: 1 },
   };
   // the glacier's water: frozen. The shallows a sheet of pale ice lighter than the slabs, the deep water open holes in it, dark blue-green
   // under a pale rim of ice; no wet band, the ice's own rim marks the drop. A ford is the ice itself frozen over the hole, no stones
@@ -344,9 +348,10 @@
       relief: { pit: { n: [1, 1] }, water: { goal: [0.22, 0.04], more: 0.24, lakes: [2, 3], lowlands: [1, 2] } },
       webs: ['dc_web_rb_a', 'dc_web_rb_b'], spun: { dc_web_rb_a: -1, dc_web_rb_b: -1 }, banner: 0, biomeProps: false, dress: REDBRICK_DRESS, light: hallsLit(REDBRICK_LIGHT, REDBRICK_BOSS_HALLS), bossHalls: REDBRICK_BOSS_HALLS,
       alt: { torch_stand: ['lantern_rb_a', 'lantern_rb_b'], candlestick: ['lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
+    // (the glacier's floor sheet is painted at a saturation of 0.42 where the concept's floor reads 0.30: its floor grade takes a quarter off)
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, cavern: GLACIER_CAVERN, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE, breaks: GLACIER_BREAKS,
       sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: GLACIER_WATER, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true,
+      skin: { floorGrade: [0.75, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: GLACIER_WATER, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
       webs: ['dc_web_gl_a', 'dc_web_gl_b'], spun: { dc_web_gl_a: 1, dc_web_gl_b: 1, web_nest_gl: 1 }, banner: 0, biomeProps: false, dress: GLACIER_DRESS, light: hallsLit(GLACIER_LIGHT, GLACIER_BOSS_HALLS), bossHalls: GLACIER_BOSS_HALLS,
       // (lantern_crate_gl_b, a wide crate under snow with its lantern on its side, reads as a chest: no light is painted as it)
