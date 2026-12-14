@@ -330,21 +330,14 @@
       let bareLeft = !!last && Object.keys(LRULE.bare).length > 0, bareRoom = false;
       const floorLit = () => { const reachedBy = ([lx, ly, lr]) => open.some((c, i) => Math.hypot(lx - ox[i], (ly - oy[i]) / 0.8) <= lr * TILE);
         return torches.some((t) => reachedBy([t.x, t.y, LIGHT_R[t.kind]])) || decor.some((d) => LIGHT_R[d.n] && reachedBy([d.x, d.y, LIGHT_R[d.n]])) || shrines.some((q) => reachedBy([q.x, q.y, LIGHT_R.shrine])) || extra.some(reachedBy); };
-      for (let k = 0; k < (plat ? 48 : 12); k++) { let dark = null;
-        let want = LRULE.reach, forLoot = false;
-        // (a room's dark chest is the first spot a rule that leaves the dark lights: the one light then serves the room and its loot)
-        const darkChest = chestCells.find((q) => near[q] > 1 && !gave.has(q)), chestSpot = darkChest === undefined ? null : [open[darkChest][0], open[darkChest][1], near[darkChest], darkChest];
-        // (a dark chest takes the rule's loot prices: a stretch with no spot for a standing light still lights it with candles)
-        if (LRULE.cover < 1 && covered()) { if (!chestSpot) break; dark = chestSpot; want = 1; forLoot = true; }
-        else if (chestSpot && !bareRoom) { dark = chestSpot; want = 1; forLoot = true; }
-        else for (let i = 0; i < open.length; i++) { const v = lights.length ? near[i] : 9; if (darkAt(i) && !gave.has(i) && (!dark || v > dark[2])) dark = [open[i][0], open[i][1], v, i]; }
-        if (!dark && bareLeft) { bareLeft = false; if (!floorLit()) { bareRoom = true; gave.clear(); k--; continue; } }
-        if (!dark) break;
-        const cand = [];
+      // the spots a light may take in the room at `prices`: a dark cell no spot reaches leaves the room as it was, so the next darkest
+      // one is tried on the same spots until a light is laid or the prices change (a cave's are drawn again: its glass takes a chance)
+      let spots = null, spotsPricing = null;
+      const lightSpots = (prices) => {
         // a cave is lit by its glowing mushrooms and crystals (TASKS 305): mushrooms grow by the rock and the water and, failing
         // that, out on the floor; a crystal stands against a straight bit of wall with open floor round it, so it never closes a
         // way; every other light leans to crystals. A sconce is the last resort: the cave's few torches are the people's
-        const glass = cave && R() < 0.4 ? -0.8 : 2;
+        const cand = [], glass = cave && R() < 0.4 ? -0.8 : 2;
         if (cave) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { if (!free(x, y) || doorway(x, y)) continue;
           const rock = N4.filter(([dx, dy]) => at(x + dx, y + dy) === 0), shoreBy = N4.some(([dx, dy]) => wet.has((y + dy) * W + x + dx));
           cand.push([x, y, rock.length || shoreBy ? 0 : 1.5, { x: wx(x), y: wy(y), n: 'shroom', r: r.id, cell: [x, y] }]);
@@ -354,7 +347,7 @@
         // plateaus the lava is the light and fire is people's: a sconce only by an altar (TASKS 404); the camp's fire and the
         // merchant's lamps are their own
         const sconce = !plat || r.type === 'shrine', wallsAnywhere = cave || !!r.form;
-        const prices = forLoot ? LRULE.lootCost : bareRoom ? { ...LCOST, ...LRULE.bare } : LCOST, priced = (kind, c) => { if (prices[kind] !== undefined) cand.push([c[0], c[1], prices[kind], c[2]]); };
+        const priced = (kind, c) => { if (prices[kind] !== undefined) cand.push([c[0], c[1], prices[kind], c[2]]); };
         // (a shaped room's wings, TASKS 374, are lit as its core: a sconce on a wing's top wall, a brazier or candles on its floor)
         if (sconce) for (const [ty, sx0, sx1] of wallsAnywhere ? Array.from({ length: r.h }, (_, i) => [r.y + i, r.x, r.x + r.w]) : rectsOf(r).map(([a, b, c]) => [b, a, a + c])) for (let x = sx0; x < sx1; x++) if (!at(x, ty - 1) && at(x, ty) === 1 && !doorway(x, ty) && !tallAt(wx(x), ty, HANG.wall) && !doorTop(wx(x), ty, HANG.wall) && !torches.some((t) => t.kind === 'wall' && Math.abs(t.x - wx(x)) < 2 * TILE && Math.abs(t.y - ty * TILE) < TILE) && !decor.some((d) => d.n === 'banner' && Math.abs(d.x - wx(x)) < 1.5 * TILE && Math.abs(d.y - ty * TILE) < TILE))
           if (cave) cand.push([x, ty, 4, { x: wx(x), y: ty * TILE - 26, kind: 'wall', r: r.id }]); else priced('top', [x, ty, { x: wx(x), y: ty * TILE - 26, kind: 'wall', r: r.id }]);
@@ -368,6 +361,20 @@
           if (free(x, y) && !doorway(x, y) && !doorCells.has(key(x, y)) && N4.some(([dx, dy]) => at(x + dx, y + dy) === 0) && roomy(x, y, 'torch_stand') && !(at(x, y - 1) === 0 && hungAt(wx(x), y, half('torch_stand')))) priced('stand', [x, y, { x: wx(x), y: wy(y), n: 'torch_stand', solid: 1, r: r.id, cell: [x, y], big: 1 }]);
         if (!cave) for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (!wallOnly && free(x, y) && !doorway(x, y)) floorLights(x, y);
         if (!cave && !wallOnly) for (const [bx, by, bw, bh] of r.wings || []) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) if (free(x, y) && !doorway(x, y) && N4.every(([dx, dy]) => at(x + dx, y + dy) !== 6)) floorLights(x, y);
+        return cand; };
+      for (let k = 0; k < (plat ? 48 : 12); k++) { let dark = null;
+        let want = LRULE.reach, forLoot = false;
+        // (a room's dark chest is the first spot a rule that leaves the dark lights: the one light then serves the room and its loot)
+        const darkChest = chestCells.find((q) => near[q] > 1 && !gave.has(q)), chestSpot = darkChest === undefined ? null : [open[darkChest][0], open[darkChest][1], near[darkChest], darkChest];
+        // (a dark chest takes the rule's loot prices: a stretch with no spot for a standing light still lights it with candles)
+        if (LRULE.cover < 1 && covered()) { if (!chestSpot) break; dark = chestSpot; want = 1; forLoot = true; }
+        else if (chestSpot && !bareRoom) { dark = chestSpot; want = 1; forLoot = true; }
+        else for (let i = 0; i < open.length; i++) { const v = lights.length ? near[i] : 9; if (darkAt(i) && !gave.has(i) && (!dark || v > dark[2])) dark = [open[i][0], open[i][1], v, i]; }
+        if (!dark && bareLeft) { bareLeft = false; if (!floorLit()) { bareRoom = true; gave.clear(); k--; continue; } }
+        if (!dark) break;
+        const pricing = forLoot ? 'loot' : bareRoom ? 'bare' : 'base';
+        if (cave || !spots || spotsPricing !== pricing) { spots = lightSpots(forLoot ? LRULE.lootCost : bareRoom ? { ...LCOST, ...LRULE.bare } : LCOST); spotsPricing = pricing; }
+        const cand = spots;
         const viable = cand.filter((c) => Math.hypot(c[3].x - wx(dark[0]), (c[3].y - wy(dark[1])) / 0.8) <= LIGHT_R[c[3].n || c[3].kind] * want * TILE);
         // (a look's rule leaves the dark it cannot light: its lights are the few its kinds allow)
         if (!viable.length) { if (!plat && LRULE.cover >= 1) return false; gave.add(dark[3]); k--; continue; }
@@ -378,7 +385,7 @@
         // the plateaus' ground glows from hot fissures where a cave's mushrooms grow, and its glass is obsidian (TASKS 405)
         if (plat && /^shroom_/.test(best.n)) best.n = 'vent_mg'; if (plat && best.n === 'crystal_cv') best.n = 'obsidian_mg';
         if (best.n) decor.push(best); else torches.push(best);
-        lights.push([best.x, best.y, LIGHT_R[best.n || best.kind]]); shine(lights[lights.length - 1]); } return LRULE.cover < 1 || ![...gave].some((i) => near[i] > 1); };
+        lights.push([best.x, best.y, LIGHT_R[best.n || best.kind]]); shine(lights[lights.length - 1]); spots = null; } return LRULE.cover < 1 || ![...gave].some((i) => near[i] > 1); };
     // the shop: shelves on the back wall, the merchant behind a three-cell counter with the scales on it, sacks and a barrel
     // closing the space behind it, the armour and weapon stands at the sides, a sign over the counter, a lantern by every way in
     let shop = null;
