@@ -1,10 +1,11 @@
 // live/sim_checks_caverns.js — selfCheck's part for the floors of caves (a hewn look's `cavern`, dungeon_caverns.js): over the floors
 // checked, each look's floors keep the shape its cavern's `shape` asks for (the halls' share of the floor, the median width, the
 // corridors' share, the straight edge within its band, the water and the crossings a floor, its big halls no fewer than the cavern's
-// least), every floor is laid on its cavern's map size, and every floor has no rock enclosed in
-// it, no walk round deep water longer than its relief's `detour` allows and no way to a room narrower than two cells. The shape is
-// read as the geometry critic's tool reads it (tools/measure/floors_fidelity/shape.py), so the two give the same numbers. Node only,
-// like sim_checks.js.
+// least), and read as one cave, not a cluster of rooms: few pieces of wide floor, the biggest holding its share of the floor, halls of
+// several forms and of sizes far apart. Every floor is laid on its cavern's map size, and every floor has no rock enclosed in it, no
+// walk round deep water longer than its relief's `detour` allows and no way to a room narrower than two cells; every form a look
+// cuts its rooms to is one its kind's shaper reads. The shape is read as the geometry critic's tools read it
+// (tools/measure/floors_fidelity/shape.py, plan.py), so they give the same numbers. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
   const SEEDS = [1, 77, 4242, 5], FLOORS = [1, 2, 3, 4];
@@ -12,6 +13,9 @@
   // more than NECK_REACH cells off any stretch WIDE_MIN across (a short neck between two halls is no corridor); a straight edge is a
   // run of STRAIGHT_RUN cells and more along one side
   const HALL_MIN = 9, NARROW_MAX = 3, WIDE_MIN = 7, NECK_REACH = 2, STRAIGHT_RUN = 5;
+  // the plan's widths: the floor's stretches PIECE_WIDTH cells wide and more fall into pieces (four ways; one of PIECE_LEAST cells and
+  // more counts), and its stretches MERGE_WIDTH wide and more into the halls a wide mouth merges
+  const PIECE_WIDTH = 5, MERGE_WIDTH = 7, PIECE_LEAST = 20;
   const CLOSED = new Set([0, 4]), WALKED = new Set([1, 5]);
   const layFloor = (runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode: 'looks', runSeed, from: 1, town: 0 });
   const mean = (list) => list.reduce((a, v) => a + v, 0) / Math.max(1, list.length);
@@ -49,6 +53,13 @@
           if (nx >= 0 && ny >= 0 && nx < W && ny < H && !open[n] && !seen[n]) { seen[n] = 1; part.push(n); } } }
       if (!border) out.push(part.length); }
     return out; };
+  // the sizes of the pieces the cells `keep` passes fall into, four ways
+  const piecesOf = (keep, W, H) => { const seen = new Uint8Array(W * H), sizes = [];
+    for (let k0 = 0; k0 < W * H; k0++) { if (!keep(k0) || seen[k0]) continue; const part = [k0]; seen[k0] = 1;
+      for (let i = 0; i < part.length; i++) { const k = part[i], x = k % W;
+        for (const n of [x > 0 ? k - 1 : -1, x < W - 1 ? k + 1 : -1, k - W, k + W]) if (n >= 0 && n < W * H && keep(n) && !seen[n]) { seen[n] = 1; part.push(n); } }
+      sizes.push(part.length); }
+    return sizes; };
   const deepWater = (m) => { const pits = new Set(m.pits); return (k) => m.cells[k] === 6 && !pits.has(k); };
   const realCrossings = (m) => m.crossings.filter((c) => !c.rift && !c.chasm && c.kind !== 'neck').length;
 
@@ -63,7 +74,13 @@
     return { halls: widths.filter((w) => w >= HALL_MIN).length / cells.length, width: median(widths),
       corridors: cells.filter((k) => width[k] <= NARROW_MAX && !wideNear(k)).length / cells.length,
       straight: runs.filter((n) => n >= STRAIGHT_RUN).reduce((a, n) => a + n, 0) / Math.max(1, edges),
+      pieces: piecesOf((k) => width[k] >= PIECE_WIDTH, W, H).filter((n) => n >= PIECE_LEAST).length,
+      merged: Math.max(0, ...piecesOf((k) => width[k] >= MERGE_WIDTH, W, H)) / cells.length,
       water, crossings: realCrossings(m), islets: islets(open, W, H) }; };
+  // a floor's halls (its rooms but the chambers and the secret ones): the forms they are cut to, and their biggest box's area over
+  // the smallest's
+  const hallsOf = (m) => m.rooms.filter((r) => r.type !== 'secret' && !r.chamber);
+  const spreadOf = (halls) => { const areas = halls.map((r) => r.w * r.h); return Math.max(...areas) / Math.min(...areas); };
 
   // the walk round a deep body against the way over it, as the water stage lays its crossings (dungeon_terrain.js)
   const detourIssue = (m, rule) => { const deep = deepWater(m), walk = (k) => WALKED.has(m.cells[k]), seen = new Uint8Array(m.W * m.H);
@@ -85,7 +102,7 @@
       const look = D.FLOOR_LOOKS[m.look], C = look && look.cavern;
       if (!C) continue;
       if (C.size && (m.W !== C.size[0] || m.H !== C.size[1])) out.push(`${tag}: laid on ${m.W}×${m.H}, not its cavern's ${C.size.join('×')}`);
-      const shape = { ...caveShape(m), bigHalls: m.rooms.filter((r) => r.type !== 'secret' && !r.chamber).length };
+      const halls = hallsOf(m), shape = { ...caveShape(m), bigHalls: halls.length, forms: halls.map((r) => r.form), spread: spreadOf(halls) };
       const islets = shape.islets.filter((n) => n < C.islet); if (islets.length) out.push(`${tag}: rock enclosed in the floor, ${islets.join(', ')} cells`);
       const water = D.reliefOf(look, 'water'), issue = water && water.detour && detourIssue(m, water.detour);
       if (issue) out.push(`${tag}: ${issue}`);
@@ -98,10 +115,25 @@
       if (at('corridors') > S.corridors) out.push(`${tag}: corridors ${at('corridors').toFixed(2)} of the floor, over ${S.corridors}`);
       if (at('straight') < S.straight[0] || at('straight') > S.straight[1]) out.push(`${tag}: straight edge ${at('straight').toFixed(2)}, off ${S.straight.join('–')}`);
       if (at('water') < S.water) out.push(`${tag}: ${at('water').toFixed(0)} water cells a floor, under ${S.water}`);
-      if (at('crossings') < S.crossings) out.push(`${tag}: ${at('crossings').toFixed(1)} crossings a floor, under ${S.crossings}`); }
+      if (at('crossings') < S.crossings) out.push(`${tag}: ${at('crossings').toFixed(1)} crossings a floor, under ${S.crossings}`);
+      if (at('pieces') > S.pieces) out.push(`${tag}: ${at('pieces').toFixed(1)} pieces of floor ${PIECE_WIDTH} cells wide a floor, over ${S.pieces}`);
+      if (at('merged') < S.merged) out.push(`${tag}: its biggest stretch ${MERGE_WIDTH} cells wide holds ${at('merged').toFixed(2)} of the floor, under ${S.merged}`);
+      const forms = new Set(list.flatMap((q) => q.forms)).size; if (forms < S.forms) out.push(`${tag}: ${forms} forms of hall over the floors checked, under ${S.forms}`);
+      if (at('spread') < S.spread) out.push(`${tag}: its biggest hall's box ${at('spread').toFixed(1)} times its smallest's, under ${S.spread}`); }
     if (!Object.keys(byLook).length) out.push('cavern: no floor of the looks run is laid as caves');
+  }
+
+  // every form a look cuts its rooms to (its cavern's, its halls', its boss halls') is one its kind's shaper reads, and the shapers
+  // tell a form of no kind and one short of its kind's knobs
+  const BROKEN_FORMS = [{ id: 'no_kind', kind: 'none' }, { id: 'no_knobs', kind: 'lobes' }];
+  function cavernFormsCheck(out) {
+    for (const [id, L] of Object.entries(D.FLOOR_LOOKS)) { const C = L.cavern || {};
+      const forms = [...(C.hubForms || []), ...(C.forms || []), ...((C.chamber || {}).forms || []), ...(L.halls || []), ...Object.values(L.bossHalls || {}).map((h) => h.form).filter(Boolean)];
+      for (const form of forms) for (const issue of DGX.formIssues(form)) out.push(`look ${id}: the form «${form.id}» ${issue}`); }
+    for (const form of BROKEN_FORMS) if (!DGX.formIssues(form).length) out.push(`cavern forms: the broken form «${form.id}» passes its shaper`);
   }
 
   SIMX.checks.kit.caveShape = caveShape;
   SIMX.checks.add('cavernShapeCheck', cavernShapeCheck, { slow: true });
+  SIMX.checks.add('cavernFormsCheck', cavernFormsCheck);
 })(typeof window !== 'undefined' ? window : globalThis);
