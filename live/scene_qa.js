@@ -846,6 +846,8 @@
     const LOOK_SEEDS = 60, DECK_LEAD = 3, ARRIVAL_STEPS = 90;
     // a web shown by a light within this many cells of it
     const WEB_LIT = 4;
+    // how many cells round a deep cell the frame of the floor, the shallows and the deep water side by side counts them
+    const DEPTHS_REACH = 3;
     // the floor cell nearest (x, y), of the cells `within` takes when given
     const floorNear = (m, x, y, within = () => true) => { let best = null, far = Infinity;
       for (let k = 0; k < m.cells.length; k++) if (m.cells[k] === 1 && within(k)) { const d = Math.hypot(((k % m.W) + 0.5) * TILE - x, (Math.floor(k / m.W) + 0.5) * TILE - y); if (d < far) { far = d; best = [((k % m.W) + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE]; } }
@@ -861,6 +863,12 @@
       water: (R) => { const w = R.map.waterFeatures.filter((q) => q.kind === 'waterfall' || q.kind === 'spring').sort((a, b) => b.n - a.n)[0]; return w && focusAt(R.map, w.x, w.y); },
       crossing: (R) => { const c = R.map.crossings.find((q) => !q.rift && q.kind !== 'neck'); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y); },
       neck: (R) => { const c = R.map.crossings.find((q) => q.kind === 'neck'); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y); },
+      // the floor, the shallows and the deep water side by side: the deep cell with the most of both shallows and dry floor round it
+      depths: (R) => { const m = R.map, W = m.W, wet = SIM.Q.waterSet(m); let best = -1, most = 0;
+        for (let k = 0; k < m.cells.length; k++) { if (m.cells[k] !== 6) continue; let shallow = 0, dry = 0;
+          for (let j = -DEPTHS_REACH; j <= DEPTHS_REACH; j++) for (let i = -DEPTHS_REACH; i <= DEPTHS_REACH; i++) { const n = k + j * W + i; if (m.cells[n] !== 1) continue; if (wet.has(n)) shallow++; else dry++; }
+          if (shallow * dry > most) { most = shallow * dry; best = k; } }
+        return best < 0 ? null : focusAt(m, (best % W + 0.5) * TILE, (Math.floor(best / W) + 0.5) * TILE); },
       boss: (R) => { const r = R.map.rooms.find((q) => q.type === 'boss'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
       wall: (R, LK) => { const hung = R.map.decor.filter((d) => d.wall && LK.dress.wall && LK.dress.wall.kinds[d.n]); if (!hung.length) return null;
         const best = hung.map((d) => [hung.filter((o) => inView(d, o)).length, d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x, best.y + DECK_LEAD * TILE)); },

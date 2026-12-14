@@ -340,6 +340,9 @@
   // a cave's deep water (cell 6) and the bridges over it are water too, and deep water has a mask of its own (TASKS 302)
   const waterTex = (m) => { const w = new Set((m.water || []).concat(m.waterBridges || [], (m.crossings || []).flatMap((c) => c.cells))); return maskTex(m, 'water', (x, y) => w.has(y * m.W + x) || SIM.Q.cell(m, x, y) === 6, (x, y) => FLOW[m.waterFlow?.[y * m.W + x]] || [0, 0], 1); };
   const deepTex = (m) => maskTex(m, 'deep', (x, y) => SIM.Q.cell(m, x, y) === 6, null, 1);
+  // the dry floor a cell round the deep water, where a look's water leaves its wet band (LOOK_WATER)
+  const bankTex = (m) => { const wet = SIM.Q.waterSet(m), deep = (x, y) => SIM.Q.cell(m, x, y) === 6;
+    return maskTex(m, 'bank', (x, y) => { if (deep(x, y) || wet.has(y * m.W + x)) return false; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (deep(x + i, y + j)) return true; return false; }, null, 1, 1); };
   const SRC_KIND = { waterfall: 0, breach: 1, spring: 2 }, SRC_DIR = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
   // a cave's open cells (floor, water, doors, found secrets) for its rock outline (CAVE)
   const openTex = (m) => { const hid = SIM.Q.secretMask(m), ch = chasmUnder(m); return maskTex(m, 'open', (x, y) => { const v = SIM.Q.cell(m, x, y); return v !== 0 && v !== 4 && !hid.has(y * m.W + x) && !ch.has(y * m.W + x); }, null, 1); };
@@ -417,5 +420,5 @@
 
   Object.assign(SCX, {
     ARCH, archNear, archWalk, TOP_LIFT, topTint, topUniforms, TOWN_LIGHT, TOWN_FACE, railPts, bake, lavaUnder, lavaTex, surgeTex, surgeBox, lavaGlowTex, swimTex, fallU, cliffTex, lavaNearTex,
-    crustTex, topTex, veinTex, waterTex, deepTex, SRC_KIND, SRC_DIR, openTex, voidTex, seenTex, spellFloor });
+    crustTex, topTex, veinTex, waterTex, deepTex, bankTex, SRC_KIND, SRC_DIR, openTex, voidTex, seenTex, spellFloor });
 })(typeof window !== 'undefined' ? window : globalThis);

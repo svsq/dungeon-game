@@ -18,9 +18,18 @@
   // unset: left), so a web hung in the other corner, or laid in a hall's corner on that side, is mirrored; banner: the chance a stretch of top wall hangs a banner; biomeProps: whether
   // its rooms draw on the biome's props as well as its own; alt: prop name → the paintings this look draws it as (the prop keeps its
   // name, light and sound); dress: a hewn floor's dressing (dungeon_dress.js), none for the looks laid the old way; breaks: its props a
-  // blow breaks (CASK), none for a look whose props only rock
+  // blow breaks (CASK), none for a look whose props only rock; water: how its water is drawn (WATER_FIELDS), none for the old pools
   const LOOK_DEFAULTS = { web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {},
-    webs: ['dc_web'], spun: {}, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {} };
+    webs: ['dc_web'], spun: {}, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null };
+  // a look's water (scene_world.js lookWater, LOOK_WATER in scene_core.js), read at a glance as floor, shallows a hero wades and deep
+  // water no one crosses: shallow, the shallows' colour laid `see` thick over the floor under them (1 hides the floor); deep, the deep
+  // water's colour, opaque; lip, the pale line where water meets the floor; brink, the line where the shallows drop into the deep;
+  // bank, how dark the wet band of floor a cell wide round the deep water goes (0: none); shine, how strongly the fires and glints show
+  // in it; flow, how strongly a stream's shallows run streaked down their flow (0: all of it lies still); own, the share of its own
+  // colour it shows unlit, so it keeps its hue under the fires' orange; frozen, the shallows a sheet
+  // of ice with cracks and snow along their banks, every source frozen where it fell and nothing ringing round what stands in it;
+  // basin, the painting of a fountain's basin
+  const WATER_COLOURS = ['shallow', 'deep', 'lip', 'brink'], WATER_SHARES = ['see', 'bank', 'shine', 'flow', 'own'];
   const ZONE_BIOMES = ['crypt', 'arcane', 'dungeon'], ROOM_BIOMES = ['dungeon', 'crypt', 'lava', 'arcane'];
   const BIOME_LOOKS = {
     dungeon: { decals: ['dc_crack', 'dc_grime', 'dc_rubble', 'dc_slab', 'dc_straw', 'dc_shards', 'dc_leaves'], web: 0.35, lay: { rooms: 3, maze: 2 } },
@@ -172,8 +181,8 @@
   // fire: the glow drawn over its cold painting [r, amt], embers: the sparks off it); stand: the light of a
   // standing light painted as one of the look's [r, amt, col]; flame: where that painting holds its fire, as STAND_FLAME (data_world.js); shaft: the daylight from a ceiling grate (`plans` it falls into
   // first, its patch's `grid` of panes `pane` view px apart, `col`, `amt`, the dust column's height `up`, `reach` cells for the generator);
-  // lows: the cold light the ice and the water keep in the dark, a soft pool [r, amt, col] over each crossing between the halls and over
-  // the flooded lowlands, one to every `step` cells of water each way; tone: a painting's colour scaled down [r, g, b], for the pale ice
+  // lows: the light the water throws back in the dark, a soft pool [r, amt, col] over its banks, one to every `step` cells of the floor
+  // edging it (over the water's middle it lit the water up to the floor's own level, and the two read as one); tone: a painting's colour scaled down [r, g, b], for the pale ice
   // that, lit as the floor, stood out brighter than the hero and the boss;
   // scene: the biome's light fields the look sets (scene.js, scene_light.js: ambient, fire colour and reach, the abyss's stone)
   const REDBRICK_LIGHT = {
@@ -185,8 +194,13 @@
     stand: { lantern_rb_a: [215, 1.3, [1, 0.66, 0.22]], lantern_rb_b: [185, 1.15, [1, 0.66, 0.22]] },
     flame: { lantern_rb_a: [[0, 40, 6, 10]], lantern_rb_b: [[0, 26, 7, 12]] },
     shaft: { plans: ['winecellar', 'cells'], grid: 4, pane: 24, col: [0.95, 1, 1.06], amt: 3.2, up: 110, reach: 2 },
+    // (the brick's water had no light of its own and sank to the void's level, read as a pit: a dull warm sheen off it)
+    lows: { r: 170, amt: 0.25, col: [0.72, 0.58, 0.44], step: 6 },
     scene: { amb: [0.28, 0.19, 0.13], ambK: 0.9, ambLvl: 0.88, torch: [1, 0.56, 0.2], torchR: 0.7, rock: [0.04, 0.026, 0.022] },
   };
+  // the red brick's water (WATER_COLOURS): murky and warm as the brick round it, the deep water at about 0.7 of the floor's light so it
+  // reads as water and not as a pit, the shallows a thin olive film the floor shows through, a dark wet band of floor round the deep
+  const REDBRICK_WATER = { shallow: [0.11, 0.15, 0.13], deep: [0.1, 0.155, 0.13], lip: [0.62, 0.58, 0.44], brink: [0.06, 0.06, 0.045], see: 0.5, bank: 0.35, shine: 0.6, flow: 1, own: 0.2, frozen: false, basin: 'water_basin' };
   // a look's boss halls, by the boss that waits in one (bossHalls): the boss's floor cuts its hall to the look's own plan.
   // box: the hall's box in cells [w, h]; form: the form its box is cut to (a `halls` entry); clear: the cells kept open round the boss;
   // set: its pieces as a plan's set (ROOM_PLANS), laid whether or not the look's plans name them; `at: 'ring'` lays a piece `ring`
@@ -277,10 +291,13 @@
     },
     stand: { lantern_crate_gl_a: [220, 1.5, LANTERN_GL], lantern_crate_gl_b: [200, 1.4, LANTERN_GL] },
     flame: { lantern_crate_gl_a: [[0, 36, 6, 10]], lantern_crate_gl_b: [[26, 14, 5, 9]] },
-    lows: { r: 210, amt: 0.55, col: ICE_GLOW, step: 4 },
+    lows: { r: 210, amt: 0.4, col: ICE_GLOW, step: 5 },
     tone: { ice_column_gl: [0.68, 0.74, 0.82], ice_altar_gl: [0.8, 0.84, 0.9] },
     scene: { amb: [0.08, 0.11, 0.18], ambK: 0.9, ambLvl: 0.88, torch: [1, 0.76, 0.5], torchR: 0.7, candle: [1, 0.78, 0.54], candleP: 1, rock: [0.018, 0.026, 0.045] },
   };
+  // the glacier's water: frozen. The shallows a sheet of pale ice lighter than the slabs, the deep water open holes in it, dark blue-green
+  // under a pale rim of ice; no wet band, the ice's own rim marks the drop
+  const GLACIER_WATER = { shallow: [0.29, 0.34, 0.38], deep: [0.05, 0.14, 0.18], lip: [0.78, 0.86, 0.92], brink: [0.7, 0.82, 0.9], see: 0.7, bank: 0, shine: 0.35, flow: 0, own: 0.08, frozen: true, basin: 'water_basin' };
   // the necromancer's hall in the ice, read as REDBRICK_BOSS_HALLS: a ritual circle ringed with candles at its middle, an altar of ice
   // between two braziers and the dead sealed in ice at its back, lecterns with their books, bones, and ice columns the fight shelters behind
   const GLACIER_BOSS_HALLS = {
@@ -301,7 +318,7 @@
   Object.assign(FLOOR_LOOKS, {
     redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, cavern: REDBRICK_CAVERN, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE, breaks: REDBRICK_BREAKS,
       sheets: { floor: 'floor_rb_tex', floorPath: 'floorpath_rb_tex', wall: 'wall_rb_tex', top: 'walltop_rb_tex', rim: 'rim_rb_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0], water: [0.09, 0.065, 0.05] },
+      skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: REDBRICK_WATER,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, guardroom: 3, winecellar: 3, dininghall: 3, cells: 2, dais: 1 },
       halls: [{ id: 'square', p: 4, round: [2.8, 3.6], rag: 0.5, edge: [-0.2, 0.7] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
@@ -310,7 +327,7 @@
       alt: { torch_stand: ['lantern_rb_a'], candlestick: ['lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, cavern: GLACIER_CAVERN, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE, breaks: GLACIER_BREAKS,
       sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0], water: [0.05, 0.075, 0.11] },
+      skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: GLACIER_WATER,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
       webs: ['dc_web_gl_a', 'dc_web_gl_b'], spun: { dc_web_gl_a: 1, dc_web_gl_b: 1, web_nest_gl: 1 }, banner: 0, biomeProps: false, dress: GLACIER_DRESS, light: hallsLit(GLACIER_LIGHT, GLACIER_BOSS_HALLS), bossHalls: GLACIER_BOSS_HALLS,
       // (lantern_crate_gl_b, a wide crate under snow with its lantern on its side, reads as a chest: no light is painted as it)
@@ -347,7 +364,7 @@
 
   // what a registry or a map of floors to looks gets wrong, as lines for a check: unknown names, a look without its biome, a floor with none or two
   const LOOK_FIELDS = { biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object',
-    webs: 'array', spun: 'object', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object' };
+    webs: 'array', spun: 'object', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object' };
   const kindOf = (v) => (Array.isArray(v) ? 'array' : typeof v);
   const isRange = (a, low) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === 'number' && v >= low) && a[0] <= a[1];
   const hallIssues = (h) => [typeof h.id === 'string' && h.id ? null : 'has no id', h.p > 0 ? null : 'has no weight', isRange(h.round, 1) ? null : 'has no corner range from 1',
@@ -411,6 +428,10 @@
     const LW = Lt.lows; if (LW && !(LW.r > 0 && LW.amt > 0 && LW.step >= 1 && COLOUR(LW.col))) out.push('its lowlands have no pool');
     const S = Lt.shaft; if (S && !(Array.isArray(S.plans) && S.grid > 0 && S.pane > 0 && S.amt > 0 && S.reach > 0 && COLOUR(S.col))) out.push('its shaft has no patch');
     return out; };
+  // a look's water (WATER_COLOURS, WATER_SHARES): every colour set, every share from 0 to 1, frozen a yes or no, the basin a painting's name
+  const waterIssues = (W) => [...WATER_COLOURS.filter((k) => !COLOUR(W[k])).map((k) => `has no ${k} colour`),
+    ...WATER_SHARES.filter((k) => !(typeof W[k] === 'number' && W[k] >= 0 && W[k] <= 1)).map((k) => `has no ${k} share from 0 to 1`),
+    typeof W.frozen === 'boolean' ? null : 'is neither frozen nor open', typeof W.basin === 'string' && W.basin ? null : 'has no basin painting'].filter(Boolean);
   // a breakable prop (CASK): one of the look's own, with its blows, its pot, its break and its debris
   const breakIssues = (L, n, B) => [(L.propSize || {})[n] ? null : 'is no prop of the look', Number.isInteger(B.hp) && B.hp >= 1 ? null : 'takes no whole number of blows',
     typeof B.loot === 'string' && typeof B.kind === 'string' ? null : 'pays no pot or breaks as nothing',
@@ -439,7 +460,8 @@
       for (const [boss, h] of Object.entries(L.bossHalls || {})) { if (!D.BOSSES[boss]) out.push(`look ${id}: the hall of «${boss}», which is not one of BOSSES`);
         bossHallIssues(h).forEach((s) => out.push(`look ${id}: the hall of ${boss} ${s}`));
         lightIssues(h.light || {}).forEach((s) => out.push(`look ${id}: the hall of ${boss}'s light ${s}`)); }
-      lightIssues(L.light || {}).forEach((s) => out.push(`look ${id}: its light ${s}`)); }
+      lightIssues(L.light || {}).forEach((s) => out.push(`look ${id}: its light ${s}`));
+      if (L.water) waterIssues(L.water).forEach((s) => out.push(`look ${id}: its water ${s}`)); }
     for (const [mode, M] of Object.entries(runs)) { if (!M.looks) continue;
       for (let f = 1; f <= M.floors; f++) { const on = M.looks.filter((e) => f >= e.from && f <= e.to);
         if (on.length !== 1) out.push(`run ${mode}: floor ${f} has ${on.length} looks, not one`); }

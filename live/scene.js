@@ -13,10 +13,11 @@
     LAVA_D.set(m, { g, d }); return d; };
   // the small bright pool at a standing light's flame [r, amt]
   const STAND_CORE = [44, 1.3];
-  // where a look's lowlands keep their cold light: the middle of each crossing and every `step`-th cell of water each way
+  // where a look's water throws its light back: the dry floor edging the water (shallows or deep), every `step`-th cell along a bank's run
   const LOWLANDS = new WeakMap(), lowlandsOf = (m, step) => { if (LOWLANDS.has(m)) return LOWLANDS.get(m); const at = (k) => [(k % m.W + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE];
-    const middles = (m.crossings || []).filter((c) => c.cells.length).map((c) => c.cells.map(at).reduce(([ax, ay], [x, y]) => [ax + x / c.cells.length, ay + y / c.cells.length], [0, 0]));
-    const out = [...middles, ...(m.water || []).filter((k) => (k % m.W) % step === 0 && Math.floor(k / m.W) % step === 0).map(at)]; LOWLANDS.set(m, out); return out; };
+    const wet = SIM.Q.waterSet(m), isWater = (k) => wet.has(k) || m.cells[k] === 6, dry = (k) => m.cells[k] === 1 && !wet.has(k);
+    const bank = (k) => dry(k) && [k - 1, k + 1, k - m.W, k + m.W].some(isWater);
+    const out = m.cells.map((_, k) => k).filter((k) => bank(k) && ((k % m.W) + Math.floor(k / m.W)) % step === 0).map(at); LOWLANDS.set(m, out); return out; };
   SC.render = (t) => {
     G.drop();   // (third review of PR 62)
     const ST = SC.state || SIM.Q.idle(), GT = ST.t, R = ST.run;

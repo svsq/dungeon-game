@@ -48,6 +48,8 @@
     if (issues.length) out.push(`floor looks: records for floors 5–8 are refused: ${issues.join('; ')}`);
     const broken = { ...D.FLOOR_LOOKS, broken: { ...D.FLOOR_LOOKS.redbrick, id: 'broken', biome: 'nowhere', tile: { floor: 288.5, wall: 224, top: 96 }, decals: 'dc_crack' } };
     if (D.looksIssues(broken, {}).length < 3) out.push('floor looks: a record with an unknown biome, a fractional period and a decal string is not caught');
+    const dry = { ...D.FLOOR_LOOKS, dry: { ...D.FLOOR_LOOKS.redbrick, id: 'dry', water: { ...D.FLOOR_LOOKS.redbrick.water, deep: [0.1, 0.1], see: 2, frozen: 'yes', basin: '' } } };
+    if (D.looksIssues(dry, {}).filter((s) => s.includes('look dry: its water')).length < 4) out.push('floor looks: water with no deep colour, a share over 1, no frozen flag and no basin is not caught');
     let threw = false; try { D.floorLookAt([], 1); } catch (e) { threw = true; }
     if (!threw) out.push('floor looks: a floor with no look is read without a throw');
   }
