@@ -968,6 +968,8 @@
         if (plat && boss && rx - 2 <= exitR.x + exitR.w && rx + rw + 2 >= exitR.x && ry - 2 <= exitR.y + exitR.h && ry + rh + 2 >= exitR.y) ok = false;
         // nor in a lake's rock (TASKS 427): it all goes to lava, and a block of dark left standing in it gave the cache away
         if (figHit(rx - 2, ry - 2, rw + 4, rh + 4) || inHallBox(rx, ry, rw, rh)) ok = false;
+        // (nor its passage past the fake wall: in a hall's box it read as the hall's way out, kept clear into the cache over its chest)
+        if (plen) { const [ux, uy] = C(3, 0), [vx, vy] = C(2 + plen, 1); if (inHallBox(Math.min(ux, vx), Math.min(uy, vy), Math.abs(vx - ux) + 1, Math.abs(vy - uy) + 1)) ok = false; }
         // (never off another cache: its tell's cells took the one cell its chest stands on)
         if ((roomOf(hx, hy) || {}).type === 'secret') ok = false;
         // a plateau's cache is dug up into the top wall (TASKS 425): solid rock over it up to the map's edge, the wall coming down
