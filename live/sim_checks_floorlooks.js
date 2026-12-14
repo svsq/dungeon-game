@@ -50,6 +50,9 @@
     if (D.looksIssues(broken, {}).length < 3) out.push('floor looks: a record with an unknown biome, a fractional period and a decal string is not caught');
     const dry = { ...D.FLOOR_LOOKS, dry: { ...D.FLOOR_LOOKS.redbrick, id: 'dry', water: { ...D.FLOOR_LOOKS.redbrick.water, deep: [0.1, 0.1], see: 2, frozen: 'yes', basin: '' } } };
     if (D.looksIssues(dry, {}).filter((s) => s.includes('look dry: its water')).length < 4) out.push('floor looks: water with no deep colour, a share over 1, no frozen flag and no basin is not caught');
+    const BROKEN_FORDS = [{ ...D.FLOOR_LOOKS.redbrick.water.ford, widths: [24, 16] }, { ...D.FLOOR_LOOKS.redbrick.water.ford, names: [] }, { ...D.FLOOR_LOOKS.redbrick.water.ford, gap: 0 }, 'stones'];
+    for (const ford of BROKEN_FORDS) { const looks = { ...D.FLOOR_LOOKS, rough: { ...D.FLOOR_LOOKS.redbrick, id: 'rough', water: { ...D.FLOOR_LOOKS.redbrick.water, ford } } };
+      if (!D.looksIssues(looks, {}).some((s) => s.includes('look rough: its water has its ford'))) out.push(`floor looks: a ford's stones ${JSON.stringify(ford)} are not caught`); }
     let threw = false; try { D.floorLookAt([], 1); } catch (e) { threw = true; }
     if (!threw) out.push('floor looks: a floor with no look is read without a throw');
   }

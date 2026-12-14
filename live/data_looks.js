@@ -76,10 +76,10 @@
   // chest: the halls' monsters and chests over the layout's. shape: what its floors measure, the self-check's bounds (sim_checks_caverns.js): halls, the floor's share
   // in stretches nine cells wide and more, at least; width, the floor's median width, at least; corridors, the share in narrow ways
   // off the halls, at most; straight, the edge's share in straight runs [least, most]; water, its cells a floor; crossings over it a
-  // floor; pieces, the stretches five cells wide and more a floor falls into, at most; merged, the biggest stretch seven cells wide and
+  // floor [least, most], necks of shallows left out (with them a floor of caves crosses its water two or three times, as the caves' floors do; the check reads 16 floors, so its least is low); pieces, the stretches five cells wide and more a floor falls into, at most; merged, the biggest stretch seven cells wide and
   // more, its share of the floor, at least; forms, the halls' forms the floors checked show, at least; spread, the biggest hall's box
   // over the smallest's on a floor, at least; doors, the share of the campaign's doors on the floors of the same numbers, at least
-  const CAVERN_SHAPE_FIELDS = ['halls', 'width', 'corridors', 'water', 'crossings', 'pieces', 'merged', 'forms', 'spread', 'doors'];
+  const CAVERN_SHAPE_FIELDS = ['halls', 'width', 'corridors', 'water', 'pieces', 'merged', 'forms', 'spread', 'doors'];
   const REDBRICK_HUB_FORMS = [{ id: 'cave_hub', kind: 'lobes', p: 1, n: [3, 4], main: [[0.6, 0.8], [0.7, 0.9]], lobe: [[0.35, 0.5], [0.4, 0.6]], round: [2, 2.4], rag: 0.8, edge: [0.1, 1] }];
   const REDBRICK_HALL_FORMS = [
     { id: 'cave_oval', kind: 'oval', p: 2, round: [2, 2.6], rag: 1, edge: [0.2, 1.2] },
@@ -92,7 +92,7 @@
     neck: { n: [1, 1], w: [2, 3], gap: [4, 6], hall: [[12, 15], [10, 12]], dry: 0 }, gate: { n: [0, 1], gap: [3, 4], dry: 1 },
     chamber: { n: [4, 5], box: [[9, 12], [7, 9]], shut: [1, 2], mouth: [5, 6], passage: [3, 4], gulf: 3, forms: REDBRICK_CHAMBER_FORMS },
     hubForms: REDBRICK_HUB_FORMS, forms: REDBRICK_HALL_FORMS, smooth: 1, islet: 30, rough: 3, pop: 1.6, chest: 0.5,
-    shape: { halls: 0.4, width: 7, corridors: 0.15, straight: [0.1, 0.3], water: 150, crossings: 1, pieces: 5.5, merged: 0.28, forms: 3, spread: 1.8, doors: 0.25 } };
+    shape: { halls: 0.4, width: 7, corridors: 0.15, straight: [0.1, 0.3], water: 150, crossings: [0.5, 3.5], pieces: 5.5, merged: 0.28, forms: 3, spread: 1.8, doors: 0.25 } };
   const GLACIER_HUB_FORMS = [{ ...REDBRICK_HUB_FORMS[0], id: 'ice_hub', p: 3, main: [[0.6, 0.8], [0.8, 1]] }, { id: 'ice_ring', kind: 'pillar', p: 1, column: [[3.5, 4.5], [3.2, 3.8]], round: [2, 2.4], rag: 0.7, edge: [0, 0.9] }];
   const GLACIER_HALL_FORMS = [
     { id: 'ice_oval', kind: 'oval', p: 3, round: [2, 2.6], rag: 0.9, edge: [0, 1] },
@@ -101,7 +101,7 @@
     { id: 'ice_tongue', kind: 'tongue', p: 2, box: [[19, 23], [14, 16]], len: [4, 6], width: [3, 4], front: 0.6, round: [2.4, 3], rag: 0.6, edge: [0, 0.9] }];
   const GLACIER_CAVERN = { ...REDBRICK_CAVERN, size: [80, 60], hub: [[30, 36], [16, 19]], hall: [[17, 23], [14, 18]], mouth: [6, 11], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], gap: [7, 9], hall: [[12, 16], [10, 13]], dry: 3 },
     chamber: { ...REDBRICK_CAVERN.chamber, box: [[10, 13], [8, 10]], mouth: [7, 8] }, hubForms: GLACIER_HUB_FORMS, forms: GLACIER_HALL_FORMS,
-    shape: { halls: 0.6, width: 10, corridors: 0.08, straight: [0.1, 0.3], water: 150, crossings: 1, pieces: 5, merged: 0.4, forms: 3, spread: 1.8, doors: 0.25 } };
+    shape: { halls: 0.6, width: 10, corridors: 0.08, straight: [0.1, 0.3], water: 150, crossings: [0.5, 3.5], pieces: 5, merged: 0.4, forms: 3, spread: 1.8, doors: 0.25 } };
   // a breakable prop: hp, the blows it takes; loot, the pot whose drops it pays (sim_world.js POT_DROPS); kind, the break it sounds as;
   // debris, what it leaves on the floor [material, pieces, spread] (scene_actors.js DEBRIS_LOOK). The lamps on crates stay whole: their
   // light is the hall's
@@ -200,7 +200,11 @@
   };
   // the red brick's water (WATER_COLOURS): murky and warm as the brick round it, the deep water at about 0.7 of the floor's light so it
   // reads as water and not as a pit, the shallows a thin olive film the floor shows through, a dark wet band of floor round the deep
-  const REDBRICK_WATER = { shallow: [0.11, 0.15, 0.13], deep: [0.1, 0.155, 0.13], lip: [0.62, 0.58, 0.44], brink: [0.06, 0.06, 0.045], see: 0.5, bank: 0.35, shine: 0.6, flow: 1, own: 0.2, frozen: false, basin: 'water_basin' };
+  // Its fords are stepping stones of a few sizes laid in staggered rows along the way (DGX.fordStones, view px), a gap of water
+  // round each: stones one to a cell touching their neighbours read as a paved strip; perCell, the stones a cell of the ford at most
+  const FORD_STONES = { names: ['ford_a', 'ford_b'], widths: [16, 20, 24], aspect: 0.5, pitch: 26, turn: 0.25, jitter: 2, gap: 4, perCell: 1.5 };
+  const REDBRICK_WATER = { shallow: [0.11, 0.15, 0.13], deep: [0.1, 0.155, 0.13], lip: [0.62, 0.58, 0.44], brink: [0.06, 0.06, 0.045], see: 0.5, bank: 0.35, shine: 0.6, flow: 1, own: 0.2, frozen: false, basin: 'water_basin',
+    ford: FORD_STONES };
   // a look's boss halls, by the boss that waits in one (bossHalls): the boss's floor cuts its hall to the look's own plan.
   // box: the hall's box in cells [w, h]; form: the form its box is cut to (a `halls` entry); clear: the cells kept open round the boss;
   // set: its pieces as a plan's set (ROOM_PLANS), laid whether or not the look's plans name them; `at: 'ring'` lays a piece `ring`
@@ -296,8 +300,9 @@
     scene: { amb: [0.08, 0.11, 0.18], ambK: 0.9, ambLvl: 0.88, torch: [1, 0.76, 0.5], torchR: 0.7, candle: [1, 0.78, 0.54], candleP: 1, rock: [0.018, 0.026, 0.045] },
   };
   // the glacier's water: frozen. The shallows a sheet of pale ice lighter than the slabs, the deep water open holes in it, dark blue-green
-  // under a pale rim of ice; no wet band, the ice's own rim marks the drop
-  const GLACIER_WATER = { shallow: [0.29, 0.34, 0.38], deep: [0.05, 0.14, 0.18], lip: [0.78, 0.86, 0.92], brink: [0.7, 0.82, 0.9], see: 0.7, bank: 0, shine: 0.35, flow: 0, own: 0.08, frozen: true, basin: 'water_basin_ice' };
+  // under a pale rim of ice; no wet band, the ice's own rim marks the drop. A ford is the ice itself frozen over the hole, no stones
+  const GLACIER_WATER = { shallow: [0.29, 0.34, 0.38], deep: [0.05, 0.14, 0.18], lip: [0.78, 0.86, 0.92], brink: [0.7, 0.82, 0.9], see: 0.7, bank: 0, shine: 0.35, flow: 0, own: 0.08, frozen: true, basin: 'water_basin_ice',
+    ford: null };
   // the necromancer's hall in the ice, read as REDBRICK_BOSS_HALLS: a ritual circle ringed with candles at its middle, an altar of ice
   // between two braziers and the dead sealed in ice at its back, lecterns with their books, bones, and ice columns the fight shelters behind
   const GLACIER_BOSS_HALLS = {
@@ -372,7 +377,7 @@
   // a cavern record (REDBRICK_CAVERN): its counts and boxes are ranges, its counts of cells and chances numbers, its forms lists of a
   // look's halls' records (each kind's own knobs are its shaper's to check, dungeon_forms.js), a form's own box a pair of ranges
   const CAVERN_RANGES = [['halls'], ['hub', 0], ['hub', 1], ['hall', 0], ['hall', 1], ['gap'], ['mouth'], ['neck', 'n'], ['neck', 'w'], ['neck', 'gap'], ['neck', 'hall', 0],
-    ['neck', 'hall', 1], ['gate', 'n'], ['gate', 'gap'], ['chamber', 'n'], ['chamber', 'box', 0], ['chamber', 'box', 1], ['chamber', 'shut'], ['chamber', 'mouth'], ['chamber', 'passage'], ['shape', 'straight']];
+    ['neck', 'hall', 1], ['gate', 'n'], ['gate', 'gap'], ['chamber', 'n'], ['chamber', 'box', 0], ['chamber', 'box', 1], ['chamber', 'shut'], ['chamber', 'mouth'], ['chamber', 'passage'], ['shape', 'straight'], ['shape', 'crossings']];
   const CAVERN_NUMBERS = [['gulf'], ['smooth'], ['islet'], ['rough'], ['pop'], ['chest'], ['neck', 'dry'], ['gate', 'dry'], ['chamber', 'gulf']];
   const CAVERN_FORM_LISTS = [['hubForms'], ['forms'], ['chamber', 'forms']];
   const fieldAt = (o, path) => path.reduce((v, k) => (v === null || v === undefined ? v : v[k]), o);
@@ -428,10 +433,17 @@
     const LW = Lt.lows; if (LW && !(LW.r > 0 && LW.amt > 0 && LW.step >= 1 && COLOUR(LW.col))) out.push('its lowlands have no pool');
     const S = Lt.shaft; if (S && !(Array.isArray(S.plans) && S.grid > 0 && S.pane > 0 && S.amt > 0 && S.reach > 0 && COLOUR(S.col))) out.push('its shaft has no patch');
     return out; };
-  // a look's water (WATER_COLOURS, WATER_SHARES): every colour set, every share from 0 to 1, frozen a yes or no, the basin a painting's name
+  // a look's water (WATER_COLOURS, WATER_SHARES): every colour set, every share from 0 to 1, frozen a yes or no, the basin a painting's
+  // name, the ford's stones none (its ford drawn as the water's own surface) or a whole record
   const waterIssues = (W) => [...WATER_COLOURS.filter((k) => !COLOUR(W[k])).map((k) => `has no ${k} colour`),
     ...WATER_SHARES.filter((k) => !(typeof W[k] === 'number' && W[k] >= 0 && W[k] <= 1)).map((k) => `has no ${k} share from 0 to 1`),
-    typeof W.frozen === 'boolean' ? null : 'is neither frozen nor open', typeof W.basin === 'string' && W.basin ? null : 'has no basin painting'].filter(Boolean);
+    typeof W.frozen === 'boolean' ? null : 'is neither frozen nor open', typeof W.basin === 'string' && W.basin ? null : 'has no basin painting',
+    W.ford === null || fordIssue(W.ford) === null ? null : `has its ford's stones ${fordIssue(W.ford)}`].filter(Boolean);
+  // a ford's stones (FORD_STONES): paintings to draw, widths from small to big, the rest numbers above 0 (a turn and a jitter of 0 too)
+  const FORD_NUMBERS = ['aspect', 'pitch', 'gap', 'perCell'], FORD_MAYBE_NONE = ['turn', 'jitter'];
+  const fordIssue = (F) => (!F || typeof F !== 'object' ? 'not a record' : !Array.isArray(F.names) || !F.names.length || !F.names.every((n) => typeof n === 'string') ? 'with no paintings'
+    : !Array.isArray(F.widths) || !F.widths.length || F.widths.some((w, i) => !(w > 0) || (i && w < F.widths[i - 1])) ? 'with no widths from small to big'
+    : FORD_NUMBERS.some((k) => !(F[k] > 0)) || FORD_MAYBE_NONE.some((k) => !(F[k] >= 0)) ? 'with a number missing' : null);
   // a breakable prop (CASK): one of the look's own, with its blows, its pot, its break and its debris
   const breakIssues = (L, n, B) => [(L.propSize || {})[n] ? null : 'is no prop of the look', Number.isInteger(B.hp) && B.hp >= 1 ? null : 'takes no whole number of blows',
     typeof B.loot === 'string' && typeof B.kind === 'string' ? null : 'pays no pot or breaks as nothing',

@@ -135,7 +135,7 @@
         u_room: room ? [room.x * TILE, room.y * TILE, (room.x + room.w) * TILE, (room.y + room.h) * TILE] : [0, 0, MW, MH],
         u_fire: fires.flatMap((f) => [f[0], f[1], f[2], f[4]]), u_fireCol: fires.flatMap((f) => f[3]) }, G.xf(sx(waterBox[0]), sy(waterBox[1]), waterBox[2], waterBox[3]));
     }
-    if (!caveW) for (const k of m.waterBridges || []) { const x = (k % m.W + 0.5) * TILE, y = (Math.floor(k / m.W) + 0.5) * TILE; if (!vis(x, y)) continue;
+    if (!viewW) for (const k of m.waterBridges || []) { const x = (k % m.W + 0.5) * TILE, y = (Math.floor(k / m.W) + 0.5) * TILE; if (!vis(x, y)) continue;
       const n = rnd(k, 3) < 0.35 ? 'water_stone_b' : 'water_stone_a', [w, hh] = SZ(n), jx = Math.round((rnd(k, 5) - 0.5) * 4) * 2;
       L.shadow(sx(x + jx), sy(y + hh / 2), w * 0.45, 4, 0.5); drawProp(n, sx(x + jx), sy(y) + hh / 2, { flip: rnd(k, 9) < 0.5, u: { grade: [0.85, 0.72, 0, 1] } }); }
     const wetSet = SIM.Q.waterSet(m);
@@ -152,6 +152,10 @@
     // a ford of flat stepping stones, one to a cell, each a little off the grid, the water ringing round it
     const fordStones = (c) => { for (const k of c.cells) { const n = rnd(k, 3) < 0.4 ? 'ford_b' : 'ford_a', [w, hh] = SZ(n), x = (k % m.W + 0.5) * TILE + ev2((rnd(k, 5) - 0.5) * 8), y = (Math.floor(k / m.W) + 0.5) * TILE + ev2((rnd(k, 6) - 0.5) * 6);
       ripple(x, y + 3, w * 0.55, k); L.shadow(sx(x), sy(y) + hh * 0.3, w * 0.5, 4, 0.45); drawProp(n, sx(x), sy(y) + hh * 0.55, { flip: rnd(k, 9) < 0.5 }); spray(x, y, k); } };
+    // a look's ford: its stepping stones in staggered rows (DUNGEON.fordStones), the water showing between them; frozen over, none
+    const lookFordStones = (c) => { for (const [i, o] of DUNGEON.fordStones(m, c, LW.ford).entries()) { const [w0, h0] = SZ(o.n), sd = c.cells[0] + i;
+      ripple(o.x, o.y + 2, o.w * 0.55, sd); L.shadow(sx(o.x), sy(o.y) + o.h * 0.4, o.w * 0.5, 3, 0.45);
+      drawProp(o.n, sx(o.x), sy(o.y) + o.h / 2, { flip: o.flip, k: o.w / w0, j: { rot: o.rot, dx: 0, sy: o.h * w0 / (o.w * h0), fl: 0 } }); spray(o.x, o.y, sd); } };
     // the magma caves' crossings (TASKS 401, art 448/451): stepping stones are the tops of basalt columns sunk in the lava, one to a
     // cell, a little off the grid, a hot line where the lava licks their foot; an arch over a narrow river flowing toward the camera
     // is the painted basalt arch, its opening over the river (the lava runs on under it), scaled to the river's width; one over a
@@ -275,7 +279,8 @@
       if (!vis((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, 260)) continue;
       if (c.lava && c.kind === 'slabs') { basaltSlabs(c); continue; }
       if (c.lava && c.kind === 'arch') { stoneArch(c); continue; }
-      if (SIM.Q.crossingOnStones(m, c)) { fordStones(c); continue; }
+      if (LW && !LW.ford && (c.kind === 'ford' || SIM.Q.crossingOnStones(m, c))) continue;
+      if (SIM.Q.crossingOnStones(m, c)) { if (LW) lookFordStones(c); else fordStones(c); continue; }
       planks(c, bandX); }
     // a strand of moss hanging from the lip of a rock face, one art pixel wide: dark at its root, yellow-green at its tip, a leaf
     // pixel now and then to either side; it sways more the lower it hangs. Painted strands drawn this small melted into the rock

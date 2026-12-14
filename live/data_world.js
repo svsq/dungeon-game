@@ -363,13 +363,17 @@
   // middle), off the rooms' boxes; lowlands: [fewest, most] of a floor of caves' mouths between halls flooded (lowland: the
   // ragged oval's radii r [[x range], [y range]], its least cells, how `near` the walk from the start to the stairs its mouth lies);
   // detour: no walk round the deep water between two shore cells `least` to `reach` steps apart over it longer than `most` times the
-  // way over, a crossing laid where one is (`crossings` a floor at most); islet: rock the water leaves enclosed under this many cells
-  // goes under it; wide: the passes that widen the walk past the deep water to two cells where it squeezes it to one
+  // way over and longer by `gain` steps at least, a crossing laid where one is (`crossings` a floor at most); islet: rock the water
+  // leaves enclosed under this many cells goes under it; wide: the passes that widen the walk past the deep water to two cells where
+  // it squeezes it to one; cross: how its crossings are laid (dungeon_caverns.js), each straight and two cells wide, `most` cells
+  // long at most, landing `landing` cells deep on walked floor at either end, `apart` cells off any other; a piece of floor the
+  // water cuts off under `sliver` cells goes under it, and the crossings to the pieces it cuts off are laid in `passes` passes at most
   const RELIEF = {
     pit: { n: [1, 1], size: [10, 8] },
     rift: { ...RIFT, n: [1, 1], run: 4, span: [2, 3], off: 1, cut: 2, islet: 30 },
     water: { goal: [0.05, 0.03], least: 0, more: 0.06, lakes: [1, 2], bigArea: 0, pools: 2, streams: 2, refill: 0, onWay: 6, lowlands: [0, 0],
-      lowland: { r: [[6, 9], [4, 6]], least: 30, near: 8 }, detour: { most: 2.5, reach: 12, least: 3, crossings: 10 }, islet: 30, wide: 12 },
+      lowland: { r: [[6, 9], [4, 6]], least: 30, near: 8 }, detour: { most: 2.5, reach: 12, least: 3, gain: 10, crossings: 2 }, islet: 30, wide: 12,
+      cross: { most: 8, landing: 2, apart: 6, sliver: 40, passes: 16 } },
   };
   const ROOM_PLANS = {
     arena: { need: [], w: 0, bones: 0 },

@@ -3,7 +3,8 @@
 // corridors' share, the straight edge within its band, the water and the crossings a floor, its big halls no fewer than the cavern's
 // least), and read as one cave, not a cluster of rooms: few pieces of wide floor, the biggest holding its share of the floor, halls of
 // several forms and of sizes far apart. Every floor is laid on its cavern's map size, and every floor has no rock enclosed in it, no
-// walk round deep water longer than its relief's `detour` allows and no way to a room narrower than two cells; every form a look
+// walk round deep water longer than its relief's `detour` allows, no way to a room narrower than two cells and no crossing over the
+// water that runs crooked, ends at a wall, in the water or by another crossing, or lays its stones too close; every form a look
 // cuts its rooms to is one its kind's shaper reads. The shape is read as the geometry critic's tools read it
 // (tools/measure/floors_fidelity/shape.py, plan.py), so they give the same numbers. Node only, like sim_checks.js.
 (function (root) {
@@ -89,6 +90,30 @@
       const worst = DG.worstDetour(m.W, body, walk, deep, rule);
       if (worst) return `the walk round the water from ${worst.a % m.W},${Math.floor(worst.a / m.W)} is ${worst.round < 0 ? 'cut off' : worst.round + ' steps'} against ${worst.over} over it`; }
     return null; };
+  // the crossings over the water (the relief's water `cross`, dungeon_caverns.js): each straight and two lanes wide, both lanes landing
+  // `landing` cells deep on walked floor at either end, that floor leading on, the crossing itself left out, to `sliver` cells at least (no
+  // crossing ends at a wall, in the water or on a strip of floor under a wall), no other crossing `apart` cells near it; a ford's
+  // stones (the look's water `ford`) no more than `perCell` a cell of it, on its own cells, `gap` px apart at least
+  const crossingIssues = (m, cross, ford) => { const { W, H } = m, out = [], real = m.crossings.filter((c) => !c.rift && !c.chasm), deep = deepWater(m);
+    const all = new Set(real.flatMap((c) => c.cells)), walked = (k) => WALKED.has(m.cells[k]) && !deep(k) && !all.has(k);
+    const leadsOn = (k, own) => { const seen = new Set([k]), q = [k];
+      for (let i = 0; i < q.length && q.length < cross.sliver; i++) for (const d of [1, -1, W, -W]) { const n = q[i] + d; if (!seen.has(n) && !own.has(n) && WALKED.has(m.cells[n]) && !deep(n)) { seen.add(n); q.push(n); } }
+      return q.length >= cross.sliver; };
+    for (const c of real) { const hor = c.axis === 'x', U = (k) => (hor ? k % W : Math.floor(k / W)), V = (k) => (hor ? Math.floor(k / W) : k % W), at = (u, v) => (hor ? v * W + u : u * W + v);
+      const us = c.cells.map(U), lanes = [...new Set(c.cells.map(V))].sort((a, b) => a - b), where = `a ${c.kind} at ${c.cells[0] % W},${Math.floor(c.cells[0] / W)}`;
+      if (lanes.length !== 2 || lanes[1] - lanes[0] !== 1) { out.push(`${where} runs on ${lanes.length} lanes`); continue; }
+      for (const [end, dir] of [[Math.min(...us) - 1, -1], [Math.max(...us) + 1, 1]]) { const steps = Array.from({ length: cross.landing }, (_, i) => end + dir * i);
+        if (!steps.every((u) => lanes.every((v) => walked(at(u, v))))) out.push(`${where} lands on no floor ${cross.landing} cells deep`);
+        else if (!leadsOn(at(end, lanes[0]), new Set(c.cells))) out.push(`${where} lands on a strip of floor that leads nowhere`); }
+      const near = new Set(c.cells.flatMap((k) => { const x = k % W, y = Math.floor(k / W), ks = [];
+        for (let j = -cross.apart; j <= cross.apart; j++) for (let i = -cross.apart; i <= cross.apart; i++) if (Math.abs(i) + Math.abs(j) <= cross.apart && x + i >= 0 && y + j >= 0 && x + i < W && y + j < H) ks.push((y + j) * W + x + i); return ks; }));
+      if (real.some((o) => o !== c && o.cells.some((k) => near.has(k)))) out.push(`${where} lies within ${cross.apart} cells of another crossing`);
+      if (!ford || !SIMX.crossingOnStones(m, c)) continue;
+      const stones = DG.fordStones(m, c, ford), own = new Set(c.cells);
+      if (stones.length > ford.perCell * c.cells.length) out.push(`${where} lays ${stones.length} stones on ${c.cells.length} cells`);
+      if (stones.some((o) => !own.has(Math.floor(o.y / TILE) * W + Math.floor(o.x / TILE)))) out.push(`${where} lays a stone off its cells`);
+      if (stones.some((a, i) => stones.slice(i + 1).some((b) => DGX.stoneGap(a, b) < ford.gap))) out.push(`${where} lays two stones nearer than ${ford.gap} px`); }
+    return out; };
   // a body two cells wide walks from the spawn to the stairs and into every room but a secret one (the water stage keeps the walk
   // that wide past its deep water, dungeon_terrain.js)
   const narrowIssue = (m) => { const walk = Uint8Array.from(m.cells, (c) => (WALKED.has(c) ? 1 : 0)), from = Math.floor(m.spawn.y / TILE) * m.W + Math.floor(m.spawn.x / TILE);
@@ -107,6 +132,7 @@
       const water = D.reliefOf(look, 'water'), issue = water && water.detour && detourIssue(m, water.detour);
       if (issue) out.push(`${tag}: ${issue}`);
       const narrow = narrowIssue(m); if (narrow) out.push(`${tag}: ${narrow}`);
+      if (water && water.cross) for (const issue of crossingIssues(m, water.cross, look.water && look.water.ford)) out.push(`${tag}: ${issue}`);
       (byLook[m.look] = byLook[m.look] || { C, list: [] }).list.push(shape); }
     for (const [look, { C, list }] of Object.entries(byLook)) { const at = (key) => mean(list.map((q) => q[key])), S = C.shape, tag = `cavern ${look}`;
       if (at('bigHalls') < C.halls[0]) out.push(`${tag}: ${at('bigHalls').toFixed(1)} big halls a floor, under ${C.halls[0]}`);
@@ -115,12 +141,15 @@
       if (at('corridors') > S.corridors) out.push(`${tag}: corridors ${at('corridors').toFixed(2)} of the floor, over ${S.corridors}`);
       if (at('straight') < S.straight[0] || at('straight') > S.straight[1]) out.push(`${tag}: straight edge ${at('straight').toFixed(2)}, off ${S.straight.join('–')}`);
       if (at('water') < S.water) out.push(`${tag}: ${at('water').toFixed(0)} water cells a floor, under ${S.water}`);
-      if (at('crossings') < S.crossings) out.push(`${tag}: ${at('crossings').toFixed(1)} crossings a floor, under ${S.crossings}`);
+      if (at('crossings') < S.crossings[0] || at('crossings') > S.crossings[1]) out.push(`${tag}: ${at('crossings').toFixed(1)} crossings a floor, off ${S.crossings.join('–')}`);
       if (at('pieces') > S.pieces) out.push(`${tag}: ${at('pieces').toFixed(1)} pieces of floor ${PIECE_WIDTH} cells wide a floor, over ${S.pieces}`);
       if (at('merged') < S.merged) out.push(`${tag}: its biggest stretch ${MERGE_WIDTH} cells wide holds ${at('merged').toFixed(2)} of the floor, under ${S.merged}`);
       const forms = new Set(list.flatMap((q) => q.forms)).size; if (forms < S.forms) out.push(`${tag}: ${forms} forms of hall over the floors checked, under ${S.forms}`);
       if (at('spread') < S.spread) out.push(`${tag}: its biggest hall's box ${at('spread').toFixed(1)} times its smallest's, under ${S.spread}`); }
     if (!Object.keys(byLook).length) out.push('cavern: no floor of the looks run is laid as caves');
+    // (a crossing laid on the map's corner rock, two lanes wide, lands nowhere: the check sees it)
+    const m = layFloor(SEEDS[0], FLOORS[0]), water = D.reliefOf(D.FLOOR_LOOKS[m.look], 'water'), W = m.W, rockCorner = [W + 1, W + 2, 2 * W + 1, 2 * W + 2];
+    if (water && !crossingIssues({ ...m, crossings: [{ kind: 'ford', axis: 'x', cells: rockCorner }] }, water.cross, null).length) out.push('cavern: a crossing on the rock is not caught');
   }
 
   // every form a look cuts its rooms to (its cavern's, its halls', its boss halls') is one its kind's shaper reads, and the shapers

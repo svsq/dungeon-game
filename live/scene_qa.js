@@ -855,6 +855,7 @@
     const meanOf = (m, cells) => [cells.reduce((a, k) => a + (k % m.W + 0.5) * TILE, 0) / cells.length, cells.reduce((a, k) => a + (Math.floor(k / m.W) + 0.5) * TILE, 0) / cells.length];
     const focusAt = (m, x, y, hero) => ({ x, y, hero: hero || floorNear(m, x, y) });
     const inView = (a, b) => Math.abs(a.x - b.x) < SCX.VW / 2 && Math.abs(a.y - b.y) < SCX.VH / 2;
+    const crossingFocus = (m, kind) => { const c = m.crossings.filter(kind).sort((a, b) => b.cells.length - a.cells.length)[0]; if (!c) return null; const [x, y] = meanOf(m, c.cells); return focusAt(m, x, y); };
     // the camera's centre and the hero's place for each kind of frame, read off a floor: null when the floor has none of it
     const LOOK_RELIEF_KINDS = ['pit', 'rift'];
     const LOOK_FOCUS = {
@@ -863,6 +864,9 @@
       // (a frozen look draws no spring under its ice: its frame is of a fall frozen down a wall)
       water: (R, LK) => { const w = R.map.waterFeatures.filter((q) => q.kind === 'waterfall' || q.kind === 'spring' && !(LK.water && LK.water.frozen)).sort((a, b) => b.n - a.n)[0]; return w && focusAt(R.map, w.x, w.y); },
       crossing: (R) => { const c = R.map.crossings.find((q) => !q.rift && q.kind !== 'neck'); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y); },
+      // a ford (its stepping stones, or the ice frozen over the hole) and a bridge on its deck, each the longest of its floor
+      ford: (R) => crossingFocus(R.map, (c) => c.kind === 'ford' && c.look !== 'walk' || SIM.Q.crossingOnStones(R.map, c)),
+      bridge: (R) => crossingFocus(R.map, (c) => c.kind === 'bridge' && !c.rift && !c.chasm && !SIM.Q.crossingOnStones(R.map, c)),
       neck: (R) => { const c = R.map.crossings.find((q) => q.kind === 'neck'); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y); },
       // the floor, the shallows and the deep water side by side: the deep cell with the most of both shallows and dry floor round it
       depths: (R) => { const m = R.map, W = m.W, wet = SIM.Q.waterSet(m); let best = -1, most = 0;

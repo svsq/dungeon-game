@@ -2,7 +2,7 @@
 // A stage of tryGen (ARCHITECTURE.md §4.2): it reads the floor's shared values from GF and leaves there what later stages use; null rerolls.
 (function (root) {
   const DGX = root.DGX, {
-    D, NO_SHOP, TILE, WALK_FAR, crossCuts, inRm, lakeOk, lakeWays, layCrossing, mul32, narrowTo, noise2, onRim, riverAt, riverOk, riverWays, straightRuns,
+    D, NO_SHOP, TILE, WALK_FAR, crossCuts, inRm, lakeOk, lakeWays, mul32, narrowTo, noise2, onRim, riverAt, riverOk, riverWays, straightRuns,
     wayRooms, shuffleBy, wideReach, roomGoal } = DGX;
   // how far past a bridge's end its landing is looked for, as DUNGEON.bridgeLands does
   const LANDING_REACH = 4;
@@ -648,7 +648,7 @@
       : hewn ? D.reliefOf(hewn, 'water') : null;
     if (waterPlan) {
       const Q = mul32(seed ^ 0x302c0de), shuffle = (a) => shuffleBy(a, Q);
-      const wt = new Uint8Array(W * H), cross = new Uint8Array(W * H), deep = new Uint8Array(W * H), flowW = new Int8Array(W * H).fill(-1), D4 = [1, -1, W, -W], D8 = [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1];
+      const wt = new Uint8Array(W * H), sunk = new Uint8Array(W * H), cross = new Uint8Array(W * H), deep = new Uint8Array(W * H), flowW = new Int8Array(W * H).fill(-1), D4 = [1, -1, W, -W], D8 = [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1];
       const inBox = (r, x, y, p) => x >= r.x - p && x < r.x + r.w + p && y >= r.y - p && y < r.y + r.h + p;
       // kept dry: the start, the merchant and the boss's hall with their rock round them (the shop's back wall stays two cells thick),
       // the pockets with their chests, every room's core (the fire, the stairs, the altar) and the map's rim
@@ -673,16 +673,22 @@
           if (!shore) out.push(part); }
         return out; };
       const shoresHeld = () => !shorelessDeep().length;
-      const settle = () => { cross.fill(0); crossings.length = 0;
-        for (let k = 0; k < W * H; k++) deep[k] = wt[k] && (lc || !D8.some((d) => cells[k + d] === 1 && !wt[k + d])) ? 1 : 0;
-        if (!crossCuts(W, H, cells, start.cy * W + start.cx, walk, isDeep, takeCross, crossKind, crossLow, crossShort, crossings)) return false;
+      // (a hewn floor's piece of floor the water cuts off under its `sliver` cells goes under the water, `sunk`: deep though dry floor
+      // lies by it, and its crossings run straight, dungeon_caverns.js)
+      const markDeep = () => { for (let k = 0; k < W * H; k++) deep[k] = wt[k] && (lc || sunk[k] || !D8.some((d) => cells[k + d] === 1 && !wt[k + d])) ? 1 : 0; };
+      const from = start.cy * W + start.cx, keptDry = (k) => dryAt(k % W, Math.floor(k / W));
+      const crossHewn = () => { for (let slivers = DGX.cutSlivers(W, H, from, walk, keptDry, waterPlan.cross); slivers.length; slivers = DGX.cutSlivers(W, H, from, walk, keptDry, waterPlan.cross)) {
+        for (const k of slivers.flat()) { wt[k] = 1; sunk[k] = 1; } markDeep(); }
+        return DGX.crossCutsStraight(W, H, from, walk, isDeep, takeCross, crossKind, waterPlan.cross, crossings); };
+      const settle = () => { cross.fill(0); crossings.length = 0; markDeep();
+        if (!(hewn ? crossHewn() : crossCuts(W, H, cells, from, walk, isDeep, takeCross, crossKind, crossLow, crossShort, crossings))) return false;
         return shoresHeld(); };
       const share = () => { let w = 0, o = 0; for (let k = 0; k < W * H; k++) if (cells[k] === 1) { o++; if (wt[k]) w++; } return w / Math.max(1, o); };
       const bodies = [];
       // one body of water at a time: undone whole if it leaves the floor in pieces no crossing can join
-      const tryBody = (carve) => { const c0 = cells.slice(), w0 = wt.slice(), f0 = flowW.slice(), n0 = waterFeatures.length, b0 = bodies.length;
+      const tryBody = (carve) => { const c0 = cells.slice(), w0 = wt.slice(), s0 = sunk.slice(), f0 = flowW.slice(), n0 = waterFeatures.length, b0 = bodies.length;
         if (carve() !== false) { tidy(); if (settle()) return true; }
-        for (let k = 0; k < W * H; k++) cells[k] = c0[k]; wt.set(w0); flowW.set(f0); waterFeatures.length = n0; bodies.length = b0; settle(); return false; };
+        for (let k = 0; k < W * H; k++) cells[k] = c0[k]; wt.set(w0); sunk.set(s0); flowW.set(f0); waterFeatures.length = n0; bodies.length = b0; settle(); return false; };
       const mark = (ks, kind) => { for (const k of ks) { cells[k] = 1; wt[k] = 1; } bodies.push({ kind, cells: ks }); };
       // a source on the wall over a water cell (x, y): a fall needs the top wall three cells wide, a breach a side wall two thick
       const sourceAt = (x, y, room, kinds) => { const opts = [];
@@ -821,9 +827,7 @@
           return out; };
         const worstOf = () => bodiesOfDeep().map((b) => DGX.worstDetour(W, b, walk, wade, rule)).filter(Boolean).sort((p, q) => q.ratio - p.ratio)[0];
         for (let n = 0; n < rule.crossings; n++) { const worst = worstOf(); if (!worst) break;
-          // (the way over's longest run through the deep water: a crossing spans one stretch of it)
-          let run = [], best = []; for (const k of worst.way) { if (deep[k]) run.push(k); else run = []; if (run.length > best.length) best = run.slice(); }
-          layCrossing(W, cells, best.reverse(), isDeep, takeCross, crossKind, crossLow, crossShort, crossings);
+          if (!DGX.crossDetour(W, H, worst, walk, isDeep, takeCross, crossKind, waterPlan.cross, rule, crossings)) return null;
           // (a sliver of deep water the crossing cut off from its shallows is waded as shallows)
           for (const part of shorelessDeep()) for (const k of part) deep[k] = 0; }
         if (worstOf()) return null; }
