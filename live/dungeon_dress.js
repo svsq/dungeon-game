@@ -14,6 +14,18 @@
   const BACK_SLACK = 4;
   // how far a piece laid round another looks for its cell, unless its entry sets `reach` (cells)
   const BY_REACH = 2;
+  // how many times a wall detail is drawn again when it falls across a step of the wall
+  const FIT_PICKS = 3;
+  // a piece lying flat in the floor keeps this many cells off deep water (a lid at the brink read as a box over the water)
+  const FLAT_DEEP_GAP = 1;
+  // a piece lying flat in the floor, `n` centred on (px, py): every cell under its drawn box dry floor, no deep water FLAT_DEEP_GAP
+  // cells round it (`at` the map's cells, `wet` its water cells)
+  const flatDry = (at, wet, W, n, px, py) => { const hw = (D.PROP_W[n] || TILE) / 2, hh = (D.PROP_H[n] || TILE) / 2;
+    const x0 = Math.floor((px - hw) / TILE), x1 = Math.floor((px + hw - 1) / TILE), y0 = Math.floor((py - hh) / TILE), y1 = Math.floor((py + hh - 1) / TILE);
+    for (let j = y0 - FLAT_DEEP_GAP; j <= y1 + FLAT_DEEP_GAP; j++) for (let i = x0 - FLAT_DEEP_GAP; i <= x1 + FLAT_DEEP_GAP; i++) {
+      if (at(i, j) === DGX.DEEP_CELL) return false;
+      if (i >= x0 && i <= x1 && j >= y0 && j <= y1 && (at(i, j) !== 1 || wet.has(j * W + i))) return false; }
+    return true; };
   // pieces standing snug may come this close, as a share of their two half widths
   const SNUG_OVERLAP = 0.8;
   // a wide piece blocks the cells its drawn width covers, less this much at each end (view px)
@@ -140,10 +152,11 @@
     const cornerSide = (x, y) => (rock(x - 1, y) ? -1 : rock(x + 1, y) ? 1 : 0);
     // one piece n of entry e at (x, y), `snug` the pieces it may stand close by: the piece laid, or null when the cell does not take it
     const laid = (list, o) => { list.push(o); return o; };
+    const dryUnder = (n, x, y) => flatDry(at, wet, W, n, wx(x), (y + 0.5) * TILE);
     const put = (r, e, at, n, x, y, by, snug) => {
       const k = y * W + x;
       if (at === 'on') return laid(decor, { x: by.x, y: by.y + 1, n, r: r.id });
-      if (isDecal(n)) { if (flatTaken.has(k) || hard.has(k) || !standable(r, e, x, y)) return null; flatTaken.add(k); const coin = Dz() < 0.5 ? 1 : 0, side = at === 'corner' && look.spun[n] ? cornerSide(x, y) : 0;
+      if (isDecal(n)) { if (flatTaken.has(k) || hard.has(k) || !standable(r, e, x, y) || (flatSet.has(n) && !dryUnder(n, x, y))) return null; flatTaken.add(k); const coin = Dz() < 0.5 ? 1 : 0, side = at === 'corner' && look.spun[n] ? cornerSide(x, y) : 0;
         return laid(stains, { x: wx(x), y: (y + 0.5) * TILE, n, f: side ? (side === look.spun[n] ? 0 : 1) : coin, s: 1 }); }
       if (!standable(r, e, x, y) || !free(x, y) || hard.has(k)) return null;
       if (e.open) { used.add(key(x, y)); return laid(decor, { x: wx(x), y: wy(y), n, r: r.id }); }
@@ -214,8 +227,9 @@
     const wallDetails = (spec, only) => { const kinds = Object.entries(spec.kinds), chance = spec.per8 / 8;
       for (let y = 2; y < H; y++) for (let x = 1; x < W - 1; x++) { if (at(x, y) !== 1 || !rock(x, y - 1) || !rock(x, y - 2) || secretCells.has(y * W + x) || !only(x, y)) continue;
         for (let t = 0, tries = Math.floor(chance) + (Dz() < chance % 1 ? 1 : 0); t < tries; t++) {
-          const px = wx(x) + Math.round((Dz() - 0.5) * TILE * 0.5);
-          const [n, q] = pickKind(kinds), hw = q.w / 2 + WALL_GAP, foot = y * TILE - 8 - liftOf(q);
+          // (a detail across a step of the wall is drawn again, another kind at another place, up to FIT_PICKS times)
+          let px, n, q; for (let pick = 0; pick < FIT_PICKS && !(q && flatFace(at, px, y, q.w / 2)); pick++) { px = wx(x) + Math.round((Dz() - 0.5) * TILE * 0.5); [n, q] = pickKind(kinds); }
+          const hw = q.w / 2 + WALL_GAP, foot = y * TILE - 8 - liftOf(q);
           if (!flatFace(at, px, y, q.w / 2) || detailAt(px, y, q.w) || hungAt(px, y, hw) || doorTop(px, y, hw) || hiddenAt(px, y, hw, foot) || waterFeatures.some((s) => Math.abs(s.x - px) < SOURCE_GAP * TILE && Math.abs(s.y - y * TILE) < SOURCE_GAP * TILE)) continue;
           decor.push({ x: px, y: foot, n, wall: 1 }); details.push([px, y, q.w]); } } };
     const hangDetails = () => { for (const [px, y] of details) hangs.push([px, y]); };
@@ -274,5 +288,5 @@
 
   // the top corner a look's web or nest is drawn spun into (-1 left, 1 right): left unless its look's `spun` says otherwise
   const spunSide = (look, n) => (look.spun && look.spun[n]) || -1;
-  Object.assign(DGX, { dresser, flatFace, spanOf, paintedAs, spunSide, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, BACK_FOOT, BACK_SLACK });
+  Object.assign(DGX, { dresser, flatFace, flatDry, spanOf, paintedAs, spunSide, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, BACK_FOOT, BACK_SLACK });
 })(typeof window !== 'undefined' ? window : globalThis);

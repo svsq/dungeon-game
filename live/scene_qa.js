@@ -891,6 +891,9 @@
       // the standing lights painted as the look's own (a lantern on a crate), their flames where the painting holds them, as many as one frame takes
       lamp: (R, LK) => { const lit = R.map.decor.filter((d) => !d.wall && (LK.light.flame || {})[d.alt || d.n]); if (!lit.length) return null;
         const best = lit.map((d) => [lit.filter((o) => inView(d, o)).length, d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x, best.y + DECK_LEAD * TILE)); },
+      // the pieces lying flat in the floor (the look's dressing's `flat`: hatches, grates), the widest one in the middle
+      flat: (R, LK) => { const lying = R.map.decals.filter((d) => (LK.dress.flat || []).includes(d.n)); if (!lying.length) return null;
+        const best = lying.sort((a, b) => (D.PROP_W[b.n] || 0) - (D.PROP_W[a.n] || 0))[0]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x + DECK_LEAD * TILE, best.y)); },
       // a web in a top corner, spun into it: one by a light that shows it first, then one by a right wall, where a picture spun the
       // other way showed its fan to the wall
       web: (R, LK) => { const m = R.map, W = m.W, rock = (x, y) => m.cells[y * W + x] === 0, lights = [...m.torches, ...m.decor.filter((d) => !d.wall && (LK.light.flame || {})[d.alt || d.n])];

@@ -248,7 +248,7 @@
       bowl_stone_gl: [50, 37, 'stone'], bench_gl_a: [63, 22, 'wood'], bench_gl_b: [64, 22, 'wood'], long_table_gl_b: [160, 63, 'wood'],
       long_table_gl_c: [128, 59, 'wood'], stool_gl_a: [40, 40, 'wood'], stool_gl_b: [38, 36, 'wood'], desk_gl_a: [120, 64, 'wood'],
       desk_gl_b: [111, 50, 'wood'], spider_egg_gl_a: [30, 42, 'cloth'], spider_egg_gl_b: [30, 38, 'cloth'], stairs_small_gl: [49, 23, 'stone'],
-      hatch_gl_a: [70, 60, 'wood'], hatch_gl_b: [79, 56, 'wood'], grate_gl_a: [54, 36, 'metal'], grate_gl_b: [58, 36, 'metal'],
+      hatch_gl_a: [72, 36, 'wood'], hatch_gl_b: [80, 44, 'wood'], grate_gl_a: [54, 36, 'metal'], grate_gl_b: [58, 36, 'metal'],
       ice_altar_gl: [96, 56, 'crystal'], sarcophagus_gl_a: [46, 64, 'crystal'], sarcophagus_gl_b: [87, 37, 'crystal'], lectern_gl: [38, 56, 'wood'], ice_column_gl: [44, 80, 'crystal'],
   };
   const GLACIER_DECALS = ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c',

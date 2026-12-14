@@ -60,5 +60,5 @@
       return mid || (D.PROP_W[paint] || 0) < K.wall || byWall(cells); };
     return { lane, sight, openings, fits, paintOf };
   };
-  Object.assign(DGX, { openingsOf, lanesOf, drawnBox });
+  Object.assign(DGX, { openingsOf, lanesOf, drawnBox, DEEP_CELL: DEEP });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -42,7 +42,7 @@
     wd_icicles_gl_g: 40, wd_icicles_gl_h: 40, wd_frost_gl_a: 36, wd_frost_gl_b: 30, wd_frost_gl_c: 24,
     wd_vein_gl: 96, wd_ring_gl_a: 18, wd_ring_gl_b: 18, wd_post_gl_a: 38, wd_post_gl_b: 38,
     wd_cloth_gl: 28, wd_hole_gl_a: 25, wd_hole_gl_b: 25, edge_plank_gl_a: 16, edge_plank_gl_b: 12,
-    edge_post_gl_a: 54, edge_rift_gl_a: 64, edge_rift_gl_b: 64, stairs_small_gl: 23, hatch_gl_a: 60, hatch_gl_b: 56, grate_gl_a: 36, grate_gl_b: 36,
+    edge_post_gl_a: 54, edge_rift_gl_a: 64, edge_rift_gl_b: 64, stairs_small_gl: 23, hatch_gl_a: 36, hatch_gl_b: 44, grate_gl_a: 36, grate_gl_b: 36,
     cocoon_rb_a: 56, cocoon_rb_b: 32, egg_clutch_rb: 40, wd_web_rb_a: 48, wd_web_rb_b: 36,
     ice_altar_gl: 56, sarcophagus_gl_a: 64, sarcophagus_gl_b: 37, lectern_gl: 56, ice_column_gl: 80, wd_runes_gl: 32,
   };
