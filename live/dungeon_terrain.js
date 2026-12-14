@@ -995,7 +995,7 @@
         const ex = dy ? (hx + 1) * TILE : (dx < 0 ? hx : hx + 1) * TILE, ey = dx ? (hy + 1) * TILE : (dy < 0 ? hy : hy + 1) * TILE;
         // how it is hidden: a banner, a bookshelf or a statue in front of it (top walls only, the ones the camera faces),
         // or a mechanism somewhere near (a loose flagstone, a sconce or a lever that pulls down) that sinks it
-        const kind = pick(dir === 'u' && !cave ? ['banner', 'banner', 'shelf', 'shelf', 'statue', 'statue', 'lever', 'lever'] : ['lever']);
+        const kind = pick(dir === 'u' && !cave ? look.secretCovers : ['lever']);
         secrets.push({ room: sr.id, dir, dx, dy, x: ex, y: ey, wall, hide, front, open: 0, kind, host: (roomOf(hx, hy) || {}).id }); }
       // a cache inside a cache (TASKS 1692): rarely a second one dug on from the far wall of a first, deep enough that it stands free of the front rows
       const Nr = mul32(seed ^ 0x1671); if (!cave && !pl && Nr() < 0.14) for (const q0 of secrets.slice()) { const r0 = rooms[q0.room], [dx, dy, dir] = [q0.dx, q0.dy, q0.dir], px = dy ? 1 : 0, py = dx ? 1 : 0, dep0 = dy ? r0.h : r0.w, wid0 = dy ? r0.w : r0.h; if (dep0 < 4 || wid0 < 5) continue;

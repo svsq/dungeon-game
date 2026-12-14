@@ -26,6 +26,10 @@
       if (at(i, j) === DGX.DEEP_CELL) return false;
       if (i >= x0 && i <= x1 && j >= y0 && j <= y1 && (at(i, j) !== 1 || wet.has(j * W + i))) return false; }
     return true; };
+  // a piece standing with its foot in row y, `n` centred on px: no deep water under its drawn width nor FLAT_DEEP_GAP cells round it
+  const clearOfDeep = (at, n, px, y) => { const hw = (D.PROP_W[n] || TILE) / 2, x0 = Math.floor((px - hw) / TILE), x1 = Math.floor((px + hw - 1) / TILE);
+    for (let j = y - FLAT_DEEP_GAP; j <= y + FLAT_DEEP_GAP; j++) for (let i = x0 - FLAT_DEEP_GAP; i <= x1 + FLAT_DEEP_GAP; i++) if (at(i, j) === DGX.DEEP_CELL) return false;
+    return true; };
   // pieces standing snug may come this close, as a share of their two half widths
   const SNUG_OVERLAP = 0.8;
   // a wide piece blocks the cells its drawn width covers, less this much at each end (view px)
@@ -75,7 +79,7 @@
     const DR = look.dress, Dz = mul32(seed ^ DRESS_SEED), dri = (lo, hi) => lo + Math.floor(Dz() * (hi - lo + 1)), pick = (list) => list[Math.floor(Dz() * list.length)];
     const inBox = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
     const rock = (x, y) => { const c = at(x, y); return c === 0 || c === undefined; };
-    const flatSet = new Set(DR.flat || []), isDecal = (n) => n.startsWith('dc_') || flatSet.has(n);
+    const offDeepSet = new Set(DR.offDeep || []), flatSet = new Set(DR.flat || []), isDecal = (n) => n.startsWith('dc_') || flatSet.has(n);
     const cellK = (o) => Math.floor((o.y - 1) / TILE) * W + Math.floor(o.x / TILE);
     // the cells kept clear round where the hero comes in, the stairs, the doors, the traps, the start's fire, the altars and chests
     const zone = new Set(), clearRound = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) zone.add((y + j) * W + x + i); }, hero = DR.clear.hero;
@@ -164,6 +168,7 @@
       const back = at === 'back', s = spanOf(n), cs = spanCells(x, y, s);
       if (!cs.every(([cx, cy]) => standable(r, e, cx, cy) && free(cx, cy) && !hard.has(cy * W + cx) && (!back || rock(cx, cy - 1)))) return false;
       if (D.WALL_PIECES.has(n) && rock(x, y - 1) && !flatFace(ctx.at, wx(x), y, D.backPropWidth(n) / 2)) return false;
+      if (offDeepSet.has(n) && !clearOfDeep(ctx.at, n, wx(x), y)) return false;
       if (!roomyFor(x, y, n, snug) || (back && hungAt(wx(x), y, half(n))) || !ways.fits(n, wx(x), back ? y * TILE + BACK_FOOT : wy(y), cs, e.mid) || !keepsRoom(r, cs)) return null;
       claim(x, y, n); for (const [cx, cy] of cs) { used.add(key(cx, cy)); bulk.add(key(cx, cy)); harden(cx, cy); }
       if (back) { used.add(key(x, y + 1)); bulk.add(key(x, y + 1)); }
@@ -295,5 +300,5 @@
     return gap > 0 && decor.some((d) => standsLit(look, d) && Math.hypot(d.x - px, d.y - py) < gap); };
   // the top corner a look's web or nest is drawn spun into (-1 left, 1 right): left unless its look's `spun` says otherwise
   const spunSide = (look, n) => (look.spun && look.spun[n]) || -1;
-  Object.assign(DGX, { dresser, flatFace, flatDry, spanOf, paintedAs, spunSide, standsLit, standingLightNear, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, BACK_FOOT, BACK_SLACK });
+  Object.assign(DGX, { dresser, flatFace, flatDry, clearOfDeep, spanOf, paintedAs, spunSide, standsLit, standingLightNear, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, BACK_FOOT, BACK_SLACK });
 })(typeof window !== 'undefined' ? window : globalThis);

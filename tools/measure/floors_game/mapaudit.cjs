@@ -124,6 +124,8 @@ function auditFloor(seed, f) {
   return out;
 }
 
+module.exports = { openings, roomCells };
+if (require.main !== module) return;
 const all = [];
 for (const seed of SEEDS) for (const f of FLOORS) { try { all.push(auditFloor(seed, f)); } catch (e) { all.push({ seed, f, error: e.message }); } }
 fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(all));

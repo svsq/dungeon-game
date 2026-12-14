@@ -5,7 +5,7 @@
 // several forms and of sizes far apart. Every floor is laid on its cavern's map size, and every floor has no rock enclosed in it, no
 // walk round deep water longer than its relief's `detour` allows, no way to a room narrower than two cells and no crossing over the
 // water that runs crooked, ends at a wall, in the water or by another crossing, or lays its stones too close; every form a look
-// cuts its rooms to is one its kind's shaper reads; every door stands in a wall its look takes doors in, rock either side; every piece against the top wall stands whole on one flat stretch of it, and every piece flat in the floor lies on dry floor off deep water. The shape is read as the geometry critic's tools read it
+// cuts its rooms to is one its kind's shaper reads; every door stands in a wall its look takes doors in, rock either side; every piece against the top wall stands whole on one flat stretch of it, every piece flat in the floor lies on dry floor off deep water, and every big piece of its `offDeep` stands a cell off it. The shape is read as the geometry critic's tools read it
 // (tools/measure/floors_fidelity/shape.py, plan.py), so they give the same numbers. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
@@ -138,6 +138,10 @@
   const flatIssues = (m, look) => { const at = (x, y) => (x < 0 || y < 0 || x >= m.W || y >= m.H ? undefined : m.cells[y * m.W + x]), wet = new Set(m.water), flat = new Set(look.dress.flat || []);
     return m.decals.filter((d) => flat.has(d.n) && !DGX.flatDry(at, wet, m.W, d.n, d.x, d.y)).map((d) => `the ${d.n} at ${Math.floor(d.x / TILE)},${Math.floor(d.y / TILE)} lies on water or by deep water`); };
 
+  // a piece of the look's `offDeep` stands a cell off deep water all round its drawn width
+  const offDeepIssues = (m, look) => { const at = (x, y) => (x < 0 || y < 0 || x >= m.W || y >= m.H ? undefined : m.cells[y * m.W + x]), off = new Set(look.dress.offDeep || []);
+    return m.decor.filter((d) => off.has(d.n) && !d.wall && !DGX.clearOfDeep(at, d.n, d.x, Math.floor((d.y - 1) / TILE))).map((d) => `the ${d.n} at ${Math.floor(d.x / TILE)},${Math.floor(d.y / TILE)} stands by deep water`); };
+
   function cavernShapeCheck(out) {
     const byLook = {};
     for (const sd of SEEDS) for (const f of FLOORS) { const tag = `cavern ${sd}/${f}`; let m;
@@ -154,6 +158,7 @@
       for (const issue of doorIssues(m, look)) out.push(`${tag}: ${issue}`);
       if (look.wholeOnFace) for (const issue of backPieceIssues(m)) out.push(`${tag}: ${issue}`);
       for (const issue of flatIssues(m, look)) out.push(`${tag}: ${issue}`);
+      for (const issue of offDeepIssues(m, look)) out.push(`${tag}: ${issue}`);
       (byLook[m.look] = byLook[m.look] || { C, list: [] }).list.push(shape); }
     for (const [look, { C, list }] of Object.entries(byLook)) { const at = (key) => mean(list.map((q) => q[key])), S = C.shape, tag = `cavern ${look}`;
       if (at('bigHalls') < C.halls[0]) out.push(`${tag}: ${at('bigHalls').toFixed(1)} big halls a floor, under ${C.halls[0]}`);
@@ -179,6 +184,9 @@
     // (a flat piece laid on a water cell: seen)
     const pond = m.water[0], flatOne = (look.dress.flat || [])[0];
     if (pond !== undefined && flatOne && !flatIssues({ ...m, decals: [{ n: flatOne, x: (pond % W + 0.5) * TILE, y: (Math.floor(pond / W) + 0.5) * TILE }] }, look).length) out.push('cavern: a flat piece on the water is not caught');
+    // (a big piece stood on a deep cell: seen)
+    const deep = m.cells.findIndex((c) => c === DGX.DEEP_CELL), offOne = (look.dress.offDeep || [])[0];
+    if (deep >= 0 && offOne && !offDeepIssues({ ...m, decor: [{ n: offOne, solid: 1, x: (deep % W + 0.5) * TILE, y: (Math.floor(deep / W) + 1) * TILE - 1 }] }, look).length) out.push('cavern: a big piece by deep water is not caught');
     if (doorIssues({ ...m, doors: [loose] }, look).length < (look.doorSides.includes('d') ? 1 : 2)) out.push('cavern: a door off its look\'s walls or in the open floor is not caught');
   }
 
