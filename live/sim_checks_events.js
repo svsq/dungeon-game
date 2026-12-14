@@ -356,11 +356,15 @@
       if (!E) { out.push(`${tag}: no floor of 1–4 lays it asked for`); continue; }
       const m = R.map; if (!m.enemies.some((e) => e.key === 'cage' && e.room === E.room)) out.push(`${tag}: no monster of its room keeps the cage's key`);
       if (!SIMX.solids(R).some((b) => Math.abs(b.x - E.x) < 40 && Math.abs(b.y - E.y) < 20)) out.push(`${tag}: the cage does not stand in the way`);
+      // (loot lying behind the cage's bars is moved off it, as off any prop's picture, the cage shut or open)
+      const behindCage = () => SIMX.behindProp(SIMX.propBoxes(R), E.x, E.y);
+      if (!behindCage()) out.push(`${tag}: loot behind the shut cage stays hidden there`);
       R.keys = 0; key('KeyE'); if (S.screen === 'event' || E.st !== 'idle') out.push(`${tag}: E with no key asks, or opens the cage`);
       R.keys = 1; key('KeyE'); if (S.screen !== 'event') out.push(`${tag}: E with a key asks nothing (${S.screen})`); key('Enter');
       if (E.st !== 'idle' || R.keys !== 1) out.push(`${tag}: «no» leaves it ${E.st} with ${R.keys} keys`);
       const prices = R.shop ? R.shop.goods.map((g) => g.price) : [], sh0 = R.shards; ask();
       if (E.st !== 'on' || R.keys !== 0 || E.px === undefined) { out.push(`${tag}: «yes» leaves it ${E.st} with ${R.keys} keys`); continue; }
+      if (!behindCage()) out.push(`${tag}: loot behind the open cage stays hidden there`);
       const goals = SIMX.captiveGoals(R), goal = goals[0]; if (goal.k !== (m.shop ? 'shop' : 'up')) out.push(`${tag}: his first way out is the ${goal.k} on a floor ${m.shop ? 'with' : 'without'} a merchant`);
       key('KeyE'); if (S.screen === 'event') out.push(`${tag}: the open cage asks again`);
       for (const d of m.doors || []) if (!d.open && !SIMX.doorLock(m, d)) SIMX.openDoor(S, R, d, 0);
