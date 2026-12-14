@@ -219,11 +219,14 @@
           out.push({ n: pickBy(names, x, y), x: (x + T.side) * TILE, y: (y + T.foot) * TILE, ax: T.side, k }); break; } }
       return out; };
     // the old props this look paints otherwise keep their names (their light, sound and size): `alt` is what is drawn
-    // the low rim's cap under floor (`rimHang`): its pieces hang over the rim's face, the rock under it, never over a rim piece
-    const rimHangs = () => { const RH = DR.rimHang; if (!RH) return; const kinds = Object.entries(RH.kinds), chance = RH.per8 / 8;
-      for (const k of [...rimSet].sort((a, b) => a - b)) { const x = k % W, y = Math.floor(k / W);
-        if (at(x, y - 1) !== 1 || trimTaken.has(k) || secretCells.has(k) || Dz() >= chance) continue;
-        const [n, q] = pickKind(kinds); decor.push({ x: wx(x), y: (y + 1) * TILE - 8 - liftOf(q), n, wall: 1 }); } };
+    // the low rim's cap under floor (`rimHang`): its pieces hang over the rim's face, the rock under it, never over a rim piece. `per8`
+    // counts every cell of rim under floor: a rim bending at every few cells (a cave's) gives most of its cells to its bends' pieces,
+    // so the cells left between them take the whole count
+    const rimHangs = () => { const RH = DR.rimHang; if (!RH) return; const kinds = Object.entries(RH.kinds);
+      const under = [...rimSet].filter((k) => at(k % W, Math.floor(k / W) - 1) === 1).sort((a, b) => a - b), free = under.filter((k) => !trimTaken.has(k) && !secretCells.has(k));
+      const chance = Math.min(1, RH.per8 / 8 * under.length / Math.max(1, free.length));
+      for (const k of free) { if (Dz() >= chance) continue;
+        const [n, q] = pickKind(kinds); decor.push({ x: wx(k % W), y: (Math.floor(k / W) + 1) * TILE - 8 - liftOf(q), n, wall: 1 }); } };
     const repaint = () => { for (const d of decor) if (look.alt[d.n] && !d.alt) d.alt = paintedAs(look, d); };
 
     const planOf = (r) => (r.type === 'boss' ? bossHall : D.ROOM_PLANS[r.plan]);
