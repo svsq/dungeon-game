@@ -376,6 +376,8 @@
       cross: { most: 8, landing: 2, apart: 6, sliver: 40, passes: 16 } },
   };
   const SET_ROOMY = 75;
+  // the glacier's standing lanterns: a hall's set and the look's standing lights take one of them by place
+  const GLACIER_LANTERNS = ['lantern_crate_gl_a', 'lantern_keg_gl'];
   const ROOM_PLANS = {
     arena: { need: [], w: 0, bones: 0 },
     armory: { need: ['rack'], w: 3, back: { n: ['rack'], mode: 'row', max: 3 }, stacks: 1, table: 0.4, bones: 1 },
@@ -430,7 +432,7 @@
     // its broken barrel, the spider's nest in a corner under its web
     icearmory: { need: ['rack_sword_gl_a'], w: 3, min: [7, 5], back: { n: ['rack_sword_gl_a', 'rack_sword_gl_b'], mode: 'row', max: 2 }, stacks: 1, bones: 1,
       set: [{ n: ['shields_gl'], at: ['back', 'wall'], k: [1, 1] }, { n: ['rack_spear_gl', 'rack_axe_gl'], at: 'back', k: [0, 1] }, { n: ['grindstone_gl'], at: ['wall', 'floor'], k: [1, 1] },
-        { n: ['trough_gl'], at: 'by', of: ['grindstone_gl'], side: 'beside', snug: 1, k: [1, 1] }, { n: ['lantern_crate_gl_a'], at: 'corner', k: [1, 1] },
+        { n: ['trough_gl'], at: 'by', of: ['grindstone_gl'], side: 'beside', snug: 1, k: [1, 1] }, { n: GLACIER_LANTERNS, at: 'corner', k: [1, 1] },
         { n: ['arrows_crate_gl', 'frost_crate_gl'], at: ['corner', 'wall'], k: [1, 2] }, { n: ['hatch_gl_a', 'hatch_gl_b'], at: 'floor', k: [0, 1] }],
       litter: ['dc_splinters_gl', 'dc_iceshard_gl_b', 'hoop_gl', 'rope_gl_a'] },
     garrison: { need: ['brazier_gl'], w: 3, min: [9, 6], stacks: 0, bones: 1,
@@ -442,7 +444,7 @@
       set: [{ n: ['ice_pile_gl'], at: ['back', 'wall'], k: [1, 1] }, { n: ['ice_block_gl'], at: 'by', of: ['ice_pile_gl'], side: 'beside', k: [1, 2] },
         { n: ['dc_iceshard_gl_a', 'dc_iceshard_gl_b', 'dc_iceshard_gl_c'], at: 'by', of: ['ice_pile_gl', 'ice_block_gl'], side: 'below', k: [1, 2] },
         { n: ['sacks_gl_a', 'sacks_gl_b'], at: 'wall', k: [1, 2] }, { n: ['dc_grain_gl'], at: 'by', of: ['sacks_gl_a', 'sacks_gl_b'], side: 'below', k: [0, 1] },
-        { n: ['keg_gl_a', 'keg_gl_b', 'barrel_open_gl'], at: 'wall', k: [1, 2] }, { n: ['lantern_crate_gl_a'], at: 'corner', k: [0, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
+        { n: ['keg_gl_a', 'keg_gl_b', 'barrel_open_gl'], at: 'wall', k: [1, 2] }, { n: GLACIER_LANTERNS, at: 'corner', k: [0, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
       litter: ['dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_grit_gl', 'rope_gl_b', 'hoop_gl'] },
     kitchen: { need: ['cauldron_gl'], w: 3, min: [9, 6], stacks: 0, bones: 1,
       set: [{ n: ['long_table_gl_a', 'long_table_gl_b', 'long_table_gl_c'], at: 'mid', mid: 1, k: [1, 1] },
@@ -455,13 +457,13 @@
     brewery: { need: ['barrel_open_gl'], w: 2, min: [8, 6], stacks: 1, bones: 0,
       set: [{ n: ['barrel_open_gl', 'keg_gl_a', 'keg_gl_b'], at: 'back', k: [2, 3] }, { n: ['campring_gl'], at: ['row', 'floor'], k: [0, 1] }, { n: ['cauldron_gl'], at: 'on', of: ['campring_gl'], k: [1, 1] },
         { n: ['sacks_gl_a', 'sacks_gl_b'], at: 'corner', k: [1, 2] }, { n: ['dc_grain_gl'], at: 'by', of: ['sacks_gl_a', 'sacks_gl_b'], side: 'below', k: [1, 1] },
-        { n: ['trough_gl'], at: 'wall', k: [0, 1] }, { n: ['lantern_crate_gl_a'], at: 'corner', k: [0, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
+        { n: ['trough_gl'], at: 'wall', k: [0, 1] }, { n: GLACIER_LANTERNS, at: 'corner', k: [0, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
       litter: ['dc_grain_gl', 'dc_strawspill_gl_b', 'hoop_gl', 'dc_winedrops_gl_b'] },
     icecellar: { need: ['wine_rack_gl_a'], w: 3, min: [8, 6], back: { n: ['wine_rack_gl_a', 'wine_rack_gl_b'], mode: 'row', max: 2 }, stacks: 0, bones: 0, pay: 1,
       set: [{ n: ['barrel_cradle_gl_a', 'barrel_cradle_gl_b'], at: 'row', depth: 3, mid: 1, k: [3, 4] }, { n: ['barrel_broken_gl'], at: ['wall', 'floor'], k: [1, 1], least: SET_ROOMY },
         { n: ['dc_winepuddle_gl'], at: 'by', of: ['barrel_broken_gl'], side: 'below', mid: 1, k: [1, 1] }, { n: ['dc_winedrops_gl_a', 'dc_winedrops_gl_b'], at: 'by', of: ['barrel_broken_gl'], side: 'beside', k: [1, 2] },
         { n: ['keg_gl_a', 'keg_gl_b'], at: 'by', of: ['barrel_cradle_gl_a', 'barrel_cradle_gl_b'], side: 'below', snug: 1, mid: 1, k: [1, 1] },
-        { n: ['lantern_crate_gl_a'], at: 'corner', k: [1, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
+        { n: GLACIER_LANTERNS, at: 'corner', k: [1, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
       litter: ['dc_bottle_gl', 'dc_winedrops_gl_b', 'hoop_gl'] },
     nest: { need: ['spider_egg_gl_a'], w: 1, min: [9, 7], bones: 3, pay: 1,
       set: [{ n: ['web_nest_gl'], at: 'corner', k: [1, 1] }, { n: ['spider_egg_gl_a', 'spider_egg_gl_b'], at: ['corner', 'wall'], open: 1, k: [2, 3] },
@@ -529,5 +531,5 @@
   // the pieces that stand against a top wall: a plan's back row, a set's pieces laid at the back, the merchant's goods
   const WALL_PIECES = new Set([...Object.keys(SHOP_PROP_W), ...Object.values(ROOM_PLANS).flatMap((P) => [...(P.back ? P.back.n : []),
     ...(P.set || []).filter((e) => [].concat(e.at).includes('back')).flatMap((e) => e.n)])]);
-  Object.assign(D, { ROOM_PACKS, SHOP_PROP_W, backPropWidth, WALL_PIECES, FLICK, PACK_AREA, STATUE_SECRET, SHELF_SECRET, COFFIN, WRECK, MIMIC, CHEST_TRAP, BOSS_CHEST, BIOMES, ARCH, HAZ, BRINK, hazCycle, hazClock, hazIn, hazAxes, surgeLevel, CAVE_PACKS, MAGMA_HALLS, EVENTS, MAGMA_PACKS, ROOM_SHAPES, CAVE_WATER, RIFT, RELIEF, ROOM_PLANS, PROP_W, PROP_H, PROP_MAT, STAND_FLAME, FLOOR_MOD, FLOOR_MODS });
+  Object.assign(D, { GLACIER_LANTERNS, ROOM_PACKS, SHOP_PROP_W, backPropWidth, WALL_PIECES, FLICK, PACK_AREA, STATUE_SECRET, SHELF_SECRET, COFFIN, WRECK, MIMIC, CHEST_TRAP, BOSS_CHEST, BIOMES, ARCH, HAZ, BRINK, hazCycle, hazClock, hazIn, hazAxes, surgeLevel, CAVE_PACKS, MAGMA_HALLS, EVENTS, MAGMA_PACKS, ROOM_SHAPES, CAVE_WATER, RIFT, RELIEF, ROOM_PLANS, PROP_W, PROP_H, PROP_MAT, STAND_FLAME, FLOOR_MOD, FLOOR_MODS });
 })(typeof window !== 'undefined' ? window : globalThis);

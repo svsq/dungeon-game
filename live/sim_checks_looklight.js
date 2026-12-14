@@ -38,6 +38,9 @@
       stat.lights.push(lights.length * LIGHTS_PER / Math.max(1, m.cells.filter((c) => c === 1).length)); stat.dark.push(rooms.filter((r) => roomShare(m, r, lights, 1) === 0).length); stat.share.push(mean(rooms.map((r) => roomShare(m, r, lights, rule.reach))));
       stat.chests += chests.length; stat.darkChests += chests.filter((c) => !reaches(lights, c.x, c.y, 1)).length;
       for (const d of m.decor) if (DGX.LIGHT_R[d.n] && L.alt[d.n] && !d.alt) out.push(`${tag}: a ${d.n} is drawn in the old paint, not as one of its look's`);
+      const standing = m.decor.filter((d) => DGX.standsLit(L, d));
+      for (const [i, a] of standing.entries()) for (const b of standing.slice(i + 1)) if (Math.hypot(a.x - b.x, a.y - b.y) < rule.standGap * TILE)
+        out.push(`${tag}: standing lights ${a.alt || a.n} at ${a.x},${a.y} and ${b.alt || b.n} at ${b.x},${b.y} closer than ${rule.standGap} cells`);
       if (L.light.shaft) shaftIssues(m, tag, out);
       if (layFloor('campaign', sd, f).shafts) out.push(`campaign ${sd}/${f}: a floor of the campaign carries daylight`); }
     for (const [id, q] of Object.entries(byLook)) { const n = mean(q.lights), dark = mean(q.dark), share = mean(q.share);

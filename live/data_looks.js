@@ -6,7 +6,7 @@
 // Every biome has a look of its own id, so a floor with no look named takes its biome's.
 (function (root) {
   const D = root.DATA || (root.DATA = {});
-  const { ARCH, BIOMES } = D;
+  const { ARCH, BIOMES, GLACIER_LANTERNS } = D;
   // planWeight: plan name → weight, over ROOM_PLANS' own; zones: the biomes an accent room may take (none: the floor keeps one look);
   // sheets: the textures a look lays in place of its biome's (floor, wall, top), plus floorPath (the corridors' floor) and rim (the low
   // rim's strips, one strip's height a cell); tile: the px after which each of them repeats, whole cells; skin: the biome's colour
@@ -54,8 +54,12 @@
   // added for a dark stretch, the cheapest nearest first (top, side: a wall sconce; brazier; stand: a torch post by a wall; candles),
   // a kind left out never added; bare: kinds priced like cost's, taken only by a room none of cost's kinds could light at all;
   // lootCost: the same for a chest a rule leaves in the dark (cover under 1), lit within a light's whole reach; yields: the lights laid
-  // here that a dressed hall takes back once a piece of its own set lights it (a glow with `lightsHall`, dungeon_dress.js)
-  const LIGHT_RULE = { cover: 1, reach: 1, sconce: [3, 5], sconceP: 1, sticks: 3, posts: 0.8, candles: 0.6, arrival: true, cost: { top: 0, side: 0.5, brazier: 1.5, candles: 3 }, bare: {}, lootCost: {}, yields: [] };
+  // here that a dressed hall takes back once a piece of its own set lights it (a glow with `lightsHall`, dungeon_dress.js); standGap: the
+  // fewest cells between a standing light the rule adds and any standing light already there, so a row of the same lantern never forms
+  // (0: none; the pair of posts by a way in stands as a pair)
+  const LIGHT_RULE = { cover: 1, reach: 1, sconce: [3, 5], sconceP: 1, sticks: 3, posts: 0.8, candles: 0.6, arrival: true, cost: { top: 0, side: 0.5, brazier: 1.5, candles: 3 }, bare: {}, lootCost: {}, yields: [], standGap: 0 };
+  // the fewest cells between two standing lights of a dressed look
+  const LOOK_STAND_GAP = 4;
   const LIGHT_COSTS = ['top', 'side', 'brazier', 'stand', 'candles'];
   const lightRuleOf = (look) => ({ ...LIGHT_RULE, ...(look.light.rule || {}) });
   const define = (id, rec) => Object.assign(JSON.parse(JSON.stringify(LOOK_DEFAULTS)), rec, { id });
@@ -196,7 +200,7 @@
   // that, lit as the floor, stood out brighter than the hero and the boss;
   // scene: the biome's light fields the look sets (scene.js, scene_light.js: ambient, fire colour and reach, the abyss's stone)
   const REDBRICK_LIGHT = {
-    rule: { cover: 0.08, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0.1, candles: 0.1, arrival: false, cost: { stand: 0 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'] },
+    rule: { cover: 0.08, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0.1, candles: 0.1, arrival: false, cost: { stand: 0 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'], standGap: LOOK_STAND_GAP },
     glow: {
       hearth_ring_rb: { reach: 4, lightsHall: true, up: 22, r: 210, amt: 1.25, col: [1, 0.5, 0.16], core: [70, 1.6], fire: [22, 0.8], embers: 5 },
       stove_rb: { reach: 2, up: 18, r: 110, amt: 0.7, col: [0.87, 0.48, 0.1], fire: [8, 0.6] },
@@ -242,7 +246,7 @@
       rack_sword_gl_a: [96, 47, 'wood'], rack_spear_gl: [68, 49, 'wood'], grindstone_gl: [56, 64, 'stone'], shields_gl: [104, 50, 'metal'],
       barrel_cradle_gl_a: [88, 63, 'wood'], wine_rack_gl_a: [73, 64, 'wood'], ice_pile_gl: [92, 64, 'crystal'], cauldron_gl: [60, 54, 'metal'],
       long_table_gl_a: [144, 59, 'wood'], brazier_gl: [52, 64, 'metal'], dummy_gl: [48, 64, 'wood'], stairs_gl: [96, 59, 'stone'],
-      rack_sword_gl_b: [79, 64, 'wood'], rack_axe_gl: [70, 51, 'wood'], lantern_crate_gl_a: [41, 64, 'wood'], lantern_crate_gl_b: [66, 46, 'wood'],
+      rack_sword_gl_b: [79, 64, 'wood'], rack_axe_gl: [70, 51, 'wood'], lantern_crate_gl_a: [41, 64, 'wood'], lantern_crate_gl_b: [66, 46, 'wood'], lantern_keg_gl: [27, 64, 'wood'],
       trough_gl: [64, 28, 'wood'], arrows_crate_gl: [67, 64, 'wood'], frost_crate_gl: [54, 56, 'wood'], ice_block_gl: [52, 50, 'crystal'],
       hoop_gl: [48, 19, 'metal'], rope_gl_a: [34, 30, 'cloth'], rope_gl_b: [40, 23, 'cloth'], campring_gl: [89, 40, 'stone'],
       barrel_cradle_gl_b: [66, 60, 'wood'], keg_gl_a: [33, 46, 'wood'], keg_gl_b: [39, 44, 'wood'], barrel_open_gl: [42, 56, 'wood'],
@@ -297,14 +301,14 @@
   // in shadow; the fires are a paler orange than the brick's, as a full orange turned the blue stone olive and the snow yellow)
   const ICE_GLOW = [0.5, 0.78, 0.9], LANTERN_GL = [1, 0.84, 0.62];
   const GLACIER_LIGHT = {
-    rule: { cover: 0.1, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'] },
+    rule: { cover: 0.1, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'], standGap: LOOK_STAND_GAP },
     glow: {
       brazier_gl: { reach: 4, lightsHall: true, up: 40, r: 230, amt: 1.6, col: [1, 0.62, 0.2], core: [70, 1.6], fire: [16, 0.9], embers: 4 },
       campring_gl: { reach: 3, lightsHall: true, up: 14, r: 190, amt: 1.5, col: [1, 0.5, 0.12], core: [60, 1.5], fire: [18, 0.8], embers: 4 },
       ice_pile_gl: { reach: 2, up: 30, r: 90, amt: 0.45, col: ICE_GLOW },
     },
-    stand: { lantern_crate_gl_a: [220, 1.5, LANTERN_GL], lantern_crate_gl_b: [200, 1.4, LANTERN_GL] },
-    flame: { lantern_crate_gl_a: [[0, 36, 6, 10]], lantern_crate_gl_b: [[26, 14, 5, 9]] },
+    stand: { lantern_crate_gl_a: [220, 1.5, LANTERN_GL], lantern_crate_gl_b: [200, 1.4, LANTERN_GL], lantern_keg_gl: [220, 1.5, LANTERN_GL] },
+    flame: { lantern_crate_gl_a: [[0, 36, 6, 10]], lantern_crate_gl_b: [[26, 14, 5, 9]], lantern_keg_gl: [[0, 38, 6, 10]] },
     lows: { r: 210, amt: 0.4, col: ICE_GLOW, step: 5 },
     tone: { ice_column_gl: [0.68, 0.74, 0.82], ice_altar_gl: [0.8, 0.84, 0.9] },
     scene: { amb: [0.08, 0.11, 0.18], ambK: 0.9, ambLvl: 0.88, torch: [1, 0.76, 0.5], torchR: 0.7, candle: [1, 0.78, 0.54], candleP: 1, rock: [0.018, 0.026, 0.045] },
@@ -339,14 +343,14 @@
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
       relief: { pit: { n: [1, 1] }, water: { goal: [0.22, 0.04], more: 0.24, lakes: [2, 3], lowlands: [1, 2] } },
       webs: ['dc_web_rb_a', 'dc_web_rb_b'], spun: { dc_web_rb_a: -1, dc_web_rb_b: -1 }, banner: 0, biomeProps: false, dress: REDBRICK_DRESS, light: hallsLit(REDBRICK_LIGHT, REDBRICK_BOSS_HALLS), bossHalls: REDBRICK_BOSS_HALLS,
-      alt: { torch_stand: ['lantern_rb_a'], candlestick: ['lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
+      alt: { torch_stand: ['lantern_rb_a', 'lantern_rb_b'], candlestick: ['lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, cavern: GLACIER_CAVERN, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE, breaks: GLACIER_BREAKS,
       sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
       skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: GLACIER_WATER, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
       webs: ['dc_web_gl_a', 'dc_web_gl_b'], spun: { dc_web_gl_a: 1, dc_web_gl_b: 1, web_nest_gl: 1 }, banner: 0, biomeProps: false, dress: GLACIER_DRESS, light: hallsLit(GLACIER_LIGHT, GLACIER_BOSS_HALLS), bossHalls: GLACIER_BOSS_HALLS,
       // (lantern_crate_gl_b, a wide crate under snow with its lantern on its side, reads as a chest: no light is painted as it)
-      alt: { torch_stand: ['lantern_crate_gl_a'], candlestick: ['lantern_crate_gl_a'], shop_shelf: ['wine_rack_gl_a', 'wine_rack_gl_b'], pillar: ['ice_column_gl'] },
+      alt: { torch_stand: GLACIER_LANTERNS, candlestick: GLACIER_LANTERNS, shop_shelf: ['wine_rack_gl_a', 'wine_rack_gl_b'], pillar: ['ice_column_gl'] },
       halls: [{ id: 'block', p: 3, round: [2.8, 3.8], rag: 0.6, edge: [-0.2, 0.8] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.8, edge: [0, 1] },
         { id: 'grotto', p: 3, round: [1.8, 2.2], rag: 1.1, edge: [0.2, 1.3] }],
       relief: { pit: { n: [0, 1] }, rift: {}, water: { goal: [0.13, 0.04], more: 0.15, lowlands: [1, 1] } } }),

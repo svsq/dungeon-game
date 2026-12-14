@@ -159,6 +159,7 @@
       if (isDecal(n)) { if (flatTaken.has(k) || hard.has(k) || !standable(r, e, x, y) || (flatSet.has(n) && !dryUnder(n, x, y))) return null; flatTaken.add(k); const coin = Dz() < 0.5 ? 1 : 0, side = at === 'corner' && look.spun[n] ? cornerSide(x, y) : 0;
         return laid(stains, { x: wx(x), y: (y + 0.5) * TILE, n, f: side ? (side === look.spun[n] ? 0 : 1) : coin, s: 1 }); }
       if (!standable(r, e, x, y) || !free(x, y) || hard.has(k)) return null;
+      if (standsLit(look, { n }) && standingLightNear(look, decor, wx(x), wy(y))) return null;
       if (e.open) { used.add(key(x, y)); return laid(decor, { x: wx(x), y: wy(y), n, r: r.id }); }
       const back = at === 'back', s = spanOf(n), cs = spanCells(x, y, s);
       if (!cs.every(([cx, cy]) => standable(r, e, cx, cy) && free(cx, cy) && !hard.has(cy * W + cx) && (!back || rock(cx, cy - 1)))) return false;
@@ -287,7 +288,12 @@
     return { halls, decals, yieldLights };
   };
 
+  // a prop standing on the floor with a fire of its own: an old standing light, or one painted as a lantern of its look
+  const standsLit = (look, d) => !d.wall && !!(D.STAND_FLAME[d.n] || ((look.light || {}).flame || {})[d.alt || d.n]);
+  // a standing light of the floor closer to (px, py) than its look's rule lets two stand (`standGap`)
+  const standingLightNear = (look, decor, px, py) => { const gap = D.lightRuleOf(look).standGap * TILE;
+    return gap > 0 && decor.some((d) => standsLit(look, d) && Math.hypot(d.x - px, d.y - py) < gap); };
   // the top corner a look's web or nest is drawn spun into (-1 left, 1 right): left unless its look's `spun` says otherwise
   const spunSide = (look, n) => (look.spun && look.spun[n]) || -1;
-  Object.assign(DGX, { dresser, flatFace, flatDry, spanOf, paintedAs, spunSide, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, BACK_FOOT, BACK_SLACK });
+  Object.assign(DGX, { dresser, flatFace, flatDry, spanOf, paintedAs, spunSide, standsLit, standingLightNear, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, BACK_FOOT, BACK_SLACK });
 })(typeof window !== 'undefined' ? window : globalThis);

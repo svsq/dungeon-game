@@ -31,7 +31,7 @@
     "rim_gl_tex": [512, 512]
    },
    "groups": {
-    "prop": {"mask": ["*_gl", "*_gl_?"], "except": ["dc_*", "wd_*", "edge_*", "*_tex", "web_nest_gl", "ritual_circle_gl"], "size": "height", "max_files": 53, "max_mpix": 1.0, "max_side": 512},
+    "prop": {"mask": ["*_gl", "*_gl_?"], "except": ["dc_*", "wd_*", "edge_*", "*_tex", "web_nest_gl", "ritual_circle_gl"], "size": "height", "max_files": 54, "max_mpix": 1.0, "max_side": 512},
     "decal": {"mask": ["dc_*_gl*", "web_nest_gl", "ritual_circle_gl"], "size": "long", "max_files": 56, "max_mpix": 0.8, "max_side": 256},
     "edge_and_wall_detail": {"mask": ["edge_*_gl_*", "wd_*_gl*"], "size": "height", "max_files": 40, "max_mpix": 0.4, "max_side": 256}
    },

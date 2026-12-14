@@ -32,7 +32,7 @@
     edge_end_gl_b: 50, rack_sword_gl_a: 64, rack_spear_gl: 64, grindstone_gl: 64, shields_gl: 64,
     barrel_cradle_gl_a: 64, wine_rack_gl_a: 64, ice_pile_gl: 64, cauldron_gl: 64, long_table_gl_a: 64,
     brazier_gl: 64, dummy_gl: 64, stairs_gl: 64, rack_sword_gl_b: 64, rack_axe_gl: 64,
-    lantern_crate_gl_a: 64, lantern_crate_gl_b: 46, trough_gl: 40, arrows_crate_gl: 64, frost_crate_gl: 56,
+    lantern_crate_gl_a: 64, lantern_crate_gl_b: 46, lantern_keg_gl: 64, trough_gl: 40, arrows_crate_gl: 64, frost_crate_gl: 56,
     ice_block_gl: 50, hoop_gl: 30, rope_gl_a: 40, rope_gl_b: 36, campring_gl: 40,
     barrel_cradle_gl_b: 60, keg_gl_a: 46, keg_gl_b: 44, barrel_open_gl: 56, barrel_broken_gl: 60,
     sacks_gl_a: 44, sacks_gl_b: 47, wine_rack_gl_b: 64, bowl_stone_gl: 37, bench_gl_a: 22,
