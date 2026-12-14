@@ -163,8 +163,10 @@
         } else if (v === 0) {
           // walls stand two cells tall (the reference's 3/4 faces): the lower face sits on the floor, the upper one carries the lip
           const face = c(x, y + 1) !== 0, face2 = !face && c(x, y + 2) !== 0;
+          // a face's side is marked dark where the wall ends beside it, and at every cell where the look's wall is laid in blocks
+          const faceEdge = (i) => c(x + i, y) === 1 || (LK.faceJoints && c(x + i, y + 1) === 1);
           if (face) { dark(X, Y + TILE - 4, TILE, 4, 0.5); for (let k = 0; k < 4; k++) dark(X, Y + TILE - 14 + k * 2.5, TILE, 14 - k * 2.5, 0.06);
-            if (c(x - 1, y) === 1 || c(x - 1, y + 1) === 1) dark(X, Y, 3, TILE, 0.7); if (c(x + 1, y) === 1 || c(x + 1, y + 1) === 1) dark(X + TILE - 3, Y, 3, TILE, 0.7); }
+            if (faceEdge(-1)) dark(X, Y, 3, TILE, 0.7); if (faceEdge(1)) dark(X + TILE - 3, Y, 3, TILE, 0.7); }
           if (face2) { dark(X, Y, TILE, 3, 0.75); L.solid(X, Y + 3, TILE, 1, [0.5, 0.45, 0.42], 0, 0, 0, 0.35);
             // the town's ruins catch the light on their top course (the concept's slate edge, #81676f)
             if (m.town) { L.solid(X, Y + 3, TILE, 2, [0.51, 0.4, 0.44], 0, 0, 0, 0.85); L.solid(X, Y + 5, TILE, 2, [0.37, 0.29, 0.33], 0, 0, 0, 0.6); }

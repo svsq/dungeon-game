@@ -878,6 +878,11 @@
       fountain: (R) => { const q = R.map.waterFeatures.find((f) => f.kind === 'fountain'); if (!q) return null; const top = R.map.rooms[q.room].y * TILE;
         return focusAt(R.map, q.x, top + DECK_LEAD * TILE, floorNear(R.map, q.x + 2 * TILE, top + 2 * TILE)); },
       boss: (R) => { const r = R.map.rooms.find((q) => q.type === 'boss'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
+      // the longest run of wall face over the floor, its whole length in view
+      backwall: (R) => { const m = R.map, W = m.W, face = (k) => m.cells[k] === 0 && m.cells[k + W] === 1; let best = null, run = 0;
+        for (let k = W; k < m.cells.length - W; k++) { run = face(k) && k % W ? run + 1 : 0; if (run && (!best || run > best.run)) best = { run, k }; }
+        if (!best) return null; const x = (best.k % W + 1 - best.run / 2) * TILE, y = Math.floor(best.k / W) * TILE;
+        return focusAt(m, x, y + DECK_LEAD * TILE, floorNear(m, x, y + DECK_LEAD * TILE)); },
       wall: (R, LK) => { const hung = R.map.decor.filter((d) => d.wall && LK.dress.wall && LK.dress.wall.kinds[d.n]); if (!hung.length) return null;
         const best = hung.map((d) => [hung.filter((o) => inView(d, o)).length, d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x, best.y + DECK_LEAD * TILE)); },
       // a breakable of the look broken long ago (data_looks.js `breaks`): no prop left, its planks lying where they fell
