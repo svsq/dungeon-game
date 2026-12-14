@@ -42,7 +42,7 @@
     wd_icicles_gl_g: 40, wd_icicles_gl_h: 40, wd_frost_gl_a: 36, wd_frost_gl_b: 30, wd_frost_gl_c: 24,
     wd_vein_gl: 96, wd_ring_gl_a: 18, wd_ring_gl_b: 18, wd_post_gl_a: 38, wd_post_gl_b: 38,
     wd_cloth_gl: 28, wd_hole_gl_a: 25, wd_hole_gl_b: 25, edge_plank_gl_a: 16, edge_plank_gl_b: 12,
-    edge_post_gl_a: 54, edge_rift_gl_a: 64, edge_rift_gl_b: 64, stairs_small_gl: 23, hatch_gl_a: 36, hatch_gl_b: 44, grate_gl_a: 36, grate_gl_b: 36,
+    edge_post_gl_a: 54, edge_rift_gl_a: 64, edge_rift_gl_b: 64, stairs_small_gl: 23, hatch_gl_a: 36, hatch_gl_b: 44, grate_gl_a: 36, grate_gl_b: 36, trap_plate_gl: 64,
     cocoon_rb_a: 56, cocoon_rb_b: 32, egg_clutch_rb: 40, wd_web_rb_a: 48, wd_web_rb_b: 36,
     ice_altar_gl: 56, sarcophagus_gl_a: 64, sarcophagus_gl_b: 37, lectern_gl: 56, ice_column_gl: 80, wd_runes_gl: 32,
   };
@@ -65,7 +65,7 @@
     grate_small_rb_a: 53, grate_small_rb_b: 67, grate_big_rb: 104, hatch_rb_a: 76, hatch_rb_b: 92,
     dc_icecrack_gl_a: 100, dc_icecrack_gl_b: 70, dc_icecrack_gl_c: 50, dc_icecrack_gl_d: 34,
     dc_frostslab_gl_a: 88, dc_frostslab_gl_b: 70, dc_frostslab_gl_c: 50, dc_snowdrift_gl_a: 50,
-    dc_snowdrift_gl_b: 36, dc_snowdrift_gl_c: 24, dc_snowbank_gl_a: 112, dc_snowbank_gl_b: 88,
+    dc_snowdrift_gl_b: 44, dc_snowdrift_gl_c: 32, dc_snowbank_gl_a: 112, dc_snowbank_gl_b: 88,
     dc_snowbank_gl_c: 64, dc_snowprints_gl_a: 112, dc_snowprints_gl_b: 88, dc_snowprints_gl_c: 62,
     dc_iceshard_gl_a: 31, dc_iceshard_gl_b: 24, dc_iceshard_gl_c: 16, dc_iceshard_gl_d: 10,
     dc_icepuddle_gl_a: 100, dc_icepuddle_gl_b: 62, dc_melt_gl: 31, dc_grit_gl: 40,
