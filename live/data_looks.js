@@ -261,7 +261,7 @@
     edges: { outerL: ['edge_outer_gl_a'], outerR: ['edge_outer_gl_b'], innerL: ['edge_inner_gl_b'], innerR: ['edge_inner_gl_a'], endL: ['edge_end_gl_b'], endR: ['edge_end_gl_a'] },
     pay: { n: 1, tier: 2 },
     flat: ['grate_gl_a', 'grate_gl_b', 'hatch_gl_a', 'hatch_gl_b', 'stairs_small_gl', 'web_nest_gl', 'ritual_circle_gl'],
-    repeat: 0.35, furnish: 70, ways: WAYS, rewardFirst: true,
+    repeat: 0.15, furnish: 76, ways: WAYS, rewardFirst: true,
   };
   // the glacier floor's light (glacier_elements.md §9: 8 sources a frame, lanterns on crates, a brazier, the fire under the kitchen's
   // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT.
@@ -269,7 +269,7 @@
   // in shadow; the fires are a paler orange than the brick's, as a full orange turned the blue stone olive and the snow yellow)
   const ICE_GLOW = [0.5, 0.78, 0.9], LANTERN_GL = [1, 0.84, 0.62];
   const GLACIER_LIGHT = {
-    rule: { cover: 0.06, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'] },
+    rule: { cover: 0.1, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'] },
     glow: {
       brazier_gl: { reach: 4, lightsHall: true, up: 40, r: 230, amt: 1.6, col: [1, 0.62, 0.2], core: [70, 1.6], fire: [16, 0.9], embers: 4 },
       campring_gl: { reach: 3, lightsHall: true, up: 14, r: 190, amt: 1.5, col: [1, 0.5, 0.12], core: [60, 1.5], fire: [18, 0.8], embers: 4 },
