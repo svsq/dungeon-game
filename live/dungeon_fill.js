@@ -121,11 +121,16 @@
     // statues, racks, shelves) must not overlap across their drawn widths, whichever came first: a prop would hide a sconce that
     // works a secret, or a torch would stick out of a statue's head
     const HANG = { wall: 14, banner: 18, shop_sign: 22 };
+    // a candle group at the foot of a top wall stands this far down its first row (view px)
+    const WALL_FOOT_CANDLES = 20;
     // a piece against the top wall stands whole on one flat stretch of its face where the look asks it (data_looks.js wholeOnFace)
     const onFace = (x, y, n) => !look.wholeOnFace || DGX.flatFace(at, wx(x), y, D.backPropWidth(n) / 2);
     const hangs = [], hungAt = (px, ry, hw) => hangs.some(([ax, ay]) => ay === ry && Math.abs(ax - px) < hw + HANG.wall) || torches.some((t) => t.kind === 'wall' && !t.side && Math.abs(t.y - (ry * TILE - 26)) < TILE && Math.abs(t.x - px) < hw + HANG.wall)
       || decor.some((d) => HANG[d.n] && Math.abs(d.y - ry * TILE) < 2 * TILE && Math.abs(d.x - px) < hw + HANG[d.n]) || doorTop(px, ry, hw)
       || waterFeatures.some((q) => wallRow(q) === ry && Math.abs(q.x - px) < hw + 34);
+    // a sconce on the top wall over row ty at column x, or what the look's light rule stands there in its place
+    const sconceAt = (r, x, ty) => { if (LRULE.sconceAs === 'torch') { torches.push({ x: x * TILE + TILE / 2, y: ty * TILE - 26, kind: 'wall', r: r.id }); return; }
+      if (free(x, ty) && !doorway(x, ty) && roomy(x, ty, 'candles') && !hungAt(wx(x), ty, half('candles'))) { used.add(key(x, ty)); decor.push({ x: wx(x), y: ty * TILE + WALL_FOOT_CANDLES, n: 'candles', r: r.id }); } };
     // a door in a top wall stands in a stone arch wider than its corridor
     const doorTop = (px, ry, hw) => doors.some((d) => d.dir === 'u' && d.y === ry * TILE && Math.abs(d.x - px) < hw + 58) || (up && !up.free && up.ty + 1 === ry && Math.abs(up.x - px) < hw + 58);
     const tallAt = (px, ry, hw) => decor.some((d) => d.solid && Math.abs(d.y - (ry * TILE + 22)) < 4 && Math.abs(d.x - px) < hw + half(d.n))
@@ -435,7 +440,7 @@
       for (const L0 of shop.lanterns) decor.push({ x: L0.x, y: L0.y, n: 'shop_lantern', solid: 1, r: r.id });
       wall(-1, 'shop_armor'); wall(1, 'shop_weapons');
       // (a shop cut to a form hangs a torch only where its top row is floor under the wall, not on the rock past its form)
-      for (const x of [r.x + 1, r.x + r.w - 2]) if (!at(x, r.y - 1) && (!r.form || at(x, r.y) === 1) && Math.abs(x - cx) > 3 && !tallAt(wx(x), r.y, HANG.wall)) torches.push({ x: x * TILE + TILE / 2, y: r.y * TILE - 26, kind: 'wall', r: r.id });
+      for (const x of [r.x + 1, r.x + r.w - 2]) if (!at(x, r.y - 1) && (!r.form || at(x, r.y) === 1) && Math.abs(x - cx) > 3 && !tallAt(wx(x), r.y, HANG.wall)) sconceAt(r, x, r.y);
       along('shop_gold'); along('shop_crate'); lightRoom(r, shop.lanterns.map((q) => [q.x, q.y, LIGHT_R.wall]).concat([[shop.x, shop.y, LIGHT_R.fire]]), !cave); }   // a cave's merchant room reaches past his walls
     if (!shop && merchant) return null;
     // a room furnished to a plan (data.js ROOM_PLANS): every solid piece keeps all of the room's open floor reachable from its ways in
@@ -586,7 +591,7 @@
       if (!rewardFirst) layReward(r);
       // torches on the top wall face (cells above the room's first row that are rock), every 4–5 tiles, between the tall props
       if (!cave) for (let x = r.x + 1 + ri(0, 1); x < r.x + r.w - 1; x += ri(...LRULE.sconce)) { const ty = topWallY(r, x);
-        if (!at(x, ty - 1) && at(x, ty) && !tallAt(wx(x), ty, HANG.wall) && !doorTop(wx(x), ty, HANG.wall) && (LRULE.sconceP >= 1 || R() < LRULE.sconceP)) torches.push({ x: x * TILE + TILE / 2, y: ty * TILE - 26, kind: 'wall', r: r.id }); }
+        if (!at(x, ty - 1) && at(x, ty) && !tallAt(wx(x), ty, HANG.wall) && !doorTop(wx(x), ty, HANG.wall) && (LRULE.sconceP >= 1 || R() < LRULE.sconceP)) sconceAt(r, x, ty); }
       if (!cave) for (let x = r.x + 2; x < r.x + r.w - 2; x += ri(5, 8)) { const ty = topWallY(r, x);
         if (!at(x, ty - 1) && R() < look.banner && !tallAt(wx(x), ty, HANG.banner) && !doorTop(wx(x), ty, HANG.banner) && !torches.some((t) => t.kind === 'wall' && !t.side && Math.abs(t.x - wx(x)) < 1.5 * TILE && Math.abs(t.y - ty * TILE) < TILE)) decor.push({ x: x * TILE + TILE / 2, y: ty * TILE - 2, n: 'banner', wall: 1 }); }
       // standing lights, as the concept has them (TASKS 194): candlesticks at the foot of the top wall between its sconces, candelabra

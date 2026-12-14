@@ -25,7 +25,9 @@
   // (a back row's, a shop's shelves and stands) stands whole on one flat stretch of face of one height, never across a step or a corner;
   // trap: its rooms' spike plates (trapIssues): the plate's painting, its spikes' (the tall one, the short one), the back hole of each
   // cluster across the plate (x, y) as measured from the painting, the plate's grade, the patterns a trapped room lays them in, the most plates a room
-  // takes (null: as many as its pattern lays), and whether two plates of a room may share a row or a column; secretCovers: what may hide
+  // takes (null: as many as its pattern lays), and whether two plates of a room may share a row or a column; topScatter: its wall-top sheet is laid
+  // a cell-sized block at a time, each cell drawing one of the sheet's blocks at random (a sheet of separate lumps, the glacier's snow
+  // caps, repeated along a long wall at its period read as a stamped row); secretCovers: what may hide
   // a cache dug from a top wall, drawn at random (a banner, a bookshelf, a statue in front of it, or a lever: a mechanism near it)
   const ROOM_SIDES = ['u', 'd', 'l', 'r'];
   const PLAIN_SECRET_COVERS = ['banner', 'banner', 'shelf', 'shelf', 'statue', 'statue', 'lever', 'lever'];
@@ -34,7 +36,7 @@
   const TRAP_PATTERNS = ['scatter', 'checker', 'diagonal'];
   const PLAIN_TRAP = { plate: 'trap_plate', spikes: ['trap_spike', 'trap_spike_s'], holes: { x: [0.29, 0.70], y: [0.255, 0.655] }, grade: [1, 1, 0, 1], patterns: TRAP_PATTERNS, perRoom: null, aligned: true };
   const LOOK_DEFAULTS = { trap: PLAIN_TRAP, web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {},
-    webs: ['dc_web'], spun: {}, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false, secretCovers: PLAIN_SECRET_COVERS };
+    webs: ['dc_web'], spun: {}, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false, secretCovers: PLAIN_SECRET_COVERS, topScatter: false };
   // a look with a low rim for its rooms' bottom walls: a leaf there stands taller than its wall, with no jamb beside it and nothing for
   // the open leaf to lie against, so its doors stand only in the tall walls
   const RIM_DOOR_SIDES = ['u', 'l', 'r'];
@@ -66,7 +68,9 @@
   // here that a dressed hall takes back once a piece of its own set lights it (a glow with `lightsHall`, dungeon_dress.js); standGap: the
   // fewest cells between a standing light the rule adds and any standing light already there, so a row of the same lantern never forms
   // (0: none; the pair of posts by a way in stands as a pair)
-  const LIGHT_RULE = { cover: 1, reach: 1, sconce: [3, 5], sconceP: 1, sticks: 3, posts: 0.8, candles: 0.6, arrival: true, cost: { top: 0, side: 0.5, brazier: 1.5, candles: 3 }, bare: {}, lootCost: {}, yields: [], standGap: 0 };
+  // sconceAs: what stands where a top-wall sconce is drawn: 'torch' the sconce itself, 'candles' a group of candles at the wall's foot
+  const SCONCE_KINDS = ['torch', 'candles'];
+  const LIGHT_RULE = { sconceAs: 'torch', cover: 1, reach: 1, sconce: [3, 5], sconceP: 1, sticks: 3, posts: 0.8, candles: 0.6, arrival: true, cost: { top: 0, side: 0.5, brazier: 1.5, candles: 3 }, bare: {}, lootCost: {}, yields: [], standGap: 0 };
   // the fewest cells between two standing lights of a dressed look
   const LOOK_STAND_GAP = 4;
   const LIGHT_COSTS = ['top', 'side', 'brazier', 'stand', 'candles'];
@@ -319,7 +323,9 @@
   // a brazier's own flame, and the paler pool it throws (its full orange turned the necromancer's back wall olive and its snow beige)
   const FIRE_GL = [1, 0.62, 0.2], FIRE_POOL_GL = [1, 0.74, 0.48];
   const GLACIER_LIGHT = {
-    rule: { cover: 0.1, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'], standGap: LOOK_STAND_GAP },
+    // (no sconce on the ice: a candle group burns at the wall's foot where one would hang, and the cover is a hundredth more to keep
+    // the lit share of the floor the sconces gave)
+    rule: { sconceAs: 'candles', cover: 0.11, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0, candles: 0, arrival: false, cost: { stand: 0 }, bare: { candles: 3 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'], standGap: LOOK_STAND_GAP },
     glow: {
       brazier_gl: { reach: 4, lightsHall: true, up: 40, r: 230, amt: 1.6, col: FIRE_POOL_GL, flameCol: FIRE_GL, core: [70, 1.6], fire: [16, 0.9], embers: 4 },
       campring_gl: { reach: 3, lightsHall: true, up: 14, r: 190, amt: 1.5, col: [1, 0.5, 0.12], core: [60, 1.5], fire: [18, 0.8], embers: 4 },
@@ -355,6 +361,9 @@
   const REDBRICK_TRAP = { ...PLAIN_TRAP, ...HEWN_TRAP_RULE };
   // the glacier's plate is a slab of its own frosted stone, its spikes ice teeth; the slab is drawn darker and harder than painted, as at
   // its painted value it lay paler than the floor round it and its holes faded into the rime
+  // the glacier's wall face is drawn a quarter brighter than painted: at its painted value the face in the dark between the fires read
+  // 0.43 of the floor's luma (the concept 0.53), and a hall's outline sank into the shadow
+  const GLACIER_WALL_GRADE = [1, 1.25, 0, 1];
   const GLACIER_PLATE_GRADE = [1, 0.75, 0, 1.15];
   const GLACIER_TRAP = { ...PLAIN_TRAP, ...HEWN_TRAP_RULE, plate: 'trap_plate_gl', spikes: ['trap_spike_gl', 'trap_spike_s_gl'], holes: { x: [0.30, 0.70], y: [0.23, 0.65] }, grade: GLACIER_PLATE_GRADE };
   // a look's light with its boss halls' own lights over it
@@ -369,15 +378,16 @@
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
       relief: { pit: { n: [1, 1] }, water: { goal: [0.22, 0.04], more: 0.24, lakes: [2, 3], lowlands: [1, 2] } },
       webs: ['dc_web_rb_a', 'dc_web_rb_b'], spun: { dc_web_rb_a: -1, dc_web_rb_b: -1 }, banner: 0, biomeProps: false, dress: REDBRICK_DRESS, light: hallsLit(REDBRICK_LIGHT, REDBRICK_BOSS_HALLS), bossHalls: REDBRICK_BOSS_HALLS,
-      alt: { torch_stand: ['lantern_rb_a', 'lantern_rb_b'], candlestick: ['lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
+      alt: { torch_stand: ['lantern_rb_a', 'lantern_rb_b'], candlestick: ['lantern_rb_b'], candelabra: ['lantern_rb_a', 'lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
     // (the glacier's floor sheet is painted at a saturation of 0.42 where the concept's floor reads 0.30: its floor grade takes a quarter off)
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, cavern: GLACIER_CAVERN, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE, breaks: GLACIER_BREAKS,
       sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: [0.75, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: GLACIER_WATER, trap: GLACIER_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS,
+      skin: { floorGrade: [0.75, 1, 0, 1], wallGrade: GLACIER_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: GLACIER_WATER, trap: GLACIER_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, topScatter: true,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
       webs: ['dc_web_gl_a', 'dc_web_gl_b'], spun: { dc_web_gl_a: 1, dc_web_gl_b: 1, web_nest_gl: 1 }, banner: 0, biomeProps: false, dress: GLACIER_DRESS, light: hallsLit(GLACIER_LIGHT, GLACIER_BOSS_HALLS), bossHalls: GLACIER_BOSS_HALLS,
       // (lantern_crate_gl_b, a wide crate under snow with its lantern on its side, reads as a chest: no light is painted as it)
-      alt: { torch_stand: GLACIER_LANTERNS, candlestick: GLACIER_LANTERNS, shop_shelf: ['wine_rack_gl_a', 'wine_rack_gl_b'], pillar: ['ice_column_gl'] },
+      // (a table with its candles is a snowed stool: the broken one, stool_gl_b, holds no candles)
+      alt: { torch_stand: GLACIER_LANTERNS, candlestick: GLACIER_LANTERNS, candelabra: GLACIER_LANTERNS, table: ['stool_gl_a'], shop_shelf: ['wine_rack_gl_a', 'wine_rack_gl_b'], pillar: ['ice_column_gl'] },
       halls: [{ id: 'block', p: 3, round: [2.8, 3.8], rag: 0.6, edge: [-0.2, 0.8] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.8, edge: [0, 1] },
         { id: 'grotto', p: 3, round: [1.8, 2.2], rag: 1.1, edge: [0.2, 1.3] }],
       relief: { pit: { n: [0, 1] }, rift: {}, water: { goal: [0.13, 0.04], more: 0.15, lowlands: [1, 1] } } }),
@@ -410,7 +420,7 @@
 
   // what a registry or a map of floors to looks gets wrong, as lines for a check: unknown names, a look without its biome, a floor with none or two
   const LOOK_FIELDS = { trap: 'object', biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object',
-    webs: 'array', spun: 'object', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean', secretCovers: 'array' };
+    webs: 'array', spun: 'object', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean', secretCovers: 'array', topScatter: 'boolean' };
   const kindOf = (v) => (Array.isArray(v) ? 'array' : typeof v);
   const isRange = (a, low) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === 'number' && v >= low) && a[0] <= a[1];
   const hallIssues = (h) => [typeof h.id === 'string' && h.id ? null : 'has no id', h.p > 0 ? null : 'has no weight', isRange(h.round, 1) ? null : 'has no corner range from 1',
@@ -466,6 +476,7 @@
     const rule = { ...LIGHT_RULE, ...(Lt.rule || {}) };
     if (!(rule.cover > 0 && rule.cover <= 1 && rule.reach > 0 && rule.reach <= 1)) out.push('its rule covers no share of the floor');
     if (!isRange(rule.sconce, 1)) out.push('its sconces have no gap');
+    if (!SCONCE_KINDS.includes(rule.sconceAs)) out.push(`its sconces stand as «${rule.sconceAs}», not one of ${SCONCE_KINDS.join(', ')}`);
     for (const k of [...Object.keys(rule.cost), ...Object.keys(rule.bare), ...Object.keys(rule.lootCost)]) if (!LIGHT_COSTS.includes(k)) out.push(`its rule adds a light «${k}» no room lays`);
     for (const [n, g] of Object.entries(Lt.glow || {})) if (!(g.reach > 0 && g.r > 0 && g.amt > 0 && COLOUR(g.col))) out.push(`the glow of ${n} has no reach, pool or colour`);
     for (const [n, q] of Object.entries(Lt.stand || {})) if (!(Array.isArray(q) && q[0] > 0 && q[1] > 0 && COLOUR(q[2]))) out.push(`the standing light ${n} has no pool`);

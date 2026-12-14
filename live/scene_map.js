@@ -88,6 +88,8 @@
     const RD = rockDist(m);
     const near = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (c(x + i, y + j) === 1 || c(x + i, y + j) === 3) return true; return false; };
     const tile = (tex, x, y, u, ts = TS, at = (X, Y) => [(X % ts) / ts, (Y % ts) / ts]) => { const [u0, v0] = at(x * TILE, y * TILE); L.sprite(tex, x * TILE, y * TILE, { w: TILE, h: TILE, src: [u0, v0, u0 + TILE / ts, v0 + TILE / ts], u }); };
+    // the top sheet's block a cell draws, when the look lays its wall tops block by block (data_looks.js topScatter)
+    const TOP_BLOCKS = TST / TILE, topBlockAt = (x, y) => () => [Math.floor(rnd(x * 13 + 5, y * 7 + 3) * TOP_BLOCKS) / TOP_BLOCKS, Math.floor(rnd(x * 5 + 11, y * 17 + 1) * TOP_BLOCKS) / TOP_BLOCKS];
     const dark = (x, y, w, h, a) => L.solid(x, y, w, h, [0.01, 0.01, 0.015], 0, 0, 0, a);
     // the low rim (m.rim): a strip of the look's rim sheet a cell tall and one run long, the strip picked by the run's first cell, so a run's courses go on unbroken
     const RIM = new Set(LK.sheets.rim ? m.rim || [] : []);
@@ -131,7 +133,7 @@
         else if (v === 0 && (c(x, y + 1) !== 0 || (c(x, y + 2) !== 0 && c(x, y + 2) !== undefined))) tile(m.town && wallRun(x, y) ? B.wall + '_b' : B.wall, x, y, { grade: m.town ? [0.9, B.wallG[1] * (0.78 + 0.42 * rnd(x * 5 + 1, y * 9 + 4)), 0, 1.05] : B.wallGrade || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, TSW);
         else if (v === 0 && RD[y * m.W + x] <= 10 && m.town) townTop(x, y);
         else if (v === 0 && RIM.has(y * m.W + x)) rimStrip(x, y);
-        else if (v === 0 && RD[y * m.W + x] <= 3) tile(B.top, x, y, topUniforms(B), TST);
+        else if (v === 0 && RD[y * m.W + x] <= 3) tile(B.top, x, y, topUniforms(B), TST, LK.topScatter ? topBlockAt(x, y) : undefined);
       }
       // a pit (TASKS 374): black below the floor; along its far edge the wall it drops down, the room's own masonry darkening into
       // the dark over a cell and a half, a pale lip where the floor above breaks off over it; a dark edge on the other three sides

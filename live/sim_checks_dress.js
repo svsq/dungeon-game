@@ -1,7 +1,7 @@
 // live/sim_checks_dress.js — selfCheck's part for a look's dressing (dungeon_dress.js): on the dressed floors of the looks run its
 // set pieces and their small things keep off the doorways, the traps and the squares round where the hero comes in, a hall's clear
 // middle holds only the floor's own wear and the pieces let into it, a wide piece blocks the floor under its width, the rim's pieces
-// lie on the rim and what hangs under the rim's cap has floor over it, nothing of another look's lies there, and over the floors checked the decals, the wall details and the set-piece halls come up to the dressing's numbers, no decal takes more than its share and a room's spike plates keep to the look's trap rule.
+// lie on the rim and what hangs under the rim's cap has floor over it, nothing of another look's lies there nor any of the biome's old paintings, and over the floors checked the decals, the wall details and the set-piece halls come up to the dressing's numbers, no decal takes more than its share and a room's spike plates keep to the look's trap rule.
 // The campaign's floors carry none of it. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
@@ -19,6 +19,8 @@
   const setNames = (P) => new Set([...(P.set || []).flatMap((e) => e.n), ...(P.litter || [])]);
   const midNames = (P) => new Set((P.set || []).filter((e) => e.mid).flatMap((e) => e.n));
   const ALL_SET = new Set(Object.values(D.ROOM_PLANS).flatMap((P) => [...setNames(P)]));
+  // what a look may draw in its biome's own painting: the dead's bones and lit candles every floor shares, and its shop's wares and sign
+  const SHARED_PAINTINGS = new Set(['bones', 'candles', 'shop_sign']);
 
   // the cells where nothing of a dressing may stand: a door's cells, a trap's plate, the spawn and the stairs
   const keptCells = (m) => { const out = new Set(), mark = (x, y) => out.add(y * m.W + x);
@@ -48,6 +50,9 @@
     for (const d of m.decor) if (d.alt && !(D.floorLookOf(m).alt[d.n] || []).includes(d.alt)) out.push(`${tag}: ${d.n} is painted as ${d.alt}, not one of its look's`);
     const L = D.floorLookOf(m), foreign = (n) => !D.lookOwns(L, n) && Object.values(D.FLOOR_LOOKS).some((Q) => Q !== L && D.lookOwns(Q, n));
     for (const d of [...m.decor.filter((q) => !q.wall), ...m.decals, ...(m.trim || [])]) if (foreign(d.n)) out.push(`${tag}: ${d.n} of another look lies on the floor`);
+    const shopRooms = new Set(m.rooms.filter((r) => r.type === 'shop').map((r) => r.id));
+    const wallKinds = new Set([DR.wall.kinds, (DR.rimHang || {}).kinds, ...Object.values(L.bossHalls).map((h) => (h.wall || {}).kinds)].flatMap((kinds) => Object.keys(kinds || {})));
+    for (const d of m.decor) { const n = d.alt || d.n; if (!D.lookOwns(L, n) && !wallKinds.has(n) && !SHARED_PAINTINGS.has(n) && !shopRooms.has(d.r)) out.push(`${tag}: ${n} stands in the biome's old painting, not one of the look's`); }
     for (const d of rimHangsOf(m, DR)) { const k = cellAt(m, d.x, d.y), x = k % m.W, y = Math.floor(k / m.W);
       if (m.cells[(y - 1) * m.W + x] !== 1 || !rockAt(m, x, y + 1)) out.push(`${tag}: ${d.n} hangs under the rim at ${x},${y} with no floor over it or over open floor`); }
   }

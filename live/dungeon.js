@@ -301,7 +301,10 @@
       if (r.zone || m.enemies.filter((e) => e.room === r.id).length < D.EVENTS.pool.dark.pack) return null;
       const lamp = (d) => /^candle/.test(d.n) && !d.solid && d.pz === undefined && d.secret === undefined && inside(d);
       if (m.torches.some((t) => mine(t) && (t.kind !== 'wall' || t.lever !== undefined || t.sec !== undefined)) || m.decor.some((d) => /candle|crystal|brazier|forge/.test(d.n) && inside(d) && !lamp(d))) return null;
-      const at = eventSpot(m, r); if (at) { for (const t of m.torches) if (mine(t)) t.dark = 1; for (const d of m.decor) if (lamp(d)) d.dark = 1; } return at; },
+      // a look's own standing light in it is put out but stays (`unlit`: drawn, its flame and pool not; lit in the dark, its flame burnt
+      // as a dot over a black floor)
+      const lookFire = (d) => !!(D.floorLookOf(m).light.flame || {})[d.alt || d.n] && inside(d);
+      const at = eventSpot(m, r); if (at) { for (const t of m.torches) if (mine(t)) t.dark = 1; for (const d of m.decor) if (lamp(d)) d.dark = 1; else if (lookFire(d)) d.unlit = 1; } return at; },
     // the captive's cage (TASKS 366): the room's elite keeps its key, or else its first plain monster that walks the floor (a key
     // with a lake's, a ford's or a deep one's never comes to hand); a room with no such keeper is not one. The cage is three cells
     // wide: none within three cells of a way into the room or four of a door, where it would crowd the doorway

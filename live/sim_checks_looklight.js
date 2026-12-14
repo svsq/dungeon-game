@@ -1,7 +1,7 @@
 // live/sim_checks_looklight.js — selfCheck's part for a look's light rule (data_looks.js `light`, dungeon_fill.js lightRoom): on the
 // floors of the looks run whose look leaves the dark between its lights, the lights to its floor stay within the rule's range, its
 // rooms keep their share of floor within the rule's reach, a chest outside a cache lies within a light's whole reach, a standing light
-// is painted as one of the look's own, and the daylight of a ceiling grate falls on free dry floor. The campaign's floors light every
+// is painted as one of the look's own, no dark room keeps a standing light burning, no wall torch hangs on a look whose sconces stand as something else, and the daylight of a ceiling grate falls on free dry floor. The campaign's floors light every
 // corner as before and carry no daylight. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
@@ -41,6 +41,9 @@
       const standing = m.decor.filter((d) => DGX.standsLit(L, d));
       for (const [i, a] of standing.entries()) for (const b of standing.slice(i + 1)) if (Math.hypot(a.x - b.x, a.y - b.y) < rule.standGap * TILE)
         out.push(`${tag}: standing lights ${a.alt || a.n} at ${a.x},${a.y} and ${b.alt || b.n} at ${b.x},${b.y} closer than ${rule.standGap} cells`);
+      if (rule.sconceAs !== 'torch') for (const t of m.torches.filter((q) => q.kind === 'wall')) out.push(`${tag}: a wall torch hangs at ${t.x},${t.y} where the look stands ${rule.sconceAs}`);
+      for (const e of (m.events || []).filter((q) => q.id === 'dark')) { const r = m.rooms[e.room];
+        for (const d of standing.filter((q) => !q.unlit && DG.inRm(r, Math.floor(q.x / TILE), Math.floor(q.y / TILE), 1))) out.push(`${tag}: the dark room ${r.id} keeps the standing light ${d.alt || d.n} at ${d.x},${d.y} burning`); }
       if (L.light.shaft) shaftIssues(m, tag, out);
       if (layFloor('campaign', sd, f).shafts) out.push(`campaign ${sd}/${f}: a floor of the campaign carries daylight`); }
     for (const [id, q] of Object.entries(byLook)) { const n = mean(q.lights), dark = mean(q.dark), share = mean(q.share);

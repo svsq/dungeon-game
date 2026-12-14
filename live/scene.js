@@ -81,7 +81,7 @@
     const LOOK_LIGHT = D.floorLookOf(m).light;
     // (a painting the plan lays as itself, a lantern on a crate in a corner, throws the same pool as a light painted as it)
     const lookStand = (d) => LOOK_LIGHT.stand && LOOK_LIGHT.stand[d.alt || d.n];
-    for (const d of m.decor) if (standOf(d) && !hid(d) && lookStand(d)) { const [r, amt, col] = lookStand(d), up = standOf(d)[0][1], f = flick(d.x);
+    for (const d of m.decor) if (standOf(d) && !hid(d) && !d.unlit && lookStand(d)) { const [r, amt, col] = lookStand(d), up = standOf(d)[0][1], f = flick(d.x);
       TL.push([d.x, d.y + 4 - up + 30, r, col, amt * f, 3.0]); TL.push([d.x, d.y + 4 - up, STAND_CORE[0], col.map((v) => 0.4 + 0.6 * v), STAND_CORE[1] * f, 2.6]); }
     for (const d of m.decor) { const g = LOOK_LIGHT.glow && LOOK_LIGHT.glow[d.n]; if (!g || hid(d)) continue; const f = flick(d.x + d.y);
       TL.push([d.x, d.y - g.up, g.r, g.col, g.amt * f, 3.0]); if (g.core) TL.push([d.x, d.y - g.up, g.core[0], g.col.map((v) => 0.4 + 0.6 * v), g.core[1] * f, 2.6]); }
