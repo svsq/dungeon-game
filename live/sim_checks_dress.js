@@ -1,7 +1,7 @@
 // live/sim_checks_dress.js — selfCheck's part for a look's dressing (dungeon_dress.js): on the dressed floors of the looks run its
 // set pieces and their small things keep off the doorways, the traps and the squares round where the hero comes in, a hall's clear
 // middle holds only the floor's own wear and the pieces let into it, a wide piece blocks the floor under its width, the rim's pieces
-// lie on the rim and what hangs under the rim's cap has floor over it, nothing of another look's lies there, and over the floors checked the decals, the wall details and the set-piece halls come up to the dressing's numbers.
+// lie on the rim and what hangs under the rim's cap has floor over it, nothing of another look's lies there, and over the floors checked the decals, the wall details and the set-piece halls come up to the dressing's numbers, no decal takes more than its share and a room's spike plates keep to the look's trap rule.
 // The campaign's floors carry none of it. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
@@ -65,6 +65,9 @@
     if (wall < WALL_SHARE * DR.wall.per8) out.push(`dress: ${wall.toFixed(2)} wall details to 8 cells of face against ${DR.wall.per8}`);
     if (kinds.size < WALL_KINDS) out.push(`dress: ${kinds.size} kinds of wall detail`);
     if (halls < SET_HALLS) out.push(`dress: ${halls.toFixed(1)} set-piece halls a floor`);
+    const byName = {}; for (const m of floors) for (const d of m.decals) byName[d.n] = (byName[d.n] || 0) + 1;
+    const all = floors.reduce((a, m) => a + m.decals.length, 0), [top, most] = Object.entries(byName).reduce((a, e) => (e[1] > a[1] ? e : a), ['', 0]);
+    if (most > DR.decals.most * all) out.push(`dress: ${top} is ${(most / all).toFixed(2)} of the decals against ${DR.decals.most}`);
     if (DR.rimHang) { const hung = mean(floors.map((m) => rimHangsOf(m, DR).length * 8 / Math.max(1, rimUnderFloor(m))));
       if (hung < WALL_SHARE * DR.rimHang.per8) out.push(`dress: ${hung.toFixed(2)} pieces under the rim to 8 cells of it against ${DR.rimHang.per8}`); }
   }
@@ -123,6 +126,14 @@
       if (!L.webs.includes(d.n) || !rock(x, y - WEB_ROWS_OVER) || rock(x, y)) continue; const side = rock(x - 1, y) ? -1 : rock(x + 1, y) ? 1 : 0;
       if (side && d.f !== (side === DGX.spunSide(L, d.n) ? 0 : 1)) out.push(`${tag}: ${d.n} at ${d.x},${d.y} hangs with its spun corner away from its wall`); }
   }
+  // a room's spike plates (corridors' rows aside) keep to the look's trap rule: no more than its `perRoom`, and none sharing a row or a
+  // column with another of the room's unless the rule lets them line up
+  function trapIssues(m, L, tag, out) {
+    const T = L.trap, inBox = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+    for (const r of m.rooms) { const plates = m.traps.filter((t) => !t.cor && inBox(r, t.x / TILE - 1, t.y / TILE - 1)).map((t) => [t.x / TILE - 1, t.y / TILE - 1]);
+      if (T.perRoom !== null && plates.length > T.perRoom) out.push(`${tag}: room ${r.id} lays ${plates.length} spike plates against ${T.perRoom}`);
+      if (!T.aligned && plates.some(([x, y], i) => plates.some(([u, v], j) => j > i && (u === x || v === y)))) out.push(`${tag}: room ${r.id} lines its spike plates up in a row`); }
+  }
   // every room behind a lock or a secret holds its reward: a chest, a heap of gold or an altar
   function rewardIssues(m, tag, out) {
     const inBox = (r, o) => { const x = Math.floor(o.x / TILE), y = Math.floor((o.y - 1) / TILE); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; };
@@ -143,7 +154,7 @@
     const byLook = {};
     for (const sd of SEEDS) for (const f of FLOORS) { const m = layFloor('looks', sd, f), L = D.floorLookOf(m), tag = `dress ${L.id} ${sd}/${f}`;
       if (!L.dress.decals) { if (m.trim || m.decor.some((d) => d.span !== undefined || d.alt)) out.push(`${tag}: an undressed floor carries a dressing`); continue; }
-      placeIssues(m, L.dress, tag, out); pileIssues(m, L.dress, tag, out); yieldIssues(m, L, tag, out); detailIssues(m, L, tag, out); wayIssues(m, L, tag, out); rewardIssues(m, tag, out); webIssues(m, L, tag, out);
+      placeIssues(m, L.dress, tag, out); pileIssues(m, L.dress, tag, out); yieldIssues(m, L, tag, out); detailIssues(m, L, tag, out); wayIssues(m, L, tag, out); rewardIssues(m, tag, out); webIssues(m, L, tag, out); trapIssues(m, L, tag, out);
       (byLook[L.id] = byLook[L.id] || []).push(m);
       const campaign = layFloor('campaign', sd, f);
       if (campaign.trim || campaign.decor.some((d) => d.span !== undefined || d.alt)) out.push(`campaign ${sd}/${f}: a floor of the campaign carries a dressing`); }

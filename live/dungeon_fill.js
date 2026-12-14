@@ -925,15 +925,17 @@
     const crowded = (x, y) => { for (let j = -1; j <= 2; j++) for (let i = -1; i <= 2; i++) if (bigC.has(key(x + i, y + j))) return true; return false; };
     // (no plates in a nest, TASKS 1041: its ≈ 17 read as a minefield under the smouldering dead)
     const inCircle = (px, py) => circles.some((q) => Math.hypot(px - q.x, py - q.y) < 2.6 * TILE);   // (a foe's post is `used` too, and `ok` lets plates onto those)
-    const plate = (r, x, y, ph) => { if (r.hall === 'nest' || x < r.x || y < r.y + 1 || x + 1 >= r.x + r.w || y + 1 >= r.y + r.h || nearDoor(x, y) || crowded(x, y)) return false;
+    const roomPlates = new Map(), platesOf = (r) => roomPlates.get(r) || [], roomFull = (r) => look.trap.perRoom !== null && platesOf(r).length >= look.trap.perRoom;
+    const offRows = (r, x, y) => look.trap.aligned || !platesOf(r).some(([px, py]) => px === x || py === y);
+    const plate = (r, x, y, ph) => { if (r.hall === 'nest' || roomFull(r) || !offRows(r, x, y) || x < r.x || y < r.y + 1 || x + 1 >= r.x + r.w || y + 1 >= r.y + r.h || nearDoor(x, y) || crowded(x, y)) return false;
       if (traps.some((t) => Math.abs(t.x / TILE - (x + 1)) < 3 && Math.abs(t.y / TILE - (y + 1)) < 3)) return false;   // plates never touch: no strips
       const cs = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]]; if (cs.some(([cx, cy]) => !ok(cx, cy) || inCircle(wx(cx), wy(cy)))) return false;
       for (const [cx, cy] of cs) { solid.add(key(cx, cy)); solid2.add(key(cx, cy)); }
       if (cutOff() > cut0 || cutOff(solid2) > cut2) { for (const [cx, cy] of cs) { solid.delete(key(cx, cy)); solid2.delete(key(cx, cy)); } return false; }
-      for (const [cx, cy] of cs) used.add(key(cx, cy)); traps.push({ x: (x + 1) * TILE, y: (y + 1) * TILE, ph }); return true; };
+      for (const [cx, cy] of cs) used.add(key(cx, cy)); traps.push({ x: (x + 1) * TILE, y: (y + 1) * TILE, ph }); roomPlates.set(r, [...platesOf(r), [x, y]]); return true; };
     // a pattern slot that lands on a doorway or a prop slides a cell over rather than leaving a hole in the pattern
     const near = (r, x, y, ph) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => plate(r, x + i, y + j, ph));
-    for (const r of rooms) { if (!r.trap || plat) continue; const kind = pick(['scatter', 'checker', 'diagonal']), ph = R(), n0 = traps.length;
+    for (const r of rooms) { if (!r.trap || plat) continue; const kind = pick(look.trap.patterns), ph = R(), n0 = traps.length;
       // a grid with two-cell lanes between plates; neighbours alternate, so the player times the crossing
       if (kind === 'checker') { const ox = r.x + 1 + ri(0, 1), oy = r.y + 1 + ri(0, 1);
         for (let j = 0, y = oy; y + 1 < r.y + r.h - 1; y += 4, j++) for (let i = 0, x = ox; x + 1 < r.x + r.w - 1; x += 4, i++) near(r, x, y, ph + ((i + j) & 1) * 0.5); }

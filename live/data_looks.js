@@ -22,9 +22,14 @@
   // doorSides: the walls of a room a door may stand in ('u' its top wall, 'd' its bottom, 'l', 'r' its sides); faceJoints: a dark joint
   // down the wall's face at every cell, for a wall sheet laid in blocks a cell wide (a sheet of bricks runs its courses on unbroken,
   // and a joint every cell read as thin dark lines down it: only the wall's ends are marked); wholeOnFace: a piece against the top wall
-  // (a back row's, a shop's shelves and stands) stands whole on one flat stretch of face of one height, never across a step or a corner
+  // (a back row's, a shop's shelves and stands) stands whole on one flat stretch of face of one height, never across a step or a corner;
+  // trap: its rooms' spike plates (trapIssues): the plate's painting, its spikes' (the tall one, the short one), the back hole of each
+  // cluster across the plate (x, y) as measured from the painting, the plate's grade, the patterns a trapped room lays them in, the most plates a room
+  // takes (null: as many as its pattern lays), and whether two plates of a room may share a row or a column
   const ROOM_SIDES = ['u', 'd', 'l', 'r'];
-  const LOOK_DEFAULTS = { web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {},
+  const TRAP_PATTERNS = ['scatter', 'checker', 'diagonal'];
+  const PLAIN_TRAP = { plate: 'trap_plate', spikes: ['trap_spike', 'trap_spike_s'], holes: { x: [0.29, 0.70], y: [0.255, 0.655] }, grade: [1, 1, 0, 1], patterns: TRAP_PATTERNS, perRoom: null, aligned: true };
+  const LOOK_DEFAULTS = { trap: PLAIN_TRAP, web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {},
     webs: ['dc_web'], spun: {}, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false };
   // a look with a low rim for its rooms' bottom walls: a leaf there stands taller than its wall, with no jamb beside it and nothing for
   // the open leaf to lie against, so its doors stand only in the tall walls
@@ -139,7 +144,8 @@
   };
   // the red brick floor's dressing (dungeon_dress.js; numbers from study/floors18/redbrick_elements.md):
   // decals: `per100` laid a room for every 100 cells of its floor, `foot` the share of them at a wall's foot, `fight` the share of a
-  // fighting room's drawn from the fight pool, `light` the share by a lamp or a candle; `path` a corridor cell's chance of one
+  // fighting room's drawn from the fight pool, `light` the share by a lamp or a candle; `path` a corridor cell's chance of one; `most`
+  // the share of a floor's decals one painting may take, so no one of them reads as a stamp
   // pools: the decals of each kind of place; material: the floor's own wear, the only marks a hall's clear middle takes
   // clear: a hall's middle square `middle` cells a side keeps nothing but the material (never more than the room less `margin` cells
   // each side), and nothing stands within `hero` cells of the spawn, the stairs, a door's cells, a trap's plate or the start's fire
@@ -157,7 +163,7 @@
   // at each side left out
   const WAYS = { throat: 3, mouth: 2, front: 2, pad: 4, wall: 48, near: 1, skip: ['shop', 'secret'], plug: { run: 3, wide: 3, cover: 0.4, edge: 4 } };
   const REDBRICK_DRESS = {
-    decals: { per100: 30, foot: 0.4, fight: 0.3, light: 0.12, path: 0.14 },
+    decals: { per100: 30, foot: 0.4, fight: 0.3, light: 0.12, path: 0.14, most: 0.12 },
     pools: {
       wear: ['dc_drag_rb', 'dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_pebbles_rb', 'dc_crumbs_rb', 'dc_nails_rb', 'dc_grease_rb', 'dc_shavings_rb', 'dc_glass_rb'],
       foot: ['dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_rubble_rb_c', 'dc_pebbles_rb', 'dc_moss_rb', 'dc_strawspill_rb_a'],
@@ -270,11 +276,12 @@
   const ICICLES_SMALL = { w: 24, lift: [46, 48], p: 3 }, ICICLES_MID = { w: 28, lift: [36, 38], p: 2 }, ICICLES_LONG = { w: 26, lift: [22, 24], p: 1 };
   const RIM_ICICLES = { w: 24, lift: [3, 5], p: 1 };
   const GLACIER_DRESS = {
-    decals: { per100: 30, foot: 0.45, fight: 0.25, light: 0.12, path: 0.16 },
+    decals: { per100: 30, foot: 0.45, fight: 0.25, light: 0.12, path: 0.16, most: 0.06 },
     pools: {
       wear: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c', 'dc_snowprints_gl_a', 'dc_snowprints_gl_b',
         'dc_snowprints_gl_c', 'dc_icepuddle_gl_a', 'dc_icepuddle_gl_b', 'dc_grit_gl', 'dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_clods_gl', 'dc_splinters_gl'],
-      foot: ['dc_snowdrift_gl_a', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowbank_gl_a', 'dc_snowbank_gl_b', 'dc_snowbank_gl_c',
+      // (the small drifts twice over were the floor's most common decals, 51 a floor, read as grey clouds in the dark: the banks and frost take their turns)
+      foot: ['dc_snowdrift_gl_a', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowbank_gl_a', 'dc_snowbank_gl_b', 'dc_snowbank_gl_c', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c',
         'dc_rubble_gl_a', 'dc_rubble_gl_b', 'dc_rubble_gl_c', 'dc_strawspill_gl_a', 'dc_strawspill_gl_b'],
       fight: ['dc_bloodsplat_gl', 'dc_bloodsplat_gl', 'dc_bones_gl_a', 'dc_bones_gl_b', 'dc_bonepile_gl_b', 'dc_coins_gl', 'dc_pelt_gl', 'dc_iceshard_gl_a', 'dc_iceshard_gl_b'],
       light: ['dc_ash_gl_a', 'dc_ash_gl_b', 'dc_melt_gl', 'dc_coins_gl', 'dc_crumbs_gl'],
@@ -335,13 +342,21 @@
       // (the altar's ice glows under the boss and the hero: brighter, it drew the eye off the fight)
       light: { glow: { ice_altar_gl: { reach: 3, lightsHall: true, up: 26, r: 180, amt: 0.45, col: [0.45, 0.72, 1], core: [40, 0.45] } } } },
   };
+  // a hewn look's trapped rooms lay their plates scattered or in a staircase, never in the checker's grid: a hall of a dozen plates
+  // in rows read as a laid-out board of dark squares (floors_frame_r2)
+  const HEWN_TRAP_RULE = { patterns: ['scatter', 'diagonal'], perRoom: 4, aligned: false };
+  const REDBRICK_TRAP = { ...PLAIN_TRAP, ...HEWN_TRAP_RULE };
+  // the glacier's plate is a slab of its own frosted stone, its spikes ice teeth; the slab is drawn darker and harder than painted, as at
+  // its painted value it lay paler than the floor round it and its holes faded into the rime
+  const GLACIER_PLATE_GRADE = [1, 0.75, 0, 1.15];
+  const GLACIER_TRAP = { ...PLAIN_TRAP, ...HEWN_TRAP_RULE, plate: 'trap_plate_gl', spikes: ['trap_spike_gl', 'trap_spike_s_gl'], holes: { x: [0.30, 0.70], y: [0.23, 0.65] }, grade: GLACIER_PLATE_GRADE };
   // a look's light with its boss halls' own lights over it
   const hallsLit = (light, halls) => { const own = (k) => Object.values(halls).map((h) => (h.light || {})[k]);
     return { ...light, glow: Object.assign({}, light.glow, ...own('glow')), stand: Object.assign({}, light.stand, ...own('stand')), flame: Object.assign({}, light.flame, ...own('flame')) }; };
   Object.assign(FLOOR_LOOKS, {
     redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, cavern: REDBRICK_CAVERN, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE, breaks: REDBRICK_BREAKS,
       sheets: { floor: 'floor_rb_tex', floorPath: 'floorpath_rb_tex', wall: 'wall_rb_tex', top: 'walltop_rb_tex', rim: 'rim_rb_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: REDBRICK_WATER, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true,
+      skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: REDBRICK_WATER, trap: REDBRICK_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, guardroom: 3, winecellar: 3, dininghall: 3, cells: 2, dais: 1 },
       halls: [{ id: 'square', p: 4, round: [2.8, 3.6], rag: 0.5, edge: [-0.2, 0.7] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
@@ -351,7 +366,7 @@
     // (the glacier's floor sheet is painted at a saturation of 0.42 where the concept's floor reads 0.30: its floor grade takes a quarter off)
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, cavern: GLACIER_CAVERN, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE, breaks: GLACIER_BREAKS,
       sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: [0.75, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: GLACIER_WATER, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true,
+      skin: { floorGrade: [0.75, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: GLACIER_WATER, trap: GLACIER_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
       webs: ['dc_web_gl_a', 'dc_web_gl_b'], spun: { dc_web_gl_a: 1, dc_web_gl_b: 1, web_nest_gl: 1 }, banner: 0, biomeProps: false, dress: GLACIER_DRESS, light: hallsLit(GLACIER_LIGHT, GLACIER_BOSS_HALLS), bossHalls: GLACIER_BOSS_HALLS,
       // (lantern_crate_gl_b, a wide crate under snow with its lantern on its side, reads as a chest: no light is painted as it)
@@ -387,7 +402,7 @@
   const looksBiome = (list) => (f) => FLOOR_LOOKS[floorLookAt(list, f)].biome;
 
   // what a registry or a map of floors to looks gets wrong, as lines for a check: unknown names, a look without its biome, a floor with none or two
-  const LOOK_FIELDS = { biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object',
+  const LOOK_FIELDS = { trap: 'object', biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object',
     webs: 'array', spun: 'object', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean' };
   const kindOf = (v) => (Array.isArray(v) ? 'array' : typeof v);
   const isRange = (a, low) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === 'number' && v >= low) && a[0] <= a[1];
@@ -417,6 +432,7 @@
   const dressIssues = (DR) => { if (!Object.keys(DR).length) return []; const out = DRESS_PARTS.filter((k) => DR[k] === undefined).map((k) => `has no ${k}`);
     for (const [k, list] of Object.entries(DR.pools || {})) if (!Array.isArray(list) || !list.length) out.push(`pool ${k} is empty`);
     for (const n of DR.material || []) if (!(DR.pools.wear || []).includes(n)) out.push(`takes ${n} into the clear middles, which is not of its wear`);
+    if (!(DR.decals && DR.decals.most > 0 && DR.decals.most <= 1)) out.push('lets one decal take no share of the floor\'s');
     out.push(...hangIssues(DR.wall), ...hangIssues(DR.rimHang));
     if (DR.rimHang && !(DR.rimHang.per8 > 0)) out.push('hangs nothing under its rim');
     if (DR.furnish !== undefined && !(DR.furnish > 0)) out.push('furnishes its rooms by no count of cells');
@@ -467,6 +483,12 @@
   const breakIssues = (L, n, B) => [(L.propSize || {})[n] ? null : 'is no prop of the look', Number.isInteger(B.hp) && B.hp >= 1 ? null : 'takes no whole number of blows',
     typeof B.loot === 'string' && typeof B.kind === 'string' ? null : 'pays no pot or breaks as nothing',
     Array.isArray(B.debris) && B.debris.length === 3 && typeof B.debris[0] === 'string' && Number.isInteger(B.debris[1]) && B.debris[1] > 0 && B.debris[2] > 0 ? null : 'leaves no [material, pieces, spread]'].filter(Boolean);
+  const isShare = (v) => typeof v === 'number' && v >= 0 && v <= 1;
+  const trapIssues = (T) => [typeof T.plate === 'string' && T.plate ? null : 'has no plate painting', Array.isArray(T.spikes) && T.spikes.length === 2 && T.spikes.every((n) => typeof n === 'string' && n) ? null : 'has no tall and short spike paintings',
+    Array.isArray(T.grade) && T.grade.length === 4 && T.grade.every((v) => typeof v === 'number') ? null : 'has no grade for its plate',
+    ['x', 'y'].every((k) => Array.isArray((T.holes || {})[k]) && T.holes[k].length === 2 && T.holes[k].every(isShare)) ? null : 'has no holes across its plate',
+    Array.isArray(T.patterns) && T.patterns.length && T.patterns.every((k) => TRAP_PATTERNS.includes(k)) ? null : `lays its plates in patterns not of ${TRAP_PATTERNS.join(', ')}`,
+    T.perRoom === null || (Number.isInteger(T.perRoom) && T.perRoom > 0) ? null : 'caps a room\'s plates at no whole number', typeof T.aligned === 'boolean' ? null : 'says not whether plates may share a row'].filter(Boolean);
   const looksIssues = (looks, runs) => { const out = [];
     for (const [id, L] of Object.entries(looks)) {
       if (L.id !== id) out.push(`look ${id}: its id reads «${L.id}»`);
@@ -493,7 +515,8 @@
         bossHallIssues(h).forEach((s) => out.push(`look ${id}: the hall of ${boss} ${s}`));
         lightIssues(h.light || {}).forEach((s) => out.push(`look ${id}: the hall of ${boss}'s light ${s}`)); }
       lightIssues(L.light || {}).forEach((s) => out.push(`look ${id}: its light ${s}`));
-      if (L.water) waterIssues(L.water).forEach((s) => out.push(`look ${id}: its water ${s}`)); }
+      if (L.water) waterIssues(L.water).forEach((s) => out.push(`look ${id}: its water ${s}`));
+      trapIssues(L.trap || {}).forEach((s) => out.push(`look ${id}: its trap ${s}`)); }
     for (const [mode, M] of Object.entries(runs)) { if (!M.looks) continue;
       for (let f = 1; f <= M.floors; f++) { const on = M.looks.filter((e) => f >= e.from && f <= e.to);
         if (on.length !== 1) out.push(`run ${mode}: floor ${f} has ${on.length} looks, not one`); }
