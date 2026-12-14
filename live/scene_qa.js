@@ -852,6 +852,24 @@
     const floorNear = (m, x, y, within = () => true) => { let best = null, far = Infinity;
       for (let k = 0; k < m.cells.length; k++) if (m.cells[k] === 1 && within(k)) { const d = Math.hypot(((k % m.W) + 0.5) * TILE - x, (Math.floor(k / m.W) + 0.5) * TILE - y); if (d < far) { far = d; best = [((k % m.W) + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE]; } }
       return best; };
+    // the secret a floor cell lies behind while its fake wall stands (a shut secret room is drawn as rock), or null
+    const shutSecret = (m, k) => { const r = m.rooms[DUNGEON.roomAt(m, (k % m.W + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE)];
+      return (r && r.type === 'secret' && (m.secrets || []).find((s) => s.room === r.id && !s.open)) || null; };
+    const shownFloor = (m) => (k) => !shutSecret(m, k);
+    // the first floor cell straight below a point on the wall
+    const floorUnder = (m, x, y) => { let k = Math.floor(y / TILE) * m.W + Math.floor(x / TILE); while (k < m.cells.length && m.cells[k] !== 1) k += m.W; return k; };
+    // the top corner a web hangs in (-1 left, 1 right), read off the rock beside the floor under it
+    const webSide = (m, d) => { const k = floorUnder(m, d.x, d.y); return m.cells[k + 1] === 0 ? 1 : m.cells[k - 1] === 0 ? -1 : 0; };
+    // a look's webs hung on the wall over floor, those over floor already shown first; one by the map's top is framed at the frame's
+    // top, under the minimap, and left out
+    const hungWebs = (m, LK) => m.decals.filter((d) => LK.webs.includes(d.n) && m.cells[Math.floor(d.y / TILE) * m.W + Math.floor(d.x / TILE)] === 0
+      && m.cells[floorUnder(m, d.x, d.y)] === 1 && d.y > SCX.VH / 2);
+    const shownFirst = (m) => (a, b) => !shutSecret(m, floorUnder(m, a.x, a.y)) - !shutSecret(m, floorUnder(m, b.x, b.y));
+    // a web framed in a secret room is framed with the room found and its chest taken: its fake wall (and the one before it) broken,
+    // and no chest prompt over the web, which a room this small puts the hero beside
+    const showWebRoom = (S, R, d) => { const m = R.map, k = floorUnder(m, d.x, d.y), q0 = shutSecret(m, k); if (!q0) return;
+      for (let q = q0; q && !q.open; q = q.parent === undefined ? null : m.secrets[q.parent]) SIM.openSecret(S, R, q, true);
+      for (const c of R.chests) if (DUNGEON.roomAt(m, c.x, c.y) === q0.room) c.open = 1; };
     const meanOf = (m, cells) => [cells.reduce((a, k) => a + (k % m.W + 0.5) * TILE, 0) / cells.length, cells.reduce((a, k) => a + (Math.floor(k / m.W) + 0.5) * TILE, 0) / cells.length];
     const focusAt = (m, x, y, hero) => ({ x, y, hero: hero || floorNear(m, x, y) });
     const inView = (a, b) => Math.abs(a.x - b.x) < SCX.VW / 2 && Math.abs(a.y - b.y) < SCX.VH / 2;
@@ -896,12 +914,15 @@
         const best = lying.sort((a, b) => (D.PROP_W[b.n] || 0) - (D.PROP_W[a.n] || 0))[0]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x + DECK_LEAD * TILE, best.y)); },
       // a web in a top corner, spun into it: one by a light that shows it first, then one by a right wall, where a picture spun the
       // other way showed its fan to the wall
-      web: (R, LK) => { const m = R.map, W = m.W, rock = (x, y) => m.cells[y * W + x] === 0, lights = [...m.torches, ...m.decor.filter((d) => !d.wall && (LK.light.flame || {})[d.alt || d.n])];
-        const lit = (d) => lights.some((o) => Math.hypot(o.x - d.x, o.y - d.y) < WEB_LIT * TILE), right = (d) => (rock(Math.floor(d.x / TILE) + 1, Math.floor(d.y / TILE) + 2) ? 1 : 0);
-        // (a web by the map's top is framed at the frame's top, under the minimap)
-        const framed = (d) => d.y > SCX.VH / 2;
-        const webs = m.decals.filter((d) => LK.webs.includes(d.n) && rock(Math.floor(d.x / TILE), Math.floor(d.y / TILE)) && framed(d)).sort((a, b) => lit(b) - lit(a) || right(b) - right(a));
-        return webs[0] ? focusAt(R.map, webs[0].x, webs[0].y, floorNear(R.map, webs[0].x, webs[0].y + DECK_LEAD * TILE)) : null; },
+      web: (R, LK, S) => { const m = R.map, lights = [...m.torches, ...m.decor.filter((d) => !d.wall && (LK.light.flame || {})[d.alt || d.n])];
+        const lit = (d) => lights.some((o) => Math.hypot(o.x - d.x, o.y - d.y) < WEB_LIT * TILE), right = (d) => (webSide(m, d) > 0 ? 1 : 0), shown = shownFirst(m);
+        const web = hungWebs(m, LK).sort((a, b) => shown(b, a) || lit(b) - lit(a) || right(b) - right(a))[0]; if (!web) return null; showWebRoom(S, R, web);
+        return focusAt(m, web.x, web.y, floorNear(m, web.x, web.y + DECK_LEAD * TILE, shownFloor(m))); },
+      // a web in a left and one in a right top corner in one frame, the nearest such pair: each spun into its own corner
+      webpair: (R, LK, S) => { const m = R.map, webs = hungWebs(m, LK), lefts = webs.filter((d) => webSide(m, d) < 0), rights = webs.filter((d) => webSide(m, d) > 0), shown = shownFirst(m);
+        const pairs = lefts.flatMap((a) => rights.filter((b) => inView(a, b)).map((b) => [a, b])).sort(([a, b], [c, d]) => shown(c, a) + shown(d, b) || Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - d.x, c.y - d.y));
+        if (!pairs.length) return null; const [a, b] = pairs[0], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2; showWebRoom(S, R, a); showWebRoom(S, R, b);
+        return focusAt(m, x, y, floorNear(m, x, y + DECK_LEAD * TILE, shownFloor(m))); },
     };
     // an open door in a wall of the side given, its leaf swung back against its wall
     const doorFocus = (dir) => (R) => { const m = R.map, d = m.doors.find((q) => q.dir === dir); if (!d) return null; Object.assign(d, { open: 1, openT: -9 });
@@ -910,7 +931,7 @@
     const lookScene = (name, entry, find, seeds = LOOK_SEEDS) => { lookNames[entry.look].push(name); if (!keep(name, 'states')) return;
       let found = false; const LK = D.FLOOR_LOOKS[entry.look];
       const S = play((S) => { for (let seed = 1; seed <= seeds && !found; seed++) { S.run = SIM.newRun(S, 'looks', seed); const R = S.run;
-        for (let f = entry.from; f <= entry.to && !found; f++) { SIM.enterFloor(S, R, f); const at = find(R, LK); if (!at) continue; found = true;
+        for (let f = entry.from; f <= entry.to && !found; f++) { SIM.enterFloor(S, R, f); const at = find(R, LK, S); if (!at) continue; found = true;
           const h = R.hero; [h.x, h.y] = at.hero; R.en = name.endsWith('_boss') ? R.en.filter((e) => D.BOSSES[e.type]) : []; R.msg = null; R.seen = R.seen.map(() => 1); R.rseen = R.rseen.map(() => 1); R.cam = [at.x - SCX.VW / 2, at.y - SCX.VH / 2]; } } });
       if (found) states.push([name, S]); };
     for (const entry of D.RUNS.looks.looks.filter((e) => D.FLOOR_LOOKS[e.look].dress.decals)) { const id = entry.look, LK = D.FLOOR_LOOKS[id]; lookNames[id] = ['zone_' + id, 'zone_' + id + '_rim', id + '_light', id + '_arrival'];

@@ -3,7 +3,7 @@
 // state twice alike (GPU rounding aside), without touching the sim; the states each look must have are the ones SCENE.QA() names for
 // it (`lookNames`): a frame of the floor, its rim, its light, the way in, each hall plan it weighs, each terrain detail its relief takes,
 // a crossing, the boss floor's hall, the top walls' details, its lamps and a web in a top corner; each web or nest picture is drawn spun
-// into the top corner its look's `spun` names. Each is staged where it says: the hero on floor, in view, the plan's hall
+// into the top corner its look's `spun` names. Each is staged where it says: the hero on floor, in view, out of a secret room still shut, the plan's hall
 // or the boss's under his feet, the frame not dark. The art a look names and the manifest lacks is listed per look; with --strict-art
 // it fails the run (until a look's art is all in, the scene leaves those pieces out). Exit 2 on any failure.
 import fs from 'node:fs';
@@ -36,12 +36,13 @@ try {
       const R = S.run, m = R.map, h = R.hero, Z = R.zoom || DATA.ZOOM || 1, T = DATA.TILE, room = (m.rooms || []).find((r) => h.x >= r.x * T && h.x < (r.x + r.w) * T && h.y >= r.y * T && h.y < (r.y + r.h) * T);
       return { url, repeatUrl: deterministic ? null : repeatUrl, deterministic, pure: before === JSON.stringify(S), mean: sum / (data.length / 4) / 3, look: m.look, seed: m.seed, floor: R.floor,
         heroCell: SIM.cell(m, Math.floor(h.x / T), Math.floor(h.y / T)), heroInView: h.x > R.cam[0] && h.x < R.cam[0] + 1920 / Z && h.y > R.cam[1] && h.y < R.cam[1] + 1080 / Z,
-        heroPlan: room ? room.plan || null : null, heroRoomType: room ? room.type : null, bosses: R.en.filter((e) => DATA.BOSSES[e.type] && e.deadT < 0).length, foes: R.en.length };
+        heroPlan: room ? room.plan || null : null, heroShut: (() => { const q = m.rooms[DUNGEON.roomAt(m, h.x, h.y)]; return !!q && q.type === 'secret' && !(m.secrets || []).some((o) => o.room === q.id && o.open); })(), heroRoomType: room ? room.type : null, bosses: R.en.filter((e) => DATA.BOSSES[e.type] && e.deadT < 0).length, foes: R.en.length };
     }, name);
     await keepFrame(page, out, name, result, errors); report[name] = result;
     if (!result.pure) errors.push(name + ': render mutated simulation state');
     if (result.mean < DARKEST_MEAN) errors.push(`${name}: the frame is dark (mean ${result.mean.toFixed(1)})`);
     if (!result.heroInView) errors.push(name + ': the hero is out of the camera');
+    if (result.heroShut) errors.push(name + ': the hero stands in a secret room still shut, drawn as rock');
     if (result.heroCell !== 1 && !name.endsWith('_rift')) errors.push(`${name}: the hero is off walkable floor (cell ${result.heroCell})`);
     const plan = /_plan_(.+)$/.exec(name); if (plan && result.heroPlan !== plan[1]) errors.push(`${name}: the hero stands in a ${result.heroPlan} hall`);
     if (name.endsWith('_boss') && !result.bosses) errors.push(name + ': no boss in the hall');
