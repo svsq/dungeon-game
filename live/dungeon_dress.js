@@ -41,6 +41,15 @@
     endR: { rim: [[0, 0], [-1, 0]], open: [[1, 0], [0, -1]], side: 1, foot: 1 },
   };
 
+  // a piece against the top wall, or hung on its face, `hw` view px either side of `px` over the floor row y: every cell it covers has
+  // floor at y and rock over it as many cells high (up to the face's FACE_ROWS) as the cell under its middle, so it stands whole on one
+  // flat stretch of face of one height, never across a step of the wall or round its corner
+  const FACE_ROWS = 2;
+  const flatFace = (at, px, y, hw) => { const rockAt = (x, ry) => { const c = at(x, ry); return c === 0 || c === 4 || c === undefined; };
+    const height = (x) => { let n = 0; while (n < FACE_ROWS && rockAt(x, y - 1 - n)) n++; return n; }, mid = height(Math.floor(px / TILE));
+    if (!mid) return false;
+    for (let x = Math.floor((px - hw) / TILE); x <= Math.floor((px + hw - 1) / TILE); x++) if (at(x, y) !== 1 || height(x) !== mid) return false;
+    return true; };
   const spanOf = (n) => Math.max(0, Math.floor(((D.PROP_W[n] || 0) - 2 * SPAN_INSET) / (2 * TILE)));
   // the raw product of two odd primes keeps the parity of the coordinates, so on cells of even coordinates a list of two always gave its first
   const pickBy = (list, x, y) => list[mix32(Math.imul(Math.round(x), 73856093) ^ Math.imul(Math.round(y), 19349663)) % list.length];
@@ -140,6 +149,7 @@
       if (e.open) { used.add(key(x, y)); return laid(decor, { x: wx(x), y: wy(y), n, r: r.id }); }
       const back = at === 'back', s = spanOf(n), cs = spanCells(x, y, s);
       if (!cs.every(([cx, cy]) => standable(r, e, cx, cy) && free(cx, cy) && !hard.has(cy * W + cx) && (!back || rock(cx, cy - 1)))) return false;
+      if (D.WALL_PIECES.has(n) && rock(x, y - 1) && !flatFace(ctx.at, wx(x), y, D.backPropWidth(n) / 2)) return false;
       if (!roomyFor(x, y, n, snug) || (back && hungAt(wx(x), y, half(n))) || !ways.fits(n, wx(x), back ? y * TILE + BACK_FOOT : wy(y), cs, e.mid) || !keepsRoom(r, cs)) return null;
       claim(x, y, n); for (const [cx, cy] of cs) { used.add(key(cx, cy)); bulk.add(key(cx, cy)); harden(cx, cy); }
       if (back) { used.add(key(x, y + 1)); bulk.add(key(x, y + 1)); }
@@ -206,7 +216,7 @@
         for (let t = 0, tries = Math.floor(chance) + (Dz() < chance % 1 ? 1 : 0); t < tries; t++) {
           const px = wx(x) + Math.round((Dz() - 0.5) * TILE * 0.5);
           const [n, q] = pickKind(kinds), hw = q.w / 2 + WALL_GAP, foot = y * TILE - 8 - liftOf(q);
-          if (detailAt(px, y, q.w) || hungAt(px, y, hw) || doorTop(px, y, hw) || hiddenAt(px, y, hw, foot) || waterFeatures.some((s) => Math.abs(s.x - px) < SOURCE_GAP * TILE && Math.abs(s.y - y * TILE) < SOURCE_GAP * TILE)) continue;
+          if (!flatFace(at, px, y, q.w / 2) || detailAt(px, y, q.w) || hungAt(px, y, hw) || doorTop(px, y, hw) || hiddenAt(px, y, hw, foot) || waterFeatures.some((s) => Math.abs(s.x - px) < SOURCE_GAP * TILE && Math.abs(s.y - y * TILE) < SOURCE_GAP * TILE)) continue;
           decor.push({ x: px, y: foot, n, wall: 1 }); details.push([px, y, q.w]); } } };
     const hangDetails = () => { for (const [px, y] of details) hangs.push([px, y]); };
     // the rim's bends: a piece of the look's kit over each corner and free end of the low rim, none over another
@@ -264,5 +274,5 @@
 
   // the top corner a look's web or nest is drawn spun into (-1 left, 1 right): left unless its look's `spun` says otherwise
   const spunSide = (look, n) => (look.spun && look.spun[n]) || -1;
-  Object.assign(DGX, { dresser, spanOf, paintedAs, spunSide, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, BACK_FOOT, BACK_SLACK });
+  Object.assign(DGX, { dresser, flatFace, spanOf, paintedAs, spunSide, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, BACK_FOOT, BACK_SLACK });
 })(typeof window !== 'undefined' ? window : globalThis);
