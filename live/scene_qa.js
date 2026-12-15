@@ -2,6 +2,47 @@
 // lootvis.mjs and the other checks render (references/engine.md §7). Built from the sim; reads the scene's inside through SCX.
 (function () {
   const SCX = window.SCX, { D, enemyDrawnSize, GLOW, SC, SZ, TILE, TOWN_FACE } = SCX;
+  // the floor cell nearest (x, y), of the cells `within` takes when given
+  const floorNear = (m, x, y, within = () => true) => { let best = null, far = Infinity;
+    for (let k = 0; k < m.cells.length; k++) if (m.cells[k] === 1 && within(k)) { const d = Math.hypot(((k % m.W) + 0.5) * TILE - x, (Math.floor(k / m.W) + 0.5) * TILE - y); if (d < far) { far = d; best = [((k % m.W) + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE]; } }
+    return best; };
+  const cellAt = (m, [x, y]) => Math.floor(y / TILE) * m.W + Math.floor(x / TILE);
+  // a look's floor as play shows it (the looks' brightness: tools/floorcheck.mjs, tools/measure/floors_frame/lookbright.mjs): the hero
+  // walked in from the stairs by the shortest way to the spot, the fog opened cell by cell as he went and each closed door on the way
+  // opened, no foes, no banner, no event's flash, his own camera. A kind's spots (PLAY_SPOTS), the `rank`-th taken: hall, the free
+  // floor nearest the middle of each hall, the biggest first (no start room, cache or boss hall); way, the floor off every room
+  // farthest from them all, the middle of a narrow way between halls, each spot WAY_APART cells off the ones before it; dark, the
+  // middle of each room the dark room's event puts out
+  const PLAY_SKIP = ['start', 'secret', 'boss'], WAY_APART = 6;
+  // a moment long past on the sim's clock: a door opened then stands wide, a prop broken then lies in its planks
+  const LONG_AGO = -9;
+  const freeFloor = (m) => { const block = new Set(m.block || []), wet = SIM.Q.waterSet(m); return (k) => !block.has(k) && !wet.has(k); };
+  const inRoomBox = (m, r) => (k) => k % m.W >= r.x && k % m.W < r.x + r.w && Math.floor(k / m.W) >= r.y && Math.floor(k / m.W) < r.y + r.h;
+  const roomMiddle = (m, r, free) => { const inBox = inRoomBox(m, r), at = floorNear(m, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE, (k) => inBox(k) && free(k));
+    return at && cellAt(m, at); };
+  const hallSpots = (R) => { const m = R.map, free = freeFloor(m);
+    return m.rooms.filter((r) => !PLAY_SKIP.includes(r.type)).sort((a, b) => b.w * b.h - a.w * a.h || a.id - b.id).map((r) => roomMiddle(m, r, free)).filter((k) => k !== null); };
+  const darkSpots = (R) => { const m = R.map, free = freeFloor(m);
+    return (R.events || []).filter((E) => E.id === 'dark').map((E) => roomMiddle(m, m.rooms[E.room], free)).filter((k) => k !== null); };
+  const waySpots = (R) => { const m = R.map, W = m.W, N = m.cells.length, free = freeFloor(m), dist = new Int16Array(N).fill(-1), queue = [];
+    const inRoom = (k) => DUNGEON.roomAt(m, (k % W + 0.5) * TILE, (Math.floor(k / W) + 0.5) * TILE) >= 0;
+    for (let k = 0; k < N; k++) if (m.cells[k] === 1 && inRoom(k)) { dist[k] = 0; queue.push(k); }
+    for (let i = 0; i < queue.length; i++) for (const n of [queue[i] + 1, queue[i] - 1, queue[i] + W, queue[i] - W]) if (n >= 0 && n < N && dist[n] < 0 && m.cells[n] === 1) { dist[n] = dist[queue[i]] + 1; queue.push(n); }
+    const apart = (a, b) => Math.hypot(a % W - b % W, Math.floor(a / W) - Math.floor(b / W)) >= WAY_APART, picks = [];
+    for (const k of queue.filter((q) => dist[q] > 0 && free(q)).sort((a, b) => dist[b] - dist[a] || a - b)) if (picks.every((p) => apart(p, k))) picks.push(k);
+    return picks; };
+  const PLAY_SPOTS = { hall: hallSpots, way: waySpots, dark: darkSpots };
+  // the hero walked down the shortest way to the cell `goal`, the fog opened at every step: false when no way leads there
+  const walkTo = (S, R, goal) => { const m = R.map, W = m.W, h = R.hero, d = SIMX.flow(m, goal % W, Math.floor(goal / W), true);
+    let at = cellAt(m, [h.x, h.y]); if (d[at] < 0) return false;
+    while (d[at] > 0) { const step = [at + 1, at - 1, at + W, at - W].find((n) => d[n] === d[at] - 1), door = SIMX.doorAt(m, step % W, Math.floor(step / W));
+      if (door) { SIMX.openDoor(S, R, door); door.openT = LONG_AGO; }
+      at = step; h.x = (at % W + 0.5) * TILE; h.y = (Math.floor(at / W) + 0.5) * TILE; SIMX.reveal(R); }
+    return true; };
+  const playFrame = (entry, seed, f, kind, rank = 0) => { const S = SIM.spawn(0, {}); SIM.step(S, { keys: [] }); S.run = SIM.newRun(S, entry.run, seed); S.screen = 'play';
+    const R = S.run; SIM.enterFloor(S, R, f); const goal = PLAY_SPOTS[kind](R)[rank];
+    if (goal === undefined || !walkTo(S, R, goal)) return null;
+    R.en = []; R.msg = null; S.ev = []; SIMX.snapCam(R); return S; };
   // keep(name, table): a build for a few names (qa.mjs --match / --part) drops every other transition and loop list as it is made, so
   // its memory is what it keeps; everything is still built in the same order, so what it keeps is what a full build gives. table is the
   // list's kind (states, transitions, loops, cycles, anim, attacks, blows): a tool that wants every state and no frames says so
@@ -850,10 +891,6 @@
     const WEB_LIT = 4;
     // the hero stands this many cells aside of a stream's ford and of a leak's foot, off the water, so neither hides behind him
     const STREAM_SIDE = 2, LEAK_SIDE = 3;
-    // the floor cell nearest (x, y), of the cells `within` takes when given
-    const floorNear = (m, x, y, within = () => true) => { let best = null, far = Infinity;
-      for (let k = 0; k < m.cells.length; k++) if (m.cells[k] === 1 && within(k)) { const d = Math.hypot(((k % m.W) + 0.5) * TILE - x, (Math.floor(k / m.W) + 0.5) * TILE - y); if (d < far) { far = d; best = [((k % m.W) + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE]; } }
-      return best; };
     // the secret a floor cell lies behind while its fake wall stands (a shut secret room is drawn as rock), or null
     const shutSecret = (m, k) => { const r = m.rooms[DUNGEON.roomAt(m, (k % m.W + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE)];
       return (r && r.type === 'secret' && (m.secrets || []).find((s) => s.room === r.id && !s.open)) || null; };
@@ -911,7 +948,7 @@
       wall: (R, LK) => { const hung = R.map.decor.filter((d) => d.wall && LK.dress.wall && LK.dress.wall.kinds[d.n]); if (!hung.length) return null;
         const best = hung.map((d) => [hung.filter((o) => inView(d, o)).length, d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x, best.y + DECK_LEAD * TILE)); },
       // a breakable of the look broken long ago (data_looks.js `breaks`): no prop left, its planks lying where they fell
-      broken: (R, LK) => { const d = R.map.decor.find((o) => o.solid && !o.wall && LK.breaks[o.n]); if (!d) return null; Object.assign(d, { broken: 1, brokeT: -9, solid: 0 });
+      broken: (R, LK) => { const d = R.map.decor.find((o) => o.solid && !o.wall && LK.breaks[o.n]); if (!d) return null; Object.assign(d, { broken: 1, brokeT: LONG_AGO, solid: 0 });
         return focusAt(R.map, d.x, d.y, floorNear(R.map, d.x, d.y + DECK_LEAD * TILE)); },
       // the standing lights painted as the look's own (a lantern on a crate), their flames where the painting holds them, as many as one frame takes
       lamp: (R, LK) => { const lit = R.map.decor.filter((d) => !d.wall && (LK.light.flame || {})[d.alt || d.n]); if (!lit.length) return null;
@@ -932,7 +969,7 @@
         return focusAt(m, x, y, floorNear(m, x, y + DECK_LEAD * TILE, shownFloor(m))); },
     };
     // an open door in a wall of the side given, its leaf swung back against its wall
-    const doorFocus = (dir) => (R) => { const m = R.map, d = m.doors.find((q) => q.dir === dir); if (!d) return null; Object.assign(d, { open: 1, openT: -9 });
+    const doorFocus = (dir) => (R) => { const m = R.map, d = m.doors.find((q) => q.dir === dir); if (!d) return null; Object.assign(d, { open: 1, openT: LONG_AGO });
       return focusAt(m, d.x, d.y, floorNear(m, d.x + DECK_LEAD * TILE, d.y + TILE)); };
     const lookNames = {};
     const lookScene = (name, entry, find, seeds = LOOK_SEEDS) => { lookNames[entry.look].push(name); if (!keep(name, 'states')) return;
@@ -941,6 +978,9 @@
         for (let f = entry.from; f <= entry.to && !found; f++) { SIM.enterFloor(S, R, f); const at = find(R, LK, S); if (!at) continue; found = true;
           const h = R.hero; [h.x, h.y] = at.hero; R.en = name.endsWith('_boss') ? R.en.filter((e) => D.BOSSES[e.type]) : []; R.msg = null; R.seen = R.seen.map(() => 1); R.rseen = R.rseen.map(() => 1); R.cam = [at.x - SCX.VW / 2, at.y - SCX.VH / 2]; } } });
       if (found) states.push([name, S]); };
+    // a look's floor as play shows it at a spot of the kind (playFrame), from the first seed and floor that lay one
+    const lookPlay = (entry, kind) => { const name = entry.look + '_play_' + kind; lookNames[entry.look].push(name); if (!keep(name, 'states')) return;
+      for (let seed = 1; seed <= LOOK_SEEDS; seed++) for (let f = entry.from; f <= entry.to; f++) { const S = playFrame(entry, seed, f, kind); if (S) { states.push([name, S]); return; } } };
     for (const entry of D.LOOK_ENTRIES.filter((e) => D.FLOOR_LOOKS[e.look].dress.decals)) { const id = entry.look, LK = D.FLOOR_LOOKS[id]; lookNames[id] = ['zone_' + id, 'zone_' + id + '_rim', id + '_light', id + '_arrival'];
       { const S = play(), R = lookRun(S, entry), r = R.map.rooms.filter((q) => q.type !== 'start' && q.type !== 'secret').reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a)), h = R.hero;
         h.x = (r.x + r.w / 2) * TILE; h.y = (r.y + r.h / 2) * TILE; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; states.push(['zone_' + id, S]); }
@@ -953,11 +993,11 @@
         [h.x, h.y] = floorNear(m, q.x + 3 * TILE, q.y + TILE); R.en = []; R.msg = null; R.seen.fill(1); R.rseen.fill(1); R.cam = [q.x - SCX.VW / 2, q.y - SCX.VH / 2]; })]);
       for (const [plan] of Object.entries(LK.planWeight).filter(([, w]) => w > 0)) lookScene(id + '_plan_' + plan, entry, (R) => { const rm = R.map.rooms.filter((q) => q.plan === plan && q.type !== 'start').sort((a, b) => b.w * b.h - a.w * a.h)[0];
         // (a cave's hall is cut ragged, so the floor nearest its box's corner may be a neighbour's: the hero stands inside the box)
-        const inBox = (k) => k % R.map.W >= rm.x && k % R.map.W < rm.x + rm.w && Math.floor(k / R.map.W) >= rm.y && Math.floor(k / R.map.W) < rm.y + rm.h;
-        return rm && { x: (rm.x + rm.w / 2) * TILE, y: (rm.y + rm.h / 2) * TILE, hero: floorNear(R.map, (rm.x + 0.5) * TILE, (rm.y + rm.h - 0.5) * TILE, inBox) }; });
+        return rm && { x: (rm.x + rm.w / 2) * TILE, y: (rm.y + rm.h / 2) * TILE, hero: floorNear(R.map, (rm.x + 0.5) * TILE, (rm.y + rm.h - 0.5) * TILE, inRoomBox(R.map, rm)) }; });
       for (const kind of Object.keys(LOOK_FOCUS).filter((k) => !LOOK_KIND_WANTED[k] || LOOK_KIND_WANTED[k](LK))) lookScene(id + '_' + kind, entry, LOOK_FOCUS[kind]);
       for (const dir of LK.doorSides) lookScene(id + '_door_' + dir, entry, doorFocus(dir));
-      if (keep(id + '_arrival', 'states')) states.push([id + '_arrival', play((S) => { lookRun(S, entry); for (let i = 0; i < ARRIVAL_STEPS; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); })]); }
+      if (keep(id + '_arrival', 'states')) states.push([id + '_arrival', play((S) => { lookRun(S, entry); for (let i = 0; i < ARRIVAL_STEPS; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); })]);
+      for (const kind of Object.keys(PLAY_SPOTS)) lookPlay(entry, kind); }
     // a hero a charge set down in the seam between two rows of a dining hall's props (a table over a bench), a few steps later: standing clear of both
     const SEAM_PLAN = 'dininghall', SEAM_STEPS = 12, SEAM_PROBE = { step: 4, shoves: 120, lavaOk: true };
     const betweenRows = (sol, o) => new Set(sol.filter((q) => SIMX.inSolid(o.x, o.y, SIMX.K.R, q)).map((q) => q.y)).size > 1;
@@ -2543,4 +2583,6 @@
     calm(out); return out;
   };
   SC.QA = (keep) => SIM.genApart(() => build(keep));
+  SC.QA.playFrame = (entry, seed, f, kind, rank) => SIM.genApart(() => playFrame(entry, seed, f, kind, rank));
+  SC.QA.PLAY_KINDS = Object.keys(PLAY_SPOTS);
 })();
