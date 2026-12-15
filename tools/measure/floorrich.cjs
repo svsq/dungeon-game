@@ -19,8 +19,8 @@ const FLOOR_TYPES = [
 const FOUR_TYPES = ['dungeon', 'crypt', 'lava', 'arcane'];
 const FOUR_TYPES_ID = 'four';
 const LOOKS_FLAG = '--looks';
-const LOOKS_MODE = 'looks';
-const LOOKS_FLOORS = [1, 2, 3, 4];
+const LOOKS_MODE = 'looks';   // not a run: the label of the look runs' floors, laid as the one sequence they are cut from
+const { SEQUENCE_FLOORS: LOOKS_FLOORS, layLookFloor } = require('../lib/lookfloors.cjs');
 const LOOK_COLUMNS = [
   { id: 'redbrick', title: 'Кирпич (тестовый забег, 1–2)' },
   { id: 'glacier', title: 'Ледник (тестовый забег, 3–4)' },
@@ -61,7 +61,7 @@ function generateFloors(mode, floorNumbers) {
   const floors = [];
   for (const { seed, town } of SEED_RUNS) {
     for (const floor of floorNumbers) {
-      floors.push(genFloor(floorSeed(seed, floor), floor, { mode, runSeed: seed, from: 1, town }));
+      floors.push(mode === LOOKS_MODE ? layLookFloor(seed, floor, { town }) : genFloor(floorSeed(seed, floor), floor, { mode, runSeed: seed, from: 1, town }));
     }
   }
   return floors;

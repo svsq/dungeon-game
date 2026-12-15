@@ -1,5 +1,5 @@
 // node tools/botlookscheck.cjs [--seeds 1,2,3] [--profile average] [--cls warrior] [--floors-limit 4]
-// The bot on the floors of the looks run (the test run «looks»): plays the run once a seed and says, for every floor, which terrain
+// The bot on the floors of every look run (DATA.LOOK_RUN_IDS, the test runs): plays each run once a seed and says, for every floor, which terrain
 // details the generator laid (tools/lib/looksterrain.cjs: crossings, water sources, shaped rooms, set-piece halls, doors) and which of
 // them its steps met. Fails (exit 2) on a run that ends stuck or by the clock, on a detail the bot's side does not know
 // (HOW_THE_BOT_MEETS), and on a floor the run began that it never left alive without dying there. Balance (deaths, HP) is not judged.
@@ -19,17 +19,17 @@ const watched = (run) => { const R = run.run; if (!R || !R.map) return; const m 
 const step = SIM.step; SIM.step = (S, inp) => { const out = step(S, inp); watched(S); return out; };
 
 const failures = [], met = {}, laid = {};
-for (const seed of seeds) {
+for (const mode of D.LOOK_RUN_IDS) for (const seed of seeds) {
   floorsSeen.clear();
-  const [run] = play({ seed, profile, cls, mode: 'looks', runs: 1 }), R = run.result;
+  const [run] = play({ seed, profile, cls, mode, runs: 1 }), R = run.result;
   const floors = [...floorsSeen.values()].sort((a, b) => a.floor - b.floor);
-  console.log(`seed ${seed}: ${R.how} f${R.floor}${R.why ? ` (${R.why} at ${R.at} goal ${R.goal} by ${(R.near || []).join(' ')})` : ''}`);
-  if (!ENDS_WELL.has(R.how)) failures.push(`seed ${seed}: the run ended ${R.how}${R.why ? ' (' + R.why + ')' : ''} on floor ${R.floor}`);
+  console.log(`${mode} seed ${seed}: ${R.how} f${R.floor}${R.why ? ` (${R.why} at ${R.at} goal ${R.goal} by ${(R.near || []).join(' ')})` : ''}`);
+  if (!ENDS_WELL.has(R.how)) failures.push(`${mode} seed ${seed}: the run ended ${R.how}${R.why ? ' (' + R.why + ')' : ''} on floor ${R.floor}`);
   for (const f of floors) {
     const byKey = {}; for (const d of f.details) { const q = byKey[d.key] = byKey[d.key] || [0, 0]; q[0] += d.met; q[1]++; laid[d.key] = (laid[d.key] || 0) + 1; met[d.key] = (met[d.key] || 0) + d.met; }
     console.log(`  floor ${f.floor}: ` + Object.entries(byKey).filter(([k]) => !k.startsWith('room:') && !k.startsWith('secret:')).map(([k, [a, b]]) => `${k.replace('crossing:', 'x:')} ${a}/${b}`).join(', '));
-    for (const key of unknownKeys(f.details)) failures.push(`seed ${seed} floor ${f.floor}: the bot's side does not know «${key}»`); }
-  const reached = new Set(floors.map((f) => f.floor)); if (ENDS_WELL.has(R.how) && R.how === 'win') for (let f = 1; f <= D.RUNS.looks.floors; f++) if (!reached.has(f)) failures.push(`seed ${seed}: floor ${f} never entered`);
+    for (const key of unknownKeys(f.details)) failures.push(`${mode} seed ${seed} floor ${f.floor}: the bot's side does not know «${key}»`); }
+  const reached = new Set(floors.map((f) => f.floor)); if (ENDS_WELL.has(R.how) && R.how === 'win') for (let f = 1; f <= D.RUNS[mode].floors; f++) if (!reached.has(f)) failures.push(`${mode} seed ${seed}: floor ${f} never entered`);
 }
 const unmet = Object.keys(laid).filter((k) => !met[k] && !k.startsWith('secret:') && !k.startsWith('room:'));
 console.log('never met by any run: ' + (unmet.join(', ') || 'none'));

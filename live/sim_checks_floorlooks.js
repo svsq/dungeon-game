@@ -34,8 +34,11 @@
       for (const d of m.decals) if (!allowed.has(d.n)) out.push(`${tag}: decal ${d.n} is not in look ${st.look}'s pool`);
       if (!L.zones.length && m.rooms.some((r) => r.zone)) out.push(`${tag}: a room takes an accent zone, its look has none`);
     }
-    const S = spawn(0, {}), R = newRun(S, 'looks', 1);
-    if (R.map.look !== D.RUNS.looks.looks[0].look) out.push(`floor looks: a run of the looked floors starts on look «${R.map.look}»`);
+    for (const id of D.LOOK_RUN_IDS) { const S = spawn(0, {}), R = newRun(S, id, 1);
+      if (R.map.look !== D.RUNS[id].looks[0].look) out.push(`floor looks: the run ${id} starts on look «${R.map.look}»`); }
+    const RETIRED_MODE = 'looks';
+    { const S = spawn(0, {}), R = newRun(S, D.LOOK_RUN_IDS[0], 1); R.mode = RETIRED_MODE;
+      try { SIMX.enterFloor(S, R, 2); } catch (e) { out.push(`floor looks: a run saved in the retired mode «${RETIRED_MODE}» does not open its next floor: ${e.message}`); } }
     for (let f = 1; f <= D.RUNS.campaign.floors; f++) if (layFloor('campaign', 1, f).look !== undefined) out.push(`floor looks: campaign floor ${f} names a look`);
   }
 
@@ -70,9 +73,10 @@
   function newRecordCheck(out) {
     const POOL = ['dc_crack'], TILE_PERIOD = { floor: 288, wall: 224, top: 96 }, mode = 'probe_looks';
     D.FLOOR_LOOKS.probe_look = { ...D.FLOOR_LOOKS.redbrick, id: 'probe_look', decals: POOL, webs: [WEB_DECAL], dress: {}, lay: { rooms: 1 }, tile: TILE_PERIOD };
-    D.RUNS[mode] = { ...D.RUNS.looks, looks: [{ look: 'probe_look', from: 1, to: 4 }], biome: D.looksBiome([{ look: 'probe_look', from: 1, to: 4 }]) };
+    const base = D.RUNS[D.LOOK_RUN_IDS[0]], probeLooks = [{ look: 'probe_look', from: 1, to: base.floors }];
+    D.RUNS[mode] = { ...base, span: undefined, offset: 0, looks: probeLooks, biome: D.looksBiome(probeLooks) };
     try {
-      for (let f = 1; f <= 4; f++) { const m = layFloor(mode, 1, f), allowed = new Set([...POOL, ...FIGHT_DECALS, WEB_DECAL]);
+      for (let f = 1; f <= base.floors; f++) { const m = layFloor(mode, 1, f), allowed = new Set([...POOL, ...FIGHT_DECALS, WEB_DECAL]);
         if (m.look !== 'probe_look') out.push(`floor looks: a look added as a record is not laid on floor ${f} (map reads «${m.look}»)`);
         else if (m.decals.some((d) => !allowed.has(d.n))) out.push(`floor looks: floor ${f} of an added look takes decals outside its pool`);
         if (m.arch !== 'rooms') out.push(`floor looks: floor ${f} of an added look is laid as ${m.arch}`); }
@@ -84,8 +88,8 @@
   const BREAK_SEEDS = [1, 2, 3], BREAK_GAP = 1, OWN_BREAKABLES = ['wreck_cv', 'bookshelf'], POTIONS = ['hp_potion', 'mp_potion'];
   function breaksCheck(out) {
     const named = {};
-    for (const sd of BREAK_SEEDS) for (let f = 1; f <= D.RUNS.looks.floors; f++) { const S = spawn(0, {}); S.run = newRun(S, 'looks', sd); if (f > 1) SIMX.enterFloor(S, S.run, f); S.screen = 'play';
-      const R = S.run, m = R.map, A = SIMX.touchAudit(R), tag = `breaks: looks ${sd}/${f}`; named[m.look] = (named[m.look] || 0) + A.named;
+    for (const sd of BREAK_SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const S = spawn(0, {}); S.run = newRun(S, mode, sd); if (f > 1) SIMX.enterFloor(S, S.run, f); S.screen = 'play';
+      const R = S.run, m = R.map, A = SIMX.touchAudit(R), tag = `breaks: ${mode} ${sd}/${f}`; named[m.look] = (named[m.look] || 0) + A.named;
       if (A.whole !== A.named) out.push(`${tag}: ${A.named - A.whole} of the look's ${A.named} breakable props do not break`);
       const d = m.decor.find((o) => SIMX.breakable(m, o) && D.floorLookOf(m).breaks[o.n]); if (!d) continue;
       const B = D.floorLookOf(m).breaks[d.n], blocked0 = m.block.length, drops0 = R.drops.length, hit = () => { S.t += BREAK_GAP; SIMX.BREAKABLE[d.n].hit(S, R, d); };
@@ -105,12 +109,12 @@
   }
 
   // a hero a charge, a dash or a knock-back sets down in a seam between prop bodies, where their shoves cancel, gets out: every seam of
-  // the looks run's floors has a spot clear of the props to be set on, and in the play step he stands clear of them after one tick
+  // the look runs' floors has a spot clear of the props to be set on, and in the play step he stands clear of them after one tick
   const SEAM_PROBE = { step: 4, shoves: 120, lavaOk: true }, QUIET = { px: 960, py: 540, keys: [] };
   function seamsCheck(out) {
     const r = SIMX.K.R; let tried = 0;
-    for (const sd of SEEDS) for (let f = 1; f <= D.RUNS.looks.floors; f++) { const S = spawn(0, {}); S.run = newRun(S, 'looks', sd); if (f > 1) SIMX.enterFloor(S, S.run, f); S.screen = 'play';
-      const R = S.run, m = R.map, sol = SIMX.solids(R), tag = `seams: looks ${sd}/${f}`;
+    for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const S = spawn(0, {}); S.run = newRun(S, mode, sd); if (f > 1) SIMX.enterFloor(S, S.run, f); S.screen = 'play';
+      const R = S.run, m = R.map, sol = SIMX.solids(R), tag = `seams: ${mode} ${sd}/${f}`;
       for (const seam of SIMX.propSeams(m, sol, r, SEAM_PROBE)) { const o = { ...seam }, fits = (x, y) => !SIMX.boxHit(m, x, y, r, undefined, true) && SIMX.losClear(m, seam.x, seam.y, x, y);
         if (!SIMX.propEscape(o, r, sol, fits)) out.push(`${tag}: no way out of the props at (${(seam.x / SIMX.TILE).toFixed(1)}, ${(seam.y / SIMX.TILE).toFixed(1)})`); }
       const seam = SIMX.propSeams(m, sol, r, SEAM_PROBE)[0]; if (!seam || tried) continue; tried++;
@@ -124,7 +128,7 @@
   const HALL_FREE_SHARE = 0.74;
   function hallRoomCheck(out) {
     const r = SIMX.K.R, T = SIMX.TILE;
-    for (const sd of SEEDS) for (let f = 1; f <= D.RUNS.looks.floors; f++) { const m = layFloor('looks', sd, f), wet = new Set(m.water || []), tag = `hall room: looks ${sd}/${f}`;
+    for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const m = layFloor(mode, sd, f), wet = new Set(m.water || []), tag = `hall room: ${mode} ${sd}/${f}`;
       const sol = SIMX.solids({ chests: [], pots: [], shrines: [], captives: {}, map: m }), fits = (x, y) => !SIMX.boxHit(m, x, y, r, undefined, true) && !sol.some((s) => SIMX.inSolid(x, y, r, s));
       for (const room of m.rooms) { const P = D.ROOM_PLANS[room.plan]; if (!P || !P.set || room.type === 'boss') continue;
         for (const [x0, y0, w, h] of room.parts || [[room.x, room.y, room.w, room.h]]) { let dry = 0, free = 0;

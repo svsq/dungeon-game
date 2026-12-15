@@ -3,6 +3,7 @@
 // map's cells but not the props' bodies), stays caught inside prop bodies: the sim's shove out of the props (SIMX.shove against
 // SIMX.solids) is run SHOVES times and the hero is still inside one. Sampled on a grid round every solid prop; seams between two
 // prop rows narrower than the hero's feet are what it finds (seed 5 bot: the charge into a dining hall, table over bench).
+const { layLookFloor } = require('../../lib/lookfloors.cjs');
 const path = require('path');
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../../..');
 require(path.join(ROOT, 'live/sim.js'));
@@ -13,7 +14,7 @@ const per = { redbrick: [], glacier: [] }, byPair = {}, cases = [];
 // the hero's own way out (SIMX.propEscape after the shove in the play step), where the sim has one; --raw leaves it out
 const ESCAPE = !process.argv.includes('--raw') && SX.propEscape;
 for (let seed = a; seed <= b; seed++) for (const f of [1, 2, 3, 4]) {
-  const m = DG.genFloor((seed * 31 + f * 1013) >>> 0, f, { mode: 'looks', runSeed: seed, from: 1, town: 0 });
+  const m = layLookFloor(seed, f);
   const sol = SX.solids({ chests: [], pots: [], shrines: [], captives: {}, map: m }).filter((s) => s.tight && s.jamb === undefined);
   const owner = (s) => { const d = m.decor.find((o) => (o.solid || o.role === 'bench') && o.y === s.y && Math.abs(s.x - o.x) <= (o.span || 0) * TILE + 1); return d ? d.alt || d.n : 'torch'; };
   const seen = new Set(); let jams = 0;

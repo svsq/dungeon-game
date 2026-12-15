@@ -4,6 +4,8 @@
   const D = root.DATA || (root.DATA = {});
   const { ARCH, BAL, BIOMES, BOSSES, ELITE, FLOOR_LOOKS, FLOOR_MOD, FLOOR_MODS, SHOP, floorLookAt, floorLookOf, looksBiome, mix32 } = D;
   const GUARD = { hp: 2.2, dmg: 1 };
+  // a floor's seed is its run's seed × 31 + floor × this; a window run's floors take the seeds of the floors it is cut from
+  const FLOOR_SEED_STRIDE = 1013;
   const RUNS = {
     // pop: monsters a room by floor over the plain count (TASKS 505: the 2nd and 4th, the bosses' floors of 56×42 and 64×48, came easier than the floors before them); elite: the share of elites by floor (the 4th's nine rooms held half the 3rd's elites)
     campaign: { name: TXT('RUNS.campaign.name'), floors: 16, chapter: 8, depth: 0, lvl: 1, pop: [1, 1.35, 1, 1.3, 1, 1, 1, 1], elite: [0.04, 0.04, 0.04, 0.08, 0.04, 0.04, 0.04, 0.04], size: [[56, 42], [56, 42], [64, 48], [64, 48], [72, 54], [72, 54], [80, 60], [84, 64]], rooms: [[9, 11], [9, 11], [12, 14], [12, 14], [14, 17], [14, 17], [18, 22], [18, 22]], biome: (f) => (f <= 2 ? 'dungeon' : f <= 4 ? 'crypt' : f <= 6 ? 'lava' : 'arcane'),
@@ -30,15 +32,28 @@
     magma: { name: TXT('RUNS.magma.name'), won: TXT('RUNS.magma.won'), wonText: TXT('RUNS.magma.wonText'), floors: 4, depth: 12, lvl: 15, arch: 'plateau', size: [[88, 66], [96, 72], [104, 78], [88, 66]], biome: () => 'magma', boss: (f) => (f === 4 ? 'boss_colossus' : undefined), guard: { 3: GUARD }, exit: {}, title: TXT('RUNS.magma.title'), endLine: TXT('hud.end.5', { name: D.ENEMIES.boss_colossus.name }), loot: 2, pop: [1.4, 1.7, 1.8, 1], elite: [0.14, 0.22, 0.26, 0.2],
       kit: { lvl: 12, gear: [['longsword', 3], ['shield', 3], ['knight_helm', 3], ['plate_armor', 3], ['gauntlets', 3], ['iron_boots', 3], ['ring', 3], ['amulet', 3]], hp: 8, mp: 3, gold: 9000 }, seal: TXT('RUNS.magma.seal') },
   };
-  // the floors laid by the floor looks (data_looks.js): the campaign's first floors with their sizes, packs, bosses and exits, each floor
-  // dressed by the look the run's list gives it; the campaign itself keeps the biomes
-  const LOOKS_RUN = { floors: 4, looks: [{ look: 'redbrick', from: 1, to: 2 }, { look: 'glacier', from: 3, to: 4 }] };
-  const campaignHead = (list) => list.slice(0, LOOKS_RUN.floors);
+  // the floors laid by the floor looks (data_looks.js): the campaign's first floors with their sizes, packs, bosses and exits, each stretch of
+  // them dressed by one look. Each stretch is a test run of its own, a window of two floors: its floor 1 is the stretch's first, its look
+  // is the run's own (`looks`, from its floor 1), and its floors are laid as the stretch's own floors were: genFloor moves their seeds by
+  // `offset` (the floors before the stretch), and the layout chain still starts at the stretch's first floor (`span`)
+  const LOOKED_FLOORS = [{ look: 'redbrick', from: 1, to: 2 }, { look: 'glacier', from: 3, to: 4 }];
+  const lookRunId = (look) => 'looks_' + look;
   // each looked floor's map: its look's cavern's size where it sets one, else the campaign's floor's
   const looksSize = (list, sizes) => sizes.map((size, i) => { const C = FLOOR_LOOKS[floorLookAt(list, i + 1)].cavern; return (C && C.size) || size; });
-  RUNS.looks = { name: TXT('RUNS.looks.name'), won: TXT('RUNS.looks.won'), wonText: TXT('RUNS.looks.wonText'), endLine: TXT('RUNS.looks.endLine'), floors: LOOKS_RUN.floors, depth: 0, lvl: 1, looks: LOOKS_RUN.looks,
-    size: looksSize(LOOKS_RUN.looks, campaignHead(RUNS.campaign.size)), rooms: campaignHead(RUNS.campaign.rooms), pop: campaignHead(RUNS.campaign.pop), elite: campaignHead(RUNS.campaign.elite), biome: looksBiome(LOOKS_RUN.looks),
-    boss: RUNS.campaign.boss, guard: {}, exit: RUNS.campaign.exit, title: TXT('RUNS.looks.title'), seal: TXT('RUNS.looks.seal') };
+  const lookedSpan = (() => { const floors = Math.max(...LOOKED_FLOORS.map((e) => e.to)), head = (list) => list.slice(0, floors);
+    return { floors, looks: LOOKED_FLOORS, size: looksSize(LOOKED_FLOORS, head(RUNS.campaign.size)), rooms: head(RUNS.campaign.rooms), pop: head(RUNS.campaign.pop), elite: head(RUNS.campaign.elite), biome: looksBiome(LOOKED_FLOORS), boss: RUNS.campaign.boss, exit: RUNS.campaign.exit }; })();
+  // the data a window run reads by the stretch's floors (`offset` + its floor) is the span's own, shared; `chapter` is the span's end
+  const lookRun = (stretch) => { const id = lookRunId(stretch.look), offset = stretch.from - 1, S = lookedSpan;
+    return { name: TXT('RUNS.' + id + '.name'), won: TXT('RUNS.' + id + '.won'), wonText: TXT('RUNS.' + id + '.wonText'), endLine: TXT('RUNS.' + id + '.endLine'), floors: stretch.to - offset, chapter: S.floors, offset, depth: offset, lvl: 1, span: S, looks: [{ look: stretch.look, from: 1, to: stretch.to - offset }],
+      size: S.size, rooms: S.rooms, pop: S.pop, elite: S.elite, biome: S.biome, boss: S.boss, guard: {}, exit: S.exit, title: TXT('RUNS.' + id + '.title'), seal: TXT('RUNS.' + id + '.seal') }; };
+  for (const stretch of LOOKED_FLOORS) RUNS[lookRunId(stretch.look)] = lookRun(stretch);
+  const LOOK_RUN_IDS = LOOKED_FLOORS.map((e) => lookRunId(e.look));
+  // every look's entry with the id of the run that holds it
+  const LOOK_ENTRIES = LOOK_RUN_IDS.flatMap((run) => RUNS[run].looks.map((e) => ({ ...e, run })));
+  // every floor of every look run as [run id, its floor, the campaign floor it is cut from]
+  const LOOK_FLOORS = LOOK_RUN_IDS.flatMap((id) => Array.from({ length: RUNS[id].floors }, (_, i) => [id, i + 1, i + 1 + RUNS[id].offset]));
+  // the look run and its floor that lay the floor the whole sequence calls `sequenceFloor` (red brick 1–2, glacier 3–4)
+  const lookFloorAt = (sequenceFloor) => { const at = LOOK_FLOORS.find(([, , g]) => g === sequenceFloor); if (!at) throw new Error('no look run lays floor ' + sequenceFloor); return { mode: at[0], floor: at[1] }; };
   // the endless descent (R-05, TASKS 348–349; a test button in the menu for now, after the serpent later, TASKS 354): no last floor.
   // Floors come in pairs, each pair one biome drawn from the run's seed (repeats allowed, the caves among them); the second floor of
   // a pair ends it, by turns with an elite brute guarding the exit (pairs 1, 3, …) and with the biome's boss (pairs 2, 4, …). A floor
@@ -113,9 +128,11 @@
     return got; };
   // (a floor above the descent's start is the campaign's: back up the stairs from the 13th, a run through the town stands on the
   // serpent's 12th again, still in the descent's mode)
-  const stageOf = (mode, f, seed = 0, from = 1) => { if (runOf(mode).endless) return f < from ? stageOf('campaign', f, seed) : endlessStage(f, seed, from); const M = runOf(mode), c = (M.chapters || []).filter((q) => f >= q.from).pop(), N = c ? RUNS[c.run] : M, lf = c ? f - c.from + 1 : f,
-    n = c ? N.floors : M.chapter || M.floors, biome = N.biome(lf), boss = N.boss(lf), look = N.looks && floorLookAt(N.looks, lf),
-    lay = N.arch ? undefined : layOf(seed, f, (g) => { const cg = (M.chapters || []).filter((q) => g >= q.from).pop(), Ng = cg ? RUNS[cg.run] : M, lg = cg ? g - cg.from + 1 : g; return { arch: Ng.arch, biome: Ng.biome(lg), boss: Ng.boss(lg), depth: g + M.depth, size: Ng.size && Ng.size[lg - 1], look: Ng.looks && floorLookAt(Ng.looks, lg) }; });
+  // a floor of the sequence a window run is cut from (its layout chain reads the floors before the window too)
+  const spanFloor = (span, g) => ({ biome: span.biome(g), boss: span.boss(g), depth: g, size: span.size[g - 1], look: floorLookAt(span.looks, g) });
+  const stageOf = (mode, f, seed = 0, from = 1) => { if (runOf(mode).endless) return f < from ? stageOf('campaign', f, seed) : endlessStage(f, seed, from); const M = runOf(mode), c = (M.chapters || []).filter((q) => f >= q.from).pop(), N = c ? RUNS[c.run] : M, lf = c ? f - c.from + 1 : f + (M.offset || 0),
+    n = c ? N.floors : M.chapter || M.floors, biome = N.biome(lf), boss = N.boss(lf), look = N.looks && floorLookAt(N.looks, f),
+    lay = N.arch ? undefined : layOf(seed, f + (M.offset || 0), (g) => { if (M.span) return spanFloor(M.span, g); const cg = (M.chapters || []).filter((q) => g >= q.from).pop(), Ng = cg ? RUNS[cg.run] : M, lg = cg ? g - cg.from + 1 : g; return { arch: Ng.arch, biome: Ng.biome(lg), boss: Ng.boss(lg), depth: g + M.depth, size: Ng.size && Ng.size[lg - 1], look: Ng.looks && floorLookAt(Ng.looks, lg) }; });
     return { N, lf, n, mod: modOf(M, seed, f, { arch: N.arch, boss, chap: !!c, biome, lay }), depth: f + M.depth + ((c && c.shift) || 0), last: lf === n, fin: f === M.floors, biome, boss, arch: N.arch, guard: N.guard[lf], exit: N.exit[lf], pop: (c && c.pop && c.pop[lf - 1]) || (!c && M.pop && M.pop[lf - 1]) || 1, early: (c && c.early) || 0,
       elite: (c && c.elite && c.elite[lf - 1]) ?? (!c && M.elite && M.elite[lf - 1]) ?? ELITE.share, mob: (c && c.mob) || (!c && M.mob) || 1,
       lay, ...(look ? { look } : {}),
@@ -134,5 +151,5 @@
     return (M.names || {})[f] || T || st.N.title || BIOMES[st.biome].name; };
   // (the powers agree with a feminine monster, TASKS 1045: «Кровожадный призывающий лавовая саламандра»)
 
-  Object.assign(D, { RUNS, runOf, wanderAt, stageOf, rosterAt, oldAt, placeName, floorName });
+  Object.assign(D, { RUNS, LOOK_RUN_IDS, LOOK_FLOORS, LOOK_ENTRIES, lookFloorAt, FLOOR_SEED_STRIDE, runOf, wanderAt, stageOf, rosterAt, oldAt, placeName, floorName });
 })(typeof window !== 'undefined' ? window : globalThis);

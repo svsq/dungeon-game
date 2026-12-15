@@ -1,5 +1,5 @@
 // node tools/measure/floors_game/shots.mjs [--out frames/critic_floors_game/shots] [--seen 0|1] spec...
-// spec: name:seed:floor:tx:ty — the looks run of that seed on that floor in the real page (its own loop), the hero set on cell
+// spec: name:seed:floor:tx:ty — the look run laying that floor of the sequence (red brick 1–2, glacier 3–4), of that seed, in the real page (its own loop), the hero set on cell
 // (tx, ty), the floor shown whole when --seen 1 (else the fog as the hero would have it), one full-size frame each after the camera settles.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,8 +16,8 @@ try {
   for (const spec of specs) {
     const [name, seed, floor, tx, ty] = spec.split(':'); const s = +seed, f = +floor;
     const info = await G.ev(({ s, f, tx, ty, seen }) => {
-      const S = SCENE.state; S.run = SIM.newRun(S, 'looks', s, {}); S.run.test = 1; S.screen = 'play';
-      if (f > 1) SIM.enterFloor(S, S.run, f);
+      const S = SCENE.state, at = DATA.lookFloorAt(f); S.run = SIM.newRun(S, at.mode, s, {}); S.run.test = 1; S.screen = 'play';
+      if (at.floor > 1) SIM.enterFloor(S, S.run, at.floor);
       const R = S.run, h = R.hero, T = DATA.TILE; h.x = (tx + 0.5) * T; h.y = (ty + 0.5) * T; h.fx = h.fy = null;
       for (const e of R.en) if (Math.hypot(e.x - h.x, e.y - h.y) < 900) e.st = 'idle';
       if (seen) R.seen.fill(1);

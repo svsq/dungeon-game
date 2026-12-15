@@ -2,6 +2,7 @@
 // How walking against props feels with the sim's escape from them (SIMX.propEscape) or without it (--raw): a walk diagonally along every
 // long prop of the looks run's floors (how far it slides in 1.5 s, how many walks stop under 20 px), and walks pushed into each prop body
 // from six ways (how many go back and forth over 5 px in their last half second, the worst).
+const { layLookFloor } = require('../../lib/lookfloors.cjs');
 const path = require('path');
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../../..');
 require(path.join(ROOT, 'live/sim.js'));
@@ -13,7 +14,7 @@ const walk = (m, sol, p, ux, uy, ticks) => { const track = []; for (let t = 0; t
   if (!RAW) { const x0 = p.x, y0 = p.y; SX.propEscape(p, R, sol, (x, y) => !SX.boxHit(m, x, y, R, undefined, true) && SX.losClear(m, x0, y0, x, y), from); } track.push([p.x, p.y]); } return track; };
 let slides = 0, slid = 0, stopped = 0, pushes = 0, jitters = 0, worst = 0;
 for (let seed = a; seed <= b; seed++) for (const f of [1, 2, 3, 4]) {
-  const m = DG.genFloor((seed * 31 + f * 1013) >>> 0, f, { mode: 'looks', runSeed: seed, from: 1, town: 0 }), sol = SX.solids({ chests: [], pots: [], shrines: [], captives: {}, map: m });
+  const m = layLookFloor(seed, f), sol = SX.solids({ chests: [], pots: [], shrines: [], captives: {}, map: m });
   const clear = (p) => !SX.boxHit(m, p.x, p.y, R, undefined, true) && !sol.some((s) => SX.inSolid(p.x, p.y, R, s));
   for (const d of m.decor.filter((o) => o.solid && o.span >= 1)) for (const [sy, dir] of [[1, -1], [-1, 1]]) for (const sx of [-1, 1]) {
     const p = { x: d.x - sx * (d.span + 1) * TILE, y: d.y + sy * 24 }; if (!clear(p)) continue; const x0 = p.x;

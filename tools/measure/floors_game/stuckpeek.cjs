@@ -1,12 +1,12 @@
-// node tools/measure/floors_game/stuckpeek.cjs [seed] [profile] [radius]
-// The bot plays one looks run; if it ends stuck, the map round the hero is printed: . floor, # a prop's blocked cell, ~ deep water,
+// node tools/measure/floors_game/stuckpeek.cjs [seed] [profile] [radius] [look run id]
+// The bot plays one look run; if it ends stuck, the map round the hero is printed: . floor, # a prop's blocked cell, ~ deep water,
 // D a door (L locked, shut), = a crossing, @ the hero, X the bot's goal, E foes alive, space wall.
 const path = require('path');
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../../..');
 const SIM = require(path.join(ROOT, 'live/sim.js')), D = require(path.join(ROOT, 'live/data.js')), { play } = require(path.join(ROOT, 'tools/bot.cjs'));
-const seed = +(process.argv[2] || 5), profile = process.argv[3] || 'average', RAD = +(process.argv[4] || 14);
+const seed = +(process.argv[2] || 5), profile = process.argv[3] || 'average', RAD = +(process.argv[4] || 14), runId = process.argv[5] || D.LOOK_RUN_IDS[0];
 let last = null; const step = SIM.step; SIM.step = (S, inp) => { const o = step(S, inp); last = S; return o; };
-const [run] = play({ seed, profile, mode: 'looks', runs: 1 }), res = run.result;
+const [run] = play({ seed, profile, mode: runId, runs: 1 }), res = run.result;
 console.log(JSON.stringify({ how: res.how, why: res.why, floor: res.floor, at: res.at, goal: res.goal, near: res.near }));
 const R = last.run; if (!R || !R.map) process.exit(0);
 const m = R.map, W = m.W, T = D.TILE, h = R.hero, hx = Math.floor(h.x / T), hy = Math.floor(h.y / T), blk = new Set(m.block);

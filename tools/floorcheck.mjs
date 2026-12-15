@@ -1,5 +1,5 @@
 // node tools/floorcheck.mjs [--out frames/floorcheck] [--only a,b] [--strict-art]
-// The floors of the looks run (TEST_RUNS «looks»): every QA state of each dressed look renders without a page error, from the same
+// The floors of the look runs (TEST_RUNS, DATA.LOOK_RUN_IDS): every QA state of each dressed look renders without a page error, from the same
 // state twice alike (GPU rounding aside), without touching the sim; the states each look must have are the ones SCENE.QA() names for
 // it (`lookNames`): a frame of the floor, its rim, its light, the way in, each hall plan it weighs, each terrain detail its relief takes,
 // a crossing, the boss floor's hall, the top walls' details, its lamps and a web in a top corner; each web or nest picture is drawn spun
@@ -19,7 +19,7 @@ const { page, errors, close } = await openQaPage();
 const report = {}, notes = [];
 try {
   const { names, lookNames } = await page.evaluate(({ only }) => {
-    const ids = DATA.RUNS.looks.looks.map((e) => e.look).filter((id) => DATA.FLOOR_LOOKS[id].dress.decals);
+    const ids = DATA.LOOK_ENTRIES.map((e) => e.look).filter((id) => DATA.FLOOR_LOOKS[id].dress.decals);
     window.floorQA = SCENE.QA(only ? (n) => only.includes(n) : (n) => ids.some((id) => n === 'zone_' + id || n.startsWith('zone_' + id + '_') || n.startsWith(id + '_')));
     return { names: window.floorQA.states.map(([n]) => n), lookNames: window.floorQA.lookNames };
   }, { only });
@@ -50,16 +50,16 @@ try {
   }
   const art = await page.evaluate(() => {
     const T = DATA.TILE, res = {};
-    for (const entry of DATA.RUNS.looks.looks) { const L = DATA.FLOOR_LOOKS[entry.look]; if (!L.dress.decals) continue;
+    for (const entry of DATA.LOOK_ENTRIES) { const L = DATA.FLOOR_LOOKS[entry.look]; if (!L.dress.decals) continue;
       const named = new Set(Object.values(L.sheets));
-      for (let seed = 1; seed <= 3; seed++) { const S = SIM.spawn(0, {}); SIM.step(S, { keys: [] }); S.run = SIM.newRun(S, 'looks', seed);
+      for (let seed = 1; seed <= 3; seed++) { const S = SIM.spawn(0, {}); SIM.step(S, { keys: [] }); S.run = SIM.newRun(S, entry.run, seed);
         for (let f = entry.from; f <= entry.to; f++) { SIM.enterFloor(S, S.run, f); const m = S.run.map;
           for (const d of m.decals) named.add(d.n); for (const d of m.decor) { if (DATA.lookOwns(L, d.n)) named.add(d.n); if (d.alt) named.add(d.alt); } for (const q of m.trim || []) named.add(q.n); } }
       res[entry.look] = { named: named.size, missing: [...named].filter((n) => !ASSETS[n]).sort() }; }
     return res; });
   // a look's webs and nests hang by the top corner they are drawn spun into (`spun`): the picture's alpha in its top corners says which
   const spun = await page.evaluate(async () => { const out = [];
-    for (const entry of DATA.RUNS.looks.looks) { const L = DATA.FLOOR_LOOKS[entry.look]; if (!L.dress.decals) continue;
+    for (const entry of DATA.LOOK_ENTRIES) { const L = DATA.FLOOR_LOOKS[entry.look]; if (!L.dress.decals) continue;
       for (const n of new Set([...L.webs, ...Object.keys(L.spun)])) { if (!ASSETS[n]) continue;
         const img = new Image(); img.src = 'assets/' + n + '.png'; await img.decode();
         const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);

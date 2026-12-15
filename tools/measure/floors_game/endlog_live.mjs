@@ -9,7 +9,7 @@ fs.mkdirSync(out, { recursive: true });
 const G = await openLive();
 try {
   for (const how of ['win', 'abandon', 'dead']) {
-    const st = await G.ev((how) => { const S = SCENE.state; S.run = SIM.newRun(S, 'looks', 7, {}); S.run.test = 1; S.screen = 'play';
+    const st = await G.ev((how) => { const S = SCENE.state; S.run = SIM.newRun(S, DATA.LOOK_RUN_IDS[0], 7, {}); S.run.test = 1; S.screen = 'play';
       if (how === 'abandon') S.run.log.abandon = 1; SIMX.endRun(S, how === 'win' ? 'win' : 'dead');
       const r = S.result, b = DATA.UI.end(r.log, r.town).find((q) => q.id === 'log'); return { screen: S.screen, log: !!r.log, on: b.on, box: [b.x, b.y, b.w, b.h], test: r.test }; }, how);
     await G.wait(1500);

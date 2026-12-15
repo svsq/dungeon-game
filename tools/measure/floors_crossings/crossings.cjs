@@ -1,6 +1,7 @@
 // The looks run's crossings over water, floor by floor: how many a floor, of which kind and look, whether both ends of each land on
 // walked floor that leads on (not a sliver under a wall), whether a bridge and a ford meet into one crossing, and the ford's stones a
 // cell. Usage: node tools/measure/floors_crossings/crossings.cjs [seeds 1-40] [--list]
+const { layLookFloor } = require('../../lib/lookfloors.cjs');
 const path = require('path');
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../../..');
 const { genFloor, bridgeLands } = require(path.join(ROOT, 'live/dungeon.js'));
@@ -9,7 +10,7 @@ const arg = process.argv.slice(2), range = (arg.find((a) => /^\d+-\d+$/.test(a))
 const FLOORS = [1, 2, 3, 4], WALKED = new Set([1, 5]), LEADS_ON = 12;
 const stat = {};
 for (let sd = range[0]; sd <= range[1]; sd++) for (const f of FLOORS) {
-  const t0 = Date.now(), m = genFloor((sd * 31 + f * 1013) >>> 0, f, { mode: 'looks', runSeed: sd, from: 1, town: 0 }), W = m.W, wet = new Set(m.water);
+  const t0 = Date.now(), m = layLookFloor(sd, f), W = m.W, wet = new Set(m.water);
   const S = (stat[m.look] = stat[m.look] || { floors: 0, crossings: 0, kinds: {}, deadEnds: 0, joined: 0, wide: 0, none: 0, water: 0, ms: 0 });
   S.floors++; S.ms += Date.now() - t0; S.water += m.water.length + m.cells.filter((c) => c === 6).length;
   const real = m.crossings.filter((c) => !c.rift && !c.chasm && c.kind !== 'neck');

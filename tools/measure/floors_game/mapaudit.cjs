@@ -3,6 +3,7 @@
 // through the deep water as if it were floor), how much longer the water makes a way round, the crossings, the free width of every
 // opening of a hall, the props standing on the lines between a hall's ways in, the set pieces drawn over an opening or the stairs,
 // what the locked and secret rooms hold, and which props answer a blow.
+const { layLookFloor } = require('../../lib/lookfloors.cjs');
 const path = require('path');
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../../..');
 const DG = require(path.join(ROOT, 'live/dungeon.js')), D = require(path.join(ROOT, 'live/data.js'));
@@ -23,7 +24,7 @@ const OVER_ROWS = 4, OVER_SHARE = 0.5;
 const BREAKS = new Set(['wreck_cv']);
 const ANSWERS = (d) => d.n === 'bones' || d.n === 'skel_cv' || d.n === 'skel_mg' ? 'bones' : d.n === 'candles' ? 'snuff' : BREAKS.has(d.n) ? 'break' : d.n === 'bookshelf' && d.secret !== undefined ? 'secret' : d.n === 'coffin' ? 'wake' : d.solid && !d.wall ? 'shake' : d.wall && d.n === 'banner' ? 'shake' : 'none';
 
-const layFloor = (runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode: 'looks', runSeed, from: 1, town: 0 });
+const layFloor = (runSeed, f) => layLookFloor(runSeed, f);
 const cellOf = (m, o) => Math.floor(o.y / TILE) * m.W + Math.floor(o.x / TILE);
 function bfs(m, from, ok) { const dist = new Int32Array(m.W * m.H).fill(-1), q = [from]; dist[from] = 0;
   for (let i = 0; i < q.length; i++) { const k = q[i]; for (const d of [1, -1, m.W, -m.W]) { const n = k + d; if (n >= 0 && n < dist.length && dist[n] < 0 && ok(n)) { dist[n] = dist[k] + 1; q.push(n); } } }

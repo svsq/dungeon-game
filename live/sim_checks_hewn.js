@@ -5,7 +5,7 @@
 // Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, ENEMIES, TILE } = SIMX, DGX = root.DGX;
-  const SEEDS = [1, 77, 4242, 5], FLOORS = [1, 2, 3, 4];
+  const SEEDS = [1, 77, 4242, 5];
   // over the floors checked: the share of the edge in straight runs at most, the relief details a floor at least, the share of the
   // campaign's chests and doors on the floors of the same numbers kept at least (a look laid as caves keeps its cavern's share of the
   // doors), the share of a rift's look's floors it crosses
@@ -147,10 +147,10 @@
 
   function hewnFloorsCheck(out) {
     const floors = [];
-    for (const sd of SEEDS) for (const f of FLOORS) { const tag = `hewn looks ${sd}/${f}`; let hewn;
-      try { hewn = layFloor('looks', sd, f); } catch (e) { out.push(`${tag}: not laid: ${e.message}`); continue; }
-      const campaign = layFloor('campaign', sd, f);
-      if ('rim' in campaign || campaign.rooms.some((r) => r.form)) out.push(`campaign ${sd}/${f}: a floor of the campaign carries a hewn floor's rim or forms`);
+    for (const sd of SEEDS) for (const [mode, f, campaignFloor] of D.LOOK_FLOORS) { const tag = `hewn ${mode} ${sd}/${f}`; let hewn;
+      try { hewn = layFloor(mode, sd, f); } catch (e) { out.push(`${tag}: not laid: ${e.message}`); continue; }
+      const campaign = layFloor('campaign', sd, campaignFloor);
+      if ('rim' in campaign || campaign.rooms.some((r) => r.form)) out.push(`campaign ${sd}/${campaignFloor}: a floor of the campaign carries a hewn floor's rim or forms`);
       for (const issues of FLOOR_ISSUES) issues(hewn, tag, out);
       floors.push({ hewn, campaign }); }
     shapeIssues(floors, out);

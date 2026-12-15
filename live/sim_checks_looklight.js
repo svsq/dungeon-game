@@ -5,7 +5,7 @@
 // corner as before and carry no daylight. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
-  const SEEDS = [1, 77, 4242, 5, 9, 12], FLOORS = [1, 2, 3, 4];
+  const SEEDS = [1, 77, 4242, 5, 9, 12];
   // over the floors checked: the lights to every 1000 cells of a floor's floor [least, most] (a bigger floor carries more of them), the
   // rooms left wholly out of reach a floor at most, the share of the chests out of a cache left out of every light's reach at most
   const LIGHTS_SPAN = [8, 24], LIGHTS_PER = 1000, DARK_ROOMS = 0.5, DARK_CHESTS = 0.15;
@@ -31,7 +31,7 @@
 
   function lookLightCheck(out) {
     const byLook = {};
-    for (const sd of SEEDS) for (const f of FLOORS) { const m = layFloor('looks', sd, f), L = D.floorLookOf(m), rule = D.lightRuleOf(L), tag = `light ${L.id} ${sd}/${f}`;
+    for (const sd of SEEDS) for (const [mode, f, campaignFloor] of D.LOOK_FLOORS) { const m = layFloor(mode, sd, f), L = D.floorLookOf(m), rule = D.lightRuleOf(L), tag = `light ${L.id} ${sd}/${f}`;
       if (rule.cover >= 1) { if (m.shafts) out.push(`${tag}: a floor lit to every corner carries daylight`); continue; }
       const lights = lightsOf(m, L), rooms = m.rooms.filter((r) => r.type !== 'secret'), chests = m.chests.filter((c) => (roomOf(m, c.x, c.y) || {}).type !== 'secret');
       const stat = (byLook[L.id] = byLook[L.id] || { lights: [], dark: [], chests: 0, darkChests: 0, share: [], cover: rule.cover });
@@ -45,7 +45,7 @@
       for (const e of (m.events || []).filter((q) => q.id === 'dark')) { const r = m.rooms[e.room];
         for (const d of standing.filter((q) => !q.unlit && DG.inRm(r, Math.floor(q.x / TILE), Math.floor(q.y / TILE), 1))) out.push(`${tag}: the dark room ${r.id} keeps the standing light ${d.alt || d.n} at ${d.x},${d.y} burning`); }
       if (L.light.shaft) shaftIssues(m, tag, out);
-      if (layFloor('campaign', sd, f).shafts) out.push(`campaign ${sd}/${f}: a floor of the campaign carries daylight`); }
+      if (layFloor('campaign', sd, campaignFloor).shafts) out.push(`campaign ${sd}/${campaignFloor}: a floor of the campaign carries daylight`); }
     for (const [id, q] of Object.entries(byLook)) { const n = mean(q.lights), dark = mean(q.dark), share = mean(q.share);
       if (n < LIGHTS_SPAN[0] || n > LIGHTS_SPAN[1]) out.push(`light ${id}: ${n.toFixed(1)} lights to ${LIGHTS_PER} cells of floor, not ${LIGHTS_SPAN[0]}–${LIGHTS_SPAN[1]}`);
       if (dark > DARK_ROOMS) out.push(`light ${id}: ${dark.toFixed(2)} rooms a floor out of every light's reach`);

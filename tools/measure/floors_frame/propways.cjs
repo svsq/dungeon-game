@@ -11,6 +11,7 @@
 //    `hidesWayUp`, the way's rock only), pieces of the rooms that keep their own layout (a look's `ways.skip`, the shop) left out
 //  blockedCellShare — the share of the rooms' floor cells that props block
 //  detour — the walk between a room's mouths with props against without, (blocked path / free path), over rooms with 2+ mouths
+const { layLookFloor } = require('../../lib/lookfloors.cjs');
 const vm = require('vm'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '../../..');
 const sandbox = { window: {} }; vm.createContext(sandbox);
@@ -20,7 +21,7 @@ const DG = require(path.join(ROOT, 'live/dungeon.js')), D = require(path.join(RO
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; };
 const SEEDS = +arg('--seeds', 20), FLOORS = arg('--floors', '1,2,3,4').split(',').map(Number), TOP = +arg('--top', 12);
 const WALL_H = 64, COVER_SHARE = 0.4, CENTRE_GAP = +arg('--gap', 2), BIG_W = 48, NARROW = 3, WAY = [1, 2, 3];
-const layFloor = (runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode: 'looks', runSeed, from: 1, town: 0 });
+const layFloor = (runSeed, f) => layLookFloor(runSeed, f);
 const SZ = (n) => SIZES[n] || null;
 const bfs = (m, from, blocked) => { const dist = new Int32Array(m.W * m.H).fill(-1), q = [from]; dist[from] = 0;
   for (let i = 0; i < q.length; i++) { const k = q[i], x = k % m.W, y = (k / m.W) | 0;

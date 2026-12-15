@@ -1,5 +1,5 @@
 // node tools/measure/floors_game/breaklive.mjs [--out frames/critic_floors_game_r2/break] [--seed 7]
-// The look's breakable props in the real page: a looks run (floors 1 and 3), the hero set under the nearest breakable of each kind,
+// The look's breakable props in the real page: the look runs (floors 1 and 3 of the sequence, red brick 1–2, glacier 3–4), the hero set under the nearest breakable of each kind,
 // struck with mouse clicks toward it as a player would; before/after frames, the prop's state and the events of the blows.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +12,7 @@ fs.mkdirSync(out, { recursive: true });
 const G = await openLive();
 try {
   for (const f of [1, 3]) {
-    const kinds = await G.ev(({ seed, f }) => { const S = SCENE.state; S.run = SIM.newRun(S, 'looks', seed, {}); S.run.test = 1; S.screen = 'play'; if (f > 1) SIM.enterFloor(S, S.run, f);
+    const kinds = await G.ev(({ seed, f }) => { const S = SCENE.state, at = DATA.lookFloorAt(f); S.run = SIM.newRun(S, at.mode, seed, {}); S.run.test = 1; S.screen = 'play'; if (at.floor > 1) SIM.enterFloor(S, S.run, at.floor);
       const m = S.run.map, B = DATA.FLOOR_LOOKS[m.look].breaks, seen = {}; m.decor.forEach((d, i) => { if (!d.wall && B[d.n] && !(d.n in seen)) seen[d.n] = i; }); for (const e of S.run.en) e.hp = 0, e.deadT = 0; return seen; }, { seed, f });
     for (const [n, i] of Object.entries(kinds).slice(0, 3)) {
       const at = await G.ev(({ i, BELOW }) => { const R = SCENE.state.run, d = R.map.decor[i], h = R.hero, T = DATA.TILE; h.x = d.x; h.y = d.y + BELOW * T; h.fx = h.fy = null; R.seen && R.seen.fill(1); return { x: d.x, y: d.y }; }, { i, BELOW });

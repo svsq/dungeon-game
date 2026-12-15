@@ -5,7 +5,7 @@
 // The campaign's floors carry none of it. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
-  const SEEDS = [1, 77, 4242, 5], FLOORS = [1, 2, 3, 4];
+  const SEEDS = [1, 77, 4242, 5];
   // a top corner's web hangs over the top wall (a web laid on the floor is a set piece's): its room's first row lies this many rows under the web's middle
   const WEB_ROWS_OVER = 2;
   // over the floors checked: the decals a floor's 100 cells of floor against the dressing's per100 [least, most], the wall details per
@@ -157,12 +157,12 @@
 
   function dressCheck(out) {
     const byLook = {};
-    for (const sd of SEEDS) for (const f of FLOORS) { const m = layFloor('looks', sd, f), L = D.floorLookOf(m), tag = `dress ${L.id} ${sd}/${f}`;
+    for (const sd of SEEDS) for (const [mode, f, campaignFloor] of D.LOOK_FLOORS) { const m = layFloor(mode, sd, f), L = D.floorLookOf(m), tag = `dress ${L.id} ${sd}/${f}`;
       if (!L.dress.decals) { if (m.trim || m.decor.some((d) => d.span !== undefined || d.alt)) out.push(`${tag}: an undressed floor carries a dressing`); continue; }
       placeIssues(m, L.dress, tag, out); pileIssues(m, L.dress, tag, out); yieldIssues(m, L, tag, out); detailIssues(m, L, tag, out); wayIssues(m, L, tag, out); rewardIssues(m, tag, out); webIssues(m, L, tag, out); trapIssues(m, L, tag, out);
       (byLook[L.id] = byLook[L.id] || []).push(m);
-      const campaign = layFloor('campaign', sd, f);
-      if (campaign.trim || campaign.decor.some((d) => d.span !== undefined || d.alt)) out.push(`campaign ${sd}/${f}: a floor of the campaign carries a dressing`); }
+      const campaign = layFloor('campaign', sd, campaignFloor);
+      if (campaign.trim || campaign.decor.some((d) => d.span !== undefined || d.alt)) out.push(`campaign ${sd}/${campaignFloor}: a floor of the campaign carries a dressing`); }
     for (const [id, floors] of Object.entries(byLook)) { amountIssues(floors, D.FLOOR_LOOKS[id].dress, out); altVariantIssues(floors, D.FLOOR_LOOKS[id], out); }
   }
 

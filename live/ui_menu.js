@@ -4,7 +4,8 @@
   const D = root.DATA || (root.DATA = {}), { UI } = D;
   const { DIFF, zoomName } = D;
   // the town (R-17, TASKS 1002): the campaign through the town, a test run until the town is done and the campaign starts there
-  const TEST_RUNS = [['cave', TXT('TEST_RUNS'), TXT('TEST_RUNS.2')], ['magma', TXT('TEST_RUNS.3'), TXT('TEST_RUNS.4')], ['looks', TXT('TEST_RUNS.looks'), TXT('TEST_RUNS.looks.again')], ['endless', TXT('TEST_RUNS.5'), TXT('TEST_RUNS.6')]];
+  const lookTestRun = (id) => [id, TXT('TEST_RUNS.' + id + '.fresh', { floors: D.RUNS[id].floors }), TXT('TEST_RUNS.' + id + '.again')];
+  const TEST_RUNS = [['cave', TXT('TEST_RUNS'), TXT('TEST_RUNS.2')], ['magma', TXT('TEST_RUNS.3'), TXT('TEST_RUNS.4')], ...D.LOOK_RUN_IDS.map(lookTestRun), ['endless', TXT('TEST_RUNS.5'), TXT('TEST_RUNS.6')]];
   // the buttons that start a run from the main menu, in the order pressed (bots and checks press these): a test run's screen opens
   // by ` on the menu (TASKS 1878), the step ['menu', 'tests'] stands for that key
   const campaignLen = () => { const n = D.RUNS.campaign.floors; return { n, floors: TXT.n('UI.menu.floors', n) }; };

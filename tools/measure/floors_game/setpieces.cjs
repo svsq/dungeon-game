@@ -2,6 +2,7 @@
 // The big set pieces of the looks run's floors (the hearth with its cauldron, the stove, the long tables, the cage fences, the dais,
 // the camp ring) against the ways out of their hall: for each, the hall's openings whose cells lie under the piece's drawn box widened
 // by a cell, or straight above it within two rows (a way up seen behind it), and the stairs within its box.
+const { layLookFloor } = require('../../lib/lookfloors.cjs');
 const path = require('path');
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../../..');
 const DG = require(path.join(ROOT, 'live/dungeon.js')), D = require(path.join(ROOT, 'live/data.js')), { openings } = require('./mapaudit.cjs');
@@ -9,7 +10,7 @@ const TILE = D.TILE, arg = (k, d) => { const i = process.argv.indexOf('--' + k);
 const [a, b] = arg('seeds', '1-40').split('-').map(Number);
 const BIG = /hearth_ring|stove|cauldron|long_table|cage_fence|dais|campring|forge|grindstone|sarcophagus|rack_/;
 const ABOVE_ROWS = 2;
-const layFloor = (runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode: 'looks', runSeed, from: 1, town: 0 });
+const layFloor = (runSeed, f) => layLookFloor(runSeed, f);
 const tally = {}, cases = [];
 for (let seed = a; seed <= b; seed++) for (const f of [1, 2, 3, 4]) { const m = layFloor(seed, f), W = m.W;
   for (const d of m.decor) { const n = d.alt || d.n; if (!d.solid || d.wall || !BIG.test(n)) continue;

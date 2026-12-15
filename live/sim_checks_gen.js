@@ -721,7 +721,7 @@
   }
   function backWallPropCheck() {
     const out = [];
-    for (const [mode, floors] of [['campaign', D.RUNS.campaign.chapter], ['looks', D.RUNS.looks.floors]]) for (const runSeed of [1, 77]) for (let f = 1; f <= floors; f++) {
+    for (const [mode, floors] of [['campaign', D.RUNS.campaign.chapter], ...D.LOOK_RUN_IDS.map((id) => [id, D.RUNS[id].floors])]) for (const runSeed of [1, 77]) for (let f = 1; f <= floors; f++) {
       const m = DG.genFloor(runSeed * 31 + f * 1013, f, { mode, runSeed, town: 1 });
       for (const d of m.decor) {
         const room = m.rooms[d.r], width = D.backPropWidth(d.n);

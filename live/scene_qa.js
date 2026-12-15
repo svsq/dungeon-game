@@ -842,7 +842,7 @@
     // own glow, the hero off in the dark beside the pools); one hall of each plan the look weighs, lit and empty, the camera on it;
     // one frame of each terrain detail the look takes and of a hall of its boss floor, the top walls' details, an open door in each wall
     // its look stands doors in, and the way in as the fog leaves it. A detail the seeds searched never lay stays out of the list: tools/floorcheck.mjs names which states each look needs
-    const lookRun = (S, entry) => { S.run = SIM.newRun(S, 'looks', 3); S.screen = 'play'; if (entry.from > 1) SIM.enterFloor(S, S.run, entry.from); return S.run; };
+    const lookRun = (S, entry) => { S.run = SIM.newRun(S, entry.run, 3); S.screen = 'play'; if (entry.from > 1) SIM.enterFloor(S, S.run, entry.from); return S.run; };
     const LOOK_SEEDS = 60, DECK_LEAD = 3, ARRIVAL_STEPS = 90;
     // the fewest fires of a boss hall framed by its fires
     const BOSS_FIRES = 2;
@@ -941,11 +941,11 @@
     const lookNames = {};
     const lookScene = (name, entry, find, seeds = LOOK_SEEDS) => { lookNames[entry.look].push(name); if (!keep(name, 'states')) return;
       let found = false; const LK = D.FLOOR_LOOKS[entry.look];
-      const S = play((S) => { for (let seed = 1; seed <= seeds && !found; seed++) { S.run = SIM.newRun(S, 'looks', seed); const R = S.run;
+      const S = play((S) => { for (let seed = 1; seed <= seeds && !found; seed++) { S.run = SIM.newRun(S, entry.run, seed); const R = S.run;
         for (let f = entry.from; f <= entry.to && !found; f++) { SIM.enterFloor(S, R, f); const at = find(R, LK, S); if (!at) continue; found = true;
           const h = R.hero; [h.x, h.y] = at.hero; R.en = name.endsWith('_boss') ? R.en.filter((e) => D.BOSSES[e.type]) : []; R.msg = null; R.seen = R.seen.map(() => 1); R.rseen = R.rseen.map(() => 1); R.cam = [at.x - SCX.VW / 2, at.y - SCX.VH / 2]; } } });
       if (found) states.push([name, S]); };
-    for (const entry of D.RUNS.looks.looks.filter((e) => D.FLOOR_LOOKS[e.look].dress.decals)) { const id = entry.look, LK = D.FLOOR_LOOKS[id]; lookNames[id] = ['zone_' + id, 'zone_' + id + '_rim', id + '_light', id + '_arrival'];
+    for (const entry of D.LOOK_ENTRIES.filter((e) => D.FLOOR_LOOKS[e.look].dress.decals)) { const id = entry.look, LK = D.FLOOR_LOOKS[id]; lookNames[id] = ['zone_' + id, 'zone_' + id + '_rim', id + '_light', id + '_arrival'];
       { const S = play(), R = lookRun(S, entry), r = R.map.rooms.filter((q) => q.type !== 'start' && q.type !== 'secret').reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a)), h = R.hero;
         h.x = (r.x + r.w / 2) * TILE; h.y = (r.y + r.h / 2) * TILE; R.en = []; R.msg = null; R.seen = R.seen.map(() => 1); R.cam = [h.x - SCX.VW / 2, h.y - SCX.VH / 2]; states.push(['zone_' + id, S]); }
       { const S = play(), R = lookRun(S, entry), m = R.map, h = R.hero, W = m.W, cx = (k) => (k % W) * TILE, cy = (k) => Math.floor(k / W) * TILE, reach = (k, q) => Math.abs(cx(q) - cx(k)) < SCX.VW / 2 && Math.abs(cy(q) - cy(k)) < SCX.VH / 2;
@@ -966,11 +966,10 @@
     const SEAM_PLAN = 'dininghall', SEAM_STEPS = 12, SEAM_PROBE = { step: 4, shoves: 120, lavaOk: true };
     const betweenRows = (sol, o) => new Set(sol.filter((q) => SIMX.inSolid(o.x, o.y, SIMX.K.R, q)).map((q) => q.y)).size > 1;
     if (keep('looks_seam_escape', 'states')) { let found = false;
-      const S = play((S) => { for (let seed = 1; seed <= LOOK_SEEDS && !found; seed++) { S.run = SIM.newRun(S, 'looks', seed); const R = S.run;
-        for (let f = 1; f <= D.RUNS.looks.floors && !found; f++) { SIM.enterFloor(S, R, f); const m = R.map;
+      const S = play((S) => { for (let seed = 1; seed <= LOOK_SEEDS && !found; seed++) for (const [mode, f] of D.LOOK_FLOORS) { if (found) break; S.run = SIM.newRun(S, mode, seed); const R = S.run; SIM.enterFloor(S, R, f); const m = R.map;
           const sol = SIMX.solids(R), seam = SIMX.propSeams(m, sol, SIMX.K.R, SEAM_PROBE).find((o) => (m.rooms[DUNGEON.roomAt(m, o.x, o.y)] || {}).plan === SEAM_PLAN && betweenRows(sol, o)); if (!seam) continue; found = true;
           const h = R.hero; Object.assign(h, { x: seam.x, y: seam.y, vx: 0, vy: 0, dashT: -9, ifr: 1e9 }); R.en = []; R.msg = null; R.seen.fill(1); R.rseen.fill(1);
-          for (let i = 0; i < SEAM_STEPS; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); SIMX.snapCam(R); } } });
+          for (let i = 0; i < SEAM_STEPS; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); SIMX.snapCam(R); } });
       if (found) states.push(['looks_seam_escape', S]); }
     // the magma caves' look (TASKS 402): a plateau backing onto the top wall, its face over the chasm and the lava below; a ridge
     // with the drop on both sides

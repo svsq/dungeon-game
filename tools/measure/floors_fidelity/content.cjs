@@ -1,15 +1,14 @@
 // node tools/measure/floors_fidelity/content.cjs [--seeds 1-40] [--json out.json]
-// What the looks run's floors 1–4 hold, per look: the map's cells, its big halls and chambers, the time to lay it (ms), rooms, monsters, elites, chests, doors, locked rooms, secrets, shrines, shops,
+// What the look runs' floors (numbered as the sequence they are cut from, 1–4) hold, per look: the map's cells, its big halls and chambers, the time to lay it (ms), rooms, monsters, elites, chests, doors, locked rooms, secrets, shrines, shops,
 // water cells and crossings, the mean a floor over the seeds. ROOT=<dir> lays the floors of another checkout (a worktree at the
 // commit before a change), so a geometry change's cost in content reads off two runs of this script.
 const fs = require('fs'), path = require('path');
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../../..');
-const DG = require(path.join(ROOT, 'live/dungeon.js'));
+const { SEQUENCE_FLOORS, layLookFloor } = require(path.join(ROOT, 'tools/lib/lookfloors.cjs'));
 const args = process.argv.slice(2), flag = (k) => args.indexOf('--' + k);
 const seedRange = (spec) => { const [a, b] = spec.split('-').map(Number); return Array.from({ length: (b || a) - a + 1 }, (_, i) => a + i); };
 const SEEDS = flag('seeds') >= 0 ? seedRange(args[flag('seeds') + 1]) : [1, 77, 4242, 5];
-const FLOORS = [1, 2, 3, 4], lookOf = (f) => (f <= 2 ? 'redbrick' : 'glacier');
-const floorSeed = (seed, f) => (seed * 31 + f * 1013) >>> 0;
+const FLOORS = SEQUENCE_FLOORS;
 const COUNTS = {
   cells: (m) => m.W * m.H,
   halls: (m) => m.rooms.filter((r) => r.type !== 'secret' && !r.chamber).length,
@@ -30,7 +29,7 @@ const COUNTS = {
 };
 const rows = {};
 for (const seed of SEEDS) for (const f of FLOORS) {
-  const t0 = process.hrtime.bigint(), m = DG.genFloor(floorSeed(seed, f), f, { mode: 'looks', runSeed: seed, from: 1, town: 0 }), ms = Number(process.hrtime.bigint() - t0) / 1e6, look = lookOf(f);
+  const t0 = process.hrtime.bigint(), m = layLookFloor(seed, f), ms = Number(process.hrtime.bigint() - t0) / 1e6, look = m.look;
   const row = rows[look] || (rows[look] = Object.fromEntries([...Object.keys(COUNTS), 'ms'].map((k) => [k, []])));
   for (const [k, count] of Object.entries(COUNTS)) row[k].push(count(m));
   row.ms.push(ms);

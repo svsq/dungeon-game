@@ -1,8 +1,9 @@
 // node tools/measure/darkrooms.cjs [--seeds 40] [--floors 3,4] — rooms a looks floor leaves wholly out of every light's reach (the rule lookLightCheck holds to DARK_ROOMS)
+const { layLookFloor } = require('../lib/lookfloors.cjs');
 const DG = require('../../live/dungeon.js'), D = require('../../live/data.js'), DGX = globalThis.DGX, TILE = D.TILE;
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i < 0 ? fallback : process.argv[i + 1]; };
 const SEEDS = +arg('--seeds', 40), FLOORS = arg('--floors', '1,2,3,4').split(',').map(Number), SQUASH = 0.8;
-const layFloor = (runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode: 'looks', runSeed, from: 1, town: 0 });
+const layFloor = (runSeed, f) => layLookFloor(runSeed, f);
 const lightsOf = (m, look) => { const LR = DGX.LIGHT_R, shaft = look.light.shaft;
   return [...m.torches.map((t) => [t.x, t.y, LR[t.kind]]), ...m.decor.filter((d) => LR[d.n]).map((d) => [d.x, d.y, LR[d.n]]), ...m.shrines.map((s) => [s.x, s.y, LR.shrine]),
     ...(m.shafts || []).map((q) => [q.x, q.y, shaft.reach]), ...(m.shop ? [...m.shop.lanterns.map((q) => [q.x, q.y, LR.wall]), [m.shop.x, m.shop.y, LR.fire]] : [])]; };

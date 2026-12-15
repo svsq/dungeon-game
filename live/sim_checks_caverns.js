@@ -9,7 +9,7 @@
 // (tools/measure/floors_fidelity/shape.py, plan.py), so they give the same numbers. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
-  const SEEDS = [1, 77, 4242, 5], FLOORS = [1, 2, 3, 4];
+  const SEEDS = [1, 77, 4242, 5];
   // the critic's widths: a hall cell lies in a disk HALL_MIN cells across; a corridor cell in a stretch NARROW_MAX across at most and
   // more than NECK_REACH cells off any stretch WIDE_MIN across (a short neck between two halls is no corridor); a straight edge is a
   // run of STRAIGHT_RUN cells and more along one side
@@ -18,7 +18,7 @@
   // more counts), and its stretches MERGE_WIDTH wide and more into the halls a wide mouth merges
   const PIECE_WIDTH = 5, MERGE_WIDTH = 7, PIECE_LEAST = 20;
   const CLOSED = new Set([0, 4]), WALKED = new Set([1, 5]);
-  const layFloor = (runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode: 'looks', runSeed, from: 1, town: 0 });
+  const layFloor = (mode, runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode, runSeed, from: 1, town: 0 });
   const mean = (list) => list.reduce((a, v) => a + v, 0) / Math.max(1, list.length);
   const median = (list) => { const s = list.slice().sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
 
@@ -144,8 +144,8 @@
 
   function cavernShapeCheck(out) {
     const byLook = {};
-    for (const sd of SEEDS) for (const f of FLOORS) { const tag = `cavern ${sd}/${f}`; let m;
-      try { m = layFloor(sd, f); } catch (e) { out.push(`${tag}: not laid: ${e.message}`); continue; }
+    for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const tag = `cavern ${mode} ${sd}/${f}`; let m;
+      try { m = layFloor(mode, sd, f); } catch (e) { out.push(`${tag}: not laid: ${e.message}`); continue; }
       const look = D.FLOOR_LOOKS[m.look], C = look && look.cavern;
       if (!C) continue;
       if (C.size && (m.W !== C.size[0] || m.H !== C.size[1])) out.push(`${tag}: laid on ${m.W}×${m.H}, not its cavern's ${C.size.join('×')}`);
@@ -174,7 +174,7 @@
       if (at('spread') < S.spread) out.push(`${tag}: its biggest hall's box ${at('spread').toFixed(1)} times its smallest's, under ${S.spread}`); }
     if (!Object.keys(byLook).length) out.push('cavern: no floor of the looks run is laid as caves');
     // (a crossing laid on the map's corner rock, two lanes wide, lands nowhere: the check sees it)
-    const m = layFloor(SEEDS[0], FLOORS[0]), water = D.reliefOf(D.FLOOR_LOOKS[m.look], 'water'), W = m.W, rockCorner = [W + 1, W + 2, 2 * W + 1, 2 * W + 2];
+    const [firstMode, firstFloor] = D.LOOK_FLOORS[0], m = layFloor(firstMode, SEEDS[0], firstFloor), water = D.reliefOf(D.FLOOR_LOOKS[m.look], 'water'), W = m.W, rockCorner = [W + 1, W + 2, 2 * W + 1, 2 * W + 2];
     if (water && !crossingIssues({ ...m, crossings: [{ kind: 'ford', axis: 'x', cells: rockCorner }] }, water.cross, null).length) out.push('cavern: a crossing on the rock is not caught');
     // (a door in a bottom wall its look keeps doors out of, its opening in the open floor: both are seen)
     const look = D.FLOOR_LOOKS[m.look], open = m.cells.findIndex((c, k) => c === 1 && [k - 1, k + 1, k + 2].every((n) => m.cells[n] === 1)), loose = { dir: 'd', cells: [[open % W, Math.floor(open / W)], [open % W + 1, Math.floor(open / W)]] };

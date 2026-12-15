@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const skill = path.join(os.homedir(), '.claude/skills/ref2game/scripts');
 const { chromium } = createRequire(path.join(skill, 'qa.mjs'))(path.join(skill, 'node_modules/playwright'));
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
-// --runs run1,cave,magma,looks,run2 (TASKS 1373): which runs to measure (looks: the floor looks' test run, with the art each look owns); the whole set takes over 25 minutes on the Steam Deck
+// --runs run1,cave,magma,looks,run2 (TASKS 1373): which runs to measure (looks: the floor looks' test runs, with the art each look owns); the whole set takes over 25 minutes on the Steam Deck
 const seed = +opt('seed', 3), frames = +opt('frames', 60), runs = opt('runs', 'run1,cave,magma,run2').split(','), out = opt('out', 'frames/frameprof');
 { const bad = runs.filter((r) => !['run1', 'cave', 'magma', 'looks', 'run2'].includes(r)); if (bad.length) { console.error('frameprof: unknown --runs ' + bad.join(', ') + ' (run1, cave, magma, looks, run2)'); process.exit(2); } }
 fs.mkdirSync(out, { recursive: true });
@@ -115,13 +115,13 @@ if (errors.length) { console.log('page errors:\n' + errors.slice(0, 5).join('\n'
       for (const f of list) { const a = performance.now(); if (f !== null) SIM.enterFloor(S, S.run, f); const enterMs = round(performance.now() - a, 1); const row = measure(S, S.run, `${tag} f${f === null ? 0 : f}`); row.enterMs = enterMs; rows.push(row); mems.push({ at: row.label, ...row.mem }); } };
     const seq = [null, ...Array.from({ length: DATA.RUNS.campaign.floors }, (_, i) => i + 1)];
     mems.push({ at: 'start', ...mem() });
-    const plan = { run1: ['campaign', { town: 1 }, seq], cave: ['cave', {}, [1, 2, 3, 4]], magma: ['magma', {}, [1, 2, 3, 4]], looks: ['looks', {}, [1, 2, 3, 4]], run2: ['campaign', { town: 1 }, seq] };
+    const plan = { run1: [['campaign', { town: 1 }, seq]], cave: [['cave', {}, [1, 2, 3, 4]]], magma: [['magma', {}, [1, 2, 3, 4]]], looks: DATA.LOOK_RUN_IDS.map((id) => [id, {}, Array.from({ length: DATA.RUNS[id].floors }, (_, i) => i + 1)]), run2: [['campaign', { town: 1 }, seq]] };
     // the art each dressed look names (sheets, props, decals, wall details, rim pieces), what of it the manifest holds, and its texture memory with mips
-    const MIPS = 4 / 3, lookArt = () => Object.fromEntries(DATA.RUNS.looks.looks.map((e) => DATA.FLOOR_LOOKS[e.look]).filter((L) => L.dress.decals).map((L) => {
+    const MIPS = 4 / 3, lookArt = () => Object.fromEntries(DATA.LOOK_ENTRIES.map((e) => DATA.FLOOR_LOOKS[e.look]).filter((L) => L.dress.decals).map((L) => {
       const named = new Set([...Object.values(L.sheets), ...L.props, ...DATA.lookDecals(L), ...Object.keys(L.dress.wall.kinds), ...Object.values(L.dress.edges).flat(), ...Object.keys((L.dress.rimHang || {}).kinds || {})]);
       const have = [...named].filter((n) => ASSETS[n]), bytes = have.reduce((a, n) => a + ASSETS[n].w * ASSETS[n].h * 4 * MIPS, 0);
       return [L.id, { named: named.size, have: have.length, files: have.length, texMB: round(bytes / 1048576, 1) }]; }));
-    for (const k of runs) floorRun(...plan[k], k);
+    for (const k of runs) for (const p of plan[k]) floorRun(...p, k);
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     return { rows, mems, art: lookArt(), renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), canvas: [gl.drawingBufferWidth, gl.drawingBufferHeight] };
   }, [seed, frames, runs]);

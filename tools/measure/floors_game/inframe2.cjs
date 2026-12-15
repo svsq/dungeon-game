@@ -2,6 +2,7 @@
 // inframe.cjs with the looks' own breakable props (data_looks.js `breaks`) counted as answering a blow: per hall-centred frame the
 // standing props that only shake, the breakables (pots + the look's barrels, crates, sacks), the chests, and the share that answer.
 // Also: which tier-3 chests the props-aware walk from the spawn cannot reach, and whether they sit in a secret room.
+const { layLookFloor } = require('../../lib/lookfloors.cjs');
 const path = require('path');
 const ROOT = process.env.ROOT || path.resolve(__dirname, '../../..');
 const DG = require(path.join(ROOT, 'live/dungeon.js')), D = require(path.join(ROOT, 'live/data.js'));
@@ -11,7 +12,7 @@ const USES = new Set(['bones', 'skel_cv', 'skel_mg', 'candles', 'coffin', 'wreck
 const q = (l, p) => { const s = [...l].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 for (const look of ['redbrick', 'glacier']) { const dead = [], brk = [], live = [], share = [], perFloor = { pots: [], breaks: [], chests: [] }; let c3 = 0, c3secret = 0, c3other = [];
   const breaks = D.FLOOR_LOOKS[look].breaks;
-  for (let seed = a; seed <= b; seed++) for (const f of look === 'redbrick' ? [1, 2] : [3, 4]) { const m = DG.genFloor((seed * 31 + f * 1013) >>> 0, f, { mode: 'looks', runSeed: seed, from: 1, town: 0 });
+  for (let seed = a; seed <= b; seed++) for (const f of look === 'redbrick' ? [1, 2] : [3, 4]) { const m = layLookFloor(seed, f);
     const lookBreaks = m.decor.filter((d) => !d.wall && breaks[d.n]);
     perFloor.pots.push(m.pots.filter((p) => p.kind !== 'gold' && p.kind !== 'goldpile').length); perFloor.breaks.push(lookBreaks.length); perFloor.chests.push(m.chests.length);
     for (const c of m.chests) if (c.tier >= 3) { c3++; const r = m.rooms[DG.roomAt(m, c.x, c.y)]; if (r && r.type === 'secret') c3secret++; else c3other.push(`s${seed}f${f}:${r ? r.type : '-'}`); }

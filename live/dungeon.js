@@ -52,7 +52,9 @@
     return rows;
   }
 
-  function genFloor(seed, floor, opts = {}) {
+  function genFloor(floorSeed, floor, opts = {}) {
+    // a window run's floor is laid as the floor it is cut from, so its seed moves by the floors before the window
+    const seed = floorSeed + (D.runOf(opts.mode).offset || 0) * D.FLOOR_SEED_STRIDE;
     // a floor without a secret room is rerolled a few times before one is accepted, unless it meant to have none
     // deprecated: kept for the map hash (GEN_PRINT, mapPrint); not ported to Godot (m.loose)
     for (let attempt = 0; attempt < 20; attempt++) { const m = tryGen((seed + attempt * 7919) >>> 0, floor, opts, attempt < 16, false, attempt < 14); if (m && (m.secrets.length || !m.secretsWanted || attempt >= 12)) { if (attempt >= 14) m.loose = 1; return m; } }
@@ -236,14 +238,16 @@
   DGX.audit = null;
   // the named passes of a stage a check leaves out to see the floor without them (tools/cavelightcheck.mjs: caveDensity); empty in play
   DGX.leaveOut = new Set();
-  function tryGen(seed, runFloor, opts, strict, lastTry, altTry) {
+  function tryGen(seed, floorInRun, opts, strict, lastTry, altTry) {
     const GF = {};
     const R = mul32(seed), ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pick = (arr) => arr[Math.floor(R() * arr.length)];
-    // depth: the campaign floor this one is worth in monsters, elites, traps and ambushes; runFloor: its place in the run; floor: its
+    // depth: the campaign floor this one is worth in monsters, elites, traps and ambushes; floorInRun: its place in the run; floor: its
     // place among the floors its description lays out (data.js stageOf: the campaign's 9th is the caves' 1st); last: its chapter's
     // end, fin: the run's last floor (past any other boss an altar and the stairs wait)
     // (opts.stage: a staged view's own size and room count over its stage's, the QA match, TASKS 373)
-    const ST = Object.assign({}, D.stageOf(opts.mode, runFloor, opts.runSeed, opts.from), opts.stage), N = ST.N, floor = ST.lf, depth = ST.depth, last = ST.last, fin = ST.fin;
+    // runFloor: the floor's place in the sequence it is laid in (a window run's floors lie further down it than their number in the run)
+    const runFloor = floorInRun + (D.runOf(opts.mode).offset || 0);
+    const ST = Object.assign({}, D.stageOf(opts.mode, floorInRun, opts.runSeed, opts.from), opts.stage), N = ST.N, floor = ST.lf, depth = ST.depth, last = ST.last, fin = ST.fin;
     const biome = ST.biome, look = D.floorLookOf(ST), bossType = ST.boss, boss = !!bossType, FM = (ST.mod && D.FLOOR_MODS[ST.mod]) || {};
     // the cave archetype (R-18, TASKS 301): the same rooms and links, but a room is a blob of floor inside its box round a core
     // where the start's fire or the stairs stand, a link is a winding tunnel 2–4 cells wide, and small dead-end pockets hang off
@@ -259,7 +263,7 @@
     const set = (x, y, v) => { if (!onRim(x, y, W, H) && !(GF.moat && v === 1 && GF.moat.has(y * W + x))) cells[y * W + x] = v; };
     Object.assign(GF, {
       AR, FM, H, R, ST, W, altTry, arch, at, biome, boss, bossType, cave, cells, depth, fin, floor, hewn, last, lastTry, look, opts, pick, plat, ri,
-      runFloor, seed, set, strict });
+      floorInRun, runFloor, seed, set, strict });
     const view = (stage) => (DGX.audit ? DGX.audit.view(stage, GF) : GF), seen = (stage, out) => { if (DGX.audit) DGX.audit.after(stage, GF, out); };
     const rerolled = (stage) => { if (DGX.audit) DGX.audit.reroll(stage); return null; };
     for (const stage of STAGES) { if (DGX[stage](view(stage)) === null) return rerolled(stage); seen(stage); }
