@@ -4,10 +4,13 @@
 // it (`lookNames`): a frame of the floor, its rim, its light, the way in, each hall plan it weighs, each terrain detail its relief takes,
 // each kind of its small waters, the boss floor's hall, the top walls' details, its lamps and a web in a top corner; each web or nest picture is drawn spun
 // into the top corner its look's `spun` names. Each is staged where it says: the hero on floor, in view, out of a secret room still shut, the plan's hall
-// or the boss's under his feet, the frame not dark. The art a look names and the manifest lacks is listed per look; with --strict-art
-// it fails the run (until a look's art is all in, the scene leaves those pieces out). Exit 2 on any failure.
+// or the boss's under his feet, the frame not dark. Each look with a brightness record (data_looks.js `bright`) holds its concept
+// frame's brightness in its floors' halls and ways as play shows them (tools/lib/lookbright.mjs; not with --only). The art a look
+// names and the manifest lacks is listed per look; with --strict-art it fails the run (until a look's art is all in, the scene leaves
+// those pieces out). Exit 2 on any failure.
 import fs from 'node:fs';
 import path from 'node:path';
+import { BAND_KINDS, bandLine, lookBrights, lookSummary, measurePlayFrames, outOfBand } from './lib/lookbright.mjs';
 import { clearPairs, keepFrame, openQaPage } from './lib/qapage.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -16,7 +19,7 @@ const out = opt('out', 'frames/floorcheck'), only = opt('only', '') ? opt('only'
 const DARKEST_MEAN = 6;
 clearPairs(out);
 const { page, errors, close } = await openQaPage();
-const report = {}, notes = [];
+const report = {}, notes = [], bright = {};
 try {
   const { names, lookNames } = await page.evaluate(({ only }) => {
     const ids = DATA.LOOK_ENTRIES.map((e) => e.look).filter((id) => DATA.FLOOR_LOOKS[id].dress.decals);
@@ -48,6 +51,11 @@ try {
     if (name.endsWith('_boss') && !result.bosses) errors.push(name + ': no boss in the hall');
     if (name.endsWith('_boss') && result.heroRoomType !== 'boss') errors.push(name + ': the hero is not in the boss room');
   }
+  if (!only) { const records = await lookBrights(page), frames = await measurePlayFrames(page, { kinds: BAND_KINDS });
+    for (const [look, B] of Object.entries(records)) { const s = lookSummary(frames, look);
+      if (!s) { errors.push(`${look}: no frame of its floors as play shows them`); continue; }
+      bright[look] = { frames: frames.filter((f) => f.look === look).length, reads: bandLine(s, B) }; notes.push(`${look}: brightness in play ${bright[look].reads}`);
+      for (const line of outOfBand(s, B)) errors.push(`${look}: brightness ${line}`); } }
   const art = await page.evaluate(() => {
     const T = DATA.TILE, res = {};
     for (const entry of DATA.LOOK_ENTRIES) { const L = DATA.FLOOR_LOOKS[entry.look]; if (!L.dress.decals) continue;
@@ -70,7 +78,7 @@ try {
   errors.push(...spun);
   for (const [id, a] of Object.entries(art)) { notes.push(`${id}: ${a.named - a.missing.length} of ${a.named} named pieces of art are in the manifest${a.missing.length ? ', missing: ' + a.missing.slice(0, 8).join(' ') + (a.missing.length > 8 ? ' …' : '') : ''}`);
     if (strictArt && a.missing.length) errors.push(`${id}: ${a.missing.length} pieces of art missing`); }
-  fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ states: report, art, errors }, null, 2));
+  fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ states: report, bright, art, errors }, null, 2));
 } finally { await close(); }
 for (const n of notes) console.log(n);
 console.log(errors.length ? errors.join('\n') : `floorcheck: ok (${Object.keys(report).length} states)`);
