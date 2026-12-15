@@ -96,7 +96,7 @@
       for (let j = -p; j <= p; j++) for (let i = -p; i <= p; i++) bulk.add(key(x + i, y + j));
     }
     for (const c of crossings) for (const k of c.cells) { used.add(key(k % W, Math.floor(k / W))); bulk.add(key(k % W, Math.floor(k / W))); }
-    // (a room's stream has its ford; a cave's source, as a hewn floor's water has them, none)
+    // (a room's stream has its ford, and the floor under its source is kept clear; a cave's source has neither)
     if (!cave) for (const q of waterFeatures) if (q.bridge) {
       for (const k of q.bridge) used.add(key(k % W, Math.floor(k / W)));
       for (let y = rooms[q.room].y; y <= rooms[q.room].y + 1; y++) for (let x = Math.floor((q.x - 34) / TILE); x <= Math.floor((q.x + 34) / TILE); x++) used.add(key(x, y));
@@ -116,7 +116,7 @@
       for (let x = Math.floor((l - D.PROP_W.chest / 2) / TILE); x <= Math.floor((r + D.PROP_W.chest / 2) / TILE); x++) if (onArchLeg(legs, 'chest', wx(x), wy(y))) { used.add(key(x, y)); bulk.add(key(x, y)); } };
     holdLegs();
     // deprecated: kept for the map hash (GEN_PRINT, mapPrint); not ported to Godot (rugs)
-    const enemies = [], chests = [], pots = [], traps = [], torches = [], decor = [...tierDecor], shrines = [], rugs = [];
+    const enemies = [], chests = [], pots = [], traps = [], torches = [], decor = [...tierDecor, ...DGX.waterDecor(waterFeatures)], shrines = [], rugs = [];
     // the top wall: what hangs on it (torches, sconces, banners, the shop sign) and the tall props standing against it (columns,
     // statues, racks, shelves) must not overlap across their drawn widths, whichever came first: a prop would hide a sconce that
     // works a secret, or a torch would stick out of a statue's head

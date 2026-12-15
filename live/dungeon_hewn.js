@@ -69,19 +69,6 @@
         run.length = 0; } }
     const besideBox = (x, y) => boxes.some(([bx, by, bw, bh]) => x >= bx - 1 && x <= bx + bw && y >= by - 1 && y <= by + bh);
     return { skip: (x, y) => hold[y * W + x] === 1, dig: (x, y) => inside(x, y) || !besideBox(x, y) }; };
-  // the cells a hewn floor's water keeps off (the caves' water, dungeon_terrain.js): a cut hall's kept boxes, a shaped room whole (its
-  // wings, pit or drop are its own terrain), the ring DOOR_REACH cells wide round every room's box, where its doors stand with
-  // rock either side (a cave's wide hall, whose ways in are mouths no door fits, has none: the water may flood its mouths), and
-  // the cells `kept` the floor's plan keeps dry
-  const hewnDryCells = (rooms, W, H, kept = []) => { const dry = new Uint8Array(W * H), boxes = rooms.map((r) => [r.x, r.y, r.w, r.h]);
-    for (const k of kept) dry[k] = 1;
-    const mark = ([bx, by, bw, bh], pad, only) => { for (let y = Math.max(0, by - pad); y < Math.min(H, by + bh + pad); y++) for (let x = Math.max(0, bx - pad); x < Math.min(W, bx + bw + pad); x++) if (only(x, y)) dry[y * W + x] = 1; };
-    const all = () => true;
-    for (const r of rooms) if (r.form) for (const b of keptBoxes(r)) mark(b, 0, all);
-    for (const r of rooms) if (r.wings || r.pit || r.tier) for (const b of [[r.x, r.y, r.w, r.h], ...(r.wings || [])]) mark(b, 0, all);
-    const outside = (x, y) => !boxes.some((b) => inBox(b, x, y));
-    for (const r of rooms) if (!r.wide) mark([r.x, r.y, r.w, r.h], DOOR_REACH, outside);
-    return dry; };
   // whether a thing standing on floor cell (x, y) would shut off a dead end behind it: a run of floor one cell wide, SPUR_REACH cells
   // long at most, that leads on from it to nowhere (a hewn hall's rough edge leaves niches a prop at their mouth would seal)
   const shutsSpur = (at, x, y) => { const open = (u, v) => at(u, v) === 1;
@@ -97,5 +84,5 @@
       if (open) out.push(y * W + x); }
     return out; };
 
-  Object.assign(DGX, { hewnLook, cutsBox, pickWeighted, hallForms, pitHalls, keptBoxes, keptCells, pitCells, roughPlan, hewnDryCells, shutsSpur, rimCells, HEWN: { BACK_HALF, BACK_ROWS, CLEAR, DOOR_REACH } });
+  Object.assign(DGX, { hewnLook, cutsBox, pickWeighted, hallForms, pitHalls, keptBoxes, keptCells, pitCells, roughPlan, shutsSpur, rimCells, HEWN: { BACK_HALF, BACK_ROWS, CLEAR, DOOR_REACH } });
 })(typeof window !== 'undefined' ? window : globalThis);

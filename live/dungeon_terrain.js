@@ -3,7 +3,7 @@
 (function (root) {
   const DGX = root.DGX, {
     D, NO_SHOP, TILE, WALK_FAR, crossCuts, inRm, lakeOk, lakeWays, mul32, narrowTo, noise2, onRim, riverAt, riverOk, riverWays, straightRuns,
-    wayRooms, shuffleBy, wideReach, roomGoal } = DGX;
+    wayRooms, shuffleBy } = DGX;
   // how far past a bridge's end its landing is looked for, as DUNGEON.bridgeLands does
   const LANDING_REACH = 4;
   const walkCell = (c) => c === 1 || c === 4 || c === 5;
@@ -642,21 +642,19 @@
     // streams join a hall's water to a lake. Water with no dry floor among its eight neighbours is deep (cell 6): no one walks or is
     // knocked into it, bolts fly over it, and shallows ring it wherever it meets the floor. Where deep water cuts a way, a crossing
     // is laid along the shortest line over it: an isthmus of shallows, a ford of stones or a plank bridge. Its own random stream, so
-    // the rest of the floor is laid out as without it. A hewn floor lays the same water by its look's relief, less of it, its halls'
-    // middles and its corridors' mouths kept dry, only its shores broken ----
-    const waterPlan = cave && !pl ? (lc ? { ...D.CAVE_WATER, goal: [TY.goal[0], TY.goal[1] - TY.goal[0]], least: TY.goal[0] * TY.least, more: TY.goal[0], pools: TY.pools, streams: TY.streams, refill: 0 } : D.CAVE_WATER)
-      : hewn ? D.reliefOf(hewn, 'water') : null;
+    // the rest of the floor is laid out as without it. A hewn floor has no such water: only its look's small waters, laid with the
+    // rooms' streams below ----
+    const waterPlan = cave && !pl ? (lc ? { ...D.CAVE_WATER, goal: [TY.goal[0], TY.goal[1] - TY.goal[0]], least: TY.goal[0] * TY.least, more: TY.goal[0], pools: TY.pools, streams: TY.streams, refill: 0 } : D.CAVE_WATER) : null;
     if (waterPlan) {
       const Q = mul32(seed ^ 0x302c0de), shuffle = (a) => shuffleBy(a, Q);
-      const wt = new Uint8Array(W * H), sunk = new Uint8Array(W * H), cross = new Uint8Array(W * H), deep = new Uint8Array(W * H), flowW = new Int8Array(W * H).fill(-1), D4 = [1, -1, W, -W], D8 = [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1];
+      const wt = new Uint8Array(W * H), cross = new Uint8Array(W * H), deep = new Uint8Array(W * H), flowW = new Int8Array(W * H).fill(-1), D4 = [1, -1, W, -W], D8 = [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1];
       const inBox = (r, x, y, p) => x >= r.x - p && x < r.x + r.w + p && y >= r.y - p && y < r.y + r.h + p;
       // kept dry: the start, the merchant and the boss's hall with their rock round them (the shop's back wall stays two cells thick),
       // the pockets with their chests, every room's core (the fire, the stairs, the altar) and the map's rim
       const shut = rooms.filter((r) => r.type === 'start' || r.type === 'shop' || r.type === 'boss' || r.pocket);
       const cores = rooms.map((r) => DGX.roomCore(r, boss));
-      const hewnDry = hewn ? DGX.hewnDryCells(rooms, W, H, GF.dryWays) : null;
       const dryAt = (x, y) => x < 3 || y < 4 || x > W - 4 || y > H - 4 || shopCorner(x, y) || shut.some((r) => inBox(r, x, y, r.type === 'shop' ? 3 : 2))
-        || cores.some(([x0, x1, y0, y1]) => x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1) || (hewnDry !== null && hewnDry[y * W + x] === 1);
+        || cores.some(([x0, x1, y0, y1]) => x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1);
       // a smooth noise of a few cells' grain: the water's edge wanders by it
       const nz = noise2(Q, 3);
       // while the water is laid it is floor in cells; settle() tells deep from shallow and lays the crossings, and fails when a deep
@@ -673,22 +671,17 @@
           if (!shore) out.push(part); }
         return out; };
       const shoresHeld = () => !shorelessDeep().length;
-      // (a hewn floor's piece of floor the water cuts off under its `sliver` cells goes under the water, `sunk`: deep though dry floor
-      // lies by it, and its crossings run straight, dungeon_caverns.js)
-      const markDeep = () => { for (let k = 0; k < W * H; k++) deep[k] = wt[k] && (lc || sunk[k] || !D8.some((d) => cells[k + d] === 1 && !wt[k + d])) ? 1 : 0; };
-      const from = start.cy * W + start.cx, keptDry = (k) => dryAt(k % W, Math.floor(k / W));
-      const crossHewn = () => { for (let slivers = DGX.cutSlivers(W, H, from, walk, keptDry, waterPlan.cross); slivers.length; slivers = DGX.cutSlivers(W, H, from, walk, keptDry, waterPlan.cross)) {
-        for (const k of slivers.flat()) { wt[k] = 1; sunk[k] = 1; } markDeep(); }
-        return DGX.crossCutsStraight(W, H, from, walk, isDeep, takeCross, crossKind, waterPlan.cross, crossings); };
+      const markDeep = () => { for (let k = 0; k < W * H; k++) deep[k] = wt[k] && (lc || !D8.some((d) => cells[k + d] === 1 && !wt[k + d])) ? 1 : 0; };
+      const from = start.cy * W + start.cx;
       const settle = () => { cross.fill(0); crossings.length = 0; markDeep();
-        if (!(hewn ? crossHewn() : crossCuts(W, H, cells, from, walk, isDeep, takeCross, crossKind, crossLow, crossShort, crossings))) return false;
+        if (!crossCuts(W, H, cells, from, walk, isDeep, takeCross, crossKind, crossLow, crossShort, crossings)) return false;
         return shoresHeld(); };
       const share = () => { let w = 0, o = 0; for (let k = 0; k < W * H; k++) if (cells[k] === 1) { o++; if (wt[k]) w++; } return w / Math.max(1, o); };
       const bodies = [];
       // one body of water at a time: undone whole if it leaves the floor in pieces no crossing can join
-      const tryBody = (carve) => { const c0 = cells.slice(), w0 = wt.slice(), s0 = sunk.slice(), f0 = flowW.slice(), n0 = waterFeatures.length, b0 = bodies.length;
+      const tryBody = (carve) => { const c0 = cells.slice(), w0 = wt.slice(), f0 = flowW.slice(), n0 = waterFeatures.length, b0 = bodies.length;
         if (carve() !== false) { tidy(); if (settle()) return true; }
-        for (let k = 0; k < W * H; k++) cells[k] = c0[k]; wt.set(w0); sunk.set(s0); flowW.set(f0); waterFeatures.length = n0; bodies.length = b0; settle(); return false; };
+        for (let k = 0; k < W * H; k++) cells[k] = c0[k]; wt.set(w0); flowW.set(f0); waterFeatures.length = n0; bodies.length = b0; settle(); return false; };
       const mark = (ks, kind) => { for (const k of ks) { cells[k] = 1; wt[k] = 1; } bodies.push({ kind, cells: ks }); };
       // a source on the wall over a water cell (x, y): a fall needs the top wall three cells wide, a breach a side wall two thick
       const sourceAt = (x, y, room, kinds) => { const opts = [];
@@ -719,13 +712,7 @@
         if (got.size < 8) return false;
         mark([...got], 'pool'); waterFeatures.push(Object.assign(src, { n: got.size, body: bodies.length - 1 })); };
       // a lake in the rock on the way between two halls: a ragged blob round a point near the middle of their link, mostly rock it
-      // floods (or it is just a hall's pool); the way through it is then crossed where it ran. A hewn floor's (onWay) stands on its
-      // link's corridor, the corridor's nearest cell to that point, and off the rooms' boxes: its corridors bend off the line
-      const inRoomBox = (x, y) => rooms.some((r) => inBox(r, x, y, 1));
-      const wayNear = (x0, y0, reach) => { let best = null;
-        for (let y = Math.floor(y0) - reach; y <= Math.floor(y0) + reach; y++) for (let x = Math.floor(x0) - reach; x <= Math.floor(x0) + reach; x++) {
-          if (at(x, y) !== 1 || wt[y * W + x] || dryAt(x, y) || inRoomBox(x, y)) continue; const d = Math.hypot(x + 0.5 - x0, y + 0.5 - y0); if (!best || d < best[0]) best = [d, x + 0.5, y + 0.5]; }
-        return best && [best[1], best[2]]; };
+      // floods (or it is just a hall's pool); the way through it is then crossed where it ran
       // a ragged oval round (cx, cy), radii rx and ry, its edge waved by four waves of its own: each cell inside it handed to `cell`
       const raggedOval = (cx, cy, rx, ry, cell) => { const ph = [0, 1, 2, 3].map(() => Q() * 6.283), am = [0, 1, 2, 3].map((k) => (0.04 + 0.1 * Q()) / (1 + 0.5 * k));
         for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) { const u = (x + 0.5 - cx) / rx, v = (y + 0.5 - cy) / ry, an = Math.atan2(v, u);
@@ -737,30 +724,13 @@
         waterFeatures.push(Object.assign(src, { n: got.length, body: bodies.length - 1 })); return true; };
       const lake = ([a, b]) => { const A = rooms[a], B = rooms[b]; if (A.pocket || B.pocket) return false;
         const L = Math.hypot(B.cx - A.cx, B.cy - A.cy); if (L < 14) return false;
-        const t = 0.35 + 0.3 * Q(), off = (Q() * 2 - 1) * 2, lineX = A.cx + (B.cx - A.cx) * t - (B.cy - A.cy) / L * off + 0.5, lineY = A.cy + (B.cy - A.cy) * t + (B.cx - A.cx) / L * off + 0.5;
-        const onWay = waterPlan.onWay ? wayNear(lineX, lineY, waterPlan.onWay) : null; if (waterPlan.onWay && !onWay) return false;
-        const [cx, cy] = onWay || [lineX, lineY];
+        const t = 0.35 + 0.3 * Q(), off = (Q() * 2 - 1) * 2, cx = A.cx + (B.cx - A.cx) * t - (B.cy - A.cy) / L * off + 0.5, cy = A.cy + (B.cy - A.cy) * t + (B.cx - A.cx) / L * off + 0.5;
         const rx = 4 + 4 * Q(), ry = 3 + 2.5 * Q();
         const got = []; let rock = 0;
-        raggedOval(cx, cy, rx, ry, (x, y) => { if (dryAt(x, y) || wt[y * W + x] || at(x, y) > 1 || (onWay && inRoomBox(x, y))) return; if (!at(x, y)) rock++; got.push(y * W + x); });
+        raggedOval(cx, cy, rx, ry, (x, y) => { if (dryAt(x, y) || wt[y * W + x] || at(x, y) > 1) return; if (!at(x, y)) rock++; got.push(y * W + x); });
         if (got.length < 14 || rock < got.length * 0.5) return false;
         mark(got, 'lake');
         if (!feed(got)) return false; };
-      // a floor of caves' lowland (its relief's `lowland`): the floor round a mouth between two halls on the walk from the start to the
-      // stairs flooded with the rock beside it, a ragged oval of `r` radii, so the walk wades through it and its deep middle is crossed
-      // where it cuts the way; `near`: how far off that walk a mouth may lie
-      const lowland = ([cx, cy]) => { const L = waterPlan.lowland, rx = L.r[0][0] + Q() * (L.r[0][1] - L.r[0][0]), ry = L.r[1][0] + Q() * (L.r[1][1] - L.r[1][0]), got = [];
-        raggedOval(cx, cy, rx, ry, (x, y) => { if (!onRim(x, y, W, H) && !dryAt(x, y) && !wt[y * W + x] && at(x, y) <= 1) got.push(y * W + x); });
-        if (got.length < L.least) return false;
-        mark(got, 'lowland');
-        if (!feed(got)) return false; };
-      // the middles of a cave's mouths (dungeon_caverns.js) within `near` cells of the shortest walk from the start's core to the stairs' room's
-      const mouthsOnWalk = (near) => { const from = start.cy * W + start.cx, to = exitR.cy * W + exitR.cx, prev = new Int32Array(W * H).fill(-1), q = [from]; prev[from] = from;
-        for (let i = 0; i < q.length && prev[to] < 0; i++) for (const d of D4) { const n = q[i] + d; if (prev[n] < 0 && cells[n] === 1) { prev[n] = q[i]; q.push(n); } }
-        const walked = []; if (prev[to] >= 0) for (let k = to; k !== from; k = prev[k]) walked.push(k);
-        return (GF.cavernWays || []).filter((w) => w.kind === 'mouth').map((w) => { const A = rooms[w.a], B = rooms[w.b], hor = w.axis === 'x', [first, second] = (hor ? A.x < B.x : A.y < B.y) ? [A, B] : [B, A];
-          const across = ((hor ? first.x + first.w : first.y + first.h) + (hor ? second.x : second.y)) / 2, along = (w.lo + w.hi + 1) / 2; return hor ? [across, along] : [along, across]; })
-          .filter(([x, y]) => walked.some((k) => Math.hypot(k % W + 0.5 - x, Math.floor(k / W) + 0.5 - y) <= near)); };
       // a stream from a hall's water (or a lake) to the nearest lake: a channel two cells wide wandering through the rock, its water running
       // towards the lake; crossing a way, it is shallows (or a crossing, if it runs deep there)
       const stream = (P) => { let best = null;
@@ -773,8 +743,6 @@
             if (dryAt(x, y) || at(x, y) > 1) return false; if (!wt[y * W + x]) got.add(y * W + x); } }
         mark([...got], 'stream'); for (const c of got) flowW[c] = dir; };
       const { lakes, bigArea, least, more } = waterPlan, goal = waterPlan.goal[0] + waterPlan.goal[1] * Q();
-      if (waterPlan.lowlands && waterPlan.lowlands[1] > 0) { let n = waterPlan.lowlands[0] + Math.floor(Q() * (waterPlan.lowlands[1] - waterPlan.lowlands[0] + 1));
-        for (const mouth of shuffle(mouthsOnWalk(waterPlan.lowland.near))) { if (n <= 0) break; if (tryBody(() => lowland(mouth))) n--; } }
       let nLake = lakes[0] + (bigArea && W * H > bigArea ? 1 : 0) + (Q() < 0.5 ? lakes[1] - lakes[0] : 0);
       for (const e of shuffle(edges.slice())) { if (nLake <= 0 || share() >= goal * 0.7) break; if (tryBody(() => lake(e))) nLake--; }
       let nPool = 0;
@@ -785,16 +753,12 @@
       for (let round = 0; round < 2; round++) { for (const e of shuffle(edges.slice())) { if (share() >= more) break; tryBody(() => lake(e)); }
         for (const r of shuffle(rooms.filter((q) => !q.pocket && ['combat', 'exit', 'shrine'].includes(q.type)))) { if (share() >= more) break; tryBody(() => pool(r, waterPlan.refill)); } }
       // the lakes' and pools' shores along the rock are broken like the cave's walls: a knob of rock left in the water or a niche
-      // of water dug into the rock (a hewn floor's walls are broken already, by passes of their own: only its shores here)
-      const unbroken = hewn ? (x, y) => shopCorner(x, y) || !wt[y * W + x] : shopCorner;
-      for (let pass = 0; pass < 8; pass++) { const runs = straightRuns(cells, W, H, unbroken); if (!runs.length) break;
+      // of water dug into the rock
+      for (let pass = 0; pass < 8; pass++) { const runs = straightRuns(cells, W, H, shopCorner); if (!runs.length) break;
         for (const { x, y, dx, dy, nx, ny, n } of runs) { const mx = x + dx * (n >> 1), my = y + dy * (n >> 1), k = my * W + mx;
           if (Q() < 0.5 && at(mx - nx, my - ny) && at(mx - 2 * nx, my - 2 * ny) && !cores.some(([x0, x1, y0, y1]) => mx >= x0 && mx <= x1 && my >= y0 && my <= y1)) { set(mx, my, 0); wt[k] = 0; }
-          else if (!hewn || !dryAt(mx + nx, my + ny)) { set(mx + nx, my + ny, 1); wt[(my + ny) * W + mx + nx] = wt[k]; } }
+          else { set(mx + nx, my + ny, 1); wt[(my + ny) * W + mx + nx] = wt[k]; } }
         tidy(); }
-      // rock the water left enclosed in the floor under `islet` cells (its relief's) goes under the water too, or is floor where the floor
-      // is kept dry: a stub of rock standing in a flooded hall reads as rubble, not as the cave's rock
-      if (waterPlan.islet) { for (const k of DGX.enclosedRock(cells, W, H, waterPlan.islet)) { const x = k % W, y = Math.floor(k / W); set(x, y, 1); if (!dryAt(x, y)) wt[k] = 1; } tidy(); }
       // a later lake, stream or the tidying may have dug out the rock behind a source: its body gets a source again where it can
       for (let i = waterFeatures.length - 1; i >= 0; i--) { const q = waterFeatures[i], back = { u: -W, d: W, l: -1, r: 1 }[q.dir];
         if (wt[q.cell] && !cells[q.cell + back] && (q.kind !== 'waterfall' || (!cells[q.cell - 2 * W] && !cells[q.cell - W - 1] && !cells[q.cell - W + 1]))) continue;
@@ -802,39 +766,6 @@
         if (o) waterFeatures[i] = Object.assign(o, { n: q.n, body: q.body }); else waterFeatures.splice(i, 1); }
       // a floor with too little water for a flooded cave (a few small halls, no room for lakes) is laid out anew
       if (!settle() || share() < least) return null;
-      // a hewn floor's walk stays two cells wide past its water (its relief's `wide`, the passes it takes): where the deep water squeezes
-      // the walk from the start to a room to one cell, the deep water beside the squeeze turns to shallows; a floor still squeezed
-      // after the passes is laid again (before the crossings over long detours: they only add to the walk, and see the water as left)
-      if (waterPlan.wide) { const from = start.cy * W + start.cx;
-        const walkTo = (g, to) => { const prev = new Int32Array(W * H).fill(-1), q = [from]; prev[from] = from;
-          for (let i = 0; i < q.length && prev[to] < 0; i++) for (const d of D4) { const n = q[i] + d; if (prev[n] < 0 && g[n]) { prev[n] = q[i]; q.push(n); } }
-          const way = []; if (prev[to] >= 0) for (let k = to; k !== from; k = prev[k]) way.push(k); return way.reverse(); };
-        const roomy = (g, k) => [0, 1, W, W + 1].some((o) => g[k - o] && g[k - o + 1] && g[k - o + W] && g[k - o + W + 1]);
-        for (let pass = 0; ; pass++) { const g = Uint8Array.from(cells, (c, k) => (c === 1 && !deep[k] ? 1 : 0)), cov = wideReach(g, W, H, from);
-          const to = rooms.map((r) => roomGoal(g, W, r)).find((k) => k >= 0 && !cov[k]); if (to === undefined) break;
-          const way = walkTo(g, to), entry = way.findIndex((k) => !cov[k]); if (pass >= waterPlan.wide || entry < 0) return null;
-          // (the squeeze runs from the last cell the body covers to the first cell past it that lies in a 2×2 of the walk)
-          let opened = 0;
-          for (let i = Math.max(0, entry - 1); i < way.length && (i <= entry || !roomy(g, way[i])); i++)
-            for (const d of D8) if (deep[way[i] + d] && !cross[way[i] + d]) { deep[way[i] + d] = 0; opened++; }
-          if (!opened) return null; } }
-      // a hewn floor walks over its water, not round it (its relief's `detour`): where the walk round a deep body between two shore cells
-      // is more than `most` times the way over, a crossing is laid on the way over, the worst first, `crossings` a floor at most
-      if (waterPlan.detour) { const rule = waterPlan.detour, wade = (k) => deep[k] === 1;
-        const bodiesOfDeep = () => { const seen = new Uint8Array(W * H), out = [];
-          for (let k0 = 0; k0 < W * H; k0++) { if (!deep[k0] || seen[k0]) continue; const b = [k0]; seen[k0] = 1;
-            for (let i = 0; i < b.length; i++) for (const d of D4) { const n = b[i] + d; if (deep[n] && !seen[n]) { seen[n] = 1; b.push(n); } } out.push(b); }
-          return out; };
-        const worstOf = () => bodiesOfDeep().map((b) => DGX.worstDetour(W, b, walk, wade, rule)).filter(Boolean).sort((p, q) => q.ratio - p.ratio)[0];
-        for (let n = 0; n < rule.crossings; n++) { const worst = worstOf(); if (!worst) break;
-          if (!DGX.crossDetour(W, H, worst, walk, isDeep, takeCross, crossKind, waterPlan.cross, rule, crossings)) return null;
-          // (a sliver of deep water the crossing cut off from its shallows is waded as shallows)
-          for (const part of shorelessDeep()) for (const k of part) deep[k] = 0; }
-        if (worstOf()) return null; }
-      // a hewn floor's crossing left over no deep water (by the squeezes widened, or the slivers a later crossing cut off) is waded as
-      // shallows
-      if (hewn) for (let i = crossings.length - 1; i >= 0; i--) { const c = crossings[i]; if (c.kind === 'neck' || c.cells.some((k) => D4.some((d) => deep[k + d]))) continue;
-        for (const k of c.cells) cross[k] = 0; crossings.splice(i, 1); }
       // a lava cave's water is lava, running where its streams ran; its crossings stand over the lava, its sources pour or well
       // lava (a fall down a top wall, a vent for a breach or a spring); its bodies are the lakes and rivers of the plateaus' lava
       if (lc) { for (let k = 0; k < W * H; k++) if (wt[k]) { if (cross[k]) { lavaUnder.push(k); if (flowW[k] >= 0) flow[k] = flowW[k]; }
@@ -1143,30 +1074,37 @@
     // (the way again over the lava's crossings: a lake's slabs and a river's fords bring its islands on to it)
     if (plat) way = wayRooms(cells, W, H, rooms, start.cy * W + start.cx, exitR.cy * W + exitR.cx);
     const secretFront = new Set(secrets.flatMap((q) => q.front.concat(q.wall).map(([x, y]) => y * W + x)));
-    if (!D.BIOMES[biome].lava && !(last && boss) && !cave) {
-      // (a stream runs down from a room's top wall the length of its box: a shaped room's wings and pit leave it neither; a hewn
-      // hall's top wall is where its box's top row is floor, and a hall the floor's water has a pool in takes none)
-      const holdsWater = (r) => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (wet.has(y * W + x) || at(x, y) === 6) return true; return false; };
-      const fromTopWall = (r, x, w) => !r.form || Array.from({ length: w }, (_, i) => at(x + i, r.y)).every((c) => c === 1);
-      const plain = (r) => !r.pit && !r.wings && !r.tier && !(hewn && holdsWater(r)), candidates = rooms.filter((r) => r.type === 'combat' && plain(r) && !r.trap && !secrets.some((q) => q.front.some(([x, y]) => roomOf(x, y) === r)));
+    // a room's stream `w` cells wide, from its top wall down the length of its box, its two middle rows a dry ford: its first column
+    // one of those under rock across its width and a cell either side (no corridor's mouth, no secret's front there) that `free`
+    // takes; a hewn hall's top wall is where its box's top row is floor. { startX, path, bridge, wade: the cells it wets }, or null
+    // when its top wall has no room for one; nothing is laid
+    const fromTopWall = (r, x, w) => !r.form || Array.from({ length: w }, (_, i) => at(x + i, r.y)).every((c) => c === 1);
+    const streamCourse = (r, w, free = () => true) => { const xs = [];
+      for (let x = r.x + 2; x + w <= r.x + r.w - 2; x++) if (Array.from({ length: w + 2 }, (_, i) => x + i - 1).every((cx) => at(cx, r.y - 1) === 0 && !isDoor(cx, r.y) && !secretFront.has(r.y * W + cx)) && fromTopWall(r, x, w) && free(x)) xs.push(x);
+      if (!xs.length) return null;
+      const startX = xs[wi(0, xs.length - 1)], path = [], bridge = [], wade = [], fordY = r.y + Math.floor(r.h / 2); let x = startX;
+      for (let y = r.y; y < r.y + r.h; y++) {
+        if (w > 1 && y > r.y + 1 && y < r.y + r.h - 2 && waterRng() < 0.35) x = Math.max(r.x + 1, Math.min(r.x + r.w - w - 1, x + wi(-1, 1)));
+        for (let i = 0; i < w; i++) { const k = y * W + x + i; if (at(x + i, y) !== 1 || secretFront.has(k)) continue;
+          path.push(k); (y === fordY || y === fordY + 1 ? bridge : wade).push(k); }
+      }
+      return { startX, path, bridge, wade }; };
+    // a stream's record, `kind` its source (a fountain's mask spouting into a basin, a stream's culvert), its ford kept dry
+    const streamFeature = (r, kind, w, { startX, path, bridge }) => { for (const k of bridge) waterBridges.push(k);
+      waterFeatures.push({ kind, room: r.id, x: (startX + w / 2) * TILE, y: r.y * TILE + 20, width: w, cells: path, source: path[0], drain: path[path.length - 1 - Math.floor(w / 2)], bridge }); };
+    // (a shaped room's wings, pit or drop leave a stream no room, nor does a room a secret opens from)
+    const streamRoom = (r) => r.type === 'combat' && !r.pit && !r.wings && !r.tier && !secrets.some((q) => q.front.some(([x, y]) => roomOf(x, y) === r));
+    if (hewn) DGX.layLookWaters({ look: hewn, W, H, cells, at, rooms, boss, rng: waterRng, wet, addWater, waterFeatures, isDoor, secretFront, streamCourse, streamFeature, streamRoom });
+    else if (!D.BIOMES[biome].lava && !(last && boss) && !cave) {
+      const candidates = rooms.filter((r) => streamRoom(r) && !r.trap);
       shuffleBy(candidates, waterRng);
       let n = 0;
-      for (const r of candidates.concat(rooms.filter((q) => q.type === 'combat' && plain(q) && !candidates.includes(q) && !secrets.some((s) => s.front.some(([x, y]) => roomOf(x, y) === q))))) {
+      for (const r of candidates.concat(rooms.filter((q) => streamRoom(q) && !candidates.includes(q)))) {
         if (n >= 2 * (FM.water || 1)) continue;
-        const w = wi(1, 3), xs = [];
-        for (let x = r.x + 2; x + w <= r.x + r.w - 2; x++) if (Array.from({ length: w + 2 }, (_, i) => x + i - 1).every((cx) => at(cx, r.y - 1) === 0 && !isDoor(cx, r.y) && !secretFront.has(r.y * W + cx)) && fromTopWall(r, x, w)) xs.push(x);
-        if (!xs.length) continue;
-        const startX = xs[wi(0, xs.length - 1)], path = [], bridge = [], fordY = r.y + Math.floor(r.h / 2); let x = startX;
-        for (let y = r.y; y < r.y + r.h; y++) {
-          if (w > 1 && y > r.y + 1 && y < r.y + r.h - 2 && waterRng() < 0.35) x = Math.max(r.x + 1, Math.min(r.x + r.w - w - 1, x + wi(-1, 1)));
-          for (let i = 0; i < w; i++) { const k = y * W + x + i; if (at(x + i, y) !== 1 || secretFront.has(k)) continue;
-            path.push(k); if (y === fordY || y === fordY + 1) bridge.push(k); else addWater(k, 1); }
-        }
-        if (path.length < r.h) continue;
-        for (const k of bridge) waterBridges.push(k);
-        const source = { x: (startX + w / 2) * TILE, y: r.y * TILE + 20 }, last = path[path.length - 1 - Math.floor(w / 2)];
-        waterFeatures.push({ kind: n === 0 ? 'fountain' : 'stream', room: r.id, x: source.x, y: source.y, width: w, cells: path,
-          source: path[0], drain: last, bridge }); n++;
+        const w = wi(1, 3), course = streamCourse(r, w); if (!course) continue;
+        for (const k of course.wade) addWater(k, 1);
+        if (course.path.length < r.h) continue;
+        streamFeature(r, n === 0 ? 'fountain' : 'stream', w, course); n++;
       }
     }
     // ---- doors (TASKS 77, 78): a room whose every way in is a clean two-cell mouth in a straight wall may get a door in each, on

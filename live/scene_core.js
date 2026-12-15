@@ -814,24 +814,28 @@ void main(){ vec2 w = floor((u_box.xy + v_uv * u_box.zw) / 2.0) * 2.0 + 1.0; vec
   if (liquid > 0.5) { o = vec4(col * 0.56, 1.0); return; }
   if (glow <= 0.0) discard; o = vec4(col * glow * 0.6 * a, glow * 0.6 * a); }`;
   // a fountain's jet from the mask's mouth into its basin: a thin twisting pour on the art grid, drops thrown out where it lands,
-  // rings spreading in the basin. Box 48 x 64 view px, the mouth at the top, the basin's water at u_fall px; u_wide widens the pour
-  // (a cave's fall down a wall face). u_frozen 1: the pour frozen where it fell, an icicle thick at the mouth and thinning to the ice in
-  // the basin, a pale core down it and a low mound of ice where it meets the basin; nothing moves, no rings or drops
+  // rings spreading in the basin. Box JET_BOX view px, the mouth at its top's middle, the water under it at u_fall px; u_size the
+  // pour's size over a fountain's (a leak's trickle out of a wall is less): its width, its rings and drops, its icicle and its mound
+  // scale with it, a pour or an icicle never under one art pixel wide. u_frozen 1: the pour frozen where it fell, an icicle thick at
+  // the mouth and thinning to the ice under it, a pale core down it and a low mound of ice where it meets the ice; nothing moves, no
+  // rings or drops
+  const JET_BOX = [48, 64];
   const JET = `
-uniform float u_seed, u_fall, u_wide, u_frozen;
-void main(){ vec2 p = floor(v_uv * vec2(48.0, 64.0) / 2.0) * 2.0 + 1.0 - vec2(24.0, 0.0); float a = 0.0; vec3 col = vec3(0.0);
-  if (u_frozen > 0.5) { float k = clamp(p.y / max(u_fall, 1.0), 0.0, 1.0), width = mix(4.5, 2.0, k), curve = 1.5 * sin(p.y * 0.22 + u_seed);
+uniform float u_seed, u_fall, u_size, u_frozen;
+const float THINNEST = 1.05;
+void main(){ vec2 p = floor(v_uv * vec2(${JET_BOX[0]}.0, ${JET_BOX[1]}.0) / 2.0) * 2.0 + 1.0 - vec2(${JET_BOX[0] / 2}.0, 0.0); float a = 0.0; vec3 col = vec3(0.0);
+  if (u_frozen > 0.5) { float k = clamp(p.y / max(u_fall, 1.0), 0.0, 1.0), width = max(THINNEST, mix(4.5, 2.0, k) * u_size), curve = 1.5 * sin(p.y * 0.22 + u_seed);
     if (p.y < u_fall && abs(p.x - curve) < width) { a = 0.95; col = abs(p.x - curve) < 1.5 ? vec3(0.9, 0.96, 1.0) : p.x < curve ? vec3(0.62, 0.76, 0.86) : vec3(0.4, 0.52, 0.64); }
     vec2 r = (p - vec2(0.0, u_fall + 1.0)) * vec2(1.0, 2.2);
-    if (length(r) < 9.0 && p.y >= u_fall - 4.0) { a = 0.95; col = r.y < 0.0 ? vec3(0.85, 0.93, 0.98) : vec3(0.55, 0.68, 0.8); }
+    if (length(r) < 9.0 * u_size && p.y >= u_fall - 4.0) { a = 0.95; col = r.y < 0.0 ? vec3(0.85, 0.93, 0.98) : vec3(0.55, 0.68, 0.8); }
     if (a == 0.0) discard; o = vec4(col * a, a); return; }
-  if (p.y < u_fall) { float width = (2.0 + p.y / u_fall * 1.5) * (1.0 + u_wide), curve = 1.5 * sin(p.y * 0.22 - u_t * 9.0 + u_seed);
+  if (p.y < u_fall) { float width = max(THINNEST, (2.0 + p.y / u_fall * 1.5) * u_size), curve = 1.5 * sin(p.y * 0.22 - u_t * 9.0 + u_seed);
     if (abs(p.x - curve) < width) { a = 0.85; col = vec3(0.12, 0.24, 0.24) + step(0.45, sin(p.y * 0.8 - u_t * 24.0)) * vec3(0.2, 0.24, 0.2); } }
   vec2 r = (p - vec2(0.0, u_fall + 2.0)) * vec2(1.0, 2.6);
-  float ring = abs(fract(length(r) / 14.0 - u_t * 1.4) - 0.5);
-  if (length(r) < 26.0 && step(ring, 0.06) > 0.5) { a = max(a, 0.55 * (1.0 - length(r) / 26.0)); col = vec3(0.24, 0.32, 0.3); }
+  float spread = 26.0 * u_size, ring = abs(fract(length(r) / (14.0 * u_size) - u_t * 1.4) - 0.5);
+  if (length(r) < spread && step(ring, 0.06) > 0.5) { a = max(a, 0.55 * (1.0 - length(r) / spread)); col = vec3(0.24, 0.32, 0.3); }
   for (int j = 0; j < 7; j++) { float k = float(j), age = fract(u_t * 1.6 + hash(vec2(k, u_seed)));
-    vec2 drop = vec2((hash(vec2(k, 3.0)) - 0.5) * 26.0 * age, u_fall - sin(age * 3.14159) * (5.0 + hash(vec2(k, 7.0)) * 8.0));
+    vec2 drop = vec2((hash(vec2(k, 3.0)) - 0.5) * spread * age, u_fall - sin(age * 3.14159) * (5.0 + hash(vec2(k, 7.0)) * 8.0) * u_size);
     if (length(p - drop) < 1.5 && age < 0.85) { col = vec3(0.4, 0.52, 0.5); a = 0.85; } }
   if (a == 0.0) discard; o = vec4(col * a, a); }`;
   const LIT = `
@@ -1041,6 +1045,6 @@ void main(){ vec2 q = v_uv * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
 
   Object.assign(SCX, {
     SC, L, M, D, TILE, SZ, decalSize, PIX, TRAP_SPIKE, BAKE, SEEN, VOID, views, rnd, SS, FALL_DROP, zoneAt, GLOW, glowOf, GLOW_COL,
-    glowBeat, BRIDGE, DRIP_FALL, dripAge, torchCol, torchZ, drawnLook, drawnBiome, sconceK, DOOR, STAND, standOf, CANDLE, TABLE_WICKS, DEDGE });
+    glowBeat, BRIDGE, DRIP_FALL, dripAge, JET_BOX, torchCol, torchZ, drawnLook, drawnBiome, sconceK, DOOR, STAND, standOf, CANDLE, TABLE_WICKS, DEDGE });
   Object.defineProperties(SCX, { W: { get: () => W }, H: { get: () => H }, Z: { get: () => Z }, VW: { get: () => VW }, VH: { get: () => VH }, LT: { get: () => LT } });
 })(typeof window !== 'undefined' ? window : globalThis);

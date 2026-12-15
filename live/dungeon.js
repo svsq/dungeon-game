@@ -156,35 +156,6 @@
     for (const k of cs) take(k, kind);
     out.push({ kind, cells: cs, axis: hor ? 'x' : 'y', clean: clean ? 1 : 0 });
   }
-  // the steps from one cell to the cells a walk reaches, `most` steps at most; its marks are reused walk after walk (a floor's
-  // detours walk from every shore cell of every body), so a walk clears nothing: a cell counts while its mark is the walk's
-  const stepField = (W) => { let dist = new Int32Array(0), mark = new Uint32Array(0), now = 0;
-    const fit = (k) => { if (k < dist.length) return; const size = Math.max(k + 1, dist.length * 2), d = new Int32Array(size), m = new Uint32Array(size); d.set(dist); m.set(mark); dist = d; mark = m; };
-    const has = (k) => k >= 0 && k < mark.length && mark[k] === now;
-    return {
-      walk(from, go, most, prev) { now++; fit(from); dist[from] = 0; mark[from] = now; const q = [from];
-        for (let i = 0; i < q.length; i++) { const k = q[i], s = dist[k]; if (s >= most) continue;
-          for (const o of [1, -1, W, -W]) { const n = k + o; if (n >= 0 && !has(n) && go(n)) { fit(n); dist[n] = s + 1; mark[n] = now; if (prev) prev.set(n, k); q.push(n); } } }
-        return this; },
-      get: (k) => (has(k) ? dist[k] : undefined) }; };
-  // a body of water's worst detour: of the pairs of its shore cells (walked cells beside it) `least` to `reach` steps apart over the
-  // water, the one whose walk round is the most times longer than the way over, past `most` times and longer by `gain` steps at
-  // least (rule: a hewn relief's `detour`),
-  // with the cells of the way over in order; null when no pair walks round that far. walk(k): a cell walked; wade(k): a cell of the
-  // water, crossed going over
-  function worstDetour(W, body, walk, wade, rule) {
-    const shore = [...new Set(body.flatMap((k) => [1, -1, W, -W].map((d) => k + d)).filter(walk))];
-    const overField = stepField(W), roundField = stepField(W), wadeOrWalk = (k) => walk(k) || wade(k);
-    const roundMost = Math.ceil(rule.reach * rule.most);
-    let worst = null;
-    for (const a of shore) { const over = overField.walk(a, wadeOrWalk, rule.reach), round = roundField.walk(a, walk, roundMost);
-      for (const b of shore) { const o = over.get(b); if (b <= a || o === undefined || o < rule.least) continue;
-        const r = round.get(b), ratio = r === undefined ? Infinity : r / o, gain = r === undefined ? Infinity : r - o;
-        if (ratio > rule.most && gain >= rule.gain && (!worst || ratio > worst.ratio)) worst = { a, b, over: o, round: r === undefined ? -1 : r, ratio }; } }
-    if (worst) { const prev = new Map(); overField.walk(worst.a, wadeOrWalk, rule.reach, prev); const way = [];
-      for (let k = worst.b; k !== undefined && k !== worst.a; k = prev.get(k)) way.push(k); way.push(worst.a); worst.way = way.reverse(); }
-    return worst;
-  }
   function bridgeLands(m, bridge, wet, deck) {
     if (!bridge.span) return false;
     const [u0, u1, v0] = bridge.span, hor = bridge.axis === 'x';
@@ -607,9 +578,9 @@
   // arrival gap and its pool of lava in view round it (in the magma wall a cell lower and aside, TASKS 1930)
   const arrivalAt = (up, biome) => (biome === 'magma' && !up.free ? [up.x + 34, up.y + 46 + TILE] : [up.x, up.y + 46]);
   Object.assign(D, { GEN_VERSION });
-  root.DUNGEON = { isPassageCell, shelfAgainstBackWall, worstDetour, lavaBridgeLands: (m, c) => DGX.lavaBridgeLands(m, c), chasmBridgeLands: (m, c) => DGX.chasmBridgeLands(m, c), fordStones: (m, c, ford) => DGX.fordStones(m, c, ford), onRim, byId, linkId, FOG_ARRIVE, arrivalAt, fogHash, fogNoise, inFogOval, fogReach, genFloor, specials, genTown, townWalk, TOWN, portalRing, roomAt, inRm, rectsOf, LIGHT_R, straightRuns, narrowTo, wideReach, roomGoal, wayRooms, rewardsOf, riverWays, riverOk, riverAt, archLegs, onArchLeg, bridgeLands, backWallPropSpans };
+  root.DUNGEON = { isPassageCell, shelfAgainstBackWall, lavaBridgeLands: (m, c) => DGX.lavaBridgeLands(m, c), chasmBridgeLands: (m, c) => DGX.chasmBridgeLands(m, c), onRim, byId, linkId, FOG_ARRIVE, arrivalAt, fogHash, fogNoise, inFogOval, fogReach, genFloor, specials, genTown, townWalk, TOWN, portalRing, roomAt, inRm, rectsOf, LIGHT_R, straightRuns, narrowTo, wideReach, roomGoal, wayRooms, rewardsOf, riverWays, riverOk, riverAt, archLegs, onArchLeg, bridgeLands, backWallPropSpans };
   // what tryGen's stages (dungeon_rooms/links/terrain/fill.js, ARCHITECTURE.md §4.2) read from this file; in Node they are required here
-  Object.assign(DGX, { onRim, linkId, byId, archLegs, arrivalAt, onArchLeg, FOG_ARRIVE, fogReach, inFogOval, D, ENEMIES, LIGHT_R, NO_SHOP, TILE, WALK_FAR, crossCuts, layCrossing, worstDetour, inRm, lakeOk, lakeWays, mul32, shuffleBy, narrowTo, wideReach, roomGoal, noise2, rectsOf, rewardsOf,
+  Object.assign(DGX, { onRim, linkId, byId, archLegs, arrivalAt, onArchLeg, FOG_ARRIVE, fogReach, inFogOval, D, ENEMIES, LIGHT_R, NO_SHOP, TILE, WALK_FAR, crossCuts, layCrossing, inRm, lakeOk, lakeWays, mul32, shuffleBy, narrowTo, wideReach, roomGoal, noise2, rectsOf, rewardsOf,
     riverAt, riverOk, riverWays, straightRuns, wayRooms });
   if (typeof module !== 'undefined') { for (const f of require('./modules.js').parts.dungeon) require('./' + f); module.exports = root.DUNGEON; }
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,7 +1,8 @@
 // live/sim_checks_hewn.js — selfCheck's part for the hewn floors (the looks run's floors, dungeon_hewn.js): each is walked from the
-// spawn to the stairs and every room with no prop shutting a way, its halls keep their kept boxes open, its water holds the caves'
-// rules, its rifts are crossed by a deck that lands, nothing stands in the water or over the dark, its rim lies on rock with no
-// face; over the floors checked its walls are broken, its relief comes up and its chests and doors keep near the campaign's.
+// spawn to the stairs and every room with no prop shutting a way, its halls keep their kept boxes open, its water is only its look's
+// small waters within their share (no deep water, no crossing over it), its rifts are crossed by a deck that lands, nothing stands in
+// the water or over the dark, its rim lies on rock with no face; over the floors checked its walls are broken, its relief comes up,
+// every kind of its small waters is laid and its chests and doors keep near the campaign's.
 // Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, ENEMIES, TILE } = SIMX, DGX = root.DGX;
@@ -10,7 +11,7 @@
   // campaign's chests and doors on the floors of the same numbers kept at least (a look laid as caves keeps its cavern's share of the
   // doors), the share of a rift's look's floors it crosses
   const STRAIGHT_MAX = 0.5, RELIEF_MIN = 4, CHESTS_KEPT = 0.7, DOORS_KEPT = 0.6, RIFT_SHARE = 0.5;
-  const WALKED = new Set([1, 4, 5]), ROCK = new Set([0, 4]), FALL_KINDS = new Set(['waterfall', 'breach', 'spring']), STREAMLESS_ROLES = ['start', 'shop', 'secret', 'boss'];
+  const WALKED = new Set([1, 4, 5]), ROCK = new Set([0, 4]);
   const layFloor = (mode, runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode, runSeed, from: 1, town: 0 });
   const cellOf = (m, o) => Math.floor(o.y / TILE) * m.W + Math.floor(o.x / TILE);
   const rockAt = (m, x, y) => x < 0 || y < 0 || x >= m.W || y >= m.H || ROCK.has(m.cells[y * m.W + x]);
@@ -22,9 +23,9 @@
     return seen; };
   // a two-level hall's drop: two rows of deep cells across its box, its railing standing on them (dungeon_rooms.js)
   const dropsOf = (m) => new Set(m.rooms.filter((r) => r.tier).flatMap((r) => roomCells(m, r).filter((k) => Math.floor(k / m.W) - r.tier.y === 0 || Math.floor(k / m.W) - r.tier.y === 1)));
-  const waterOf = (m) => { const wet = new Set(m.water), pits = new Set(m.pits), drops = dropsOf(m), over = new Set(m.crossings.filter((c) => !c.chasm && !c.lava && c.kind !== 'neck').flatMap((c) => c.cells));
+  const waterOf = (m) => { const wet = new Set(m.water), pits = new Set(m.pits), drops = dropsOf(m);
     const deep = (k) => m.cells[k] === 6 && !pits.has(k) && !drops.has(k);
-    return { wet, pits, drops, over, deep, inWater: (k) => wet.has(k) || over.has(k) || deep(k) }; };
+    return { wet, pits, drops, deep, inWater: (k) => wet.has(k) || deep(k) }; };
 
   function walkIssues(m, tag, out) {
     if (m.cells[cellOf(m, m.spawn)] !== 1) out.push(`${tag}: the spawn is not on the floor`);
@@ -47,28 +48,44 @@
       if (m.cells[y * m.W + x] !== 1) { out.push(`${tag}: hall ${r.id}'s kept box is not floor at ${x},${y}`); return; }
   }
 
+  // the cells of `cells` four ways joined to `from`
+  const joined = (W, cells, from) => { const own = new Set(cells), seen = new Set([from]), todo = [from];
+    for (let i = 0; i < todo.length; i++) for (const d of [1, -1, W, -W]) { const n = todo[i] + d; if (own.has(n) && !seen.has(n)) { seen.add(n); todo.push(n); } }
+    return seen; };
+  const inRange = (v, [lo, hi]) => v >= lo && v <= hi;
+  // a stream (a fountain's or a culvert's) runs unbroken from its top wall to its drain over a dry ford, as wide as its look lays
+  // it, in a room that takes water
+  const streamIssues = (m, q, where, kind) => { const r = m.rooms[q.room], sx = Math.floor(q.x / TILE), seen = joined(m.W, q.cells, q.source), out = [];
+    if (DGX.DRY_ROLES.has(r.type)) out.push(`${where} in the ${r.type} room`);
+    if (!inRange(q.width, kind.width)) out.push(`${where} ${q.width} cells wide in room ${r.id}, off its look's ${kind.width.join('–')}`);
+    if (!seen.has(q.drain) || seen.size !== q.cells.length || !q.bridge.length) out.push(`${where} or its ford broken in room ${r.id}`);
+    if (!rockAt(m, sx, r.y - 1) || (r.form && m.cells[r.y * m.W + sx] !== 1)) out.push(`${where} in room ${r.id} not out of its top wall`);
+    return out; };
+  // a leak: its foot floor under a top wall two rows high, its face flat across its hole (a hole the look lays, `lift` its range), its
+  // puddle the size its look sets, joined to the foot and hugging the wall (PUDDLE_ROWS rows under it at most), in a room that takes water
+  const leakIssues = (m, q, where, kind, wet) => { const at = (x, y) => (x < 0 || y < 0 || x >= m.W || y >= m.H ? undefined : m.cells[y * m.W + x]), x = q.cell % m.W, y = q.wallY, out = [];
+    if (DGX.DRY_ROLES.has(m.rooms[q.room].type)) out.push(`${where} in the ${m.rooms[q.room].type} room`);
+    if (at(x, y) !== 1 || !rockAt(m, x, y - 1) || !rockAt(m, x, y - 2)) out.push(`${where} not at the foot of a top wall`);
+    if (!kind.holes.includes(q.hole) || !inRange(q.lift, kind.lift)) out.push(`${where} out of a hole its look lays no such way`);
+    else if (!DGX.flatFace(at, q.x, y, D.FLOOR_LOOKS[m.look].dress.wall.kinds[q.hole].w / 2)) out.push(`${where} out of a hole across a step or a corner of the wall`);
+    if (!inRange(q.cells.length, kind.puddle) || q.cells[0] !== q.cell || joined(m.W, q.cells, q.cell).size !== q.cells.length || q.cells.some((k) => !wet.has(k))) out.push(`${where}: its puddle off its size or broken`);
+    if (q.cells.some((k) => Math.floor(k / m.W) - y >= DGX.PUDDLE_ROWS)) out.push(`${where}: its puddle runs off its wall's foot`);
+    return out; };
+  const FEATURE_ISSUES = { fountain: streamIssues, stream: streamIssues, leak: leakIssues };
   function waterIssues(m, tag, out) {
-    const W = m.W, { wet, over, deep } = waterOf(m), dry = (k) => m.cells[k] === 1 && !wet.has(k) && !over.has(k);
-    const N8 = [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1], seenDeep = new Uint8Array(W * m.H);
-    for (let k = 0; k < W * m.H; k++) { if (!deep(k)) continue;
-      if (N8.some((d) => dry(k + d))) { out.push(`${tag}: deep water on dry floor at ${k % W},${Math.floor(k / W)}`); return; }
-      if (seenDeep[k]) continue; const st = [k]; seenDeep[k] = 1; let shore = false;
-      while (st.length) { const j = st.pop(); for (const d of N8) { const n = j + d; if (deep(n) && !seenDeep[n]) { seenDeep[n] = 1; st.push(n); } else if (wet.has(n)) shore = true; } }
-      if (!shore) out.push(`${tag}: deep water at ${k % W},${Math.floor(k / W)} without a shore of shallows`); }
+    const W = m.W, { wet, deep } = waterOf(m), spec = D.FLOOR_LOOKS[m.look].waters, laid = {};
+    const deepAt = m.cells.findIndex((c, k) => deep(k)); if (deepAt >= 0) out.push(`${tag}: deep water at ${deepAt % W},${Math.floor(deepAt / W)}, which a hewn floor lays none of`);
     for (const k of wet) if (m.cells[k] !== 1) out.push(`${tag}: water off the floor at ${k % W},${Math.floor(k / W)}`);
-    for (const k in m.waterFlow) if (!(wet.has(+k) || deep(+k)) || !(m.waterFlow[k] >= 0 && m.waterFlow[k] <= 3)) { out.push(`${tag}: a stream's flow off its water`); break; }
-    for (const c of m.crossings) { if (c.lava || c.chasm) continue;
-      if (c.cells.some((k) => m.cells[k] !== 1 || (c.kind !== 'neck' && wet.has(k)))) out.push(`${tag}: a ${c.kind} off the floor or wading`);
-      if (c.kind !== 'neck' && !c.cells.some((k) => [1, -1, W, -W].some((d) => deep(k + d)))) out.push(`${tag}: a ${c.kind} over no deep water`); }
-    for (const q of m.waterFeatures) {
-      if (q.bridge) { const r = m.rooms[q.room], path = new Set(q.cells), seen = new Set([q.source]), todo = [q.source];
-        for (let i = 0; i < todo.length; i++) for (const d of [1, -1, W, -W]) if (path.has(todo[i] + d) && !seen.has(todo[i] + d)) { seen.add(todo[i] + d); todo.push(todo[i] + d); }
-        if (STREAMLESS_ROLES.includes(r.type)) out.push(`${tag}: a stream in the ${r.type} room`);
-        if (!seen.has(q.drain) || seen.size !== path.size || !q.bridge.length) out.push(`${tag}: a stream or its ford broken in room ${r.id}`);
-        const sx = Math.floor(q.x / TILE); if (!rockAt(m, sx, r.y - 1) || (r.form && m.cells[r.y * W + sx] !== 1)) out.push(`${tag}: a stream in room ${r.id} not out of its top wall`);
-        continue; }
-      const back = { u: -W, d: W, l: -1, r: 1 }[q.dir];
-      if (!FALL_KINDS.has(q.kind) || !(wet.has(q.cell) || deep(q.cell) || over.has(q.cell)) || m.cells[q.cell + back] !== 0) out.push(`${tag}: a ${q.kind} off its wall or its water`); }
+    for (const k in m.waterFlow) if (!wet.has(+k) || !(m.waterFlow[k] >= 0 && m.waterFlow[k] <= 3)) { out.push(`${tag}: a stream's flow off its water`); break; }
+    for (const c of m.crossings) if (!c.chasm) out.push(`${tag}: a ${c.kind} over water, which a hewn floor lays none of`);
+    if (!spec) { if (wet.size || m.waterFeatures.length) out.push(`${tag}: water on a look with no small waters`); return; }
+    for (const q of m.waterFeatures) { const where = `${tag}: a ${q.kind}`, kind = spec.kinds[q.kind];
+      if (!kind || !FEATURE_ISSUES[q.kind]) { out.push(`${where}, which its look lays none of`); continue; }
+      laid[q.kind] = (laid[q.kind] || 0) + 1;
+      FEATURE_ISSUES[q.kind](m, q, where, kind, wet).forEach((s) => out.push(s)); }
+    for (const [name, n] of Object.entries(laid)) if (n > spec.kinds[name].n[1]) out.push(`${tag}: ${n} of ${name} on a floor, over its look's ${spec.kinds[name].n[1]}`);
+    const walked = m.cells.filter((c) => WALKED.has(c)).length, covered = wet.size + m.waterFeatures.reduce((a, q) => a + (q.bridge || []).length, 0);
+    if (covered > spec.share * walked) out.push(`${tag}: water on ${covered} of ${walked} cells, over its look's share ${spec.share}`);
   }
 
   function riftIssues(m, tag, out) {
@@ -81,7 +98,7 @@
   }
 
   function standIssues(m, tag, out) {
-    const { inWater, pits } = waterOf(m), deck = new Set(m.crossings.filter((c) => c.kind !== 'neck').flatMap((c) => c.cells)), off = (k) => inWater(k) || pits.has(k) || deck.has(k);
+    const { inWater, pits } = waterOf(m), deck = new Set(m.crossings.flatMap((c) => c.cells)), off = (k) => inWater(k) || pits.has(k) || deck.has(k);
     const things = [['monster', m.enemies.filter((e) => !ENEMIES[e.type].lurk && !ENEMIES[e.type].deep)], ['chest', m.chests], ['pot', m.pots], ['prop', m.decor.filter((d) => !d.wall && !d.lift)],
       ['fire', m.torches.filter((t) => t.kind !== 'wall')], ['altar', m.shrines]];
     for (const [what, list] of things) for (const o of list) if (off(cellOf(m, o))) out.push(`${tag}: a ${what} in the water, a pit or on a crossing at ${Math.round(o.x)},${Math.round(o.y)}`);
@@ -136,7 +153,9 @@
       const st = mean(maps.map(straightShare)), relief = mean(maps.map(reliefDetails)), crossed = mean(maps.map((m) => (m.crossings.some((c) => c.rift) ? 1 : 0)));
       if (st > STRAIGHT_MAX) out.push(`hewn ${look}: ${Math.round(st * 100)} % of the edge in straight runs`);
       if (relief < RELIEF_MIN) out.push(`hewn ${look}: ${relief.toFixed(1)} relief details a floor`);
-      if (rifts ? crossed < RIFT_SHARE : crossed > 0) out.push(`hewn ${look}: a rift crosses ${Math.round(crossed * 100)} % of its floors`); }
+      if (rifts ? crossed < RIFT_SHARE : crossed > 0) out.push(`hewn ${look}: a rift crosses ${Math.round(crossed * 100)} % of its floors`);
+      const waters = D.FLOOR_LOOKS[look].waters, kinds = new Set(maps.flatMap((m) => m.waterFeatures.map((q) => q.kind)));
+      for (const [name, kind] of Object.entries(waters ? waters.kinds : {})) if (kind.n[1] > 0 && !kinds.has(name)) out.push(`hewn ${look}: no ${name} on any of its ${maps.length} floors checked`); }
     const hewnMean = (count) => mean(floors.map((q) => count(q.hewn))), plainMean = (count) => mean(floors.map((q) => count(q.campaign)));
     if (hewnMean((m) => m.chests.length) < CHESTS_KEPT * plainMean((m) => m.chests.length)) out.push(`hewn: ${hewnMean((m) => m.chests.length).toFixed(1)} chests a floor against the campaign's ${plainMean((m) => m.chests.length).toFixed(1)}`);
     // (a look laid as caves opens its halls to each other: only its chambers off a passage take doors, the share its cavern keeps)

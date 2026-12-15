@@ -848,8 +848,8 @@
     const BOSS_FIRES = 2;
     // a web shown by a light within this many cells of it
     const WEB_LIT = 4;
-    // how many cells round a deep cell the frame of the floor, the shallows and the deep water side by side counts them
-    const DEPTHS_REACH = 3;
+    // the hero stands this many cells aside of a stream's ford and of a leak's foot, off the water, so neither hides behind him
+    const STREAM_SIDE = 2, LEAK_SIDE = 3;
     // the floor cell nearest (x, y), of the cells `within` takes when given
     const floorNear = (m, x, y, within = () => true) => { let best = null, far = Infinity;
       for (let k = 0; k < m.cells.length; k++) if (m.cells[k] === 1 && within(k)) { const d = Math.hypot(((k % m.W) + 0.5) * TILE - x, (Math.floor(k / m.W) + 0.5) * TILE - y); if (d < far) { far = d; best = [((k % m.W) + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE]; } }
@@ -875,31 +875,27 @@
     const meanOf = (m, cells) => [cells.reduce((a, k) => a + (k % m.W + 0.5) * TILE, 0) / cells.length, cells.reduce((a, k) => a + (Math.floor(k / m.W) + 0.5) * TILE, 0) / cells.length];
     const focusAt = (m, x, y, hero) => ({ x, y, hero: hero || floorNear(m, x, y) });
     const inView = (a, b) => Math.abs(a.x - b.x) < SCX.VW / 2 && Math.abs(a.y - b.y) < SCX.VH / 2;
-    const crossingFocus = (m, kind) => { const c = m.crossings.filter(kind).sort((a, b) => b.cells.length - a.cells.length)[0]; if (!c) return null; const [x, y] = meanOf(m, c.cells); return focusAt(m, x, y); };
     // the pieces of a look's boss halls that burn (a glow with `fire`)
     const hallFires = (LK) => Object.values(LK.bossHalls || {}).flatMap((h) => h.set.flatMap((e) => e.n)).filter((n) => ((LK.light.glow || {})[n] || {}).fire);
+    // whether a look's small waters (data_looks.js `waters`) lay the kind on some floors
+    const laysWater = (kind) => (LK) => !!(LK.waters && LK.waters.kinds[kind] && LK.waters.kinds[kind].n[1] > 0);
     // the kinds of frame a look has only when its data asks for them
-    const LOOK_KIND_WANTED = { pit: (LK) => LK.relief.pit, rift: (LK) => LK.relief.rift, bossfire: (LK) => hallFires(LK).length > 0 };
+    const LOOK_KIND_WANTED = { pit: (LK) => LK.relief.pit, rift: (LK) => LK.relief.rift, bossfire: (LK) => hallFires(LK).length > 0,
+      leak: laysWater('leak'), fountain: laysWater('fountain'), stream: laysWater('stream') };
     // the camera's centre and the hero's place for each kind of frame, read off a floor: null when the floor has none of it
     const LOOK_FOCUS = {
       pit: (R) => { const r = R.map.rooms.find((q) => q.shape === 'pit'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
       rift: (R) => { const c = R.map.crossings.find((q) => q.rift); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y, [x, y]); },
-      // (a frozen look draws no spring under its ice: its frame is of a fall frozen down a wall)
-      water: (R, LK) => { const w = R.map.waterFeatures.filter((q) => q.kind === 'waterfall' || q.kind === 'spring' && !(LK.water && LK.water.frozen)).sort((a, b) => b.n - a.n)[0]; return w && focusAt(R.map, w.x, w.y); },
-      crossing: (R) => { const c = R.map.crossings.find((q) => !q.rift && q.kind !== 'neck'); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y); },
-      // a ford (its stepping stones, or the ice frozen over the hole) and a bridge on its deck, each the longest of its floor
-      ford: (R) => crossingFocus(R.map, (c) => c.kind === 'ford' && c.look !== 'walk' || SIM.Q.crossingOnStones(R.map, c)),
-      bridge: (R) => crossingFocus(R.map, (c) => c.kind === 'bridge' && !c.rift && !c.chasm && !SIM.Q.crossingOnStones(R.map, c)),
-      neck: (R) => { const c = R.map.crossings.find((q) => q.kind === 'neck'); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y); },
-      // the floor, the shallows and the deep water side by side: the deep cell with the most of both shallows and dry floor round it
-      depths: (R) => { const m = R.map, W = m.W, wet = SIM.Q.waterSet(m); let best = -1, most = 0;
-        for (let k = 0; k < m.cells.length; k++) { if (m.cells[k] !== 6) continue; let shallow = 0, dry = 0;
-          for (let j = -DEPTHS_REACH; j <= DEPTHS_REACH; j++) for (let i = -DEPTHS_REACH; i <= DEPTHS_REACH; i++) { const n = k + j * W + i; if (m.cells[n] !== 1) continue; if (wet.has(n)) shallow++; else dry++; }
-          if (shallow * dry > most) { most = shallow * dry; best = k; } }
-        return best < 0 ? null : focusAt(m, (best % W + 0.5) * TILE, (Math.floor(best / W) + 0.5) * TILE); },
       // a fountain: its mask on a top wall pouring into its basin, the hero beside it
       fountain: (R) => { const q = R.map.waterFeatures.find((f) => f.kind === 'fountain'); if (!q) return null; const top = R.map.rooms[q.room].y * TILE;
         return focusAt(R.map, q.x, top + DECK_LEAD * TILE, floorNear(R.map, q.x + 2 * TILE, top + 2 * TILE)); },
+      // a stream: its culvert on a top wall, its water run down the hall to its drain, the hero on its dry ford beside it
+      stream: (R) => { const m = R.map, q = m.waterFeatures.find((f) => f.kind === 'stream'); if (!q) return null; const [x, y] = meanOf(m, q.bridge);
+        return focusAt(m, q.x, y, floorNear(m, x + STREAM_SIDE * TILE, y, (k) => !q.cells.includes(k))); },
+      // a leak: its hole on a top wall pouring down into the puddle at the wall's foot (the biggest puddle of the floor), the hero off
+      // the puddle beside it
+      leak: (R) => { const m = R.map, q = m.waterFeatures.filter((f) => f.kind === 'leak').sort((a, b) => b.cells.length - a.cells.length)[0]; if (!q) return null;
+        return focusAt(m, q.x, q.y + DECK_LEAD * TILE, floorNear(m, q.x + LEAK_SIDE * TILE, q.y + LEAK_SIDE * TILE, (k) => !q.cells.includes(k))); },
       boss: (R) => { const r = R.map.rooms.find((q) => q.type === 'boss'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
       // the boss hall's own fires (its set's glowing pieces that burn, a brazier's), at least BOSS_FIRES of them, the camera on them with
       // the wall behind: the fire's warmth on the floor, the wall and its snow kept to the look's own stone

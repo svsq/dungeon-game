@@ -2,7 +2,7 @@
 // most set flush against the hall they hang off and open to it by a wide mouth, lobes of one cave; a neck or two narrower and longer,
 // a gate a door wide; small chambers off the halls, some open by a mouth, the rest by a passage a door wide; every hall and chamber
 // cut to a form of its own (dungeon_forms.js), and the dark between the halls no way joins. The rooms and links stages hand a floor
-// whose look has one here; the terrain stage lays its crossings over the water by the helpers here, and the scene its fords' stones.
+// whose look has one here.
 // Stages of tryGen (ARCHITECTURE.md §4.2): they read the floor's shared values from GF and leave there what later stages use; null rerolls.
 (function (root) {
   const DGX = root.DGX, { D } = DGX;
@@ -170,10 +170,6 @@
       const run = []; for (let j = k; run.length <= THIN_WALL && cells[j] === 0 && j % W > 0 && j % W < W - 1 && j < W * (H - 1); j += step) run.push(j);
       if (run.length <= THIN_WALL && cells[k + run.length * step] === 1 && !run.some(byBand)) thin.push(...run); }
     for (const k of thin) set(k % W, Math.floor(k / W), 1); };
-  // a way's cells across the rock between its two boxes
-  const wayCells = (GF, w) => { const { xy, pEnd, qStart } = wayEnds(GF, w), out = [];
-    for (let t = w.lo; t <= w.hi; t++) for (let u = pEnd; u < qStart; u++) { const [x, y] = xy(u, t); out.push(y * GF.W + x); }
-    return out; };
   // the cells of the rock inside the floor (pieces no part of the map's rim reaches) under `most` cells: a crumb or a stub of wall
   // standing in a hall reads as rubble, not as the cave's rock
   DGX.enclosedRock = (cells, W, H, most) => { const seen = new Uint8Array(W * H), out = [];
@@ -183,90 +179,6 @@
       if (!outer && part.length < most) out.push(...part); }
     return out; };
   const fillIslets = (GF, most) => { for (const k of DGX.enclosedRock(GF.cells, GF.W, GF.H, most)) GF.set(k % GF.W, Math.floor(k / GF.W), 1); };
-
-  // ---- a floor of caves' crossings over its deep water (its relief's water `cross`): each one straight and two cells wide, both
-  // lanes landing on walked floor `landing` cells deep at either end and `apart` cells off every other crossing, so a crossing never
-  // runs into a wall, into the water or into another one, and one crossing is one kind
-  const D4_OF = (W) => [1, -1, W, -W];
-  // the cells within `reach` steps (four ways) of `cells`
-  const grown = (W, H, cells, reach) => { const out = new Set(cells); let edge = [...cells];
-    for (let r = 0; r < reach; r++) { const next = []; for (const k of edge) for (const d of D4_OF(W)) { const n = k + d; if (n >= 0 && n < W * H && !out.has(n)) { out.add(n); next.push(n); } } edge = next; }
-    return out; };
-  // the steps from `from` over the cells `go` takes, `most` steps at most (-1 where it never comes)
-  const stepsFrom = (W, H, from, go, most) => { const d = new Int32Array(W * H).fill(-1), q = [from]; d[from] = 0;
-    for (let i = 0; i < q.length; i++) { const k = q[i]; if (d[k] >= most) continue; for (const o of D4_OF(W)) { const n = k + o; if (d[n] < 0 && go(n)) { d[n] = d[k] + 1; q.push(n); } } }
-    return d; };
-  // the straight spans over the water: along either axis, on a pair of lanes, a run of cells each over the water or walked, the water
-  // in at least one lane of each step, `most` steps at most, both lanes landing on walked floor past either end. Each { hor, v0, u0,
-  // u1, cells (the water's), ends: [a landing cell before u0, one past u1] }; `blocked` cells take no part of one
-  DGX.crossingSpans = (W, H, over, walked, rule, most, blocked) => { const out = [];
-    for (const hor of [true, false]) { const U = hor ? W : H, V = hor ? H : W, at = (u, v) => (hor ? v * W + u : u * W + v);
-      const lands = (u, v0, dir) => { for (let i = 0; i < rule.landing; i++) { const uu = u + dir * i; if (uu <= 0 || uu >= U - 1) return false;
-        for (const v of [v0, v0 + 1]) { const k = at(uu, v); if (!walked(k) || blocked.has(k)) return false; } } return true; };
-      for (let v0 = 1; v0 < V - 2; v0++) for (let u0 = 1; u0 < U - 1; u0++) {
-        if (!(over(at(u0, v0)) || over(at(u0, v0 + 1))) || !lands(u0 - 1, v0, -1)) continue;
-        const cells = [];
-        for (let u = u0; u < U - 1 && u - u0 <= most; u++) { const a = at(u, v0), b = at(u, v0 + 1);
-          if (blocked.has(a) || blocked.has(b) || !(over(a) || walked(a)) || !(over(b) || walked(b))) break;
-          if (!over(a) && !over(b)) { if (lands(u, v0, 1)) out.push({ hor, v0, u0, u1: u - 1, cells: cells.slice(), ends: [at(u0 - 1, v0), a] }); break; }
-          for (const k of [a, b]) if (over(k)) cells.push(k); } } }
-    return out; };
-  // a span laid: its water taken (take(k, kind)), its kind by its length (kindOf), its record in `out`; the cells round it blocked
-  const laySpan = (W, H, s, take, kindOf, rule, blocked, out) => { const kind = kindOf(s.u1 - s.u0 + 1);
-    for (const k of s.cells) take(k, kind); out.push({ kind, cells: s.cells.slice(), axis: s.hor ? 'x' : 'y', clean: 1 });
-    for (const k of grown(W, H, s.cells, rule.apart)) blocked.add(k); };
-  // the walked floor a walk from `from` reaches (four ways, 1), and the rest of it in pieces, each a list of cells
-  const reachOf = (W, H, from, walk) => { const seen = new Uint8Array(W * H), parts = [];
-    const fill = (k0) => { const part = [k0]; seen[k0] = 1; for (let i = 0; i < part.length; i++) for (const d of D4_OF(W)) { const n = part[i] + d; if (!seen[n] && walk(n)) { seen[n] = 1; part.push(n); } } return part; };
-    fill(from); const reached = seen.slice(); for (let k = 0; k < W * H; k++) if (walk(k) && !seen[k]) parts.push(fill(k));
-    return { reached, parts }; };
-  // the pieces of floor the water cut off under `sliver` cells, none of them kept dry (keep(k)): a strip of floor left under a wall
-  // goes under the water rather than take a crossing that leads nowhere
-  DGX.cutSlivers = (W, H, from, walk, keep, rule) => reachOf(W, H, from, walk).parts.filter((part) => part.length < rule.sliver && !part.some(keep));
-  // a crossing over the water to every piece of floor it cuts off: the shortest straight span from the floor reached to one, until
-  // none is left; false when none takes one
-  DGX.crossCutsStraight = (W, H, from, walk, over, take, kindOf, rule, out) => { const blocked = new Set();
-    for (const c of out) for (const k of grown(W, H, c.cells, rule.apart)) blocked.add(k);
-    for (let pass = 0; ; pass++) { const { reached, parts } = reachOf(W, H, from, walk); if (!parts.length) return true; if (pass >= rule.passes) return false;
-      const joins = DGX.crossingSpans(W, H, over, walk, rule, rule.most, blocked).filter((s) => reached[s.ends[0]] !== reached[s.ends[1]]);
-      if (!joins.length) return false;
-      laySpan(W, H, joins.reduce((a, s) => (s.u1 - s.u0 < a.u1 - a.u0 ? s : a)), take, kindOf, rule, blocked, out); } };
-  // a crossing where the walk round the water is worst (worstDetour's `worst` by the relief's `detour`): of the spans over the water,
-  // the one that walks from worst.a to worst.b shortest, if shorter than the walk round; false when none does
-  DGX.crossDetour = (W, H, worst, walk, over, take, kindOf, rule, detour, out) => { const blocked = new Set();
-    for (const c of out) for (const k of grown(W, H, c.cells, rule.apart)) blocked.add(k);
-    const most = Math.ceil(detour.reach * detour.most), fromA = stepsFrom(W, H, worst.a, walk, most), fromB = stepsFrom(W, H, worst.b, walk, most);
-    const via = (s, [p, q]) => (fromA[p] < 0 || fromB[q] < 0 ? Infinity : fromA[p] + s.u1 - s.u0 + 2 + fromB[q]);
-    const round = worst.round < 0 ? Infinity : worst.round;
-    let best = null, bestWalk = round;
-    for (const s of DGX.crossingSpans(W, H, over, walk, rule, detour.reach, blocked)) { const w = Math.min(via(s, s.ends), via(s, [s.ends[1], s.ends[0]]));
-      if (w < bestWalk) { best = s; bestWalk = w; } }
-    if (!best) return false;
-    laySpan(W, H, best, take, kindOf, rule, blocked, out); return true; };
-
-  // a ford's stepping stones (its look's water `ford`): rows `pitch` px apart along it, two stones a row on its lanes' middles and one
-  // on its middle in every other row, each of one of `widths`, turned up to `turn`, off its place up to `jitter` px; one that comes
-  // nearer than `gap` px to a stone laid before takes a smaller width (`widths` go from small to big), or is left out. Only over the crossing's own cells, so no row
-  // is wider than the way. Each { n, x, y (its middle, view px), w, h, rot, flip }; the same stones for a crossing every time
-  const ART_PX = 2, onArtGrid = (v) => Math.round(v / ART_PX) * ART_PX;
-  // how far a stone w × h turned by rot reaches from its middle along x and y
-  const stoneReach = (w, h, rot) => { const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); return [(w * c + h * s) / 2, (w * s + h * c) / 2]; };
-  DGX.stoneGap = (a, b) => { const [ax, ay] = stoneReach(a.w, a.h, a.rot), [bx, by] = stoneReach(b.w, b.h, b.rot);
-    return Math.max(Math.abs(a.x - b.x) - ax - bx, Math.abs(a.y - b.y) - ay - by); };
-  const FORD_LANES = [[0.5, 1.5], [1]];
-  const FORDS = new WeakMap();
-  DGX.fordStones = (m, c, F) => { const kept = FORDS.get(c); if (kept && kept.F === F) return kept.stones; const stones = layFordStones(m, c, F); FORDS.set(c, { F, stones }); return stones; };
-  const layFordStones = (m, c, F) => { const { W } = m, T = D.TILE, hor = c.axis === 'x', own = new Set(c.cells), R = D.mul32(c.cells[0]);
-    const us = c.cells.map((k) => (hor ? k % W : Math.floor(k / W))), vs = c.cells.map((k) => (hor ? Math.floor(k / W) : k % W));
-    const u0 = Math.min(...us), v0 = Math.min(...vs), len = (Math.max(...us) - u0 + 1) * T, rows = Math.max(1, Math.floor(len / F.pitch)), lead = (len - (rows - 1) * F.pitch) / 2;
-    const pick = (list) => list[Math.floor(R() * list.length)], swing = (most) => (R() * 2 - 1) * most, out = [];
-    for (let r = 0; r < rows; r++) for (const lane of FORD_LANES[r % FORD_LANES.length]) {
-      const a = onArtGrid(u0 * T + lead + r * F.pitch + swing(F.jitter)), b = onArtGrid((v0 + lane) * T + swing(F.jitter)), [x, y] = hor ? [a, b] : [b, a];
-      const n = pick(F.names), rot = swing(F.turn), flip = R() < 0.5, wide = Math.floor(R() * F.widths.length);
-      if (!own.has(Math.floor(y / T) * W + Math.floor(x / T))) continue;
-      for (let i = wide; i >= 0; i--) { const s = { n, x, y, w: F.widths[i], h: onArtGrid(F.widths[i] * F.aspect), rot, flip };
-        if (out.every((o) => DGX.stoneGap(o, s) >= F.gap)) { out.push(s); break; } } }
-    return out; };
 
   DGX.cavernLinks = (GF) => {
     const { H, W, cells, rooms, cavern: C, cavernWays } = GF, rock = DGX.rockTools(GF), banded = new Set();
@@ -279,12 +191,7 @@
     if (DGX.narrowTo(cells, W, H, rooms[0].cy * W + rooms[0].cx, rooms.map((r) => r.cy * W + r.cx)).length) return null;
     const edges = cavernWays.map((w) => [w.a, w.b, DGX.roomDist(rooms[w.a], rooms[w.b])]), adj = rooms.map(() => []);
     for (const [a, b] of edges) { adj[a].push(b); adj[b].push(a); }
-    // (the water keeps `dry` cells off a neck and a gate, as its look sets: a neck is where its rift crosses the way, into the rock
-    // either side; a gate's door wants dry floor under it and its rock either side whole)
-    const dryWays = [];
-    for (const w of cavernWays) { const dry = C[w.kind] && C[w.kind].dry; if (dry === undefined) continue;
-      for (const k of wayCells(GF, w)) for (let j = -dry; j <= dry; j++) for (let i = -dry; i <= dry; i++) { const x = k % W + i, y = Math.floor(k / W) + j; if (x >= 0 && y >= 0 && x < W && y < H) dryWays.push(y * W + x); } }
     Object.assign(GF, {
-      adj, breakRuns: rock.breakRuns, court: null, dist: DGX.roomDist, dryWays, edges, lakeEnds: null, lines: [], ridgeLen: () => 0, tidy: rock.tidy });
+      adj, breakRuns: rock.breakRuns, court: null, dist: DGX.roomDist, edges, lakeEnds: null, lines: [], ridgeLen: () => 0, tidy: rock.tidy });
   };
 })(typeof window !== 'undefined' ? window : globalThis);

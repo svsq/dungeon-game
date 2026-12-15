@@ -36,11 +36,12 @@
   const SPAN_INSET = 8;
   // a light's reach is read on the floor squashed to the view's slant, as the generator's lightRoom reads it
   const LIGHT_SQUASH = 0.8;
-  // a wall detail keeps this far from a sconce, a hanging or a door (view px), and its foot this far over the wall's foot is the face's top
-  const WALL_GAP = 6, FACE_TOP = 56;
+  // a wall detail keeps this far from a sconce, a hanging or a door (view px), and its foot this far over the wall's foot is the face's top;
+  // its foot is set this far over the top of the floor row under the face, with its lift over that (the scene hangs it by its foot)
+  const WALL_GAP = 6, FACE_TOP = 56, DETAIL_FOOT = 8;
   // two wall details keep this far apart (view px): the brick between them shows
   const DETAIL_GAP = 4;
-  // a fountain or a culvert on a top wall keeps the details this many cells off
+  // a source of water on a top wall (a fountain, a culvert, a leak's hole) keeps the details this many cells off
   const SOURCE_GAP = 2;
   // a decal's scale over its table size [least, span]; a decal is jittered this far round its cell's middle (share of a cell)
   const DECAL_SCALE = [0.85, 0.3], DECAL_JITTER = 0.6;
@@ -240,7 +241,7 @@
         for (let t = 0, tries = Math.floor(chance) + (Dz() < chance % 1 ? 1 : 0); t < tries; t++) {
           // (a detail across a step of the wall is drawn again, another kind at another place, up to FIT_PICKS times)
           let px, n, q; for (let pick = 0; pick < FIT_PICKS && !(q && flatFace(at, px, y, q.w / 2)); pick++) { px = wx(x) + Math.round((Dz() - 0.5) * TILE * 0.5); [n, q] = pickKind(kinds); }
-          const hw = q.w / 2 + WALL_GAP, foot = y * TILE - 8 - liftOf(q);
+          const hw = q.w / 2 + WALL_GAP, foot = y * TILE - DETAIL_FOOT - liftOf(q);
           if (!flatFace(at, px, y, q.w / 2) || detailAt(px, y, q.w) || hungAt(px, y, hw) || doorTop(px, y, hw) || hiddenAt(px, y, hw, foot) || waterFeatures.some((s) => Math.abs(s.x - px) < SOURCE_GAP * TILE && Math.abs(s.y - y * TILE) < SOURCE_GAP * TILE)) continue;
           decor.push({ x: px, y: foot, n, wall: 1 }); details.push([px, y, q.w]); } } };
     const hangDetails = () => { for (const [px, y] of details) hangs.push([px, y]); };
@@ -261,7 +262,7 @@
       const under = [...rimSet].filter((k) => at(k % W, Math.floor(k / W) - 1) === 1).sort((a, b) => a - b), free = under.filter((k) => !trimTaken.has(k) && !secretCells.has(k));
       const chance = Math.min(1, RH.per8 / 8 * under.length / Math.max(1, free.length));
       for (const k of free) { if (Dz() >= chance) continue;
-        const [n, q] = pickKind(kinds); decor.push({ x: wx(k % W), y: (Math.floor(k / W) + 1) * TILE - 8 - liftOf(q), n, wall: 1 }); } };
+        const [n, q] = pickKind(kinds); decor.push({ x: wx(k % W), y: (Math.floor(k / W) + 1) * TILE - DETAIL_FOOT - liftOf(q), n, wall: 1 }); } };
     const repaint = () => { for (const d of decor) if (look.alt[d.n] && !d.alt) d.alt = paintedAs(look, d); };
 
     const planOf = (r) => (r.type === 'boss' ? bossHall : D.ROOM_PLANS[r.plan]);
@@ -304,5 +305,5 @@
     return gap > 0 && decor.some((d) => standsLit(look, d) && Math.hypot(d.x - px, d.y - py) < gap); };
   // the top corner a look's web or nest is drawn spun into (-1 left, 1 right): left unless its look's `spun` says otherwise
   const spunSide = (look, n) => (look.spun && look.spun[n]) || -1;
-  Object.assign(DGX, { dresser, flatFace, flatDry, clearOfDeep, spanOf, paintedAs, spunSide, standsLit, standingLightNear, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, BACK_FOOT, BACK_SLACK });
+  Object.assign(DGX, { dresser, flatFace, flatDry, clearOfDeep, spanOf, paintedAs, spunSide, standsLit, standingLightNear, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, DETAIL_FOOT, BACK_FOOT, BACK_SLACK });
 })(typeof window !== 'undefined' ? window : globalThis);

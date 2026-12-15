@@ -1,17 +1,12 @@
 // The terrain details of a hewn floor as the bot meets them: what the generator lays (crossings, water sources, rooms of a shape, the
 // halls with a set piece, doors, secrets), each as a key, the cells it covers, and how the bot gets over, round or past it. The sim's
-// path field and walls are all the bot goes by, so a deck, a ford or a ring round a pit is a way and the dark either side a wall; a
+// path field and walls are all the bot goes by, so a deck or a ring round a pit is a way and the dark either side a wall; a
 // detail the generator lays that is not in HOW_THE_BOT_MEETS is a detail nobody has looked at on the bot's side, and the check fails on it.
 const HOW_THE_BOT_MEETS = {
   'crossing:bridge:rift:chasm': 'the deck is floor to the path field, the dark either side a wall: it walks the deck',
-  'crossing:bridge': 'a plank deck over water, walked as floor',
-  'crossing:ford': 'shallow water, walked as floor',
-  'crossing:neck': 'a narrow way between two bodies, walked as floor',
-  'water:waterfall': 'a source on a top wall: a wall to it, passed by',
-  'water:spring': 'a source on a wall: passed by',
   'water:fountain': 'a source on a wall: passed by',
-  'water:breach': 'a source on a wall: passed by',
   'water:stream': 'a brook, its water a wall to the hero, its fords floor',
+  'water:leak': 'a hole in a top wall over a puddle at its foot: the puddle is waded, slowed, as any shallow water',
   'room:pit': 'a hall round a chasm: the ring is floor, the chasm a wall',
   'room:rect': 'a hall of straight walls', 'room:L': 'a hall of straight walls', 'room:T': 'a hall of straight walls', 'room:cross': 'a hall of straight walls',
   'room:gallery': 'a hall of straight walls', 'room:closet': 'a hall of straight walls', 'room:round': 'a hall of straight walls',

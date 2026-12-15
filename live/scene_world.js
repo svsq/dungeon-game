@@ -3,7 +3,7 @@
 (function () {
   const SCX = window.SCX, {
     ARCH, ARROW_H, BAKE, BLOOD, BRIDGE, CANDLE, D, DECK, DEDGE, DOOR, FALL_DROP, FOLK0, GLOW, GOLD_TINT, HERO, L, M, OCC_SOLIDS, PIX, PROP_BAS,
-    PROP_H, SC, chestLook, chestOpenT, chestRecoil, chestOpening, mimicShut, debris, DEBRIS_END, coffinOpen, statueSlide, SRC_DIR, SRC_KIND, SS, STAND, standOf, SZ, TABLE_WICKS, TAU, TILE, TOP_LIFT, TRAP_SPIKE, cliffTex, crustTex,
+    PROP_H, SC, JET_BOX, chestLook, chestOpenT, chestRecoil, chestOpening, mimicShut, debris, DEBRIS_END, coffinOpen, statueSlide, SRC_DIR, SRC_KIND, SS, STAND, standOf, SZ, TABLE_WICKS, TAU, TILE, TOP_LIFT, TRAP_SPIKE, cliffTex, crustTex,
     archNear, archWalk, bankTex, deathOf, decalSize, deepTex, drawCart, drawDrop, drawEnemy, drawFolk, drawFolkRig, drawHero, drawProp, emitted, fallU, flameAt, knockOf, lavaGlowTex, lavaTex, lavaUnder, openTex,
     rnd, sinkOf, topTint, topUniforms, torchCol, waterTex, zoneAt } = SCX;
   const HERO_RIM = { x: 0, y: 0 };
@@ -152,10 +152,6 @@
     // a ford of flat stepping stones, one to a cell, each a little off the grid, the water ringing round it
     const fordStones = (c) => { for (const k of c.cells) { const n = rnd(k, 3) < 0.4 ? 'ford_b' : 'ford_a', [w, hh] = SZ(n), x = (k % m.W + 0.5) * TILE + ev2((rnd(k, 5) - 0.5) * 8), y = (Math.floor(k / m.W) + 0.5) * TILE + ev2((rnd(k, 6) - 0.5) * 6);
       ripple(x, y + 3, w * 0.55, k); L.shadow(sx(x), sy(y) + hh * 0.3, w * 0.5, 4, 0.45); drawProp(n, sx(x), sy(y) + hh * 0.55, { flip: rnd(k, 9) < 0.5 }); spray(x, y, k); } };
-    // a look's ford: its stepping stones in staggered rows (DUNGEON.fordStones), the water showing between them; frozen over, none
-    const lookFordStones = (c) => { for (const [i, o] of DUNGEON.fordStones(m, c, LW.ford).entries()) { const [w0, h0] = SZ(o.n), sd = c.cells[0] + i;
-      ripple(o.x, o.y + 2, o.w * 0.55, sd); L.shadow(sx(o.x), sy(o.y) + o.h * 0.4, o.w * 0.5, 3, 0.45);
-      drawProp(o.n, sx(o.x), sy(o.y) + o.h / 2, { flip: o.flip, k: o.w / w0, j: { rot: o.rot, dx: 0, sy: o.h * w0 / (o.w * h0), fl: 0 } }); spray(o.x, o.y, sd); } };
     // the magma caves' crossings (TASKS 401, art 448/451): stepping stones are the tops of basalt columns sunk in the lava, one to a
     // cell, a little off the grid, a hot line where the lava licks their foot; an arch over a narrow river flowing toward the camera
     // is the painted basalt arch, its opening over the river (the lava runs on under it), scaled to the river's width; one over a
@@ -279,8 +275,7 @@
       if (!vis((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2, 260)) continue;
       if (c.lava && c.kind === 'slabs') { basaltSlabs(c); continue; }
       if (c.lava && c.kind === 'arch') { stoneArch(c); continue; }
-      if (LW && !LW.ford && (c.kind === 'ford' || SIM.Q.crossingOnStones(m, c))) continue;
-      if (SIM.Q.crossingOnStones(m, c)) { if (LW) lookFordStones(c); else fordStones(c); continue; }
+      if (SIM.Q.crossingOnStones(m, c)) { fordStones(c); continue; }
       planks(c, bandX); }
     // a strand of moss hanging from the lip of a rock face, one art pixel wide: dark at its root, yellow-green at its tip, a leaf
     // pixel now and then to either side; it sways more the lower it hangs. Painted strands drawn this small melted into the rock
@@ -431,15 +426,22 @@
     for (const egg of R.eggs || []) if (egg.hp > 0 && vis(egg.x, egg.y)) Y.push([egg.y, () => { const [w, h] = SZ('spider_eggs'), left = egg.hatchT - GT, beat = 3 + 9 * SS(2, 0, left);
       const stir = Math.sin((GT - egg.t0) * beat) > 0.55 ? 2 : 0, lean = left < 1 && Math.sin((GT - egg.t0) * 23) > 0.3 ? 2 : 0;
       L.shadow(sx(egg.x), sy(egg.y), w / 2, 5, 0.5); L.sprite('spider_eggs', sx(egg.x) - w / 2 + lean, sy(egg.y) - h - stir, { w, h }); }]);
+    // a pour of water (JET) from its mouth down to the water under it, `size` a fountain's pour's; frozen, an icicle. Its anchor at the mouth
+    const pourDown = (x, mouth, water, seed, size, anchor) => { const [bw, bh] = JET_BOX, xf = G.xf(sx(x) - bw / 2, sy(mouth), bw, bh);
+      G.draw(L.P.jet, { u_t: t, u_seed: seed, u_fall: water - mouth, u_size: size, u_frozen: frozen ? 1 : 0 }, xf);
+      L.anchor(anchor, [sx(x), sy(mouth)], [xf[6] + xf[0] * 0.5, xf[7]], 2); };
     const basin = LW ? LW.basin : 'water_basin';
     for (const q of m.waterFeatures || []) if (q.kind === 'fountain' && vis(q.x, q.y)) { const top = m.rooms[q.room].y * TILE, [bw, bh] = SZ(basin), foot = top + 36;
       Y.push([foot, () => {
         L.shadow(sx(q.x), sy(foot - 2), bw * 0.45, 6, 0.6); L.sprite(basin, sx(q.x) - bw / 2, sy(foot) - bh, { w: bw, h: bh });
         // the pour: from the mask's mouth (a quarter up its plate) to the basin's water, a third down the basin
-        const mouth = top - 9 - SZ('water_spout')[1] * 0.3, water = foot - bh * 0.62, xf = G.xf(sx(q.x) - 24, sy(mouth), 48, 64);
-        G.draw(L.P.jet, { u_t: t, u_seed: q.room, u_fall: water - mouth, u_wide: 0, u_frozen: frozen ? 1 : 0 }, xf);
-        L.anchor('water_source', [sx(q.x), sy(mouth)], [xf[6] + xf[0] * 0.5, xf[7]], 2);
+        pourDown(q.x, top - 9 - SZ('water_spout')[1] * 0.3, foot - bh * 0.62, q.room, 1, 'water_source');
       }]); }
+    // a leak: a trickle out of its hole's lower lip down the wall's face into the puddle at its foot (its look's waters set how thin
+    // and where the lip is); it stands at the wall's foot, behind whoever wades the puddle
+    const leak = ((SCX.drawnLook(m).waters || {}).kinds || {}).leak;
+    if (leak) for (const q of m.waterFeatures || []) if (q.kind === 'leak' && vis(q.x, q.y)) { const foot = q.wallY * TILE;
+      Y.push([foot + 1, () => pourDown(q.x, foot - q.lift - SZ(q.hole)[1] * leak.lip, foot + leak.landing, q.cell % 97, leak.pour, 'water_leak')]); }
     // the magma caves' sources: a fall down the back wall, a breach at its foot, a vent in the lava (MAGMA_SRC)
     const lavaSrc = (q) => { const kind = { fall: 0, breach: 1, vent: 2 }[q.kind], cx = q.x + (q.w - 1) * TILE / 2, bw = Math.max(96, q.w * TILE * 0.36 + 44), box = [cx - bw, q.y - 270, bw * 2, 330];
       return kind === undefined || !vis(q.x, q.y) ? null : { box, xf: G.xf(sx(box[0]), sy(box[1]), box[2], box[3]),

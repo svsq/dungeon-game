@@ -2,7 +2,7 @@
 // The floors of the look runs (TEST_RUNS, DATA.LOOK_RUN_IDS): every QA state of each dressed look renders without a page error, from the same
 // state twice alike (GPU rounding aside), without touching the sim; the states each look must have are the ones SCENE.QA() names for
 // it (`lookNames`): a frame of the floor, its rim, its light, the way in, each hall plan it weighs, each terrain detail its relief takes,
-// a crossing, the boss floor's hall, the top walls' details, its lamps and a web in a top corner; each web or nest picture is drawn spun
+// each kind of its small waters, the boss floor's hall, the top walls' details, its lamps and a web in a top corner; each web or nest picture is drawn spun
 // into the top corner its look's `spun` names. Each is staged where it says: the hero on floor, in view, out of a secret room still shut, the plan's hall
 // or the boss's under his feet, the frame not dark. The art a look names and the manifest lacks is listed per look; with --strict-art
 // it fails the run (until a look's art is all in, the scene leaves those pieces out). Exit 2 on any failure.
