@@ -59,6 +59,10 @@
       { ...RB, kinds: { ...RB.kinds, leak: { ...RB.kinds.leak, holes: ['wd_nowhere'] } } }, { ...RB, kinds: { ...RB.kinds, stream: { n: [1, 2] } } }];
     for (const waters of BROKEN_WATERS) { const looks = { ...D.FLOOR_LOOKS, rough: { ...D.FLOOR_LOOKS.redbrick, id: 'rough', waters } };
       if (!D.looksIssues(looks, {}).some((s) => s.includes('look rough: its small waters'))) out.push(`floor looks: small waters ${JSON.stringify(waters)} are not caught`); }
+    // (a brightness read as no number, one with no tolerance and one bound on neither side: each caught)
+    const RBB = D.FLOOR_LOOKS.redbrick.bright, dim = { ...D.FLOOR_LOOKS, dim: { ...D.FLOOR_LOOKS.redbrick, id: 'dim',
+      bright: { concept: { ...RBB.concept, floor: 'dark', sheen: 0.5 }, tolerance: { ...RBB.tolerance, face: [null, null] } } } };
+    if (D.looksIssues(dim, {}).filter((s) => s.includes('look dim: its brightness')).length < 3) out.push('floor looks: a brightness read as no number, with no tolerance or bound nowhere is not caught');
     let threw = false; try { D.floorLookAt([], 1); } catch (e) { threw = true; }
     if (!threw) out.push('floor looks: a floor with no look is read without a throw');
   }

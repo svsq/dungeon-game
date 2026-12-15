@@ -10,7 +10,8 @@
   // planWeight: plan name → weight, over ROOM_PLANS' own; zones: the biomes an accent room may take (none: the floor keeps one look);
   // sheets: the textures a look lays in place of its biome's (floor, wall, top), plus floorPath (the corridors' floor) and rim (the low
   // rim's strips, one strip's height a cell); tile: the px after which each of them repeats, whole cells; skin: the biome's colour
-  // fields it overrides (floorGrade, wallGrade, topGrade, topTint: the grade and tint a sheet painted in its own colour takes);
+  // fields it overrides (floorGrade, wallGrade, topGrade, topTint: the grade and tint a sheet painted in its own colour takes); bright:
+  // its brightness in play against its concept frame (REDBRICK_BRIGHT; none: not held to one);
   // propSize: name → [width, height, material] of the props only this look has, read into PROP_W, PROP_H and PROP_MAT; halls: the forms a hewn floor cuts its plain rooms to (none: the floor
   // keeps the old straight-walled rooms); cavern: a hewn floor laid as caves (REDBRICK_CAVERN; none: as rooms and corridors);
   // relief: a hewn floor's terrain details; light: its lights (REDBRICK_LIGHT); bossHalls: its bosses' halls (REDBRICK_BOSS_HALLS);
@@ -37,7 +38,7 @@
   const TRAP_PATTERNS = ['scatter', 'checker', 'diagonal'];
   const PLAIN_TRAP = { plate: 'trap_plate', spikes: ['trap_spike', 'trap_spike_s'], holes: { x: [0.29, 0.70], y: [0.255, 0.655] }, grade: [1, 1, 0, 1], patterns: TRAP_PATTERNS, perRoom: null, aligned: true };
   const LOOK_DEFAULTS = { trap: PLAIN_TRAP, web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {},
-    webs: ['dc_web'], spun: {}, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, waters: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false, secretCovers: PLAIN_SECRET_COVERS, topScatter: false };
+    webs: ['dc_web'], spun: {}, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, waters: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false, secretCovers: PLAIN_SECRET_COVERS, topScatter: false, bright: null };
   // a look with a low rim for its rooms' bottom walls: a leaf there stands taller than its wall, with no jamb beside it and nothing for
   // the open leaf to lie against, so its doors stand only in the tall walls
   const RIM_DOOR_SIDES = ['u', 'l', 'r'];
@@ -227,7 +228,9 @@
     shaft: { plans: ['winecellar', 'cells'], grid: 4, pane: 24, col: [0.95, 1, 1.06], amt: 3.2, up: 110, reach: 2 },
     // (the brick's water had no light of its own and sank to the void's level, read as a pit: a dull warm sheen off it)
     lows: { r: 170, amt: 0.25, col: [0.72, 0.58, 0.44], step: 6 },
-    scene: { amb: [0.28, 0.19, 0.13], ambK: 0.9, ambLvl: 0.88, torch: [1, 0.56, 0.2], torchR: 0.7, rock: [0.04, 0.026, 0.022] },
+    // (the ambient lights the floor between the pools to the concept's (REDBRICK_BRIGHT): at 0.88 of an orange one its median luma was
+    // 30 against 65 and a sixth of it lay in shadow; a near-white one, as an orange one this strong took the floor to S 0.78)
+    scene: { amb: [0.28, 0.26, 0.24], ambK: 0.9, ambLvl: 1.8, torch: [1, 0.56, 0.2], torchR: 0.7, rock: [0.04, 0.026, 0.022] },
   };
   // the red brick's water (WATER_COLOURS): murky and warm as the brick round it, the deep water at about 0.7 of the floor's light so it
   // reads as water and not as a pit, the shallows a thin olive film the floor shows through, a dark wet band of floor round the deep
@@ -322,8 +325,10 @@
   };
   // the glacier floor's light (glacier_elements.md §9: 8 sources a frame, lanterns on crates, a brazier, the fire under the kitchen's
   // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT.
-  // (the ambient is the red brick's: at half of it the floor's median luma was 16 against the brick's 27, and three fifths of it lay
-  // in shadow; the fires are a paler orange than the brick's, as a full orange turned the blue stone olive and the snow yellow)
+  // (the ambient lights the floor between the pools to the concept's (GLACIER_BRIGHT): at the brick's old 0.88 the floor's median luma
+  // was 29 against 75 and a fifth of it lay in shadow. It is all but white, the stone's own blue-grey its colour: a blue one this strong
+  // took the floor to S 0.46 against the concept's 0.30; the fires are a paler orange than the brick's, as a full orange turned the
+  // blue stone olive and the snow yellow)
   // (the light is not saturated further, litSat 1 as the dungeon's: the crypt's 1.6 and a blue ambient turned the grey-blue stone cobalt;
   // the ice's glow likewise paler)
   const ICE_GLOW = [0.66, 0.78, 0.88], LANTERN_GL = [1, 0.84, 0.62];
@@ -342,7 +347,7 @@
     flame: { lantern_crate_gl_a: [[0, 36, 6, 10]], lantern_crate_gl_b: [[26, 14, 5, 9]], lantern_keg_gl: [[0, 38, 6, 10]] },
     lows: { r: 210, amt: 0.4, col: ICE_GLOW, step: 5 },
     tone: { ice_column_gl: [0.68, 0.74, 0.82], ice_altar_gl: [0.8, 0.84, 0.9] },
-    scene: { amb: [0.11, 0.13, 0.18], ambK: 0.9, ambLvl: 0.88, torch: [1, 0.76, 0.5], torchR: 0.7, candle: [1, 0.78, 0.54], candleP: 1, rock: [0.018, 0.026, 0.045], litSat: 1 },
+    scene: { amb: [0.16, 0.165, 0.18], ambK: 0.9, ambLvl: 2.1, torch: [1, 0.76, 0.5], torchR: 0.7, candle: [1, 0.78, 0.54], candleP: 1, rock: [0.018, 0.026, 0.045], litSat: 1 },
   };
   // the glacier's water: frozen. The shallows a sheet of pale ice lighter than the slabs, the deep water open holes in it, dark blue-green
   // under a pale rim of ice; no wet band, the ice's own rim marks the drop
@@ -372,9 +377,24 @@
   const REDBRICK_TRAP = { ...PLAIN_TRAP, ...HEWN_TRAP_RULE };
   // the glacier's plate is a slab of its own frosted stone, its spikes ice teeth; the slab is drawn darker and harder than painted, as at
   // its painted value it lay paler than the floor round it and its holes faded into the rime
-  // the glacier's wall face is drawn a quarter brighter than painted: at its painted value the face in the dark between the fires read
-  // 0.43 of the floor's luma (the concept 0.53), and a hall's outline sank into the shadow
-  const GLACIER_WALL_GRADE = [1, 1.25, 0, 1];
+  // the glacier's wall face is drawn a third brighter than painted: at its painted value the face in the dark between the fires read
+  // 0.43 of the floor's luma (the concept 0.53), and a hall's outline sank into the shadow; a quarter brighter, 0.50 of the floor lit
+  // to the concept's
+  const GLACIER_WALL_GRADE = [1, 1.35, 0, 1];
+  // the red brick's wall face is drawn a little duller and darker than painted, its floor a little duller: under the ambient that lights
+  // the floor to the concept's the face read 0.6 of the floor's luma (the concept 0.51), both redder than the concept's
+  const REDBRICK_WALL_GRADE = [0.85, 0.88, 0, 1], REDBRICK_FLOOR_GRADE = [0.9, 1, 0, 1];
+  // a look's brightness in play against its concept frame, each read [the concept's, how far play may stray below and above it]:
+  // tools/measure/floors_frame/reffloor.py measures the concept, tools/floorcheck.mjs play's frames (tools/lib/lookbright.mjs names the
+  // reads: the floor's and the back wall face's median luma, the face's over the floor's, the fires' pools' over the floor's, the
+  // floor's saturation, hue and dark share, the frame's white, hot and clipped shares). A side's null: no bound there. The pools stand
+  // at least as bright over the floor as the concept's, as the dark between the lights stays
+  const LOOK_BRIGHT_TOLERANCE = { floor: [10, 10], face: [7, 7], faceToFloor: [0.08, 0.08], pool: [0, 0.6], floorSat: [0.1, 0.1], floorHue: [10, 10],
+    dark: [null, 0.05], white: [null, 0.001], hot: [null, 0.01], clip: [null, 0.002] };
+  const REDBRICK_BRIGHT = { concept: { floor: 65, face: 33, faceToFloor: 0.51, pool: 1.44, floorSat: 0.6, floorHue: 22, dark: 0.02, white: 0, hot: 0.0062, clip: 0.0005 },
+    tolerance: LOOK_BRIGHT_TOLERANCE };
+  const GLACIER_BRIGHT = { concept: { floor: 75, face: 40, faceToFloor: 0.54, pool: 1.32, floorSat: 0.3, floorHue: 216, dark: 0.06, white: 0.0002, hot: 0.017, clip: 0.0009 },
+    tolerance: LOOK_BRIGHT_TOLERANCE };
   const GLACIER_PLATE_GRADE = [1, 0.75, 0, 1.15];
   const GLACIER_TRAP = { ...PLAIN_TRAP, ...HEWN_TRAP_RULE, plate: 'trap_plate_gl', spikes: ['trap_spike_gl', 'trap_spike_s_gl'], holes: { x: [0.30, 0.70], y: [0.23, 0.65] }, grade: GLACIER_PLATE_GRADE };
   // a look's light with its boss halls' own lights over it
@@ -383,7 +403,7 @@
   Object.assign(FLOOR_LOOKS, {
     redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, cavern: REDBRICK_CAVERN, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE, breaks: REDBRICK_BREAKS,
       sheets: { floor: 'floor_rb_tex', floorPath: 'floorpath_rb_tex', wall: 'wall_rb_tex', top: 'walltop_rb_tex', rim: 'rim_rb_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: [1, 1, 0, 1], wallGrade: [1, 1, 0, 1], topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: REDBRICK_WATER, waters: REDBRICK_WATERS, trap: REDBRICK_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS,
+      skin: { floorGrade: REDBRICK_FLOOR_GRADE, wallGrade: REDBRICK_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, bright: REDBRICK_BRIGHT, water: REDBRICK_WATER, waters: REDBRICK_WATERS, trap: REDBRICK_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, guardroom: 3, winecellar: 3, dininghall: 3, cells: 2, dais: 1 },
       halls: [{ id: 'square', p: 4, round: [2.8, 3.6], rag: 0.5, edge: [-0.2, 0.7] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
@@ -393,7 +413,7 @@
     // (the glacier's floor sheet is painted at a saturation of 0.42 where the concept's floor reads 0.30: its floor grade takes a quarter off)
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, cavern: GLACIER_CAVERN, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE, breaks: GLACIER_BREAKS,
       sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: [0.75, 1, 0, 1], wallGrade: GLACIER_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, water: GLACIER_WATER, waters: GLACIER_WATERS, trap: GLACIER_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, topScatter: true,
+      skin: { floorGrade: [0.75, 1, 0, 1], wallGrade: GLACIER_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, bright: GLACIER_BRIGHT, water: GLACIER_WATER, waters: GLACIER_WATERS, trap: GLACIER_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, topScatter: true,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
       webs: ['dc_web_gl_a', 'dc_web_gl_b'], spun: { dc_web_gl_a: 1, dc_web_gl_b: 1, web_nest_gl: 1 }, banner: 0, biomeProps: false, dress: GLACIER_DRESS, light: hallsLit(GLACIER_LIGHT, GLACIER_BOSS_HALLS), bossHalls: GLACIER_BOSS_HALLS,
       // (lantern_crate_gl_b, a wide crate under snow with its lantern on its side, reads as a chest: no light is painted as it)
@@ -431,7 +451,7 @@
 
   // what a registry or a map of floors to looks gets wrong, as lines for a check: unknown names, a look without its biome, a floor with none or two
   const LOOK_FIELDS = { trap: 'object', biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object',
-    webs: 'array', spun: 'object', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', waters: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean', secretCovers: 'array', topScatter: 'boolean' };
+    webs: 'array', spun: 'object', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', waters: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean', secretCovers: 'array', topScatter: 'boolean', bright: 'object' };
   const kindOf = (v) => (Array.isArray(v) ? 'array' : typeof v);
   const isRange = (a, low) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === 'number' && v >= low) && a[0] <= a[1];
   const hallIssues = (h) => [typeof h.id === 'string' && h.id ? null : 'has no id', h.p > 0 ? null : 'has no weight', isRange(h.round, 1) ? null : 'has no corner range from 1',
@@ -525,6 +545,13 @@
     ['x', 'y'].every((k) => Array.isArray((T.holes || {})[k]) && T.holes[k].length === 2 && T.holes[k].every(isShare)) ? null : 'has no holes across its plate',
     Array.isArray(T.patterns) && T.patterns.length && T.patterns.every((k) => TRAP_PATTERNS.includes(k)) ? null : `lays its plates in patterns not of ${TRAP_PATTERNS.join(', ')}`,
     T.perRoom === null || (Number.isInteger(T.perRoom) && T.perRoom > 0) ? null : 'caps a room\'s plates at no whole number', typeof T.aligned === 'boolean' ? null : 'says not whether plates may share a row'].filter(Boolean);
+  // a look's brightness record (REDBRICK_BRIGHT): each read of the concept a number with its tolerance, a pair of sides each a bound
+  // from 0 or none, one side bound at least
+  const isSide = (v) => v === null || (typeof v === 'number' && v >= 0);
+  const brightIssues = (B) => { if (kindOf(B.concept) !== 'object' || kindOf(B.tolerance) !== 'object') return ['has no concept or no tolerance'];
+    return Object.entries(B.concept).flatMap(([k, v]) => { const t = B.tolerance[k];
+      return [typeof v === 'number' && Number.isFinite(v) ? null : `reads ${k} as no number`,
+        Array.isArray(t) && t.length === 2 && t.every(isSide) && t.some((q) => q !== null) ? null : `holds ${k} to no [below, above] tolerance`].filter(Boolean); }); };
   const looksIssues = (looks, runs) => { const out = [];
     for (const [id, L] of Object.entries(looks)) {
       if (L.id !== id) out.push(`look ${id}: its id reads «${L.id}»`);
@@ -554,7 +581,8 @@
       lightIssues(L.light || {}).forEach((s) => out.push(`look ${id}: its light ${s}`));
       if (L.water) waterIssues(L.water).forEach((s) => out.push(`look ${id}: its water ${s}`));
       if (L.waters) { watersIssues(L).forEach((s) => out.push(`look ${id}: its small waters ${s}`)); if (!L.halls.length) out.push(`look ${id}: small waters on a look with no halls, which no floor lays hewn`); }
-      trapIssues(L.trap || {}).forEach((s) => out.push(`look ${id}: its trap ${s}`)); }
+      trapIssues(L.trap || {}).forEach((s) => out.push(`look ${id}: its trap ${s}`));
+      if (L.bright) brightIssues(L.bright).forEach((s) => out.push(`look ${id}: its brightness ${s}`)); }
     for (const [mode, M] of Object.entries(runs)) { if (!M.looks) continue;
       for (let f = 1; f <= M.floors; f++) { const on = M.looks.filter((e) => f >= e.from && f <= e.to);
         if (on.length !== 1) out.push(`run ${mode}: floor ${f} has ${on.length} looks, not one`); }
