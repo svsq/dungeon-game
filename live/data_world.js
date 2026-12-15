@@ -376,6 +376,9 @@
       cross: { most: 8, landing: 2, apart: 6, sliver: 40, passes: 16 } },
   };
   const SET_ROOMY = 75;
+  // the most of a stretch's dry floor its solid pieces and standing lights take: a set lays no solid piece past it, so a small or
+  // ragged stretch keeps its table and leaves out the benches and crates that would leave the hero no room round it
+  const SET_CROWD = 0.18;
   // the glacier's standing lanterns: a hall's set and the look's standing lights take one of them by place
   const GLACIER_LANTERNS = ['lantern_crate_gl_a', 'lantern_keg_gl'];
   const ROOM_PLANS = {
@@ -401,7 +404,7 @@
     // stands close against it, `straight` keeps to its column), `on` over a piece of `of`; `mid` lets a piece into the hall's clear
     // middle, `open` leaves it walked over (not solid). litter: the small things its pieces take round them; pay: the plan's set piece
     // pays a chest (data_looks.js dress.pay); least: the fewest cells of dry floor in the stretch for the entry to be laid at all (a small
-    // hall keeps its table and benches and leaves out the hearth that would crowd it)
+    // hall keeps its table and benches and leaves out the hearth that would crowd it); no entry's solid piece goes past SET_CROWD
     guardroom: { need: ['rack_sword_rb_a'], w: 3, min: [7, 5], back: { n: ['rack_sword_rb_a'], mode: 'row', max: 2 }, floor: { n: ['round_table_rb'], mode: 'center' }, stacks: 1, bones: 1,
       set: [{ n: ['shields_rb'], at: ['back', 'wall'], k: [1, 1] }, { n: ['rack_spear_rb', 'rack_sword_rb_b'], at: 'back', k: [0, 1] }, { n: ['stool_rb'], at: 'by', of: ['round_table_rb'], side: 'beside', snug: 1, mid: 1, k: [1, 2] },
         { n: ['arrows_crate_rb'], at: 'corner', k: [1, 1] }, { n: ['desk_rb_a', 'desk_rb_b'], at: 'wall', k: [0, 1] }, { n: ['stove_rb'], at: 'back', k: [0, 1] }, { n: ['anvil_slab_rb'], at: 'wall', k: [0, 1] }],
@@ -531,5 +534,5 @@
   // the pieces that stand against a top wall: a plan's back row, a set's pieces laid at the back, the merchant's goods
   const WALL_PIECES = new Set([...Object.keys(SHOP_PROP_W), ...Object.values(ROOM_PLANS).flatMap((P) => [...(P.back ? P.back.n : []),
     ...(P.set || []).filter((e) => [].concat(e.at).includes('back')).flatMap((e) => e.n)])]);
-  Object.assign(D, { GLACIER_LANTERNS, ROOM_PACKS, SHOP_PROP_W, backPropWidth, WALL_PIECES, FLICK, PACK_AREA, STATUE_SECRET, SHELF_SECRET, COFFIN, WRECK, MIMIC, CHEST_TRAP, BOSS_CHEST, BIOMES, ARCH, HAZ, BRINK, hazCycle, hazClock, hazIn, hazAxes, surgeLevel, CAVE_PACKS, MAGMA_HALLS, EVENTS, MAGMA_PACKS, ROOM_SHAPES, CAVE_WATER, RIFT, RELIEF, ROOM_PLANS, PROP_W, PROP_H, PROP_MAT, STAND_FLAME, FLOOR_MOD, FLOOR_MODS });
+  Object.assign(D, { GLACIER_LANTERNS, ROOM_PACKS, SHOP_PROP_W, backPropWidth, WALL_PIECES, FLICK, PACK_AREA, STATUE_SECRET, SHELF_SECRET, COFFIN, WRECK, MIMIC, CHEST_TRAP, BOSS_CHEST, BIOMES, ARCH, HAZ, BRINK, hazCycle, hazClock, hazIn, hazAxes, surgeLevel, CAVE_PACKS, MAGMA_HALLS, EVENTS, MAGMA_PACKS, ROOM_SHAPES, CAVE_WATER, RIFT, RELIEF, ROOM_PLANS, SET_CROWD, PROP_W, PROP_H, PROP_MAT, STAND_FLAME, FLOOR_MOD, FLOOR_MODS });
 })(typeof window !== 'undefined' ? window : globalThis);

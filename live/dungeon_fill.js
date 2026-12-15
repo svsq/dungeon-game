@@ -451,12 +451,18 @@
     // a room is furnished to its plan and lit once for every `furnish` cells of its dry floor (its look's dressing's), at least once,
     // each time in its own stretch of its box along the long side: a cave's big hall reads as its plan's rooms side by side. A boss's
     // hall is laid whole, its pieces placed for its own box. A room laid in stretches keeps their boxes ([x, y, w, h]) in `parts`
+    // (each stretch takes an even share of the dry floor, not of the box: a cave's box cut evenly left a stretch of a few cells of floor
+    // at its ragged end, and its light and pieces crowded them)
     const parts = new Map(), partsOf = (r) => { const per = look.dress.furnish; if (!per || r.type === 'boss') return [r];
       if (parts.has(r.id)) return parts.get(r.id);
-      let dry = 0; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (at(x, y) === 1 && !wet.has(y * W + x)) dry++;
-      const n = Math.max(1, Math.round(dry / per)), long = r.w >= r.h, side = long ? r.w : r.h, cut = (i) => Math.round((i * side) / n);
-      const got = n === 1 ? [r] : Array.from({ length: n }, (_, i) => (long ? { ...r, x: r.x + cut(i), w: cut(i + 1) - cut(i) } : { ...r, y: r.y + cut(i), h: cut(i + 1) - cut(i) }));
-      if (n > 1) r.parts = got.map((q) => [q.x, q.y, q.w, q.h]);
+      const long = r.w >= r.h, side = long ? r.w : r.h, across = long ? r.h : r.w;
+      const dryAcross = Array.from({ length: side }, (_, i) => { let n = 0;
+        for (let j = 0; j < across; j++) { const x = long ? r.x + i : r.x + j, y = long ? r.y + j : r.y + i; if (at(x, y) === 1 && !wet.has(y * W + x)) n++; } return n; });
+      const dry = dryAcross.reduce((a, b) => a + b, 0), n = Math.max(1, Math.round(dry / per)), cuts = [0];
+      for (let i = 0, sum = 0; i < side - 1 && cuts.length < n; i++) { sum += dryAcross[i]; if (sum * n >= cuts.length * dry) cuts.push(i + 1); }
+      cuts.push(side);
+      const got = cuts.length === 2 ? [r] : cuts.slice(1).map((end, i) => (long ? { ...r, x: r.x + cuts[i], w: end - cuts[i] } : { ...r, y: r.y + cuts[i], h: end - cuts[i] }));
+      if (got.length > 1) r.parts = got.map((q) => [q.x, q.y, q.w, q.h]);
       parts.set(r.id, got); return got; };
     const furnish = (r, zb) => {
       const planLook = lookOf(zb), weightOf = (k) => (planLook.planWeight[k] ?? D.ROOM_PLANS[k].w) * (laidPlans.has(k) ? planLook.dress.repeat ?? 1 : 1);

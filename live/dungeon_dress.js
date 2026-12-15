@@ -184,9 +184,13 @@
       const snug = [...(at === 'row' ? mine : []), ...(e.snug && by ? [by] : [])], piece = put(r, e, at, n, x, y, by, snug); if (piece) return piece; } return null; };
     // an entry's names are taken in turn from a drawn first, so the pieces it lays side by side differ
     const dryFloor = (r) => { let n = 0; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (at(x, y) === 1 && !wet.has(y * W + x)) n++; return n; };
-    const laySet = (r, P, own) => { let count = 0; const dry = dryFloor(r);
+    const solidCells = (r) => decor.filter((d) => d.solid && !d.wall && DGX.standsIn(r, d)).reduce((n, d) => n + 2 * (d.span || 0) + 1, 0) + torches.filter((t) => t.kind !== 'wall' && DGX.standsIn(r, t)).length;
+    const standsSolid = (e, n) => !e.open && e.at !== 'on' && !isDecal(n);
+    const laySet = (r, P, own) => { let count = 0; const dry = dryFloor(r), room = D.SET_CROWD * dry;
       for (const e of P.set) { const names = e.n.filter(own), mine = []; if (!names.length || dry < (e.least || 0)) continue;
-        for (let i = 0, k = dri(e.k[0], e.k[1]), first = dri(0, names.length - 1); i < k; i++) { const piece = layOne(r, e, names[(first + i) % names.length], mine); if (piece) { count++; mine.push(piece); } } }
+        for (let i = 0, k = dri(e.k[0], e.k[1]), first = dri(0, names.length - 1); i < k; i++) { const n = names[(first + i) % names.length];
+          if (standsSolid(e, n) && solidCells(r) + 2 * spanOf(n) + 1 > room) continue;
+          const piece = layOne(r, e, n, mine); if (piece) { count++; mine.push(piece); } } }
       return count; };
     // a wide piece the plan laid takes the cells under its drawn width, as far as the room lets it
     const spread = (r) => { for (const d of decor) { if (d.r !== r.id || !d.solid || d.wall || d.span !== undefined) continue; const x = Math.floor(d.x / TILE), y = Math.floor((d.y - 1) / TILE);
