@@ -1586,6 +1586,24 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] одна функция `slip` для героя и врага, при `grip` 1 ход без изменений
 - [ ] рывок, удар и отбрасывание на льду не скользят
 
+## 87. Стены обликов лентой: верх стены на одну клетку, край пустоты по клеткам (2409, решение автора 16.12.2026)
+
+**Что делает JS.** Поле облика `wallBand` (по умолчанию `null`; у кирпича и ледника `{ reach: 1 }`). Печь карты (`scene_map.js` `masonry`) кладёт лист верха стены только на клетки камня не дальше `reach` от пола и лица стены (`rockDist`), а не до `WALL_MASS_REACH` 3, как раньше; дальше ничего не рисуется. Лицо задней стены (две клетки, 64 px) и низкий обод `m.rim` не менялись.
+- **Пустота.** Маска пустоты (`voidTex`) гасит камень сразу за лентой: переход `[reach + 0,25, reach + 1,15]` клеток (у старой массы `[1,25; 2,15]`, у города `[5,25; 7,15]`, `voidFade`).
+- **Край.** Свет и туман (`LIT`, `scene_core.js`) режут край пустоты блоками и шумом. Раньше блок был 14 px, у пещеры 2 px, теперь это униформ `u_edge` = [блок, шум] из реестра `ABYSS_EDGE` (`scene_light.js`): масса [14, 1], пещера [2, 1], лента [32, 0]. Край ленты идёт ровно по клеткам, без чёрных зубцов, с той же фаской в арт-пиксель.
+- **Арт.** `walltop_rb_tex` перерисован: четыре ряда колпаков по 16 арт-px, один ряд на клетку (глубокий верх 10 арт-px, перед 5, шов 1), так боковая стена — столбик колпаков. Лист ледника и так по ряду на клетку (снежные шапки, `topScatter`), не перерисован.
+- **Проверка записи.** `looksIssues`: `reach` целое от 1 до `WALL_MASS_REACH`, у облика с лентой свой лист верха.
+
+**Где.** `live/data_looks.js` (`WALL_BAND`, `WALL_MASS_REACH`, `LOOK_DEFAULTS`, `LOOK_FIELDS`, `looksIssues`), `live/data.js` (ключ), `live/scene_map.js` (`topReach`, `voidFade`, `masonry`, `voidTex`), `live/scene_light.js` (`ABYSS_EDGE`, `abyssEdge`), `live/scene_core.js` (`LIT`: `u_edge`), `live/sim_checks_floorlooks.js` (`mappingCheck`), `tools/measure/floors_frame/wallband.cjs`, `art/prompts/walltop_rb_tex.txt`.
+
+**Проверка JS.** `floorLooksMappingCheck`: ленту в 0, 1,5 и 4 клетки и ленту без своего листа верха `looksIssues` ловит. `wallband.cjs` (сиды 1–6): нарисованная стена сзади 192 → 96 px (лицо 64 + колпак 32), по бокам 160 → 64, спереди 160 → 64 (медианы; боковой и передний 64 — это лицо ступени или обод плюс колпак), клеток стены на клетку пола 1,23 → 0,60 у кирпича и 0,91 → 0,46 у ледника, доля верха 0,62 → 0,23. Кампания и город не меняются (`wallBand` у них `null`, униформ края тот же). `tune.cjs` чисто.
+
+**Учесть.** Порт хранит `wallBand` в записи облика; толщину верха стены, переход пустоты и край (блок и шум) берёт из одной записи, без ветвления по облику.
+
+- [ ] поле облика `wallBand` и проверка
+- [ ] верх стены до `reach` клеток камня, пустота сразу за ним
+- [ ] край пустоты: блок и шум из записи (лента по клеткам без шума)
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1662,4 +1680,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 28. Ход по воде и приход героя в окно | `data_looks.js` `WATER_FEET`, `waterFeetOf`; `sim_core.js` `wadeK`; `data_runs.js` `LOOKED_FLOORS.start`; `sim_floor.js` `ARRIVALS`; `sim_hero.js` `killXp` | `floorLooksWadeCheck`, `floorLooksArrivalCheck` | копировать данные + переписать |
 | 29. Кромка у провалов обликов | `data_looks.js` `pitDrop`; `sim_core.js` `pitSet`, `fallsAt`, `hasDrops`, `brinkOf`, `solidAt`; `sim_enemies.js` `stepMonsters`; `sim_hero.js` `hitEnemy`; `scene_fx.js` кольцо кромки | `floorLooksPitDropCheck` | копировать данные + переписать |
 | 30. Скольжение по льду | `data_looks.js` `grip`; `sim_core.js` `gripK`, `slip`; `sim_hero.js` ввод; `sim_enemies.js` `steer` | `floorLooksSlideCheck`, `floorLooksWadeCheck` | копировать данные + переписать |
+| 31. Стены обликов лентой | `data_looks.js` `wallBand`, `WALL_MASS_REACH`; `scene_map.js` `topReach`, `voidFade`; `scene_light.js` `ABYSS_EDGE`; `scene_core.js` `LIT` `u_edge` | `floorLooksMappingCheck` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

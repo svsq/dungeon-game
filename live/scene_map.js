@@ -133,7 +133,7 @@
         else if (v === 0 && (c(x, y + 1) !== 0 || (c(x, y + 2) !== 0 && c(x, y + 2) !== undefined))) tile(m.town && wallRun(x, y) ? B.wall + '_b' : B.wall, x, y, { grade: m.town ? [0.9, B.wallG[1] * (0.78 + 0.42 * rnd(x * 5 + 1, y * 9 + 4)), 0, 1.05] : B.wallGrade || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, TSW);
         else if (v === 0 && RD[y * m.W + x] <= 10 && m.town) townTop(x, y);
         else if (v === 0 && RIM.has(y * m.W + x)) rimStrip(x, y);
-        else if (v === 0 && RD[y * m.W + x] <= 3) tile(B.top, x, y, topUniforms(B), TST, LK.topScatter ? topBlockAt(x, y) : undefined);
+        else if (v === 0 && RD[y * m.W + x] <= topReach(LK)) tile(B.top, x, y, topUniforms(B), TST, LK.topScatter ? topBlockAt(x, y) : undefined);
       }
       // a pit (TASKS 374): black below the floor; along its far edge the wall it drops down, the room's own masonry darkening into
       // the dark over a cell and a half, a pale lip where the floor above breaks off over it; a dark edge on the other three sides
@@ -354,6 +354,12 @@
   // cells of rock from the nearest floor or wall face (a top wall's two face cells count as open): the masonry is a rim of two
   // cells around the rooms, the third fades, and the abyss shows past it, so rooms read by their silhouette as in the reference
   const RDIST = { key: '', d: null };
+  // how many cells of rock the wall tops are laid out to: a look's band, or the old mass
+  const topReach = (LK) => (LK.wallBand ? LK.wallBand.reach : D.WALL_MASS_REACH);
+  // where the rock fades into the abyss, in cells of rock: past the old mass's first row whatever it lays, right past a band's last
+  // (the town's ruins stand far out in their dark yard)
+  const MASS_FADE = [1.25, 2.15], BAND_FADE = [0.25, 1.15], TOWN_FADE = [5.25, 7.15];
+  const voidFade = (m, LK) => (m.town ? TOWN_FADE : LK.wallBand ? BAND_FADE.map((d) => LK.wallBand.reach + d) : MASS_FADE);
   function rockDist(m) {
     const key = mapKey(m); if (RDIST.key === key) return RDIST.d; RDIST.key = key;
     const hid = SIM.Q.secretMask(m), W = m.W, H = m.H, d = new Float32Array(W * H).fill(99), open = (x, y) => y < H && m.cells[y * W + x] !== 0 && m.cells[y * W + x] !== 4 && !hid.has(y * W + x);
@@ -364,11 +370,11 @@
   }
   function voidTex(m) {
     const key = mapKey(m); if (VOID.key === key) return VOID.rec; VOID.key = key;
-    const W = m.W, H = m.H, d = rockDist(m);
+    const W = m.W, H = m.H, d = rockDist(m), fade = voidFade(m, SCX.drawnLook(m));
     const cv = VOID.cv || (VOID.cv = G.canvas()); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true }), im = g.createImageData(W, H);
     // a lavafall's rock stays in sight up to the map's top row: its face and the pool it pours from stand there (TASKS 452)
     const fallRock = new Set(); if (m.cliff) for (const f of fallsOf(m)) if (f.h) for (let y = Math.max(1, Math.floor((f.y - f.h - 80) / TILE)); y <= f.wallY; y++) for (let x = Math.floor((f.x - f.z - 8) / TILE); x <= Math.floor((f.x + f.z + 8) / TILE); x++) fallRock.add(y * W + x);
-    for (let i = 0; i < W * H; i++) { const x = i % W, y = Math.floor(i / W), e = Math.min(x, y, W - 1 - x, H - 1 - y), v = fallRock.has(i) ? 0 : Math.round(255 * Math.max(m.town ? SS(5.25, 7.15, d[i]) : SS(1.25, 2.15, d[i]), 1 - SS(0, 2.5, e))); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+    for (let i = 0; i < W * H; i++) { const x = i % W, y = Math.floor(i / W), e = Math.min(x, y, W - 1 - x, H - 1 - y), v = fallRock.has(i) ? 0 : Math.round(255 * Math.max(SS(fade[0], fade[1], d[i]), 1 - SS(0, 2.5, e))); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
     g.putImageData(im, 0, 0);
     if (!VOID.rec) VOID.rec = G.canvasTex('void', cv);
     else { G.canvasUpdate(VOID.rec, cv); }

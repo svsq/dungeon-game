@@ -839,7 +839,7 @@ void main(){ vec2 p = floor(v_uv * vec2(${JET_BOX[0]}.0, ${JET_BOX[1]}.0) / 2.0)
     if (length(p - drop) < 1.5 && age < 0.85) { col = vec3(0.4, 0.52, 0.5); a = 0.85; } }
   if (a == 0.0) discard; o = vec4(col * a, a); }`;
   const LIT = `
-uniform sampler2D u_src, u_light, u_seen, u_void, u_top, u_veins, u_water, u_heat, u_face, u_occ, u_far; uniform vec2 u_cam, u_map; uniform vec3 u_rock, u_amb, u_low; uniform vec4 u_vein; uniform float u_seam, u_cave, u_haze, u_sat;
+uniform sampler2D u_src, u_light, u_seen, u_void, u_top, u_veins, u_water, u_heat, u_face, u_occ, u_far; uniform vec2 u_cam, u_map; uniform vec3 u_rock, u_amb, u_low; uniform vec4 u_vein; uniform vec2 u_edge; uniform float u_seam, u_cave, u_haze, u_sat;
 // the abyss and the fog take the biome's dark stone tone, not black (TASKS 1795, the player's call over 187: after the lit town the
 // first floor read as a void), mottled slowly in three flat tones (smooth, it read as smoke) so it reads as stone far below; the mottle is the world's, never the layout's
 // Its veins only in the fire depths, faint, and only by the explored masonry and lava (u_veins), so the fog gives nothing away
@@ -851,7 +851,7 @@ vec3 abyss(vec2 p, vec2 w){ vec2 q = p / 150.0; vec3 c = u_rock * (0.5 + 0.55 * 
   c += u_vein.rgb * step(length(f - j * 0.7), 0.03) * step(0.8, hash(cell)) * (0.5 + 0.5 * sin(u_t * 1.3 + hash(cell) * 40.0)) * near;
   return c; }
 float rimAt(vec2 bq){ float vd = texture(u_void, bq / u_map).r;
-  return smoothstep(0.45, 0.55, vd + (fbm(bq / 22.0) * 0.7 + fbm(bq / 9.0) * 0.3 - 0.5) * 1.4 * min(1.0, vd * 2.5)); }
+  return smoothstep(0.45, 0.55, vd + (fbm(bq / 22.0) * 0.7 + fbm(bq / 9.0) * 0.3 - 0.5) * 1.4 * u_edge.y * min(1.0, vd * 2.5)); }
 // the air over the magma caves' lava shimmers (TASKS 403): rows of the world over it slip an art pixel aside and back in patches
 // drifting upward, only over the open lava (not its banks, where an actor stands sliced by it); the HUD is drawn after this pass
 vec2 haze(vec2 px){ if (u_haze < 0.5) return px; vec2 wv = px + u_cam;
@@ -861,8 +861,8 @@ vec2 haze(vec2 px){ if (u_haze < 0.5) return px; vec2 wv = px + u_cam;
   return px + vec2(2.0 * sh * hz, 0.0); }
 void main(){ vec2 hp = haze(v_px); vec4 src = texture(u_src, scr(hp)); vec3 c = src.rgb, l = texture(u_light, scr(hp)).rgb; float em = clamp(1.0 - src.a, 0.0, 1.0);
   // the rim breaks off into the abyss block by block, as the concept's masonry does: the edge is decided per 14 px wall-top block
-  // a cave's rock breaks off per art pixel instead (TASKS 303): no masonry blocks in its outline
-  float blk = u_cave > 0.5 ? 2.0 : 14.0;
+  // a cave's rock breaks off per art pixel instead (TASKS 303): no masonry blocks in its outline; a wall band ends on its cells (u_edge)
+  float blk = u_edge.x;
   vec2 w = (v_px + u_cam) / u_map, wp = floor(v_px / 2.0) * 2.0 + u_cam, bq = floor(wp / blk) * blk + blk * 0.5, pb = wp - bq + blk * 0.5; float vd = rimAt(bq);
   // a block on the stepped edge: one art pixel of pale bevel on its top and left where they face the abyss, a dark one on its
   // bottom and right
