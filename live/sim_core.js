@@ -304,9 +304,31 @@
     else HOME.delete(key);
     HOME.set(key, d); return d;
   }
-  // fog of war: a cell opens when the hero has a line of sight to it (rock and fake walls block it, lava and deep water don't) within 8×6 cells;
+  // fog of war: a cell opens when the hero has a line of sight to it (rock and fake walls block it, lava and deep water don't) within 8×6 cells
+  // (a ragged oval on the plateaus and on a look with raggedFog, whose room opens only a ragged reach past its own floor);
   // the wall cells around what is seen open with it, and two more above each, so the 3/4 facades show whole. A room opens whole
   // as soon as any of its floor is in sight, its own ring of wall too, but never the floor of a room behind a thin wall (TASKS 104)
+  // how far past its own floor a ragged room's opening walks, in cells, at most and at least
+  // (each cell's reach mostly its own draw: with fogReach's smooth noise the fringe ran a straight cell or two past a room for 6–8 rows)
+  const RAGGED_ROOM_REACH = 4, FRINGE_LEAST = 1, FRINGE_CELL_SHARE = 0.6;
+  const fringeReach = (x, y) => FRINGE_LEAST + (RAGGED_ROOM_REACH - FRINGE_LEAST) * ((1 - FRINGE_CELL_SHARE) * DG.fogNoise(x, y) + FRINGE_CELL_SHARE * DG.fogHash(x + 7, y + 91));
+  // the straight runs of a fog edge through open floor longer than `most` cells: [x, y, dx, dy, n], the run's first cell on its unseen
+  // side, the way the run goes and its length. open(x, y): the floor the fog cuts
+  const FOG_RUN = 3, NOTCH_PASSES = 4;
+  // the cells the sight goes over: floor, lava and deep water
+  const SIGHT_CELLS = [1, 3, 6];
+  const fogRuns = (m, seen, open, most = FOG_RUN) => { const runs = [], W = m.W;
+    // along a line of cell pairs [a, b] (b the next cell across the edge): a run goes on while the edge cuts and its fog stays on one side
+    // (from [x0, y0] on, `len` steps of [dx, dy]; the pair's other cell [ax, ay] across)
+    const scan = (x0, y0, dx, dy, ax, ay, len) => { let n = 0, side = -1, first = null;
+      const close = () => { if (n > most) runs.push([...first, dx, dy, n]); n = 0; side = -1; };
+      for (let i = 0; i < len; i++) { const x = x0 + dx * i, y = y0 + dy * i, bx = x + ax, by = y + ay;
+        const cut = open(x, y) && open(bx, by) && !seen[y * W + x] !== !seen[by * W + bx], fogSide = cut ? (seen[y * W + x] ? 1 : 0) : -1;
+        if (!cut || fogSide !== side) close(); if (!cut) continue; if (!n) { side = fogSide; first = fogSide ? [bx, by] : [x, y]; } n++; }
+      close(); };
+    for (let x = 0; x < W - 1; x++) scan(x, 0, 0, 1, 1, 0, m.H);
+    for (let y = 0; y < m.H - 1; y++) scan(0, y, 1, 0, 0, 1, W);
+    return runs; };
   const REV = { arr: null, k: '' };
   const CHOICE = new WeakMap();
   function reveal(R, arrive) {
@@ -315,7 +337,7 @@
     if (REV.arr === R.seen && REV.k === k) return ri2;
     REV.arr = R.seen; REV.k = k;
     const hid = SIMX.secretMask(m), inMap = (x, y) => x >= 0 && y >= 0 && x < W && y < m.H;
-    const opaque = (x, y) => { if (!inMap(x, y)) return true; const n = y * W + x, c = m.cells[n]; return (c !== 1 && c !== 3 && c !== 6) || hid.has(n); };
+    const opaque = (x, y) => { if (!inMap(x, y)) return true; const n = y * W + x; return !SIGHT_CELLS.includes(m.cells[n]) || hid.has(n); };
     const wall = (x, y) => { if (!inMap(x, y) || !opaque(x, y)) return; for (let d = 0; d <= 2 && inMap(x, y - d) && opaque(x, y - d); d++) R.seen[(y - d) * W + x] = 1; };
     const fx = h.x / TILE, fy = h.y / TILE;
     const sight = (x, y) => { const dx = x + 0.5 - fx, dy = y + 0.5 - fy, n = Math.ceil(Math.hypot(dx, dy) * 3);
@@ -327,8 +349,8 @@
     // (and ±0.1 cell by cell on the rim, TASKS 1048, 1056: smooth alone, the edge ran straight along the lava again)
     const { fogHash: hh, fogNoise: h01 } = DG;
     // (arriving on a magma floor the oval opens past the rock too, the player's decision on 1636; never onto a secret)
-    const rooms = new Set(), oval = !!m.cliff, wide = oval && arrive ? DG.FOG_ARRIVE : 1, ry = Math.ceil(6 * wide), rx = Math.ceil(8 * wide);
-    for (let y = ty - ry; y <= ty + ry; y++) for (let x = tx - rx; x <= tx + rx; x++) { if (!inMap(x, y) || (oval && !DG.inFogOval(x, y, fx, fy, wide)) || (wide > 1 ? hid.has(y * W + x) : !sight(x, y))) continue;
+    const rooms = new Set(), oval = !!m.cliff, ragged = oval || D.floorLookOf(m).raggedFog, wide = oval && arrive ? DG.FOG_ARRIVE : 1, ry = Math.ceil(6 * wide), rx = Math.ceil(8 * wide);
+    for (let y = ty - ry; y <= ty + ry; y++) for (let x = tx - rx; x <= tx + rx; x++) { if (!inMap(x, y) || (ragged && !DG.inFogOval(x, y, fx, fy, wide)) || (wide > 1 ? hid.has(y * W + x) : !sight(x, y))) continue;
       if (opaque(x, y)) { wall(x, y); continue; }
       R.seen[y * W + x] = 1; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) wall(x + u, y + v);
       const ri = DG.roomAt(m, (x + 0.5) * TILE, (y + 0.5) * TILE); if (ri >= 0) rooms.add(ri); }
@@ -338,7 +360,15 @@
     // along the floor's own rows for 6–18 cells)
     const nearFloor = (x, y, r) => { const rr = DG.fogReach(x, y); for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) { const X = x + u, Y = y + v;
       if (u * u + v * v <= rr * rr && X >= r.x - 1 && X <= r.x + r.w && Y >= r.y - 1 && Y <= r.y + r.h && inMap(X, Y) && m.cells[Y * W + X] === 1) return true; } return false; };
+    // a ragged room's fringe: the open cells past its own floor, walked to through open cells (never through a thin wall into the room
+    // behind it), each within its fringeReach of the room's floor; the rock round them opens with them
+    const fringeOf = (r) => { const dist = new Map(), q = [];
+      for (const [bx, by, bw, bh] of DG.rectsOf(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) if (inMap(x, y) && !opaque(x, y) && DG.inRm(r, x, y)) { dist.set(y * W + x, 0); q.push(y * W + x); }
+      for (let i = 0; i < q.length; i++) { const k = q[i], d = dist.get(k) + 1; if (d > RAGGED_ROOM_REACH) continue;
+        for (const o of [1, -1, W, -W]) { const n = k + o, x = n % W, y = Math.floor(n / W); if (dist.has(n) || !inMap(x, y) || opaque(x, y) || d > fringeReach(x, y)) continue; dist.set(n, d); q.push(n); } }
+      return [...dist.keys()]; };
     for (const ri of rooms) { if (R.rseen[ri]) continue; R.rseen[ri] = 1; const r = m.rooms[ri];
+      if (ragged && !oval) { for (const k of fringeOf(r)) { const x = k % W, y = Math.floor(k / W); R.seen[k] = 1; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) wall(x + u, y + v); } continue; }
       for (const [bx, by, bw, bh] of DG.rectsOf(r)) for (let y = by - 2; y <= by + bh + 1; y++) for (let x = bx - 2; x <= bx + bw + 1; x++) { if (!inMap(x, y)) continue;
         const own = DG.inRm(r, x, y);
         if (oval && m.cells[y * W + x] !== 1 && !nearFloor(x, y, r)) continue;
@@ -368,6 +398,10 @@
     // (a lone cell of lava seen with nothing seen round it is a crumb in the fog, not a view: it goes back under it)
     if (oval) for (let y = ty - 12; y <= ty + 12; y++) for (let x = tx - 16; x <= tx + 16; x++) { const k = y * W + x; if (!inMap(x, y) || !R.seen[k] || m.cells[k] !== 3) continue;
       let n = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if ((u || v) && inMap(x + u, y + v) && R.seen[(y + v) * W + x + u]) n++; if (n === 0) R.seen[k] = 0; }
+    // a straight fog edge through the open floor of a ragged look gets a notch: the middle cell of its unseen side opens, so no run of
+    // the edge goes on more than FOG_RUN cells (its halls' floors are ragged; a ruler-straight dark read as a box)
+    if (ragged && !oval) for (let pass = 0; pass < NOTCH_PASSES; pass++) { const runs = fogRuns(m, R.seen, (x, y) => inMap(x, y) && !opaque(x, y)); if (!runs.length) break;
+      for (const [x, y, dx, dy, n] of runs) { const mx = x + dx * Math.floor(n / 2), my = y + dy * Math.floor(n / 2); R.seen[my * W + mx] = 1; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) wall(mx + u, my + v); } }
     // a door once seen shows whole: its leaf stands over the cells behind it (a top wall's over the corridor, a bottom wall's over the room)
     for (const d of m.doors || []) { if (!d.cells.some(([x, y]) => R.seen[y * W + x])) continue; const up = d.dir === 'u' ? [1, 2] : d.dir === 'd' ? [-1] : [];
       for (const [x, y] of d.cells) { R.seen[y * W + x] = 1; for (const k of up) if (inMap(x, y - k)) R.seen[(y - k) * W + x] = 1; } }
@@ -394,5 +428,5 @@
     zoomOf, WIN, toPx, K, EEL_MOUTH, rnd, ri, pick, ev, queueMsg, msgChain, showQueuedMsg, FROM, sealOf, RUN, STAGE, dep, lastFloor, exitKind, campaignDone, dif, who, statsOf, initStats, tally, deathOf, hardcore,
     logFloor, add, potCount, angDiff, cell, inRoom1, inStart, CRUST, thinSet, crustSet, crustAt, chasm, pitAt, fallsAt, hasDrops, solidAt, dropCell, pushable, gripK, slip,
     brinkOf, atBrink, onLava, wadeK, inWater, onPlate, WEB, webAt, GOO, ORB, soaked, gooAt, boxHit, move, shove, inSolid, nearestSpot, WALL_ESCAPE, trappedInProps, propEscape, propSeams, solidC, pinch,
-    losClear, nearOnSegment, overLava, doorLock, doorTwin, flow, homeFlow, wallPropCells, reveal, clampCam, snapCam, camAimY, camEdges, CAM_FEET, CAM_LOOK });
+    losClear, nearOnSegment, overLava, doorLock, doorTwin, flow, homeFlow, wallPropCells, reveal, fogRuns, FOG_RUN, SIGHT_CELLS, clampCam, snapCam, camAimY, camEdges, CAM_FEET, CAM_LOOK });
 })(typeof window !== 'undefined' ? window : globalThis);

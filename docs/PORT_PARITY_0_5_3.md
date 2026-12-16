@@ -1713,6 +1713,25 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] шейдер: кромка по сторонам, мокрый край, кольца капель, тёмные трещины, снег пятнами
 - [ ] самопроверка полей воды
 
+## 94. Туман войны обликов рваным краем (2420)
+
+**Что делает JS.** Поле облика `raggedFog` (`data_looks.js`, по умолчанию `false`, кирпич и ледник `true`) меняет открытие тумана (`sim_core.js` `reveal`) только на этажах таких обликов:
+- **Окно взгляда** — рваный овал `inFogOval`, как у магмовых плато, вместо коробки 17×13 клеток (её прямые стороны резали зал).
+- **Комната** открывается своим полом целиком, а дальше — только кайма (`fringeOf`): открытые клетки, до которых от пола комнаты можно дойти по открытым клеткам не дальше `fringeReach` (от `FRINGE_LEAST` = 1 до `RAGGED_ROOM_REACH` = 4 клеток, на 0,6 своя для каждой клетки, на 0,4 плавный шум `fogNoise`); камень вокруг каймы открывается с ней. Раньше открывалась коробка комнаты +2 клетки, и край тумана шёл прямой по границе коробки через пол соседнего зала.
+- **Зазубрина.** Прямой отрезок края тумана через открытый пол длиннее `FOG_RUN` = 3 клеток получает зазубрину: открывается средняя клетка его тёмной стороны (до `NOTCH_PASSES` = 4 проходов). Отрезки ищет `fogRuns` (общий для сима и самопроверки).
+- Клетки, через которые идёт взгляд, — `SIGHT_CELLS` (пол, лава, глубокая вода), общие для `reveal` и самопроверки.
+
+**Где.** `live/data_looks.js` (`raggedFog`), `live/sim_core.js` (`reveal`, `fringeOf`, `fringeReach`, `fogRuns`, `FOG_RUN`, `NOTCH_PASSES`, `SIGHT_CELLS`), `live/sim_checks_floorlooks.js` (`fogEdgeCheck`).
+
+**Проверка JS.** `floorLooksFogEdgeCheck`: на этажах обликов (сиды 1–3) после обхода четырёх залов прямых отрезков тумана через пол длиннее 3 клеток нет (без зазубрины 2–4 на этаж, до 7 клеток). В QA `*_play_hall`, `*_play_way`, `*_play_dark` таких отрезков было 1–3 на кадр (до 8 клеток), стало 0. Кампания и пещеры — кадры `fog_wall`, `hud_low_hp`, `cave_hall`, `cave_known_dark` байт в байт как до правки.
+
+**Учесть.** Порт берёт `raggedFog` как данные; окно-овал, кайма и зазубрина — часть открытия тумана только для таких обликов.
+
+- [ ] поле `raggedFog` и овал взгляда
+- [ ] кайма комнаты (`fringeOf`, `fringeReach`)
+- [ ] зазубрина прямых отрезков (`fogRuns`)
+- [ ] самопроверка `fogEdgeCheck`
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1796,4 +1815,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 35. Залы-галереи, цепочка в торец | `data_looks.js` коробки залов и камер, `along`, `shape.aspect`; `dungeon_caverns.js` `placed` | `cavernShapeCheck`, `remnants.py`, `plan.py` | копировать данные + переписать |
 | 36. Рваные ходы, ниши тайников | `data_looks.js` `rag`, `cacheNooks`, `hubJitter`, `shape.bars`; `dungeon_caverns.js` `ragBand`; `dungeon_terrain.js` `digNooks` | `cavernShapeCheck`, `remnants.py`, `edges.py` | копировать данные + переписать |
 | 37. Малые воды обликов: кромка, мокрый край, кольца, снег | `data_looks.js` `water` (`lip`, `lipW`, `lipSides`, `wet`, `rag`, `streak`, `drips`, `snow`); `scene_core.js` `LOOK_WATER` | `floorLooksMappingCheck` (`looksIssues`), `floorluma.js` | копировать данные + переписать |
+| 38. Туман обликов рваным краем | `data_looks.js` `raggedFog`; `sim_core.js` `reveal`, `fringeOf`, `fogRuns` | `floorLooksFogEdgeCheck` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

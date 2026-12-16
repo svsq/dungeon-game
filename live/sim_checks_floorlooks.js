@@ -249,7 +249,22 @@
     }
   }
 
+  // the fog on a ragged look's floor: walked from hall to hall, it is never cut straight through the open floor for more than FOG_RUN cells
+  const FOG_SEEDS = SEEDS.slice(0, 3), FOG_HALLS = 4;
+  function fogEdgeCheck(out) {
+    let tried = 0;
+    for (const sd of FOG_SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const S = spawn(0, {}); S.run = newRun(S, mode, sd); if (f > 1) SIMX.enterFloor(S, S.run, f);
+      const R = S.run, m = R.map, h = R.hero, seeThrough = new Set(SIMX.SIGHT_CELLS), opaqueCell = (x, y) => !seeThrough.has(m.cells[y * m.W + x]) || SIMX.secretMask(m).has(y * m.W + x);
+      if (!D.floorLookOf(m).raggedFog) continue; tried++;
+      for (const r of m.rooms.slice(0, FOG_HALLS)) { const [bx, by, bw, bh] = DG.rectsOf(r)[0], x = bx + (bw >> 1), y = by + (bh >> 1); if (opaqueCell(x, y)) continue;
+        h.x = (x + 0.5) * TILE; h.y = (y + 0.5) * TILE; SIMX.reveal(R); }
+      const open = (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && !opaqueCell(x, y), runs = SIMX.fogRuns(m, R.seen, open);
+      if (runs.length) out.push(`fog edge ${mode} ${sd}/${f}: ${runs.length} straight run(s) of the fog through the floor past ${SIMX.FOG_RUN} cells, the first at (${runs[0][0]}, ${runs[0][1]}) ${runs[0][4]} long`); }
+    if (!tried) out.push('fog edge: no floor of a look with a ragged fog to walk');
+  }
+
   SIMX.checks.add('floorLooksRegistryCheck', registryCheck);
+  SIMX.checks.add('floorLooksFogEdgeCheck', fogEdgeCheck, { slow: true });
   SIMX.checks.add('floorLooksBreaksCheck', breaksCheck, { slow: true });
   SIMX.checks.add('floorLooksFloorsCheck', floorsCheck, { slow: true });
   SIMX.checks.add('floorLooksMappingCheck', mappingCheck);
