@@ -165,11 +165,27 @@
     if (open.wade >= 1 || open.stepMat !== 'water') out.push('wade: a floor with no water of its own does not wade slower');
   }
 
+  // a stretch that starts below the campaign's first floor brings the campaign's hero: the levels and arms the floors above give, laid out as
+  // the campaign lays them, the same for the same seed; a stretch from the first floor brings the plain hero
+  function arrivalCheck(out) {
+    for (const id of D.LOOK_RUN_IDS) for (const sd of SEEDS) {
+      const M = D.RUNS[id], R = newRun(spawn(0, {}), id, sd), again = newRun(spawn(0, {}), id, sd), h = R.hero, fresh = newRun(spawn(0, {}), 'endless', sd, { bare: true }).hero, tag = `arrival ${id} ${sd}`;
+      const owned = [...Object.values(h.eq), ...h.bag].filter(Boolean), ids = owned.map((it) => it.id);
+      if (new Set(ids).size !== ids.length) out.push(`${tag}: two things of the hero's carry the same id`);
+      if (JSON.stringify([h.lvl, h.xp, h.eq, h.bag]) !== JSON.stringify([again.hero.lvl, again.hero.xp, again.hero.eq, again.hero.bag])) out.push(`${tag}: the same seed brings another hero`);
+      if (!M.offset) { if (h.lvl !== fresh.lvl || h.xp !== fresh.xp) out.push(`${tag}: a stretch from the first floor starts above level ${fresh.lvl}`); continue; }
+      if (!(h.lvl > fresh.lvl)) out.push(`${tag}: the hero comes below the floors above's worth of levels, at ${h.lvl}`);
+      if (h.pts !== fresh.pts + D.clsOf(h).grow.pts * (h.lvl - fresh.lvl)) out.push(`${tag}: the levels brought leave ${h.pts} points to lay out`);
+      if (D.stageOf(id, 1, sd).depth !== 1 + M.depth) out.push(`${tag}: its first floor's monsters are not the campaign's floor ${1 + M.offset}'s`);
+    }
+  }
+
   SIMX.checks.add('floorLooksRegistryCheck', registryCheck);
   SIMX.checks.add('floorLooksBreaksCheck', breaksCheck, { slow: true });
   SIMX.checks.add('floorLooksFloorsCheck', floorsCheck, { slow: true });
   SIMX.checks.add('floorLooksMappingCheck', mappingCheck);
   SIMX.checks.add('floorLooksWadeCheck', wadeCheck, { slow: true });
+  SIMX.checks.add('floorLooksArrivalCheck', arrivalCheck, { slow: true });
   SIMX.checks.add('floorLooksSeamsCheck', seamsCheck, { slow: true });
   SIMX.checks.add('floorLooksHallRoomCheck', hallRoomCheck, { slow: true });
   SIMX.checks.add('floorLooksPropSizeCheck', propSizeCheck);

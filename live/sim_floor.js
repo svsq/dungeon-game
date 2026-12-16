@@ -16,6 +16,27 @@
     for (const k of D.SLOTS) h.eq[k] = null;
     return h;
   }
+  // how a run's hero comes to its first floor, by the `start.kind` of its record (data_runs.js): the campaign's hero has taken every foe,
+  // chest and boss of the floors above, in order, so the level and the arms he brings are what the campaign gives
+  const gearStrength = (it) => (it.atk || 0) + (it.def || 0);
+  // a find goes on the hero when its slot is free or it beats what the slot holds (the worn piece goes to the bag), else to the bag
+  function keepOrWear(S, R, it) {
+    const h = R.hero, slot = !SIMX.isCons(it) && BASES[it.b] && BASES[it.b].slot, worn = slot && h.eq[slot];
+    if (worn && gearStrength(it) > gearStrength(worn)) { h.eq[slot] = null; if (SIMX.wearIfFree(S, R, it)) { SIMX.bagAdd(R, worn); return; } h.eq[slot] = worn; }
+    if (!SIMX.wearIfFree(S, R, it)) SIMX.bagAdd(R, it);
+  }
+  const ARRIVALS = {
+    campaign(S, R, N) {
+      const above = { ...R, mode: 'campaign' };
+      for (let f = 1; f <= (N.offset || 0); f++) {
+        const seed = (R.seed * 31 + f * 1013) >>> 0, m = genKept('f', seed, f, { mode: 'campaign', runSeed: R.seed, from: FROM(R), town: 0 });
+        above.floor = f; above.rs = seed | 0;
+        const depth = STAGE(above, f).depth, takes = [];
+        for (const e of m.enemies) { SIMX.gainXp(S, R, SIMX.killXp(e, depth, e.elite ? D.eliteMods(depth)[0] : 0)); if (D.BOSSES[e.type]) takes.push(...SIMX.bossLoot(above, e)); }
+        for (const c of m.chests) takes.push(...SIMX.chestLoot(above, c));
+        for (const it of takes) { it.id = R.nextId++; keepOrWear(S, R, it); }
+      }
+    } };
   function newRun(S, mode, seed, o = {}) {
     const R = { mode, seed, diff: S.meta.diff || 'normal', itemBalance: D.ITEM_BAL.version, rs: seed | 0, floor: 1, t: 0, nextId: 1, kills: 0, goldTot: 0, shards: 0, hero: newHero(S.meta, o.cls || S.meta.cls || 'warrior'), cam: [0, 0], camV: [0, 0],
       freeze: 0, trauma: 0, map: null, en: [], proj: [], drops: [], chests: [], pots: [], shrines: [], seen: [], rseen: [], bossDead: 0, won: 0, saveT: 0, msg: null };
@@ -32,6 +53,7 @@
     const N = RUN(R); if (N.lvl > 1) { h.lvl = N.lvl; h.pts += G.pts * (N.lvl - 1); h.sp += G.sp * (N.lvl - 1); for (const a of C.abs) if (a.unlock <= h.lvl) h.ab[a.id] = Math.max(1, h.ab[a.id] || 0); }
     if (N.kit) { const K = N.kit; for (const [b0, rar] of K.gear) { const b = (C.kit || {})[b0] || b0; h.eq[BASES[b].slot] = give(rollAffixes(R, itemPower({ id: 0, b, rar: Math.max(rar, gr), lvl: K.lvl, mods: {} }))); }
       h.bag[0].n += K.hp - BAL.startHpPot; if (h.bag[1]) h.bag[1].n = K.mp; h.gold = K.gold; }
+    const arrive = ARRIVALS[N.start && N.start.kind]; if (arrive) arrive(S, R, N);
     const st = stats(h, S.meta); h.hp = st.maxHp; h.mp = C.res === 'rage' ? 0 : st.maxMp;
     if (o.town && mode === 'campaign' && !o.allFree) R.captives = { merchant: { who: 'merchant' }, smith: { who: 'smith' }, enchanter: { who: 'enchanter' } };
     if (o.town) { R.viaTown = 1; h.bag[2] = give(potion('scroll', D.SHOP.townStart.scroll)); }

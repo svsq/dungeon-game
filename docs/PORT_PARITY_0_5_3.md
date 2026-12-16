@@ -1532,6 +1532,24 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] ход героя и врагов по клетке воды = `wade` записи, призраки не бредут
 - [ ] шаг по воде пишет `stepMat` записи
 
+## 84. Старт окна обликов: герой приходит как в кампании (2423)
+
+**Что делает JS.** Окно `LOOKED_FLOORS` (`data_runs.js`) получило поле `start` (`{ kind: 'campaign' }`, общая запись `CAMPAIGN_START`), и запись забега его несёт. Забег `looks_glacier` больше не начинается героем 1-го уровня без вещей: при создании забега реестр `ARRIVALS` (`sim_floor.js`) по `start.kind` проводит героя через этажи кампании выше окна (1–2) так, как они сложились бы у героя, взявшего на них всё: убитые враги (в том числе босс 2-го этажа и элиты), сундуки и награда босса.
+- **Что берёт.** Для каждого этажа выше окна (по `offset` забега) строится кампанийный этаж с теми же сидами, что у кампании (`R.seed × 31 + f × 1013`, режим `campaign`). Опыт: `SIMX.killXp(e, глубина, число модов)` на каждого врага (выделено из `killEnemy`; у элита число модов — наименьшее из `D.eliteMods(глубина)`), через `gainXp`, то есть уровни, очки, умения как при убийстве. Вещи: `SIMX.chestLoot` на каждый сундук, `SIMX.bossLoot` на босса, на временной записи забега в режиме кампании (своё `rs`, ключ `nextId` общий).
+- **Что кладёт на героя.** Находка идёт на героя, если ячейка свободна или находка сильнее (`атака + защита`) надетой; заменённая вещь уходит в сумку, остальное тоже в сумку; расходники складываются стопками.
+- **Результат** (сиды 1–3): ледник приходит героем 3-го уровня с оружием и бронёй 3–4-го качества и сумкой из двух этажей; кирпич (окно с 1-го этажа, выше него нет этажей) — прежним героем 1-го уровня. Глубина монстров окна не сдвигается (`depth` — этажи над окном, как было).
+- **Побочное.** `gainXp` берёт здоровье и ману уровня из `stats(h, S.meta)`, а не из `S.run`, чтобы работать в `newRun`, пока забег не выставлен; запись в журнал этажа только если этаж уже заведён.
+
+**Где.** `live/data_runs.js` (`CAMPAIGN_START`, `LOOKED_FLOORS`, `lookRun`), `live/sim_floor.js` (`ARRIVALS`, `keepOrWear`, `gearStrength`, `newRun`), `live/sim_hero.js` (`killXp`, `gainXp`, `killEnemy`), `live/sim_checks_floorlooks.js` (`arrivalCheck`).
+
+**Проверка JS.** `floorLooksArrivalCheck` (сиды 1–6, оба забега): один сид — один и тот же герой; ни у каких двух вещей героя нет общего `id`; забег с 1-го этажа не выше 1-го уровня; забег ниже — выше 1-го уровня, очки к раскладке равны прибавке `grow.pts` за каждый взятый уровень, глубина 1-го этажа окна равна глубине его этажа кампании. `tune.cjs` чисто.
+
+**Учесть.** Порт берёт `start.kind` как данные окна и реестр прихода; уровень и вещи выводит из своих этажей кампании выше окна тем же порядком (опыт врагов и босса, потом награда сундуков и босса), без чисел набора руками. Сумма опыта зависит от генератора, поэтому у порта число уровней может отличаться на единицу при другом генераторе.
+
+- [ ] поле `start` окна обликов и реестр прихода по `start.kind`
+- [ ] приход героя: опыт убитых, сундуки и босс этажей выше окна, надеть лучшее
+- [ ] `killXp` — одна формула для убийства и для прихода
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1605,5 +1623,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 26. Имя по основе, загрузка, HUD, лавка | `data_items.js` `uniqueName`, `UNIQUES.*.names`; `sim_items.js` `itemName`; `index.html` `#boot`; `hud.js` `buffList`, `signed`, `buffs`, лавка; `ui_town.js` `UI.shop` | `powerCheck` (`checkUniques`) | копировать данные + переписать |
 | 27. Журнал, записки, доска, разговор на kit B | `ui_town.js` `JOURNAL_BOOK`, `JOURNAL`, `NOTES_LIST`, `BOARD`, `bookTabs`, `UI.note`, `UI.talk` `paper`; `ui_kit.js` `PORT.frames.talk`, `portIn(art)`; `hud.js` `jBook`, `listRow`, `journal`, `notes`, `note`, `board`, `talk`; `sim_ui.js` `SCREEN.notes` | `kitScreensCheck`, `portCheck`, `labelFitCheck`, `uiCheck` | переписать |
 | 27. Облики героя | `data_hero.js` `LOOK_IDS`, `LOOKS`, `lookOf`, `lookPick`; `sim_floor.js` `newRun`; `scene_hero.js`; `hud.js` `portraitOf`, `lookCells`; `ui_menu.js` `CLS_LOOK`; `sim_ui.js` `setLook`, `stepLook` | `lookCheck` | копировать данные + переписать |
-| 28. Ход по воде | `data_looks.js` `WATER_FEET`, `waterFeetOf`; `sim_core.js` `wadeK` | `floorLooksWadeCheck` | копировать данные + переписать |
+| 28. Ход по воде и приход героя в окно | `data_looks.js` `WATER_FEET`, `waterFeetOf`; `sim_core.js` `wadeK`; `data_runs.js` `LOOKED_FLOORS.start`; `sim_floor.js` `ARRIVALS`; `sim_hero.js` `killXp` | `floorLooksWadeCheck`, `floorLooksArrivalCheck` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

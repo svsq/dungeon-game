@@ -22,11 +22,12 @@
       for (let j; n > cap && (j = h.bag.indexOf(null)) >= 0; n -= cap) h.bag[j] = Object.assign({}, it, { id: R.nextId++, n: cap }); it.n = n; if (n > cap) return false; }
     const i = h.bag.indexOf(null); if (i < 0) return false; if (!it.id) it.id = R.nextId++; h.bag[i] = it; return true;
   }
+  const killXp = (e, depth, modCount) => Math.round(ENEMIES[e.type].xp * BAL.reward * (1 + 0.3 * (depth - 1)) * (e.elite && !D.BOSSES[e.type] ? 3 + modCount : 1));
   function gainXp(S, R, n) {
-    const h = R.hero; n = Math.round(n * dif(R, 'xp')); h.xp += n; if (R.log) logFloor(R).xp += n;
+    const h = R.hero, floorLog = R.log && logFloor(R); n = Math.round(n * dif(R, 'xp')); h.xp += n; if (floorLog) floorLog.xp += n;
     while (h.xp >= D.xpNeed(h.lvl)) { h.xp -= D.xpNeed(h.lvl); h.lvl++; const C = D.clsOf(h); h.pts += C.grow.pts; h.sp += C.grow.sp;
       for (const a of C.abs) if (a.unlock === h.lvl && !h.ab[a.id]) { h.ab[a.id] = 1; ev(S, { k: 'unlock', x: h.x, y: h.y, id: a.id }); }
-      const st = heroSt(S); h.hp = st.maxHp; if (C.res !== 'rage') h.mp = st.maxMp; ev(S, { k: 'lvl', x: h.x, y: h.y, lvl: h.lvl }); }
+      const st = stats(h, S.meta); h.hp = st.maxHp; if (C.res !== 'rage') h.mp = st.maxMp; ev(S, { k: 'lvl', x: h.x, y: h.y, lvl: h.lvl }); }
     const had = h.mast; D.masteryTake(h); if (!had && h.mast) R.msg = { s: TXT('sim_hero.mastery.msg.s'), t: S.t, d: 4.5 };
   }
   // no invulnerability after a blow (the balance was tuned without it). A dash leaps spikes and lava; against a monster's blow, bolt
@@ -151,7 +152,7 @@
     if (e.type === 'boss_colossus') e.deathPose = { ...e };
     e.deadT = S.t; e.hp = 0; R.kills++; tally(S, R, 'kills'); if (D.BOSSES[e.type]) tally(S, R, 'bosses'); else if (e.elite) tally(S, R, 'elites');
     if (gift(R.hero, 'feast') && R.hero.deadT < 0) { const st = heroSt(S); R.hero.hp = Math.min(st.maxHp, R.hero.hp + st.maxHp * gift(R.hero, 'feast') / 100); } if (counted(e)) { fstat(R).kills++; checkFull(S, R); } R.freeze = Math.max(R.freeze, 0.07); R.trauma = Math.min(1, R.trauma + 0.25);
-    const E = ENEMIES[e.type]; const nm = e.mods ? e.mods.length : 0; gainXp(S, R, Math.round(E.xp * BAL.reward * (1 + 0.3 * (dep(R) - 1)) * (e.elite && !D.BOSSES[e.type] ? 3 + nm : 1)));
+    const E = ENEMIES[e.type], nm = e.mods ? e.mods.length : 0; gainXp(S, R, killXp(e, dep(R), nm));
     if (E.puddle) (R.map.goo = R.map.goo || []).push({ id: R.nextId++, x: e.x, y: e.y, t0: S.t, T: E.puddle.t, r: E.puddle.r, rNow: E.puddle.r });
     if (E.split) split(S, R, e, E);
     // a golem falls apart into a pool of lava (TASKS 409)
@@ -451,6 +452,6 @@
     for (const i of [0, 1]) { R.camV[i] += (36 * (tg[i] - R.cam[i]) - 12 * R.camV[i]) * DT; R.cam[i] += R.camV[i] * DT; } }
 
   Object.assign(SIMX, {
-    heroSt, heroRoll, RIG, stepLen, heroStepLen, hand, bagAdd, gainXp, hurtHero, killHero, heroHit, hitEnemy, aggroRoom, DOOM, landOf, killEnemy, throwAway, POT, drop, dropPotion,
+    heroSt, heroRoll, RIG, stepLen, heroStepLen, hand, bagAdd, gainXp, killXp, hurtHero, killHero, heroHit, hitEnemy, aggroRoom, DOOM, landOf, killEnemy, throwAway, POT, drop, dropPotion,
     stepPlay, fellRetryHint, fellRetryShown, FELL_RETRY_KEYS, FELL_RETRY_KEY_NAMES });
 })(typeof window !== 'undefined' ? window : globalThis);

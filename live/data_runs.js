@@ -36,7 +36,9 @@
   // them dressed by one look. Each stretch is a test run of its own, a window of two floors: its floor 1 is the stretch's first, its look
   // is the run's own (`looks`, from its floor 1), and its floors are laid as the stretch's own floors were: genFloor moves their seeds by
   // `offset` (the floors before the stretch), and the layout chain still starts at the stretch's first floor (`span`)
-  const LOOKED_FLOORS = [{ look: 'redbrick', from: 1, to: 2 }, { look: 'glacier', from: 3, to: 4 }];
+  // `start`: how the stretch's hero arrives on its first floor (sim_floor.js ARRIVALS): as the campaign's, with the floors above taken
+  const CAMPAIGN_START = { kind: 'campaign' };
+  const LOOKED_FLOORS = [{ look: 'redbrick', from: 1, to: 2, start: CAMPAIGN_START }, { look: 'glacier', from: 3, to: 4, start: CAMPAIGN_START }];
   const lookRunId = (look) => 'looks_' + look;
   // each looked floor's map: its look's cavern's size where it sets one, else the campaign's floor's
   const looksSize = (list, sizes) => sizes.map((size, i) => { const C = FLOOR_LOOKS[floorLookAt(list, i + 1)].cavern; return (C && C.size) || size; });
@@ -44,7 +46,7 @@
     return { floors, looks: LOOKED_FLOORS, size: looksSize(LOOKED_FLOORS, head(RUNS.campaign.size)), rooms: head(RUNS.campaign.rooms), pop: head(RUNS.campaign.pop), elite: head(RUNS.campaign.elite), biome: looksBiome(LOOKED_FLOORS), boss: RUNS.campaign.boss, exit: RUNS.campaign.exit }; })();
   // the data a window run reads by the stretch's floors (`offset` + its floor) is the span's own, shared; `chapter` is the span's end
   const lookRun = (stretch) => { const id = lookRunId(stretch.look), offset = stretch.from - 1, S = lookedSpan;
-    return { name: TXT('RUNS.' + id + '.name'), won: TXT('RUNS.' + id + '.won'), wonText: TXT('RUNS.' + id + '.wonText'), endLine: TXT('RUNS.' + id + '.endLine'), floors: stretch.to - offset, chapter: S.floors, offset, depth: offset, lvl: 1, span: S, looks: [{ look: stretch.look, from: 1, to: stretch.to - offset }],
+    return { name: TXT('RUNS.' + id + '.name'), won: TXT('RUNS.' + id + '.won'), wonText: TXT('RUNS.' + id + '.wonText'), endLine: TXT('RUNS.' + id + '.endLine'), floors: stretch.to - offset, chapter: S.floors, offset, depth: offset, lvl: 1, start: stretch.start, span: S, looks: [{ look: stretch.look, from: 1, to: stretch.to - offset }],
       size: S.size, rooms: S.rooms, pop: S.pop, elite: S.elite, biome: S.biome, boss: S.boss, guard: {}, exit: S.exit, title: TXT('RUNS.' + id + '.title'), seal: TXT('RUNS.' + id + '.seal') }; };
   for (const stretch of LOOKED_FLOORS) RUNS[lookRunId(stretch.look)] = lookRun(stretch);
   const LOOK_RUN_IDS = LOOKED_FLOORS.map((e) => lookRunId(e.look));
