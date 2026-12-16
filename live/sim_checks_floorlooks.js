@@ -1,6 +1,6 @@
 // live/sim_checks_floorlooks.js — selfCheck's part for the floor looks: the registry holds, every floor of a run that maps floors to looks gets one, an empty or doubled map is caught, and a new record is taken without a change of code. Node only, like sim_checks.js.
 (function (root) {
-  const SIMX = root.SIMX, { D, DG, ENEMIES, TILE, newRun, spawn, step, steer } = SIMX;
+  const SIMX = root.SIMX, { D, DG, ENEMIES, K, TILE, boxHit, brinkOf, hasDrops, hitEnemy, move, newRun, spawn, step, steer } = SIMX;
   const FIGHT_DECALS = ['dc_blood', 'dc_blood2', 'dc_coins', 'dc_bones', 'dc_sword'], WEB_DECAL = 'dc_web';
   const SEEDS = [1, 2, 3, 4, 5, 6], runsWithLooks = () => Object.entries(D.RUNS).filter(([, M]) => M.looks);
   const layFloor = (mode, runSeed, f) => DG.genFloor(runSeed * 31 + f * 1013, f, { mode, runSeed, from: 1, town: 0 });
@@ -165,6 +165,38 @@
     if (open.wade >= 1 || open.stepMat !== 'water') out.push('wade: a floor with no water of its own does not wade slower');
   }
 
+  const BLOW_REACH = 40, SETTLE_STEPS = 90, EDGE_OFFSET = 0.25, HERO_PUSH_STEPS = 60, HERO_PUSH_STRIDE = 2, DUMMY_HP = 999;
+  const pitMonster = (R, x, y) => ({ id: R.nextId++, type: 'skeleton', x, y, vx: 0, vy: 0, hp: DUMMY_HP, max: DUMMY_HP, dmg: 0, elite: 0, room: -1, st: 'chase', t0: 0, face: 1, aimA: 0, cdT: 99, hitT: -9, deadT: -1, dist: 0, kbx: 0, kby: 0, burn: 0, burnT: 0, seenT: -9 });
+  const cellCentre = (m, k) => [(k % m.W + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE];
+  // the first floor cell of a map with a pit beside it and two floor cells behind, with the unit step toward the pit
+  const edgeOf = (m) => { const pits = new Set(m.pits), steps = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let k = m.W * 3; k < m.W * (m.H - 3); k++) { if (m.cells[k] !== 1) continue;
+      const step = steps.find(([dx, dy]) => { const o = dx + dy * m.W; return pits.has(k + o) && m.cells[k - o] === 1 && m.cells[k - 2 * o] === 1; }); if (step) return { k, dx: step[0], dy: step[1] }; }
+    return null; };
+
+  // a look that says its pits drop (pitDrop) lets a blow toward one carry a monster in, where it falls; the hero finds a wall there, as ever
+  function pitDropCheck(out) {
+    for (const [id, L] of Object.entries(D.FLOOR_LOOKS)) if (L.pitDrop && !L.relief.pit && !L.relief.rift) out.push(`pit drop: ${id} drops into pits it never lays`);
+    let tried = 0;
+    for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const S = spawn(0, {}); S.run = newRun(S, mode, sd); if (f > 1) SIMX.enterFloor(S, S.run, f); S.screen = 'play';
+      const R = S.run, m = R.map, tag = `pit drop ${mode} ${sd}/${f}`, edge = m.pits.length ? edgeOf(m) : null; if (!edge) continue;
+      if (hasDrops(m) !== !!D.floorLookOf(m).pitDrop) { out.push(`${tag}: its drops do not follow its look's pitDrop`); continue; } if (!hasDrops(m)) continue;
+      tried++; const { k, dx, dy } = edge, [cx, cy] = cellCentre(m, k), x = cx + dx * EDGE_OFFSET * TILE, y = cy + dy * EDGE_OFFSET * TILE;
+      const into = pitMonster(R, x, y), away = pitMonster(R, x, y); R.en = [into, away]; R.hero.x = m.spawn.x; R.hero.y = m.spawn.y;
+      if (!brinkOf(m, into)) out.push(`${tag}: a skeleton a step off a pit is not marked`);
+      hitEnemy(S, R, into, 1, false, x - dx * BLOW_REACH, y - dy * BLOW_REACH); hitEnemy(S, R, away, 1, false, x + dx * BLOW_REACH, y + dy * BLOW_REACH);
+      const driven = (e) => Math.hypot(e.kbx, e.kby);
+      if (!(driven(into) > driven(away) * D.BRINK.kb * 0.95)) out.push(`${tag}: a blow toward the pit drives ${Math.round(driven(into))} against ${Math.round(driven(away))} away from it`);
+      for (let i = 0; i < SETTLE_STEPS; i++) step(S, { keys: [] });
+      if (into.fallT === undefined) out.push(`${tag}: a skeleton driven at a pit does not fall`);
+      if (away.fallT !== undefined) out.push(`${tag}: a skeleton driven away from a pit falls`);
+      const h = R.hero; [h.x, h.y] = [cx, cy];
+      for (let i = 0; i < HERO_PUSH_STEPS; i++) move(m, h, dx * HERO_PUSH_STRIDE, dy * HERO_PUSH_STRIDE, K.R, false);
+      if (m.pits.includes(Math.floor(h.y / TILE) * m.W + Math.floor(h.x / TILE))) out.push(`${tag}: the hero walks into a pit`);
+    }
+    if (!tried) out.push('pit drop: no floor of the looks laid a pit edge to try');
+  }
+
   // a stretch that starts below the campaign's first floor brings the campaign's hero: the levels and arms the floors above give, laid out as
   // the campaign lays them, the same for the same seed; a stretch from the first floor brings the plain hero
   function arrivalCheck(out) {
@@ -185,6 +217,7 @@
   SIMX.checks.add('floorLooksFloorsCheck', floorsCheck, { slow: true });
   SIMX.checks.add('floorLooksMappingCheck', mappingCheck);
   SIMX.checks.add('floorLooksWadeCheck', wadeCheck, { slow: true });
+  SIMX.checks.add('floorLooksPitDropCheck', pitDropCheck, { slow: true });
   SIMX.checks.add('floorLooksArrivalCheck', arrivalCheck, { slow: true });
   SIMX.checks.add('floorLooksSeamsCheck', seamsCheck, { slow: true });
   SIMX.checks.add('floorLooksHallRoomCheck', hallRoomCheck, { slow: true });

@@ -101,6 +101,12 @@
   const crustAt = (m, k) => { const s = crustSet(m); return !!s && s.has(k) && !(m.melt && m.melt[k] && m.melt[k].hot); };
   // the plateaus' chasm (TASKS 400): the rock below the top wall, which only a blow knocks a monster into (TASKS 401)
   const chasm = (m, tx, ty) => !!m.cliff && tx > 0 && ty > 0 && tx < m.W - 1 && ty < m.H - 1 && ty >= m.cliff[tx] && m.cells[ty * m.W + tx] === 0 && !(m.stub && m.stub.includes(ty * m.W + tx));
+  // a hewn look's pits and rifts (m.pits, deep-water cells in the sim) are a drop for monsters when the look says so (data_looks.js pitDrop): a blow carries a monster in, and it falls
+  const PITS = new WeakMap();
+  const pitSet = (m) => { let s = PITS.get(m); if (!s) PITS.set(m, s = new Set(m.pits && m.pits.length && D.floorLookOf(m).pitDrop ? m.pits : [])); return s; };
+  const pitAt = (m, tx, ty) => pitSet(m).has(ty * m.W + tx);
+  const fallsAt = (m, tx, ty) => chasm(m, tx, ty) || pitAt(m, tx, ty);
+  const hasDrops = (m) => !!m.cliff || pitSet(m).size > 0;
   // lava (3) can be entered — it burns — by the hero (not on the plateaus, where it stops him at the bank as deep water does, TASKS
   // 401, but for a boss's tongues of it, which he must be able to cross) and by a monster knocked into it; a monster never walks into it on its own. lavaOk 2: a blow carries a monster into the chasm
   // a sealed arena's lava is no way out for the hero: a river of the fire biome runs through its wall in about one floor-6 arena in
@@ -114,12 +120,12 @@
         for (let u = u0; u <= u1; u++) for (const v of [v0 - 1, v0 + 2]) { const q = (hor ? v : u) * m.W + (hor ? u : v); if (m.cells[q] === 3) r.add(q); } } }
     return r.has(k); };
   const solidAt = (m, x, y, mon, lavaOk) => { const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE), c = cell(m, tx, ty);
-    if (c === 3) { const k = ty * m.W + tx; if (railed(m, k)) return true; if (!mon && sealedOut(m, tx, ty)) return true; if (crustAt(m, k)) return !!mon && !lavaOk; return !lavaOk && !(!mon && m.arenaLava && m.arenaLava.includes(k)); } if (c === 0 && lavaOk === 2 && chasm(m, tx, ty)) return false; return c !== 1; };
+    if (c === 3) { const k = ty * m.W + tx; if (railed(m, k)) return true; if (!mon && sealedOut(m, tx, ty)) return true; if (crustAt(m, k)) return !!mon && !lavaOk; return !lavaOk && !(!mon && m.arenaLava && m.arenaLava.includes(k)); } if (lavaOk === 2 && (c === 0 ? chasm(m, tx, ty) : c === 6 && pitAt(m, tx, ty))) return false; return c !== 1; };
   // the brink (TASKS 476, data.js BRINK): a cell a monster sinks or falls in; whether one can be pushed off at all; the drop cell
   // within `near` of it, if any (nearest first); whether a blow from (sx, sy) drives it at a drop
-  const dropCell = (m, tx, ty) => (cell(m, tx, ty) === 3 && !crustAt(m, ty * m.W + tx)) || chasm(m, tx, ty);
+  const dropCell = (m, tx, ty) => (cell(m, tx, ty) === 3 && !crustAt(m, ty * m.W + tx)) || fallsAt(m, tx, ty);
   const pushable = (e) => { const E = ENEMIES[e.type]; return e.deadT < 0 && !E.ghost && !E.lava && !E.heavy && !E.deep && !e.elite && e.type !== 'brute' && !D.BOSSES[e.type] && e.sinkT === undefined && e.fallT === undefined; };
-  const brinkOf = (m, e) => { if (!m.cliff || !pushable(e)) return null; const tx0 = Math.floor(e.x / TILE), ty0 = Math.floor(e.y / TILE); let best = null;
+  const brinkOf = (m, e) => { if (!hasDrops(m) || !pushable(e)) return null; const tx0 = Math.floor(e.x / TILE), ty0 = Math.floor(e.y / TILE); let best = null;
     for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const tx = tx0 + i, ty = ty0 + j; if (!dropCell(m, tx, ty)) continue;
       const x = Math.max(tx * TILE, Math.min((tx + 1) * TILE, e.x)), y = Math.max(ty * TILE, Math.min((ty + 1) * TILE, e.y)), d = Math.hypot(x - e.x, y - e.y);
       if (d <= D.BRINK.near && (!best || d < best.d)) best = { x, y, d, tx, ty }; } return best; };
@@ -382,7 +388,7 @@
   Object.assign(SIMX, {
     D, DG, TILE, ENEMIES, BAL, eliteK, windOf, under, ELITE_MODS, BASES, CONSUMABLES, RARITY, AFFIXES, ABILITIES, META, UI, DT, VIEW, VIEW_H, viewFor, setView, uiDy,
     zoomOf, WIN, toPx, K, EEL_MOUTH, rnd, ri, pick, ev, queueMsg, msgChain, showQueuedMsg, FROM, sealOf, RUN, STAGE, dep, lastFloor, exitKind, campaignDone, dif, who, statsOf, initStats, tally, deathOf, hardcore,
-    logFloor, add, potCount, angDiff, cell, inRoom1, inStart, CRUST, thinSet, crustSet, crustAt, chasm, solidAt, dropCell, pushable,
+    logFloor, add, potCount, angDiff, cell, inRoom1, inStart, CRUST, thinSet, crustSet, crustAt, chasm, pitAt, fallsAt, hasDrops, solidAt, dropCell, pushable,
     brinkOf, atBrink, onLava, wadeK, inWater, onPlate, WEB, webAt, GOO, ORB, soaked, gooAt, boxHit, move, shove, inSolid, nearestSpot, WALL_ESCAPE, trappedInProps, propEscape, propSeams, solidC, pinch,
     losClear, nearOnSegment, overLava, doorLock, doorTwin, flow, homeFlow, wallPropCells, reveal, clampCam, snapCam, camAimY, camEdges, CAM_FEET, CAM_LOOK });
 })(typeof window !== 'undefined' ? window : globalThis);

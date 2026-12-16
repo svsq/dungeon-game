@@ -1550,6 +1550,25 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] приход героя: опыт убитых, сундуки и босс этажей выше окна, надеть лучшее
 - [ ] `killXp` — одна формула для убийства и для прихода
 
+## 85. Кромка `BRINK` у провалов обликов: врагов можно столкнуть (2424)
+
+**Что делает JS.** Раньше провал облика (клетки `m.pits`: яма зала и расщелина под мостом, в симе клетка 6) был стеной для всех: врага туда не столкнуть, `brinkOf` молчал, потому что у карты облика нет `m.cliff`. Теперь поле облика `pitDrop` (по умолчанию `false`, у кирпича и ледника `true`) делает эти клетки обрывом для врагов, как провалы и лава пещер; для героя провал остаётся стеной.
+- **Что называется обрывом.** В `sim_core.js` `pitSet(m)` (кеш на карту; пуст, если облик без `pitDrop`) и `pitAt`; `fallsAt` = плато-пропасть пещеры (`chasm`) или клетка `pitSet`; `hasDrops(m)` = карта с `m.cliff` или с непустым `pitSet`. Одна проверка вместо четырёх `m.cliff`: её читают `brinkOf` (кромка у врага), удар героя (`hitEnemy`: толчок к обрыву в `BRINK.kb` раза сильнее), отбрасывание врага (`stepMonsters`) и кольцо кромки у врага (`scene_fx.js`, через `SIM.Q.hasDrops`).
+- **Падение.** Отбрасывание врага идёт с `lavaOk` 2, как на плато; `solidAt` при 2 пропускает клетки обрыва (плато-пропасть и пит), так что тело влетает в яму; `stepMonsters` ставит `fallT` по `fallsAt`, дальше всё как в пещере (событие `fall`, смерть за `DOOM.fall`, добыча на ближайшем полу `landOf`). Враг сам в яму не ходит (обычное движение без `lavaOk` 2), боссы, элиты, призраки, тяжёлые и глубинные не сталкиваются (`pushable`).
+- **Полёт после удара.** Шаг ходьбы врага (погоня и возврат домой) раньше выталкивал тело, влетевшее краем в обрыв, обратно на пол, и центр не доходил до клетки ямы. Пока тело ещё летит от удара (`kbx`, `kby` не ноль), оба шага идут с `lavaOk` 2 (`flightOk` в `sim_enemies.js`), если на карте есть обрыв и это не призрак и не босс. Это касается и пещер.
+- **Не менялось.** Герой: яма — стена, рывок и натиск не проходят; лава, хрупкая корка, мосты, `m.cliff` и сами плато.
+- **Проверка записи.** `floorLooksPitDropCheck`: облик с `pitDrop` обязан класть яму или расщелину (`relief.pit`, `relief.rift`).
+
+**Где.** `live/data_looks.js` (`LOOK_DEFAULTS`, `LOOK_FIELDS`, `pitDrop` у `redbrick` и `glacier`), `live/sim_core.js` (`pitSet`, `pitAt`, `fallsAt`, `hasDrops`, `solidAt`, `dropCell`, `brinkOf`), `live/sim_enemies.js` (`flightOk`, `stepMonsters`), `live/sim_hero.js`, `live/sim.js` (`Q.hasDrops`), `live/scene_fx.js`, `live/sim_checks_floorlooks.js` (`pitDropCheck`).
+
+**Проверка JS.** `floorLooksPitDropCheck` (сиды 1–6, этажи окон обликов, где есть кромка ямы): скелет в четверти клетки от ямы помечен `brinkOf`; удар к яме толкает в `BRINK.kb` раза дальше удара от неё; сбитый к яме падает (`fallT`), сбитый от неё нет; герой, идущий в яму, остаётся на полу. `tune.cjs` чисто.
+
+**Учесть.** Порт хранит `pitDrop` в записи облика и считает обрыв одной функцией от карты (плато-пропасть, лава без корки, яма облика); сталкивание врага берёт ту же функцию и в расчёте кромки, и в движении, и в показе кольца.
+
+- [ ] поле облика `pitDrop`, множество клеток ям и расщелин по нему
+- [ ] одна функция «обрыв» для кромки, сталкивания и падения врага
+- [ ] герой яму по-прежнему не проходит
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1624,4 +1643,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 27. Журнал, записки, доска, разговор на kit B | `ui_town.js` `JOURNAL_BOOK`, `JOURNAL`, `NOTES_LIST`, `BOARD`, `bookTabs`, `UI.note`, `UI.talk` `paper`; `ui_kit.js` `PORT.frames.talk`, `portIn(art)`; `hud.js` `jBook`, `listRow`, `journal`, `notes`, `note`, `board`, `talk`; `sim_ui.js` `SCREEN.notes` | `kitScreensCheck`, `portCheck`, `labelFitCheck`, `uiCheck` | переписать |
 | 27. Облики героя | `data_hero.js` `LOOK_IDS`, `LOOKS`, `lookOf`, `lookPick`; `sim_floor.js` `newRun`; `scene_hero.js`; `hud.js` `portraitOf`, `lookCells`; `ui_menu.js` `CLS_LOOK`; `sim_ui.js` `setLook`, `stepLook` | `lookCheck` | копировать данные + переписать |
 | 28. Ход по воде и приход героя в окно | `data_looks.js` `WATER_FEET`, `waterFeetOf`; `sim_core.js` `wadeK`; `data_runs.js` `LOOKED_FLOORS.start`; `sim_floor.js` `ARRIVALS`; `sim_hero.js` `killXp` | `floorLooksWadeCheck`, `floorLooksArrivalCheck` | копировать данные + переписать |
+| 29. Кромка у провалов обликов | `data_looks.js` `pitDrop`; `sim_core.js` `pitSet`, `fallsAt`, `hasDrops`, `brinkOf`, `solidAt`; `sim_enemies.js` `stepMonsters`; `sim_hero.js` `hitEnemy`; `scene_fx.js` кольцо кромки | `floorLooksPitDropCheck` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

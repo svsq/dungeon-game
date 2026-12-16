@@ -340,7 +340,7 @@
     }
     // the brink (TASKS 476): a monster the hero could drive off an edge (SIM.Q.brinkOf) has a ring at its feet beating slowly and the
     // edge by it lit, while the hero is near enough to make it a move
-    if (m.cliff) for (const e of R.en) { if (Math.hypot(e.x - R.hero.x, e.y - R.hero.y) > 420 || !known(e.x, e.y)) continue; const b = SIM.Q.brinkOf(m, e); if (!b) continue;
+    if (SIM.Q.hasDrops(m)) for (const e of R.en) { if (Math.hypot(e.x - R.hero.x, e.y - R.hero.y) > 420 || !known(e.x, e.y)) continue; const b = SIM.Q.brinkOf(m, e); if (!b) continue;
       // (the ring at its feet, on the dark floor: on the lava's own glare a ring at the edge was lost)
       const X = sx(e.x), Y = sy(e.y), beat = 0.7 + 0.3 * Math.sin(GT * 5 + e.id), a = (1 - b.d / D.BRINK.near * 0.5) * beat;
       // (a gain: yellow-green chevrons at its feet running toward the edge it can be driven off, TASKS 487)
