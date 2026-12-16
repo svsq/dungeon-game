@@ -194,6 +194,8 @@
   // decals: `per100` laid a room for every 100 cells of its floor, `foot` the share of them at a wall's foot, `fight` the share of a
   // fighting room's drawn from the fight pool, `light` the share by a lamp or a candle; `path` a corridor cell's chance of one; `most`
   // the share of a floor's decals one painting may take, so no one of them reads as a stamp
+  // (`near`: its marks lie within that many cells of the rock, and `open` of the floor's own wear lie on every 100 cells of the open
+  // floor farther in, where the concepts' halls are clean; without `near` they lie over the whole room)
   // pools: the decals of each kind of place; material: the floor's own wear, the only marks a hall's clear middle takes
   // clear: a hall's middle square `middle` cells a side keeps nothing but the material (never more than the room less `margin` cells
   // each side), and nothing stands within `hero` cells of the spawn, the stairs, a door's cells, a trap's plate or the start's fire
@@ -214,7 +216,7 @@
   // off each of its banks take nothing solid
   const WAYS = { throat: 3, mouth: 2, front: 2, pad: 4, wall: 48, near: 1, ford: 2, skip: ['shop', 'secret'], plug: { least: 40, run: 3, wide: 3, cover: 0.4, edge: 4, rows: 4, share: 0.5 }, aloof: { n: [], reach: 0 } };
   const REDBRICK_DRESS = {
-    decals: { per100: 30, foot: 0.4, fight: 0.3, light: 0.12, path: 0.14, most: 0.12 },
+    decals: { per100: 30, foot: 0.4, fight: 0.3, light: 0.12, path: 0.14, most: 0.12, near: 2, open: 3 },
     pools: {
       wear: ['dc_drag_rb', 'dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_pebbles_rb', 'dc_crumbs_rb', 'dc_nails_rb', 'dc_grease_rb', 'dc_shavings_rb', 'dc_glass_rb'],
       foot: ['dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_rubble_rb_c', 'dc_pebbles_rb', 'dc_moss_rb', 'dc_strawspill_rb_a'],
@@ -327,7 +329,7 @@
       ice_altar_gl: [96, 56, 'crystal'], sarcophagus_gl_a: [46, 64, 'crystal'], sarcophagus_gl_b: [87, 37, 'crystal'], lectern_gl: [38, 56, 'wood'], ice_column_gl: [44, 80, 'crystal'],
   };
   const GLACIER_DECALS = ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c',
-    'dc_snowdrift_gl_a', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowbank_gl_a', 'dc_snowbank_gl_b', 'dc_snowbank_gl_c', 'dc_snowprints_gl_a', 'dc_snowprints_gl_b', 'dc_snowprints_gl_c',
+    'dc_snowdrift_gl_a', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowbank_gl_a', 'dc_snowbank_gl_b', 'dc_snowbank_gl_c',
     'dc_iceshard_gl_a', 'dc_iceshard_gl_b', 'dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_icepuddle_gl_a', 'dc_icepuddle_gl_b', 'dc_melt_gl', 'dc_grit_gl', 'dc_coins_gl', 'dc_bottle_gl',
     'dc_strawspill_gl_a', 'dc_strawspill_gl_b', 'dc_strawbed_gl_a', 'dc_strawbed_gl_b', 'dc_strawbed_gl_c', 'dc_bones_gl_a', 'dc_bones_gl_b', 'dc_bonepile_gl_a', 'dc_bonepile_gl_b',
     'dc_rubble_gl_a', 'dc_rubble_gl_b', 'dc_rubble_gl_c', 'dc_winepuddle_gl', 'dc_winedrops_gl_a', 'dc_winedrops_gl_b', 'dc_bloodsplat_gl', 'dc_grain_gl', 'dc_ash_gl_a', 'dc_ash_gl_b',
@@ -339,18 +341,17 @@
   const ICICLES_SMALL = { w: 24, lift: [46, 48], p: 3 }, ICICLES_MID = { w: 28, lift: [36, 38], p: 2 }, ICICLES_LONG = { w: 26, lift: [22, 24], p: 1 };
   const RIM_ICICLES = { w: 24, lift: [3, 5], p: 1 };
   const GLACIER_DRESS = {
-    decals: { per100: 30, foot: 0.45, fight: 0.25, light: 0.12, path: 0.16, most: 0.06 },
+    decals: { per100: 30, foot: 0.45, fight: 0.25, light: 0.12, path: 0.16, most: 0.06, near: 2, open: 1.5 },
     pools: {
-      wear: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c', 'dc_snowprints_gl_a', 'dc_snowprints_gl_b',
-        'dc_snowprints_gl_c', 'dc_icepuddle_gl_a', 'dc_icepuddle_gl_b', 'dc_grit_gl', 'dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_clods_gl', 'dc_splinters_gl'],
+      wear: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c', 'dc_icepuddle_gl_a', 'dc_icepuddle_gl_b', 'dc_grit_gl', 'dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_clods_gl', 'dc_splinters_gl'],
       // (the small drifts twice over were the floor's most common decals, 51 a floor, read as grey clouds in the dark: the banks and frost take their turns)
       foot: ['dc_snowdrift_gl_a', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowbank_gl_a', 'dc_snowbank_gl_b', 'dc_snowbank_gl_c', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c',
         'dc_rubble_gl_a', 'dc_rubble_gl_b', 'dc_rubble_gl_c', 'dc_strawspill_gl_a', 'dc_strawspill_gl_b'],
       fight: ['dc_bloodsplat_gl', 'dc_bloodsplat_gl', 'dc_bones_gl_a', 'dc_bones_gl_b', 'dc_bonepile_gl_b', 'dc_coins_gl', 'dc_pelt_gl', 'dc_iceshard_gl_a', 'dc_iceshard_gl_b'],
       light: ['dc_ash_gl_a', 'dc_ash_gl_b', 'dc_melt_gl', 'dc_coins_gl', 'dc_crumbs_gl'],
-      path: ['dc_snowprints_gl_c', 'dc_icecrack_gl_c', 'dc_iceshard_gl_b', 'dc_rubble_gl_c', 'dc_grit_gl', 'dc_strawspill_gl_b'],
+      path: ['dc_icecrack_gl_c', 'dc_iceshard_gl_b', 'dc_rubble_gl_c', 'dc_grit_gl', 'dc_strawspill_gl_b'],
     },
-    material: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c', 'dc_snowprints_gl_c', 'dc_grit_gl'],
+    material: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_grit_gl'],
     clear: { middle: 8, margin: 3, hero: 1 },
     litter: { p: 1, reach: 2 },
     apart: 3, pile: ['barrel', 'crate'],

@@ -283,15 +283,20 @@
       const material = PL.wear.filter((n) => DR.material.includes(n)), lamps = [...torches.filter((t) => t.kind !== 'wall'), ...decor.filter((d) => DGX.LIGHT_R[d.n])];
       const lay = (x, y, n, lean) => fitDecal({ x: (x + 0.5 + (lean ? lean[0] : (Dd() - 0.5) * DECAL_JITTER)) * TILE, y: (y + 0.5 + (lean ? lean[1] : (Dd() - 0.5) * DECAL_JITTER)) * TILE, n, f: Dd() < 0.5 ? 1 : 0, s: DECAL_SCALE[0] + DECAL_SCALE[1] * Dd() });
       const clearAt = (r, x, y) => inMiddle(r, x, y) || zone.has(y * W + x);
+      // (a look whose decals keep `near` the walls: its marks lie within that many cells of the rock, and the open floor farther in
+      // takes `open` of the floor's own wear for every 100 of its cells)
+      const byWall = (x, y) => { for (let j = -DC.near; j <= DC.near; j++) for (let i = -DC.near; i <= DC.near; i++) if (Math.abs(i) + Math.abs(j) <= DC.near && rock(x + i, y + j)) return true; return false; };
       for (const r of rooms) { if (r.type === 'shop') continue;
-        const cells = cellsOf(r, (x, y) => !wet.has(y * W + x)), n = Math.round(cells.length * DC.per100 / 100), fight = r.type === 'combat' || r.type === 'exit' || r.type === 'boss';
+        const dry = cellsOf(r, (x, y) => !wet.has(y * W + x)), cells = DC.near === undefined ? dry : dry.filter(([x, y]) => byWall(x, y)), inner = DC.near === undefined ? [] : dry.filter(([x, y]) => !byWall(x, y));
+        const n = Math.round(cells.length * DC.per100 / 100), fight = r.type === 'combat' || r.type === 'exit' || r.type === 'boss';
         const foot = cells.filter(([x, y]) => N4.some(([dx, dy]) => rock(x + dx, y + dy)) && !clearAt(r, x, y)), byLamp = cells.filter(([x, y]) => !clearAt(r, x, y) && lamps.some((o) => Math.hypot(o.x - wx(x), o.y - wy(y)) < 2 * TILE));
         const nFoot = Math.round(n * DC.foot), nLight = byLamp.length ? Math.round(n * DC.light) : 0, nFight = fight ? Math.round(n * DC.fight) : 0;
         for (let i = 0; i < nFoot && foot.length; i++) { const [x, y] = dpick(foot), d = N4.find(([dx, dy]) => rock(x + dx, y + dy)); lay(x, y, dpick(PL.foot), [d[0] * FOOT_LEAN, d[1] * FOOT_LEAN]); }
         for (let i = 0; i < nLight; i++) { const [x, y] = dpick(byLamp); lay(x, y, dpick(PL.light)); }
         const loose = cells.filter(([x, y]) => !clearAt(r, x, y));
         for (let i = 0; i < nFight && loose.length; i++) { const [x, y] = dpick(loose); lay(x, y, dpick(PL.fight)); }
-        for (let i = nFoot + nLight + nFight; i < n && cells.length; i++) { const [x, y] = dpick(cells); lay(x, y, dpick(clearAt(r, x, y) ? material : PL.wear)); } }
+        for (let i = nFoot + nLight + nFight; i < n && cells.length; i++) { const [x, y] = dpick(cells); lay(x, y, dpick(clearAt(r, x, y) ? material : PL.wear)); }
+        for (let i = Math.round(inner.length * (DC.open || 0) / 100); i > 0; i--) { const [x, y] = dpick(inner); lay(x, y, dpick(material)); } }
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === 1 && !wet.has(y * W + x) && !rooms.some((q) => inBox(q, x, y)) && !zone.has(y * W + x) && Dd() < DC.path) lay(x, y, dpick(PL.path));
       for (const s of stains) fitDecal(s); };
 

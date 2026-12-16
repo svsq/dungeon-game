@@ -10,7 +10,8 @@
   const WEB_ROWS_OVER = 2;
   // over the floors checked: the decals a floor's 100 cells of floor against the dressing's per100 [least, most], the wall details per
   // 8 cells of top-wall face against its per8 at least, the wall details' kinds at least, the set-piece halls a floor at least
-  const DECALS_SPAN = [0.6, 1.6], WALL_SHARE = 0.3, WALL_KINDS = 7, SET_HALLS = 1;
+  // OPEN_MOST: the open floor's decals against the dressing's `per100`, where its marks keep near the walls
+  const DECALS_SPAN = [0.6, 1.6], OPEN_MOST = 0.3, WALL_SHARE = 0.3, WALL_KINDS = 7, SET_HALLS = 1, STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const layFloor = (mode, runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode, runSeed, from: 1, town: 0 });
   const cellAt = (m, x, y) => Math.floor(y / TILE) * m.W + Math.floor(x / TILE);
   const footCell = (m, d) => cellAt(m, d.x, d.y - 1);
@@ -61,12 +62,23 @@
   const rimUnderFloor = (m) => (m.rim || []).filter((k) => m.cells[k - m.W] === 1).length;
 
   const faceCells = (m) => { let n = 0; for (let y = 2; y < m.H; y++) for (let x = 0; x < m.W; x++) if (m.cells[y * m.W + x] === 1 && rockAt(m, x, y - 1) && rockAt(m, x, y - 2)) n++; return n; };
+  // a floor's cells and decals by the rock (within `near` steps of it) and in the open farther in
+  const decalsBySide = (m, near) => { const steps = new Int16Array(m.W * m.H).fill(-1), queue = [];
+    m.cells.forEach((c, k) => { if (c === 0) { steps[k] = 0; queue.push(k); } });
+    for (let i = 0; i < queue.length; i++) { const k = queue[i], x = k % m.W, y = (k - x) / m.W;
+      for (const [dx, dy] of STEPS) { const X = x + dx, Y = y + dy, n = Y * m.W + X; if (X < 0 || Y < 0 || X >= m.W || Y >= m.H || steps[n] >= 0) continue; steps[n] = steps[k] + 1; queue.push(n); } }
+    const sides = { wall: { cells: 0, decals: 0 }, open: { cells: 0, decals: 0 } }, sideOf = (k) => sides[steps[k] > near ? 'open' : 'wall'];
+    m.cells.forEach((c, k) => { if (c === 1) sideOf(k).cells++; }); for (const d of m.decals) sideOf(cellAt(m, d.x, d.y)).decals++;
+    return sides; };
   function amountIssues(floors, DR, out) {
     const floorCells = (m) => m.cells.filter((c) => c === 1).length;
     const onFace = (m) => { const under = new Set(rimHangsOf(m, DR)); return m.decor.filter((d) => d.wall && DR.wall.kinds[d.n] && !under.has(d)); };
     const decals = mean(floors.map((m) => m.decals.length * 100 / floorCells(m))), wall = mean(floors.map((m) => onFace(m).length * 8 / Math.max(1, faceCells(m))));
     const kinds = new Set(floors.flatMap((m) => m.decor.filter((d) => d.wall && DR.wall.kinds[d.n]).map((d) => d.n))), halls = mean(floors.map((m) => m.rooms.filter((r) => r.set).length));
-    if (decals < DECALS_SPAN[0] * DR.decals.per100 || decals > DECALS_SPAN[1] * DR.decals.per100) out.push(`dress: ${decals.toFixed(1)} decals to 100 cells of floor against ${DR.decals.per100}`);
+    const near = DR.decals.near, sides = near === undefined ? null : floors.map((m) => decalsBySide(m, near)), per100 = (side) => mean(sides.map((s) => s[side].decals * 100 / Math.max(1, s[side].cells)));
+    const laid = sides ? per100('wall') : decals;
+    if (laid < DECALS_SPAN[0] * DR.decals.per100 || laid > DECALS_SPAN[1] * DR.decals.per100) out.push(`dress: ${laid.toFixed(1)} decals to 100 cells of floor against ${DR.decals.per100}`);
+    if (sides && per100('open') > OPEN_MOST * DR.decals.per100) out.push(`dress: ${per100('open').toFixed(1)} decals to 100 cells of the open floor, the floor by the walls takes ${DR.decals.per100}`);
     if (wall < WALL_SHARE * DR.wall.per8) out.push(`dress: ${wall.toFixed(2)} wall details to 8 cells of face against ${DR.wall.per8}`);
     if (kinds.size < WALL_KINDS) out.push(`dress: ${kinds.size} kinds of wall detail`);
     if (halls < SET_HALLS) out.push(`dress: ${halls.toFixed(1)} set-piece halls a floor`);
