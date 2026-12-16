@@ -168,7 +168,8 @@
       placeIssues(m, L.dress, tag, out); pileIssues(m, L.dress, tag, out); yieldIssues(m, L, tag, out); detailIssues(m, L, tag, out); wayIssues(m, L, tag, out); rewardIssues(m, tag, out); webIssues(m, L, tag, out); trapIssues(m, L, tag, out);
       (byLook[L.id] = byLook[L.id] || []).push(m);
       const campaign = layFloor('campaign', sd, campaignFloor);
-      if (campaign.trim || campaign.decor.some((d) => d.span !== undefined || d.alt)) out.push(`campaign ${sd}/${campaignFloor}: a floor of the campaign carries a dressing`); }
+      if (campaign.trim || campaign.decor.some((d) => d.span !== undefined || d.alt)) out.push(`campaign ${sd}/${campaignFloor}: a floor of the campaign carries a dressing`);
+      rewardIssues(campaign, `campaign ${sd}/${campaignFloor}`, out); }
     for (const [id, floors] of Object.entries(byLook)) { amountIssues(floors, D.FLOOR_LOOKS[id].dress, out); altVariantIssues(floors, D.FLOOR_LOOKS[id], out); }
   }
 

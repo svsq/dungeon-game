@@ -1792,6 +1792,19 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] разведение с правом отброса (`crowd`)
 - [ ] самопроверка толпы у края в `pitDropCheck`
 
+## 99. Комната за замком или тайная всегда с наградой — и в кампании (2427)
+
+**Что делает JS.** `layReward` (`dungeon_fill.js`): если в комнате за замком или тайной не встали ни сундук (у стены, `wallSpot`, или на свободной клетке с запасом), ни груда золота, сундук встаёт на любую свободную клетку комнаты (`spot(r, 0)`, ярус 4 у тайной, 3 у запертой). Раньше так было только на этажах обликов (`hewn`), теперь на всех. **Карты кампании меняются намеренно**: `samecheck --only gen` — 14 из 45 ключей (кампания и бесконечный спуск; пещеры и магма байт в байт). На сидах 1–40 кампании комнат за замком и тайных без награды было 14 из 1469, стало 0 из 1468.
+
+**Где.** `live/dungeon_fill.js` (`layReward`), `live/sim_checks_dress.js` (`dressCheck`: `rewardIssues` и для этажей кампании).
+
+**Проверка JS.** `dressCheck`: `rewardIssues` теперь и на этажах кампании тех же сидов; без правки падает (`campaign 77/3`, `campaign 4242/2`: запертая комната 8 без награды).
+
+**Учесть.** Порт ставит сундук награды на любую свободную клетку, если у стены и с запасом места нет, на всех этажах.
+
+- [ ] запасная клетка сундука награды на всех этажах
+- [ ] `rewardIssues` на этажах кампании
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1880,4 +1893,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 40. Пробка от 40 px, скамьи у проёмов, броды по всей ширине | `data_looks.js` `WAYS`; `dungeon_ways.js`; `dungeon_waters.js` `fordsAcross`; `dungeon_fill.js` переклад | `dressCheck` (`wayIssues`), `summary.cjs`, `terrain3.cjs` | копировать данные + переписать |
 | 41. Тёмная комната по своим клеткам, мягкая кайма | `sim_events.js` `darkRoomCells`; `dungeon.js` `isRockCell`; `scene_light.js` `darkShape`, `DARK_EDGE`, `DARK_FRINGE` | `darkCellsCheck` | копировать данные + переписать |
 | 42. Толпа у края провала не мешает падению | `sim_enemies.js` `crowd`, `flightOk` | `floorLooksPitDropCheck` | переписать |
+| 43. Награда комнаты за замком всегда есть | `dungeon_fill.js` `layReward` | `dressCheck` (`rewardIssues`) | переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |
