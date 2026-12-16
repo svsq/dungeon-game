@@ -34,7 +34,7 @@
           if (!inMap(X, Y) || reached.has(q)) continue; reached.add(q); next.push(q); fringe.push([X, Y, jittered(share, X, Y)]); } }
       ring = next; }
     held.rooms.set(room, shape = { runs, fringe }); return shape; };
-  const abyssEdge = (m, B) =>(B.cave ? ABYSS_EDGE.cave : SCX.drawnLook(m).wallBand ? ABYSS_EDGE.band : ABYSS_EDGE.masonry);
+  const abyssEdge = (m, B) => (B.cave ? ABYSS_EDGE.cave : SCX.drawnLook(m).wallBand ? [SCX.voidGrid(SCX.drawnLook(m)), ABYSS_EDGE.band[1]] : ABYSS_EDGE.masonry);
   SCX.lightPass = (F) => {
     const {
       B, GL, GT, MH, MW, R, ST, TL, basaltOcc, cx, cy, flick, fuseAt, h, hid, known, lavaBeat, lavaCells, lavaSrc, m, seen, st, sx, sy, t,

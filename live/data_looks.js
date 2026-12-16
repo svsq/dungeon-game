@@ -6,7 +6,7 @@
 // Every biome has a look of its own id, so a floor with no look named takes its biome's.
 (function (root) {
   const D = root.DATA || (root.DATA = {});
-  const { ARCH, BIOMES, GLACIER_LANTERNS } = D;
+  const { ARCH, BIOMES, GLACIER_LANTERNS, TILE } = D;
   // planWeight: plan name → weight, over ROOM_PLANS' own; zones: the biomes an accent room may take (none: the floor keeps one look);
   // sheets: the textures a look lays in place of its biome's (floor, wall, top), plus floorPath (the corridors' floor) and rim (the low
   // rim's strips, one strip's height a cell); tile: the px after which each of them repeats, whole cells; skin: the biome's colour
@@ -35,7 +35,10 @@
   // wallBand: its walls drawn as the concept's ribbon one stone thick, the wall top laid only `reach` cells of rock out from the floor
   // and the faces, the abyss past it cut along the cells' edges (none: the old mass of tops, broken off into the abyss block by block)
   const ROOM_SIDES = ['u', 'd', 'l', 'r'];
-  const WALL_BAND = { reach: 1 };
+  // cap: the px of wall top drawn over a face, the low rim then drawn as the same caps, a side wall's turned to run along it; slant: its
+  // walls across the screen run obliquely where the floor's edge steps (dungeon_slants.js wallSlants reads these knobs)
+  const SLANT_WALLS = ['back', 'front'];
+  const WALL_BAND = { reach: 1, cap: 16, slant: { rise: 2, run: 2, deep: { back: 4, front: 3 } } };
   // the old mass of wall tops: laid out to this many cells of rock; a band is never thicker
   const WALL_MASS_REACH = 3;
   const PLAIN_SECRET_COVERS = ['banner', 'banner', 'shelf', 'shelf', 'statue', 'statue', 'lever', 'lever'];
@@ -635,7 +638,10 @@
       trapIssues(L.trap || {}).forEach((s) => out.push(`look ${id}: its trap ${s}`));
       if (L.bright) brightIssues(L.bright).forEach((s) => out.push(`look ${id}: its brightness ${s}`));
       if (L.wallBand && !(Number.isInteger(L.wallBand.reach) && L.wallBand.reach >= 1 && L.wallBand.reach <= WALL_MASS_REACH)) out.push(`look ${id}: its wall band reaches no whole 1 to ${WALL_MASS_REACH} cells of rock`);
-      if (L.wallBand && !L.sheets.top) out.push(`look ${id}: a wall band with no wall-top sheet of its own`); }
+      if (L.wallBand && !L.sheets.top) out.push(`look ${id}: a wall band with no wall-top sheet of its own`);
+      if (L.wallBand && L.wallBand.cap !== undefined && !(L.wallBand.cap > 0 && L.wallBand.cap <= TILE)) out.push(`look ${id}: its wall band's cap is no 1 to ${TILE} px`);
+      const slant = L.wallBand && L.wallBand.slant;
+      if (slant && !(slant.rise >= 1 && slant.run >= 1 && slant.deep && SLANT_WALLS.every((wall) => Number.isInteger(slant.deep[wall]) && slant.deep[wall] >= 1))) out.push(`look ${id}: its wall band's slant has no rise, run and rows of rock by wall (${SLANT_WALLS.join(', ')})`); }
     for (const [mode, M] of Object.entries(runs)) { if (!M.looks) continue;
       for (let f = 1; f <= M.floors; f++) { const on = M.looks.filter((e) => f >= e.from && f <= e.to);
         if (on.length !== 1) out.push(`run ${mode}: floor ${f} has ${on.length} looks, not one`); }

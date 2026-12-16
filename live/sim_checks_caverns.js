@@ -195,7 +195,26 @@
     for (const form of BROKEN_FORMS) if (!DGX.formIssues(form).length) out.push(`cavern forms: the broken form «${form.id}» passes its shaper`);
   }
 
+  // a look whose wall band slants (data_looks.js wallBand.slant): every floor checked has slanted columns and none of them is cut
+  // where there is no rock; a staircase of one-cell steps is slanted column by column from a step's height to none, a wall with no
+  // step is not, and a slant cut into the floor is caught
+  const STAIR = ['    ....', '   .....', '  ......', ' .......', '........'], LEVEL = ['........', '........'];
+  const gridOpen = (rows) => (x, y) => y >= 0 && y < rows.length && rows[y][x] === '.';
+  function wallSlantCheck(out) {
+    for (const [id, look] of Object.entries(D.FLOOR_LOOKS)) { const spec = look.wallBand && look.wallBand.slant; if (!spec) continue;
+      const stair = [...Array(spec.deep.back + 1).fill(' '.repeat(STAIR[0].length)), ...STAIR], open = gridOpen(stair), slants = DGX.wallSlants(open, stair[0].length, stair.length, spec);
+      const steps = slants.filter((q) => q.wall === 'back' && q.from === 0 && q.to === -1);
+      if (steps.length !== STAIR.length - 1) out.push(`wall slants ${id}: a staircase of ${STAIR.length - 1} steps is slanted over ${steps.length} columns`);
+      if (DGX.wallSlants(gridOpen(LEVEL), LEVEL[0].length, LEVEL.length, spec).length) out.push(`wall slants ${id}: a wall with no step is slanted`);
+      if (!DGX.slantIssues(open, stair[0].length, stair.length, spec, [{ wall: 'back', x: 0, row: stair.length - 1, from: 1, to: 0, cut: 1 }]).length) out.push(`wall slants ${id}: a slant cut into the floor is not caught`);
+      for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const m = layFloor(mode, sd, f); if (m.look !== id) continue;
+        const rock = (x, y) => x < 0 || y < 0 || x >= m.W || y >= m.H || CLOSED.has(m.cells[y * m.W + x]), floorOpen = (x, y) => !rock(x, y), laid = DGX.wallSlants(floorOpen, m.W, m.H, spec), tag = `wall slants ${mode} ${sd}/${f}`;
+        if (!laid.length) out.push(`${tag}: no wall of the floor is slanted`);
+        for (const issue of DGX.slantIssues(floorOpen, m.W, m.H, spec, laid)) out.push(`${tag}: ${issue}`); } }
+  }
+
   SIMX.checks.kit.caveShape = caveShape;
   SIMX.checks.add('cavernShapeCheck', cavernShapeCheck, { slow: true });
   SIMX.checks.add('cavernFormsCheck', cavernFormsCheck);
+  SIMX.checks.add('wallSlantCheck', wallSlantCheck, { slow: true });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,53 @@
+// live/dungeon_slants.js — the slanted stretches of a floor's walls: where the edge of the floor steps along a wall that runs across
+// the screen, the rock that sticks out is cut on a slant from step to step, so the wall runs obliquely instead of in a staircase of
+// whole cells. A pure reading of the cells (the walk and the blows keep the whole cells); the scene draws the wall along it.
+(function (root) {
+  const DGX = root.DGX;
+  // a wall across the screen by the side of the floor it stands on: `back` over the floor (its face seen), `front` under it (its top
+  // seen). `out` is the way its rock sticks out into the floor, in rows; the line of a column is the row its rock ends on
+  const WALLS = {
+    back: { out: 1, line: (open, x, y) => open(x, y) && !open(x, y - 1) },
+    front: { out: -1, line: (open, x, y) => !open(x, y) && open(x, y - 1) },
+  };
+  const LEFT = -1, RIGHT = 1;
+
+  // how far the wall beside a stretch's end lies back from it, in rows: 0 when it lies level or sticks out farther, Infinity when
+  // the floor beside the end runs off the map
+  const recessOf = (open, H, wall, x, row, side) => { const { out } = WALLS[wall], beside = x + side, first = out > 0 ? row - 1 : row;
+    if (!open(beside, first)) return 0;
+    let y = first; while (y >= 0 && y < H && open(beside, y)) y -= out;
+    return y < 0 || y >= H ? Infinity : Math.abs(y - first); };
+  // whether the wall beside a stretch's end sticks out farther than it, so the staircase runs on
+  const runsOn = (open, x, row, side) => !open(x + side, row - 1) && !open(x + side, row);
+
+  // the slanted columns of a floor: { wall, x, row, from, to, cut } — the column x of the wall `wall` whose line lies on `row`, its
+  // line moved `from` rows at its left edge and `to` at its right (against the way its rock sticks out: up for a back wall, down for
+  // a front one), `cut` whole cells of its rock given to the floor's drawing.
+  // open(x, y): whether a cell is no rock; spec: rise, the tallest step a slant takes, in rows; run, the longest level stretch a
+  // slant runs across between two steps, in columns (a longer one is cut over its first column only); deep, the rows of rock a
+  // column keeps behind its cut for its wall to be drawn on, by wall
+  const wallSlants = (open, W, H, spec) => { const out = [];
+    for (const wall of Object.keys(WALLS)) { const { out: way, line } = WALLS[wall], deep = spec.deep[wall];
+      const sound = (x, row, cut) => { for (let n = 0; n < cut + deep; n++) if (open(x, way > 0 ? row - 1 - n : row + n)) return false; return true; };
+      for (let row = 1; row < H; row++) for (let x0 = 0; x0 < W; x0++) { if (!line(open, x0, row) || (x0 > 0 && line(open, x0 - 1, row))) continue;
+        let x1 = x0; while (x1 + 1 < W && line(open, x1 + 1, row)) x1++;
+        const n = x1 - x0 + 1, steps = { [LEFT]: recessOf(open, H, wall, x0, row, LEFT), [RIGHT]: recessOf(open, H, wall, x1, row, RIGHT) };
+        const taken = (side) => steps[side] >= 1 && steps[side] <= spec.rise;
+        if (taken(LEFT) && taken(RIGHT) && n < 2) continue;
+        for (const side of [LEFT, RIGHT]) { if (!taken(side)) continue;
+          const end = side === LEFT ? x0 : x1, far = side === LEFT ? x1 : x0, across = !taken(-side) && n <= spec.run && runsOn(open, far, row, -side) ? n : 1;
+          for (let i = 0; i < across; i++) { const x = end - side * i, near = -way * steps[side] * (1 - i / across), off = -way * steps[side] * (1 - (i + 1) / across);
+            const cut = Math.ceil(Math.max(Math.abs(near), Math.abs(off)));
+            if (sound(x, row, cut)) out.push({ wall, x, row, from: side === LEFT ? near : off, to: side === LEFT ? off : near, cut }); } } } }
+    return out; };
+
+  // what a list of slants gets wrong on its floor, as lines for a check: a cut cell that is no rock, a column whose wall has no rock
+  // to stand on, a line that moves the wrong way or farther than a step may rise
+  const slantIssues = (open, W, H, spec, slants) => { const out = [];
+    for (const s of slants) { const { out: way } = WALLS[s.wall], where = `the ${s.wall} wall's column ${s.x} on row ${s.row}`;
+      if ([s.from, s.to].some((v) => v * way > 0 || Math.abs(v) > spec.rise)) out.push(`${where} moves its line ${s.from}..${s.to} rows`);
+      for (let n = 0; n < s.cut + spec.deep[s.wall]; n++) if (open(s.x, way > 0 ? s.row - 1 - n : s.row + n)) { out.push(`${where} is cut where there is no rock ${n} rows in`); break; } }
+    return out; };
+
+  Object.assign(DGX, { wallSlants, slantIssues, SLANT_WALLS: Object.keys(WALLS) });
+})(typeof window !== 'undefined' ? window : globalThis);
