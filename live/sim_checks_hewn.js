@@ -7,10 +7,11 @@
 (function (root) {
   const SIMX = root.SIMX, { D, DG, ENEMIES, TILE } = SIMX, DGX = root.DGX;
   const SEEDS = [1, 77, 4242, 5];
-  // over the floors checked: the share of the edge in straight runs at most, the relief details a floor at least, the share of the
+  // over the floors checked: the share of the edge in straight runs at most, the relief details a floor at least (the glacier's
+  // drop is its rift alone, on a floor in two at most, and no hall of its sinks into a pit: a floor of it keeps three), the share of the
   // campaign's chests and doors on the floors of the same numbers kept at least (a look laid as caves keeps its cavern's share of the
-  // doors), the share of a rift's look's floors it crosses
-  const STRAIGHT_MAX = 0.5, RELIEF_MIN = 4, CHESTS_KEPT = 0.7, DOORS_KEPT = 0.6, RIFT_SHARE = 0.5;
+  // doors), the share of a rift's look's floors it crosses [least, most]: one floor in two at most, the floor not built round it
+  const STRAIGHT_MAX = 0.5, RELIEF_MIN = 2.5, CHESTS_KEPT = 0.7, DOORS_KEPT = 0.6, RIFT_SHARE = [0.2, 0.5];
   const WALKED = new Set([1, 4, 5]), ROCK = new Set([0, 4]);
   const layFloor = (mode, runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode, runSeed, from: 1, town: 0 });
   const cellOf = (m, o) => Math.floor(o.y / TILE) * m.W + Math.floor(o.x / TILE);
@@ -91,10 +92,12 @@
   function riftIssues(m, tag, out) {
     const under = new Set(m.chasmUnder);
     for (const k of m.pits) if (m.cells[k] !== 6) { out.push(`${tag}: a pit cell is not deep`); break; }
+    for (const k of m.pits) if (rockAt(m, k % m.W, Math.floor(k / m.W) - 1)) { out.push(`${tag}: a pit cell under a wall's face at ${k % m.W},${Math.floor(k / m.W)}`); break; }
     for (const c of m.crossings.filter((q) => q.rift)) { const across = c.axis === 'x' ? m.W : 1;
       if (!c.chasm || c.cells.some((k) => m.cells[k] !== 1 || !under.has(k))) out.push(`${tag}: a rift's deck is not floor over the dark`);
       if (!c.cells.some((k) => [across, -across].some((o) => m.pits.includes(k + o)))) out.push(`${tag}: a rift's deck with no dark beside it`);
-      if (!DG.chasmBridgeLands(m, c)) out.push(`${tag}: a rift's bridge lands nowhere at an end`); }
+      if (!DG.chasmBridgeLands(m, c)) out.push(`${tag}: a rift's bridge lands nowhere at an end`);
+      if (c.posts.length) out.push(`${tag}: a rift's deck with posts in the way`); }
   }
 
   function standIssues(m, tag, out) {
@@ -153,7 +156,7 @@
       const st = mean(maps.map(straightShare)), relief = mean(maps.map(reliefDetails)), crossed = mean(maps.map((m) => (m.crossings.some((c) => c.rift) ? 1 : 0)));
       if (st > STRAIGHT_MAX) out.push(`hewn ${look}: ${Math.round(st * 100)} % of the edge in straight runs`);
       if (relief < RELIEF_MIN) out.push(`hewn ${look}: ${relief.toFixed(1)} relief details a floor`);
-      if (rifts ? crossed < RIFT_SHARE : crossed > 0) out.push(`hewn ${look}: a rift crosses ${Math.round(crossed * 100)} % of its floors`);
+      if (rifts ? !inRange(crossed, RIFT_SHARE) : crossed > 0) out.push(`hewn ${look}: a rift crosses ${Math.round(crossed * 100)} % of its floors`);
       const waters = D.FLOOR_LOOKS[look].waters, kinds = new Set(maps.flatMap((m) => m.waterFeatures.map((q) => q.kind)));
       for (const [name, kind] of Object.entries(waters ? waters.kinds : {})) if (kind.n[1] > 0 && !kinds.has(name)) out.push(`hewn ${look}: no ${name} on any of its ${maps.length} floors checked`); }
     const hewnMean = (count) => mean(floors.map((q) => count(q.hewn))), plainMean = (count) => mean(floors.map((q) => count(q.campaign)));

@@ -199,12 +199,12 @@
     if (!(ice.grip < 1) || open.grip !== 1 || brick.grip !== 1) out.push('slide: only the glacier\'s ice is to slide on');
   }
 
-  const BLOW_REACH = 40, SETTLE_STEPS = 90, EDGE_OFFSET = 0.25, HERO_PUSH_STEPS = 60, HERO_PUSH_STRIDE = 2, DUMMY_HP = 999;
+  const BLOW_REACH = 40, AWAY_CELLS = 2, SETTLE_STEPS = 90, EDGE_OFFSET = 0.25, HERO_PUSH_STEPS = 60, HERO_PUSH_STRIDE = 2, DUMMY_HP = 999;
   const pitMonster = (R, x, y) => ({ id: R.nextId++, type: 'skeleton', x, y, vx: 0, vy: 0, hp: DUMMY_HP, max: DUMMY_HP, dmg: 0, elite: 0, room: -1, st: 'chase', t0: 0, face: 1, aimA: 0, cdT: 99, hitT: -9, deadT: -1, dist: 0, kbx: 0, kby: 0, burn: 0, burnT: 0, seenT: -9 });
   const cellCentre = (m, k) => [(k % m.W + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE];
-  // the first floor cell of a map with a pit beside it and two floor cells behind, with the unit step toward the pit
-  const edgeOf = (m) => { const pits = new Set(m.pits), steps = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    for (let k = m.W * 3; k < m.W * (m.H - 3); k++) { if (m.cells[k] !== 1) continue;
+  // the first free floor cell of a map (no prop's block on it) with a pit beside it and two floor cells behind, with the unit step toward the pit
+  const edgeOf = (m) => { const pits = new Set(m.pits), blocked = new Set(m.block), steps = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let k = m.W * 3; k < m.W * (m.H - 3); k++) { if (m.cells[k] !== 1 || blocked.has(k)) continue;
       const step = steps.find(([dx, dy]) => { const o = dx + dy * m.W; return pits.has(k + o) && m.cells[k - o] === 1 && m.cells[k - 2 * o] === 1; }); if (step) return { k, dx: step[0], dy: step[1] }; }
     return null; };
 
@@ -216,9 +216,10 @@
       const R = S.run, m = R.map, tag = `pit drop ${mode} ${sd}/${f}`, edge = m.pits.length ? edgeOf(m) : null; if (!edge) continue;
       if (hasDrops(m) !== !!D.floorLookOf(m).pitDrop) { out.push(`${tag}: its drops do not follow its look's pitDrop`); continue; } if (!hasDrops(m)) continue;
       tried++; const { k, dx, dy } = edge, [cx, cy] = cellCentre(m, k), x = cx + dx * EDGE_OFFSET * TILE, y = cy + dy * EDGE_OFFSET * TILE;
-      const into = pitMonster(R, x, y), away = pitMonster(R, x, y); R.en = [into, away]; R.hero.x = m.spawn.x; R.hero.y = m.spawn.y;
+      // (the other skeleton two cells back, out of the crowd's reach of the first: a crowd steps a monster off the drop's cells it overlaps)
+      const ax = x - dx * AWAY_CELLS * TILE, ay = y - dy * AWAY_CELLS * TILE, into = pitMonster(R, x, y), away = pitMonster(R, ax, ay); R.en = [into, away]; R.hero.x = m.spawn.x; R.hero.y = m.spawn.y;
       if (!brinkOf(m, into)) out.push(`${tag}: a skeleton a step off a pit is not marked`);
-      hitEnemy(S, R, into, 1, false, x - dx * BLOW_REACH, y - dy * BLOW_REACH); hitEnemy(S, R, away, 1, false, x + dx * BLOW_REACH, y + dy * BLOW_REACH);
+      hitEnemy(S, R, into, 1, false, x - dx * BLOW_REACH, y - dy * BLOW_REACH); hitEnemy(S, R, away, 1, false, ax + dx * BLOW_REACH, ay + dy * BLOW_REACH);
       const driven = (e) => Math.hypot(e.kbx, e.kby);
       if (!(driven(into) > driven(away) * D.BRINK.kb * 0.95)) out.push(`${tag}: a blow toward the pit drives ${Math.round(driven(into))} against ${Math.round(driven(away))} away from it`);
       for (let i = 0; i < SETTLE_STEPS; i++) step(S, { keys: [] });

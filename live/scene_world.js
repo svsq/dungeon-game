@@ -140,7 +140,7 @@
       L.shadow(sx(x + jx), sy(y + hh / 2), w * 0.45, 4, 0.5); drawProp(n, sx(x + jx), sy(y) + hh / 2, { flip: rnd(k, 9) < 0.5, u: { grade: [0.85, 0.72, 0, 1] } }); }
     const wetSet = SIM.Q.waterSet(m);
     const dryCrossings = new Set((m.crossings || []).filter((c) => c.kind === 'bridge' || c.kind === 'ford').flatMap((c) => c.cells));
-    const inWet = (x, y) => { const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE); return SIM.Q.cell(m, cx, cy) === 6 || wetSet.has(cy * m.W + cx); };
+    const drops = SCX.dropCells(m), inWet = (x, y) => { const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE), k = cy * m.W + cx; return (SIM.Q.cell(m, cx, cy) === 6 && !drops.has(k)) || wetSet.has(k); };
     const ev2 = (v) => Math.round(v / 2) * 2;
     // rings spreading slowly round whatever stands in the water
     // (nothing rings on ice)
@@ -177,7 +177,9 @@
     // a plank crossing: one board at a time across the way with a dark gap between, each a little off in length, place, slant and
     // tone. A bridge stands high and sags towards its middle, casts its shadow and its reflection on the water below, and its rope
     // rails run on short stakes between thick posts at its ends; a plank walk lies low on stilts with no rails
-    const planks = (c, band) => { const hor = c.axis === 'x', [u0, u1, v0] = c.span, bridge = c.kind === 'bridge', T = TILE, sd = c.cells[0], iron = !!c.lava || !!c.chasm;
+    // (a look's drop is crossed by a plank deck laid low over it, no rails, stilts nor iron: data_looks.js `chasm`)
+    const lookDeck = (c) => !!c.chasm && !!SCX.drawnLook(m).chasm;
+    const planks = (c, band) => { const hor = c.axis === 'x', [u0, u1, v0] = c.span, deck = lookDeck(c), bridge = c.kind === 'bridge' && !deck, T = TILE, sd = c.cells[0], iron = !deck && (!!c.lava || !!c.chasm);
       const A0 = u0 * T - 6, len = (u1 - u0 + 1) * T + 12, B0 = v0 * T, BW = 2 * T, n = Math.max(3, Math.round(len / BRIDGE.pitch)), pitch = len / n;
       // (a chain bridge gives under the hero, TASKS 466: the boards by him dip and tremble with his steps)
       // (how much he is on it, by where he stands across the deck and along it, TASKS 1050: decided by his cell, the deck already sagged
@@ -205,7 +207,7 @@
       for (const p of c.posts || []) if (inWet(p.x, p.y + 6)) { ripple(p.x, p.y + 2, 16, p.x + p.y); for (let k = 0; k < 6; k++) { const dx = ev2(Math.sin(t * 1.5 + p.x * 0.1 + k * 1.1) * 1.6);
         L.solid(ev2(sx(p.x)) - 6 + dx, ev2(sy(p.y)) + 4 + k * 4, 12, 4, [0.18, 0.11, 0.07], 0, 0, 0, 0.26 * (1 - k / 6)); } }
       // a plank walk's stilts into the water along its near edge
-      if (!bridge) for (let i = 0; i < boards.length; i += 3) for (const b of hor ? [B0 + BW + 1] : [B0 + 3, B0 + BW - 3]) { const q = boards[i], [X, Y] = P(q.a, b);
+      if (!bridge && !deck) for (let i = 0; i < boards.length; i += 3) for (const b of hor ? [B0 + BW + 1] : [B0 + 3, B0 + BW - 3]) { const q = boards[i], [X, Y] = P(q.a, b);
         if (inWet(hor ? q.a : b, hor ? b + 4 : q.a + 4)) ripple(hor ? q.a : b, hor ? b + 4 : q.a + 4, 9, q.a + b, 0.22); L.solid(X - 2, Y - 2, 4, 8, [0.12, 0.07, 0.045]); }
       // the beams under the boards: along the near edge of a deck across the screen, along both sides of one running down it
       if (hor) for (const q of boards) { const [X, Y] = P(q.a, B0 + BW + 2, q.z); L.solid(X - pitch / 2 - 1, Y - 2, pitch + 2, 5, [0.12, 0.07, 0.045]); }

@@ -43,7 +43,7 @@
   const TRAP_PATTERNS = ['scatter', 'checker', 'diagonal'];
   const PLAIN_TRAP = { plate: 'trap_plate', spikes: ['trap_spike', 'trap_spike_s'], holes: { x: [0.29, 0.70], y: [0.255, 0.655] }, grade: [1, 1, 0, 1], patterns: TRAP_PATTERNS, perRoom: null, aligned: true };
   const LOOK_DEFAULTS = { trap: PLAIN_TRAP, web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {},
-    webs: ['dc_web'], spun: {}, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, waters: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false, secretCovers: PLAIN_SECRET_COVERS, topScatter: false, bright: null, pitDrop: false, wallBand: null };
+    webs: ['dc_web'], spun: {}, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, waters: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false, secretCovers: PLAIN_SECRET_COVERS, topScatter: false, bright: null, chasm: null, pitDrop: false, wallBand: null };
   // a look with a low rim for its rooms' bottom walls: a leaf there stands taller than its wall, with no jamb beside it and nothing for
   // the open leaf to lie against, so its doors stand only in the tall walls
   const RIM_DOOR_SIDES = ['u', 'l', 'r'];
@@ -381,6 +381,13 @@
       // (the altar's ice glows under the boss and the hero: brighter, it drew the eye off the fight)
       light: { glow: { ice_altar_gl: { reach: 3, lightsHall: true, up: 26, r: 180, amt: 0.45, col: [0.45, 0.72, 1], core: [40, 0.45] } } } },
   };
+  // a look's drop, its pits and rifts (scene_map.js lookPits): a hole in the floor, never water. `depth` the dark at its bottom, near
+  // black; its far side the look's own wall going down into it, its wall sheet at `wallK` of the wall's light, the dark closing over it
+  // in `fall` view px; a dark rim `rim` [colour, view px, alpha] where the floor's slabs break off on every side, no pale lip; `map`
+  // its colour on the minimap. Its bridge is a plank deck laid low, no rails nor posts (scene_world.js planks)
+  const REDBRICK_CHASM = { depth: [0.012, 0.009, 0.008], wallK: 0.8, fall: 32, rim: [[0.012, 0.008, 0.006], 4, 0.8], map: '#100c0b' };
+  // the glacier's a crack in the ice: a blue-grey dark at its bottom, its ice walls going down inward
+  const GLACIER_CHASM = { depth: [0.016, 0.022, 0.034], wallK: 0.7, fall: 32, rim: [[0.008, 0.012, 0.02], 4, 0.8], map: '#0b1017' };
   // a hewn look's trapped rooms lay their plates scattered or in a staircase, never in the checker's grid: a hall of a dozen plates
   // in rows read as a laid-out board of dark squares (floors_frame_r2)
   const HEWN_TRAP_RULE = { patterns: ['scatter', 'diagonal'], perRoom: 4, aligned: false };
@@ -413,7 +420,7 @@
   Object.assign(FLOOR_LOOKS, {
     redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, cavern: REDBRICK_CAVERN, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE, breaks: REDBRICK_BREAKS,
       sheets: { floor: 'floor_rb_tex', floorPath: 'floorpath_rb_tex', wall: 'wall_rb_tex', top: 'walltop_rb_tex', rim: 'rim_rb_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: REDBRICK_FLOOR_GRADE, wallGrade: REDBRICK_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, bright: REDBRICK_BRIGHT, water: REDBRICK_WATER, waters: REDBRICK_WATERS, pitDrop: true, trap: REDBRICK_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, wallBand: WALL_BAND,
+      skin: { floorGrade: REDBRICK_FLOOR_GRADE, wallGrade: REDBRICK_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, bright: REDBRICK_BRIGHT, water: REDBRICK_WATER, waters: REDBRICK_WATERS, chasm: REDBRICK_CHASM, pitDrop: true, trap: REDBRICK_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, wallBand: WALL_BAND,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, guardroom: 3, winecellar: 3, dininghall: 3, cells: 2, dais: 1 },
       halls: [{ id: 'square', p: 4, round: [2.8, 3.6], rag: 0.5, edge: [-0.2, 0.7] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
@@ -423,7 +430,7 @@
     // (the glacier's floor sheet is painted at a saturation of 0.42 where the concept's floor reads 0.30: its floor grade takes a quarter off)
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, cavern: GLACIER_CAVERN, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE, breaks: GLACIER_BREAKS,
       sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: [0.75, 1, 0, 1], wallGrade: GLACIER_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, bright: GLACIER_BRIGHT, water: GLACIER_WATER, waters: GLACIER_WATERS, pitDrop: true, trap: GLACIER_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, topScatter: true, wallBand: WALL_BAND,
+      skin: { floorGrade: [0.75, 1, 0, 1], wallGrade: GLACIER_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, bright: GLACIER_BRIGHT, water: GLACIER_WATER, waters: GLACIER_WATERS, chasm: GLACIER_CHASM, pitDrop: true, trap: GLACIER_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, topScatter: true, wallBand: WALL_BAND,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
       webs: ['dc_web_gl_a', 'dc_web_gl_b'], spun: { dc_web_gl_a: 1, dc_web_gl_b: 1, web_nest_gl: 1 }, banner: 0, biomeProps: false, dress: GLACIER_DRESS, light: hallsLit(GLACIER_LIGHT, GLACIER_BOSS_HALLS), bossHalls: GLACIER_BOSS_HALLS,
       // (lantern_crate_gl_b, a wide crate under snow with its lantern on its side, reads as a chest: no light is painted as it)
@@ -431,7 +438,7 @@
       alt: { torch_stand: GLACIER_LANTERNS, candlestick: GLACIER_LANTERNS, candelabra: GLACIER_LANTERNS, table: ['stool_gl_a'], shop_shelf: ['wine_rack_gl_a', 'wine_rack_gl_b'], pillar: ['ice_column_gl'] },
       halls: [{ id: 'block', p: 3, round: [2.8, 3.8], rag: 0.6, edge: [-0.2, 0.8] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.8, edge: [0, 1] },
         { id: 'grotto', p: 3, round: [1.8, 2.2], rag: 1.1, edge: [0.2, 1.3] }],
-      relief: { pit: { n: [0, 1] }, rift: {} } }),
+      relief: { rift: {} } }),
   });
   // a look's relief kind with its knobs over the defaults
   const reliefOf = (look, kind) => (look.relief[kind] ? { ...D.RELIEF[kind], ...look.relief[kind] } : null);
@@ -462,7 +469,7 @@
 
   // what a registry or a map of floors to looks gets wrong, as lines for a check: unknown names, a look without its biome, a floor with none or two
   const LOOK_FIELDS = { trap: 'object', biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object',
-    webs: 'array', spun: 'object', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', waters: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean', secretCovers: 'array', topScatter: 'boolean', bright: 'object', pitDrop: 'boolean', wallBand: 'object' };
+    webs: 'array', spun: 'object', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', waters: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean', secretCovers: 'array', topScatter: 'boolean', bright: 'object', chasm: 'object', pitDrop: 'boolean', wallBand: 'object' };
   const kindOf = (v) => (Array.isArray(v) ? 'array' : typeof v);
   const isRange = (a, low) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === 'number' && v >= low) && a[0] <= a[1];
   const hallIssues = (h) => [typeof h.id === 'string' && h.id ? null : 'has no id', h.p > 0 ? null : 'has no weight', isRange(h.round, 1) ? null : 'has no corner range from 1',

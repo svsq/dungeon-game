@@ -828,26 +828,31 @@
     // relief may lay its rifts into the dark instead (a pit's cells, the deck a chasm bridge's), across a wider way too: the rift
     // takes its floor beside the deck down to the rock (`cut` cells at most), and is laid whole (`whole`) or not at all: kept only if
     // every room is still walked to and no wall a cell thick is left by it
-    const deckUsed = [];
+    const deckUsed = [], DECK_AXES = ['x', 'y'];
     // the rock a fall pours down or a spring comes out of is no secret's, nor a rift's
     const srcRock = new Set(waterFeatures.filter((q) => q.dir).flatMap((q) => { const b = { u: -W, d: W, l: -1, r: 1 }[q.dir]; return [q.cell + b, q.cell + 2 * b, q.cell + b - 1, q.cell + b + 1, q.cell + b - W, q.cell + b + W]; }));
     // (a rift into the dark stops at the map's rim, where no cell is set, and a cell off a source's rock, which would stand a wall a
     // cell thick between the water and the dark, and takes no water nor a crossing's cell; a lava rift reaches as the campaign's
     // floors have it laid)
     const bySource = (x, y) => [-1, 0, 1].some((j) => [-1, 0, 1].some((i) => srcRock.has((y + j) * W + x + i))), crossed = new Set(crossings.flatMap((c) => c.cells));
+    // (a hall's back wall keeps its floor: the back wall's things stand there)
+    const keptOpen = new Set(hewn ? rooms.filter((r) => r.form).flatMap((r) => DGX.keptCells({ ...r, shape: 'pit' }).map(([x, y]) => y * W + x)) : []);
     const RIFT_BODIES = {
       lava: { cell: 3, lay: (x, y, hor) => { lava.push([x, y]); flow[y * W + x] = hor ? 1 : 0; }, under: (deck) => lavaUnder.push(...deck), crossing: { lava: 1 }, stops: () => false, keepsOff: () => false, whole: false },
       chasm: { cell: 6, lay: (x, y) => pits.push(y * W + x), under: (deck) => { for (const k of deck) chasmUnder.add(k); }, crossing: { chasm: 1 }, stops: (x, y) => onRim(x, y, W, H) || bySource(x, y),
-        keepsOff: (k) => wet.has(k) || crossed.has(k), whole: true } };
+        keepsOff: (k) => wet.has(k) || crossed.has(k) || keptOpen.has(k), whole: true } };
     const riftOf = D.BIOMES[biome].lava ? (last && boss ? null : { ...D.RIFT, n: LY && (LY.bridges || [1, 2]), body: RIFT_BODIES.lava })
       : hewn && D.reliefOf(hewn, 'rift') ? { ...D.reliefOf(hewn, 'rift'), body: RIFT_BODIES.chasm } : null;
     if (LY && riftOf) { const T = riftOf, nb = ri(...T.n), runs = [];
-      const clear = (x, y) => at(x, y) === 1 && !T.body.keepsOff(y * W + x) && !rooms.some((q) => inRm(q, x, y, T.off)), rock = (x, y) => at(x, y) === 0;
+      // (a relief's rift may cross a fighting hall, `halls`, as the reference's crosses its middle one: no other room)
+      const crossesHall = (q) => !!T.halls && q.type === 'combat' && !!q.form;
+      const clear = (x, y) => at(x, y) === 1 && !T.body.keepsOff(y * W + x) && !rooms.some((q) => !crossesHall(q) && inRm(q, x, y, T.off)), rock = (x, y) => at(x, y) === 0;
       // (the floor cells between a deck's row and the rock on its side, or -1 when the rock is farther than `cut`)
       const bank = (c, u, v, dir) => { for (let j = 0; j <= (T.cut || 0); j++) { const [x, y] = c(u, v + dir * j); if (rock(x, y)) return j; if (!clear(x, y)) return -1; } return -1; };
-      for (const hor of [1, 0]) for (let v = 4; v < (hor ? H : W) - 5; v++) { let n = 0;
+      const ledge = T.ledge || 0, decks = (T.decks || DECK_AXES).map((axis) => (axis === 'x' ? 1 : 0));
+      for (const hor of decks) for (let v = 4; v < (hor ? H : W) - 5; v++) { let n = 0;
         for (let u = 3; u < (hor ? W : H) - 3; u++) { const c = (uu, vv) => (hor ? [uu, vv] : [vv, uu]);
-          const ok = clear(...c(u, v)) && clear(...c(u, v + 1)) && bank(c, u, v - 1, -1) >= 0 && bank(c, u, v + 2, 1) >= 0;
+          const ok = clear(...c(u, v)) && clear(...c(u, v + 1)) && bank(c, u, v - 1, -1) >= ledge && bank(c, u, v + 2, 1) >= ledge;
           n = ok ? n + 1 : 0; if (n >= T.run) runs.push([hor, u - n + 1, v, n]); } }
       shuffleBy(runs, R);
       const took = [];
@@ -857,7 +862,7 @@
         for (let u = u0; u <= u1; u++) for (const [side, base] of [[-1, v - 1], [1, v + 2]]) { const cut = bank(c, u, base, side), d = ri(...T.reach);
           for (let j = 0; j < cut; j++) floorTaken.push(c(u, base + side * j));
           for (let k = 0; k < d; k++) { const [x, y] = c(u, base + side * (cut + k)); if (at(x, y) !== 0 || arenaWall(x, y) || T.body.stops(x, y)) { if (k < 1) fine = false; break; } rift.push([x, y]); } }
-        if (!fine) continue;
+        if (!fine || (T.openAbove && [...rift, ...floorTaken].some(([x, y]) => rock(x, y - 1)))) continue;
         const before = T.body.whole ? cells.slice() : null, cores = rooms.filter((r) => r.type !== 'secret').map((r) => r.cy * W + r.cx), walkedTo = () => narrowTo(cells, W, H, start.cy * W + start.cx, cores).length;
         const lostBefore = before ? walkedTo() : 0;
         rift.push(...floorTaken);
@@ -872,10 +877,11 @@
         const thinBy = ([x0, y0]) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (at(x0 + i, y0 + j) === 0 && at(x0 + i, y0 + j - 1) && at(x0 + i, y0 + j + 1)) return true; return false; };
         if (before && (rift.some(thinBy) || walkedTo() > lostBefore)) { before.forEach((was, k) => { cells[k] = was; }); continue; }
         for (const [x, y] of rift) T.body.lay(x, y, hor);
+        for (const q of rooms) if (crossesHall(q) && rift.some(([x, y]) => inRm(q, x, y))) q.rifted = 1;
         const deck = []; for (let u = u0; u <= u1; u++) for (const dv of [0, 1]) { const [x, y] = c(u, v + dv); deck.push(y * W + x); deckUsed.push([x, y]); }
         T.body.under(deck); const cr = { kind: 'bridge', cells: deck, axis: hor ? 'x' : 'y', clean: 1, ...T.body.crossing, span: [u0, u1, v], posts: [], rift: 1 };
         const lit = R() < 0.5 ? [] : [R() < 0.5 ? 0 : 1];
-        cr.posts = bridgePosts(hor, u0, u1, v, lit);
+        cr.posts = T.posts === false ? [] : bridgePosts(hor, u0, u1, v, lit);
         crossings.push(cr); took.push([hor, u0, v]); } }
     const secrets = [], onWater = new Set([...wet, ...crossings.flatMap((c) => c.cells)]);
     const secretsWanted = boss && R() < 0.06 ? 0 : Math.min(10, Math.max(1, Math.round((1 + Math.floor(Math.pow(R(), 1.8) * 10)) * (ST.secretK || 1))));

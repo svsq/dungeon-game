@@ -7,6 +7,8 @@
   // ---------------- the floor map, baked once per floor into a world-size texture ----------------
   // the wall-top slate is painted dark (raw L≈14): lifted so unlit masses read as cold blue-grey stone, not a black hole
   // the fire biome's tops are dark basalt instead (its seams smoulder in LIT), so it no longer reads as the dungeon gone brown
+  // the steps (view px) the dark closes over a look's drop in
+  const PIT_STEP = 4;
   const TOP_LIFT = 1.45, topTint = (B) => (B.lava ? [0.8, 0.66, 0.62, 1] : [0.95, 0.97, 1.04, 1]);
   // the wall-top sheet's uniforms: the look's own grade and tint where it paints its tops in colour, else the lifted slate; k scales the lift
   const topUniforms = (B, k = 1) => ({ grade: B.topGrade || [0.55, TOP_LIFT * k, 0, 1], tint: B.topTint || topTint(B) });
@@ -120,6 +122,31 @@
       if (moss) for (let q = 0; q < 4; q++) L.puff(X + TILE * rnd(x + q, y + 3), Y + TILE * rnd(x + 2, y + q), 5 + 8 * rnd(x + 9, y + q), [0.14, 0.2, 0.05], 0.55, x * 5 + y + q); }
     // a wall takes its masonry whole, so the two tiles never meet inside one run of it (TASKS 1430)
     function wallRun(x, y) { const Y0 = c(x, y + 1) === 0 ? y + 1 : y; let xs = x; while (xs > 0 && c(xs - 1, Y0) === 0 && c(xs - 1, Y0 + 1) !== 0) xs--; return rnd(xs * 3 + 1, Y0 * 5 + 2) < 0.45; }
+    // a pit (TASKS 374): black below the floor; along its far edge the wall it drops down, the room's own masonry darkening into
+    // the dark over a cell and a half, a pale lip where the floor above breaks off over it; a dark edge on the other three sides
+    function plainPits() {
+      for (const k of PIT) { const x = k % m.W, y = Math.floor(k / m.W), X = x * TILE, Y = y * TILE;
+        dark(X, Y, TILE, TILE, 1);
+        if (c(x, y - 1) !== 7) { tile(B.wall, x, y, { grade: B.wallG || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, TSW); for (let q = 0; q < 8; q++) dark(X, Y + q * 4, TILE, 4, q * 0.08); }
+        else if (c(x, y - 2) !== 7) { tile(B.wall, x, y, { grade: B.wallG || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, TSW); for (let q = 0; q < 8; q++) dark(X, Y + q * 4, TILE, 4, Math.min(1, 0.62 + q * 0.06)); } }
+      for (const k of PIT) { const x = k % m.W, y = Math.floor(k / m.W), X = x * TILE, Y = y * TILE, lip = (lx, ly, w, h, v, a) => L.solid(lx, ly, w, h, [v, v * 0.94, v * 0.88], 0, 0, 0, a);
+        if (c(x, y - 1) !== 7) lip(X, Y - 2, TILE, 2, 0.6, 0.5);
+        if (c(x, y + 1) !== 7) lip(X, Y + TILE, TILE, 4, 0.02, 0.55);
+        if (c(x - 1, y) !== 7) lip(X - 2, Y, 2, TILE, 0.02, 0.5);
+        if (c(x + 1, y) !== 7) lip(X + TILE, Y, 2, TILE, 0.02, 0.5); } }
+    // a look's drop (data_looks.js `chasm`): its dark, the look's wall going down into it on the far side and the dark closing over
+    // it, a dark rim where the floor breaks off on every side
+    function lookPits(CH) { const g = B.wallGrade, wallU = { grade: [g[0], g[1] * CH.wallK, g[2], g[3]], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, [rimCol, rimW, rimA] = CH.rim;
+      for (const k of PIT) { const x = k % m.W, y = Math.floor(k / m.W), X = x * TILE, Y = y * TILE;
+        L.solid(X, Y, TILE, TILE, CH.depth);
+        if (c(x, y - 1) === 7) continue;
+        tile(B.wall, x, y, wallU, TSW);
+        for (let q = 0; q < TILE / PIT_STEP; q++) L.solid(X, Y + q * PIT_STEP, TILE, PIT_STEP, CH.depth, 0, 0, 0, Math.min(1, (q + 1) * PIT_STEP / CH.fall)); }
+      for (const k of PIT) { const x = k % m.W, y = Math.floor(k / m.W), X = x * TILE, Y = y * TILE, rim = (rx, ry, w, h) => L.solid(rx, ry, w, h, rimCol, 0, 0, 0, rimA);
+        if (c(x, y - 1) !== 7) rim(X, Y, TILE, rimW);
+        if (c(x, y + 1) !== 7) rim(X, Y + TILE - rimW, TILE, rimW);
+        if (c(x - 1, y) !== 7) rim(X, Y, rimW, TILE);
+        if (c(x + 1, y) !== 7) rim(X + TILE - rimW, Y, rimW, TILE); } }
     function masonry() {
       for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
         const v = c(x, y);
@@ -135,17 +162,7 @@
         else if (v === 0 && RIM.has(y * m.W + x)) rimStrip(x, y);
         else if (v === 0 && RD[y * m.W + x] <= topReach(LK)) tile(B.top, x, y, topUniforms(B), TST, LK.topScatter ? topBlockAt(x, y) : undefined);
       }
-      // a pit (TASKS 374): black below the floor; along its far edge the wall it drops down, the room's own masonry darkening into
-      // the dark over a cell and a half, a pale lip where the floor above breaks off over it; a dark edge on the other three sides
-      for (const k of PIT) { const x = k % m.W, y = Math.floor(k / m.W), X = x * TILE, Y = y * TILE;
-        dark(X, Y, TILE, TILE, 1);
-        if (c(x, y - 1) !== 7) { tile(B.wall, x, y, { grade: B.wallG || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, TSW); for (let q = 0; q < 8; q++) dark(X, Y + q * 4, TILE, 4, q * 0.08); }
-        else if (c(x, y - 2) !== 7) { tile(B.wall, x, y, { grade: B.wallG || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, TSW); for (let q = 0; q < 8; q++) dark(X, Y + q * 4, TILE, 4, Math.min(1, 0.62 + q * 0.06)); } }
-      for (const k of PIT) { const x = k % m.W, y = Math.floor(k / m.W), X = x * TILE, Y = y * TILE, lip = (lx, ly, w, h, v, a) => L.solid(lx, ly, w, h, [v, v * 0.94, v * 0.88], 0, 0, 0, a);
-        if (c(x, y - 1) !== 7) lip(X, Y - 2, TILE, 2, 0.6, 0.5);
-        if (c(x, y + 1) !== 7) lip(X, Y + TILE, TILE, 4, 0.02, 0.55);
-        if (c(x - 1, y) !== 7) lip(X - 2, Y, 2, TILE, 0.02, 0.5);
-        if (c(x + 1, y) !== 7) lip(X + TILE, Y, 2, TILE, 0.02, 0.5); }
+      if (LK.chasm) lookPits(LK.chasm); else plainPits();
       // an accent zone's stone thins out over the cells past its doorway in 8 px steps, so the threshold has no hard line
       for (const r of m.rooms) if (r.zone) { const Z = D.BIOMES[r.zone], q = TILE / 4;
         for (let y = r.y - 3; y < r.y + r.h + 3; y++) for (let x = r.x - 3; x < r.x + r.w + 3; x++) { if (c(x, y) !== 1 || zoneAt(m, x, y) !== m.biome) continue;
@@ -342,10 +359,14 @@
   const veinTex = (m) => { const d = rockDist(m); return maskTex(m, 'veins', (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && d[y * m.W + x] <= 5, null, 2, 11); };
   // the dry crossings are stepping stones laid in the stream: the water runs on under them (TASKS 230)
   // a cave's deep water (cell 6) and the bridges over it are water too, and deep water has a mask of its own (TASKS 302)
-  const waterTex = (m) => { const w = new Set((m.water || []).concat(m.waterBridges || [], (m.crossings || []).flatMap((c) => c.cells))); return maskTex(m, 'water', (x, y) => w.has(y * m.W + x) || SIM.Q.cell(m, x, y) === 6, (x, y) => FLOW[m.waterFlow?.[y * m.W + x]] || [0, 0], 1); };
-  const deepTex = (m) => maskTex(m, 'deep', (x, y) => SIM.Q.cell(m, x, y) === 6, null, 1);
+  // a look's drop (its pits, the decks over its rifts) is no water: the look draws it as a hole in the floor (lookPits)
+  const DROPS = new WeakMap(), dropCells = (m) => { let d = DROPS.get(m); if (!d) DROPS.set(m, d = new Set(SCX.drawnLook(m).chasm ? [...(m.pits || []), ...(m.chasmUnder || [])] : [])); return d; };
+  const deepAt = (m, x, y) => SIM.Q.cell(m, x, y) === 6 && !dropCells(m).has(y * m.W + x);
+  const waterTex = (m) => { const w = new Set((m.water || []).concat(m.waterBridges || [], (m.crossings || []).flatMap((c) => c.cells))), drop = dropCells(m);
+    return maskTex(m, 'water', (x, y) => !drop.has(y * m.W + x) && (w.has(y * m.W + x) || SIM.Q.cell(m, x, y) === 6), (x, y) => FLOW[m.waterFlow?.[y * m.W + x]] || [0, 0], 1); };
+  const deepTex = (m) => maskTex(m, 'deep', (x, y) => deepAt(m, x, y), null, 1);
   // the dry floor a cell round the deep water, where a look's water leaves its wet band (LOOK_WATER)
-  const bankTex = (m) => { const wet = SIM.Q.waterSet(m), deep = (x, y) => SIM.Q.cell(m, x, y) === 6;
+  const bankTex = (m) => { const wet = SIM.Q.waterSet(m), deep = (x, y) => deepAt(m, x, y);
     return maskTex(m, 'bank', (x, y) => { if (deep(x, y) || wet.has(y * m.W + x)) return false; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (deep(x + i, y + j)) return true; return false; }, null, 1, 1); };
   const SRC_KIND = { waterfall: 0, breach: 1, spring: 2 }, SRC_DIR = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
   // a cave's open cells (floor, water, doors, found secrets) for its rock outline (CAVE)
@@ -430,5 +451,5 @@
 
   Object.assign(SCX, {
     ARCH, archNear, archWalk, TOP_LIFT, topTint, topUniforms, TOWN_LIGHT, TOWN_FACE, railPts, bake, lavaUnder, lavaTex, surgeTex, surgeBox, lavaGlowTex, swimTex, fallU, cliffTex, lavaNearTex,
-    crustTex, topTex, veinTex, waterTex, deepTex, bankTex, SRC_KIND, SRC_DIR, openTex, voidTex, seenTex, spellFloor });
+    crustTex, topTex, veinTex, waterTex, deepTex, bankTex, dropCells, SRC_KIND, SRC_DIR, openTex, voidTex, seenTex, spellFloor });
 })(typeof window !== 'undefined' ? window : globalThis);
