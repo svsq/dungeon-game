@@ -2,7 +2,8 @@
 // checked, each look's floors keep the shape its cavern's `shape` asks for (the halls' share of the floor, the median width, the
 // corridors' share, the straight edge within its band, its big halls no fewer than the cavern's least), and read as one cave, not a
 // cluster of rooms: few pieces of wide floor, the biggest holding its share of the floor, halls of several forms and of sizes far
-// apart. Every floor is laid on its cavern's map size, and every floor has no rock enclosed in it and no way to a room narrower than
+// apart, its ways running round blocks of rock and its stairs with a second way. Every floor is laid on its cavern's map size, every
+// rift's bridge lands at both ends and nothing is cut off without it, and every floor has no rock enclosed in it and no way to a room narrower than
 // two cells; every form a look cuts its rooms to is one its kind's shaper reads; every door stands in a wall its look takes doors in, rock either side; every piece against the top wall stands whole on one flat stretch of it, every piece flat in the floor lies on dry floor off deep water, and every big piece of its `offDeep` stands a cell off it. The shape is read as the geometry critic's tools read it
 // (tools/measure/floors_fidelity/shape.py, plan.py), so they give the same numbers. Node only, like sim_checks.js.
 (function (root) {
@@ -15,6 +16,9 @@
   // the plan's widths: the floor's stretches PIECE_WIDTH cells wide and more fall into pieces (four ways; one of PIECE_LEAST cells and
   // more counts), and its stretches MERGE_WIDTH wide and more into the halls a wide mouth merges
   const PIECE_WIDTH = 5, MERGE_WIDTH = 7, PIECE_LEAST = 20;
+  // a second way to the stairs counts when, the first way's middle shut (all but SECOND_WAY_ENDS cells at each end), it is no longer
+  // than SECOND_WAY times the first, as the game critic's tool walks it (tools/measure/floors_game/terrain3.cjs)
+  const SECOND_WAY = 1.5, SECOND_WAY_ENDS = 3;
   const CLOSED = new Set([0, 4]), WALKED = new Set([1, 5]);
   const layFloor = (mode, runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode, runSeed, from: 1, town: 0 });
   const mean = (list) => list.reduce((a, v) => a + v, 0) / Math.max(1, list.length);
@@ -78,6 +82,22 @@
   const hallsOf = (m) => m.rooms.filter((r) => r.type !== 'secret' && !r.chamber);
   const spreadOf = (halls) => { const areas = halls.map((r) => r.w * r.h); return Math.max(...areas) / Math.min(...areas); };
 
+  // the walk over the floor cells no prop or pot blocks, from `from`, `shut` cells left out
+  const walkFrom = (m, from, shut) => { const blocked = new Set([...m.block, ...m.pots.map((p) => Math.floor(p.y / TILE) * m.W + Math.floor(p.x / TILE)), ...shut]), d = new Int32Array(m.W * m.H).fill(-1), q = [from]; d[from] = 0;
+    for (let i = 0; i < q.length; i++) for (const o of [1, -1, m.W, -m.W]) { const n = q[i] + o; if (n >= 0 && n < d.length && d[n] < 0 && m.cells[n] === 1 && !blocked.has(n)) { d[n] = d[q[i]] + 1; q.push(n); } }
+    return d; };
+  // whether the stairs have a second way (SECOND_WAY)
+  const secondWay = (m) => { const W = m.W, s0 = Math.floor(m.spawn.y / TILE) * W + Math.floor(m.spawn.x / TILE), ex = m.exit.ty * W + m.exit.tx, d0 = walkFrom(m, s0, []);
+    if (d0[ex] < 0) return false; const shut = []; for (let k = ex; d0[k] > 0; k = [1, -1, W, -W].map((o) => k + o).find((n) => d0[n] === d0[k] - 1)) if (d0[k] > SECOND_WAY_ENDS && d0[k] < d0[ex] - SECOND_WAY_ENDS) shut.push(k);
+    const d1 = walkFrom(m, s0, shut); return d1[ex] >= 0 && d1[ex] <= SECOND_WAY * d0[ex]; };
+  // a rift's bridge lands at both ends on the floor walked to, and the stairs and every room are walked to with its deck shut
+  const riftIssues = (m) => { const W = m.W, s0 = Math.floor(m.spawn.y / TILE) * W + Math.floor(m.spawn.x / TILE), out = [];
+    for (const c of m.crossings.filter((q) => q.rift)) { const where = `the rift's bridge at ${c.cells[0] % W},${Math.floor(c.cells[0] / W)}`, round = walkFrom(m, s0, c.cells);
+      if (!DG.chasmBridgeLands(m, c)) out.push(`${where} lands nowhere at an end`);
+      const lost = [['the stairs', m.exit.ty * W + m.exit.tx], ...m.rooms.filter((r) => r.type !== 'secret').map((r) => [`the ${r.type} room ${r.id}`, r.cy * W + r.cx])].find(([, k]) => [0, 1, -1, W, -W].every((o) => round[k + o] < 0));
+      if (lost) out.push(`${where}: ${lost[0]} is cut off without it`); }
+    return out; };
+
   // a body two cells wide walks from the spawn to the stairs and into every room but a secret one (the caverns' ways are two cells
   // wide at least, dungeon_caverns.js)
   const narrowIssue = (m) => { const walk = Uint8Array.from(m.cells, (c) => (WALKED.has(c) ? 1 : 0)), from = Math.floor(m.spawn.y / TILE) * m.W + Math.floor(m.spawn.x / TILE);
@@ -114,6 +134,8 @@
       if (!C) continue;
       if (C.size && (m.W !== C.size[0] || m.H !== C.size[1])) out.push(`${tag}: laid on ${m.W}×${m.H}, not its cavern's ${C.size.join('×')}`);
       const halls = hallsOf(m), shape = { ...caveShape(m), bigHalls: halls.length, forms: halls.map((r) => r.form), spread: spreadOf(halls) };
+      shape.rings = shape.islets.filter((n) => n >= C.islet).length; shape.choice = secondWay(m) ? 1 : 0;
+      for (const issue of riftIssues(m)) out.push(`${tag}: ${issue}`);
       const islets = shape.islets.filter((n) => n < C.islet); if (islets.length) out.push(`${tag}: rock enclosed in the floor, ${islets.join(', ')} cells`);
       const narrow = narrowIssue(m); if (narrow) out.push(`${tag}: ${narrow}`);
       for (const issue of doorIssues(m, look)) out.push(`${tag}: ${issue}`);
@@ -130,7 +152,9 @@
       if (at('pieces') > S.pieces) out.push(`${tag}: ${at('pieces').toFixed(1)} pieces of floor ${PIECE_WIDTH} cells wide a floor, over ${S.pieces}`);
       if (at('merged') < S.merged) out.push(`${tag}: its biggest stretch ${MERGE_WIDTH} cells wide holds ${at('merged').toFixed(2)} of the floor, under ${S.merged}`);
       const forms = new Set(list.flatMap((q) => q.forms)).size; if (forms < S.forms) out.push(`${tag}: ${forms} forms of hall over the floors checked, under ${S.forms}`);
-      if (at('spread') < S.spread) out.push(`${tag}: its biggest hall's box ${at('spread').toFixed(1)} times its smallest's, under ${S.spread}`); }
+      if (at('spread') < S.spread) out.push(`${tag}: its biggest hall's box ${at('spread').toFixed(1)} times its smallest's, under ${S.spread}`);
+      if (at('rings') < S.rings) out.push(`${tag}: ${at('rings').toFixed(2)} blocks of rock a floor its ways run round, under ${S.rings}`);
+      if (at('choice') < S.choice) out.push(`${tag}: a second way to the stairs on ${at('choice').toFixed(2)} of its floors, under ${S.choice}`); }
     if (!laid.length) { out.push('cavern: no floor of the looks run is laid as caves'); return; }
     const m = laid[0], W = m.W;
     // (a door in a bottom wall its look keeps doors out of, its opening in the open floor: both are seen)

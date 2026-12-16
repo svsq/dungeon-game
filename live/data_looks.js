@@ -102,6 +102,8 @@
   // first the middle one of hub's box ([width range], [height range]) cut to one of hubForms, the rest of hall's cut to one of forms,
   // each set beside one laid before, gap cells of rock between their boxes, open to it by a mouth `mouth` cells wide; halls not joined
   // keep gulf cells of dark between their boxes at least, and two set a gap apart side by side are opened to each other as well;
+  // loop: n, [fewest, most] necks w wide laid between halls already joined through others, `gap` cells of rock apart face to face,
+  // so the floor's ways run round a block of dark and the stairs have a second way;
   // neck: n, [fewest, most] of the joins laid as necks, w wide over gap cells of rock to a hall of its `hall` box (the boss's hall
   // hangs off the floor by one a door wide); gate: n, [fewest, most] of the joins laid as gates, a door wide over gap cells of rock; chamber: n, [fewest,
   // most] small rooms of its `box` cut to one of its forms, each off a hall: `shut` [fewest, most] of them off it by a passage a door
@@ -115,8 +117,10 @@
   // more, its share of the floor, at least (the brick's the reference's own share: no lake on its ways widens them now); forms, the
   // halls' forms the floors checked show, at least; spread, the biggest hall's box
   // over the smallest's on a floor, at least; doors, the share of the campaign's doors on the floors of the same numbers, at least
-  // (the glacier's lower: no flooded lowland closes a hall's second way now, so fewer of its halls take doors)
-  const CAVERN_SHAPE_FIELDS = ['halls', 'width', 'corridors', 'pieces', 'merged', 'forms', 'spread', 'doors'];
+  // (the glacier's lower: no flooded lowland closes a hall's second way now, so fewer of its halls take doors); rings, the rock blocks
+  // a floor's ways run round (enclosed rock of `islet` cells and more) a floor, at least; choice, the share of the floors with a second
+  // way to the stairs (the first's middle shut) no longer than SECOND_WAY times the first, at least
+  const CAVERN_SHAPE_FIELDS = ['halls', 'width', 'corridors', 'pieces', 'merged', 'forms', 'spread', 'doors', 'rings', 'choice'];
   const REDBRICK_HUB_FORMS = [{ id: 'cave_hub', kind: 'lobes', p: 1, n: [3, 4], main: [[0.6, 0.8], [0.7, 0.9]], lobe: [[0.35, 0.5], [0.4, 0.6]], round: [2, 2.4], rag: 0.8, edge: [0.1, 1] }];
   const REDBRICK_HALL_FORMS = [
     { id: 'cave_oval', kind: 'oval', p: 2, round: [2, 2.6], rag: 1, edge: [0.2, 1.2] },
@@ -126,11 +130,11 @@
   const REDBRICK_CHAMBER_FORMS = [{ id: 'nook_oval', kind: 'oval', p: 2, round: [2, 2.6], rag: 0.9, edge: [0.1, 1] },
     { id: 'nook_lobes', kind: 'lobes', p: 1, n: [2, 2], main: [[0.65, 0.85], [0.7, 0.9]], lobe: [[0.35, 0.5], [0.4, 0.6]], round: [2, 2.4], rag: 0.7, edge: [0.1, 0.9] }];
   const REDBRICK_CAVERN = { size: [68, 50], halls: [5, 7], hub: [[20, 24], [13, 16]], hall: [[12, 18], [10, 14]], gap: [0, 0], gulf: 4, mouth: [5, 8],
-    neck: { n: [1, 1], w: [2, 3], gap: [4, 6], hall: [[12, 15], [10, 12]] }, gate: { n: [0, 1], gap: [3, 4] },
+    neck: { n: [1, 1], w: [2, 3], gap: [4, 6], hall: [[12, 15], [10, 12]] }, gate: { n: [0, 1], gap: [3, 4] }, loop: { n: [3, 4], w: [3, 4], gap: [4, 14] },
     chamber: { n: [4, 5], box: [[9, 12], [7, 9]], shut: [1, 2], mouth: [5, 6], passage: [3, 4], gulf: 3, forms: REDBRICK_CHAMBER_FORMS },
     hubForms: REDBRICK_HUB_FORMS, forms: REDBRICK_HALL_FORMS, smooth: 1, islet: 30, rough: 3, pop: 1.6, chest: 0.5,
-    shape: { halls: 0.4, width: 7, corridors: 0.15, straight: [0.1, 0.3], pieces: 5.5, merged: 0.26, forms: 3, spread: 1.8, doors: 0.25 } };
-  const GLACIER_HUB_FORMS = [{ ...REDBRICK_HUB_FORMS[0], id: 'ice_hub', p: 3, main: [[0.6, 0.8], [0.8, 1]] }, { id: 'ice_ring', kind: 'pillar', p: 1, column: [[3.5, 4.5], [3.2, 3.8]], round: [2, 2.4], rag: 0.7, edge: [0, 0.9] }];
+    shape: { halls: 0.4, width: 7, corridors: 0.15, straight: [0.1, 0.3], pieces: 5.5, merged: 0.26, forms: 3, spread: 1.8, doors: 0.25, rings: 0.3, choice: 0.4 } };
+  const GLACIER_HUB_FORMS = [{ ...REDBRICK_HUB_FORMS[0], id: 'ice_hub', p: 3, main: [[0.6, 0.8], [0.8, 1]] }, { id: 'ice_ring', kind: 'pillar', p: 2, column: [[3.5, 4.5], [3.2, 3.8]], round: [2, 2.4], rag: 0.7, edge: [0, 0.9] }];
   const GLACIER_HALL_FORMS = [
     { id: 'ice_oval', kind: 'oval', p: 3, round: [2, 2.6], rag: 0.9, edge: [0, 1] },
     { id: 'ice_lobes', kind: 'lobes', p: 2, n: [2, 3], main: [[0.7, 0.9], [0.85, 1]], lobe: [[0.4, 0.55], [0.45, 0.65]], round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
@@ -138,7 +142,7 @@
     { id: 'ice_tongue', kind: 'tongue', p: 2, box: [[19, 23], [14, 16]], len: [4, 6], width: [3, 4], front: 0.6, round: [2.4, 3], rag: 0.6, edge: [0, 0.9] }];
   const GLACIER_CAVERN = { ...REDBRICK_CAVERN, size: [80, 60], hub: [[30, 36], [16, 19]], hall: [[17, 23], [14, 18]], mouth: [6, 11], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], gap: [7, 9], hall: [[12, 16], [10, 13]] },
     chamber: { ...REDBRICK_CAVERN.chamber, box: [[10, 13], [8, 10]], mouth: [7, 8] }, hubForms: GLACIER_HUB_FORMS, forms: GLACIER_HALL_FORMS,
-    shape: { halls: 0.6, width: 10, corridors: 0.08, straight: [0.1, 0.3], pieces: 5, merged: 0.4, forms: 3, spread: 1.8, doors: 0.15 } };
+    shape: { halls: 0.6, width: 10, corridors: 0.08, straight: [0.1, 0.3], pieces: 5, merged: 0.4, forms: 3, spread: 1.8, doors: 0.15, rings: 0.75, choice: 0.4 } };
   // a breakable prop: hp, the blows it takes; loot, the pot whose drops it pays (sim_world.js POT_DROPS); kind, the break it sounds as;
   // debris, what it leaves on the floor [material, pieces, spread] (scene_actors.js DEBRIS_LOOK). The lamps on crates stay whole: their
   // light is the hall's
@@ -477,7 +481,7 @@
   // a cavern record (REDBRICK_CAVERN): its counts and boxes are ranges, its counts of cells and chances numbers, its forms lists of a
   // look's halls' records (each kind's own knobs are its shaper's to check, dungeon_forms.js), a form's own box a pair of ranges
   const CAVERN_RANGES = [['halls'], ['hub', 0], ['hub', 1], ['hall', 0], ['hall', 1], ['gap'], ['mouth'], ['neck', 'n'], ['neck', 'w'], ['neck', 'gap'], ['neck', 'hall', 0],
-    ['neck', 'hall', 1], ['gate', 'n'], ['gate', 'gap'], ['chamber', 'n'], ['chamber', 'box', 0], ['chamber', 'box', 1], ['chamber', 'shut'], ['chamber', 'mouth'], ['chamber', 'passage'], ['shape', 'straight']];
+    ['neck', 'hall', 1], ['gate', 'n'], ['gate', 'gap'], ['chamber', 'n'], ['chamber', 'box', 0], ['chamber', 'box', 1], ['chamber', 'shut'], ['chamber', 'mouth'], ['chamber', 'passage'], ['loop', 'n'], ['loop', 'w'], ['loop', 'gap'], ['shape', 'straight']];
   const CAVERN_NUMBERS = [['gulf'], ['smooth'], ['islet'], ['rough'], ['pop'], ['chest'], ['chamber', 'gulf']];
   const CAVERN_FORM_LISTS = [['hubForms'], ['forms'], ['chamber', 'forms']];
   const fieldAt = (o, path) => path.reduce((v, k) => (v === null || v === undefined ? v : v[k]), o);

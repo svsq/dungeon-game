@@ -874,11 +874,18 @@
         // the dark and the hall read as rubble, not as the cave's rock)
         if (T.islet) for (const k of DGX.enclosedRock(cells, W, H, T.islet)) { const x = k % W, y = Math.floor(k / W);
           if (!arenaWall(x, y) && !T.body.stops(x, y)) { set(x, y, T.body.cell); rift.push([x, y]); } }
+        // (a relief's rift with a `bypass` keeps every room walked to with its deck shut, the stairs within that many times the walk
+        // over it: the floor is not built round one way over the dark)
+        const deckCells = []; for (let u = u0; u <= u1; u++) for (const dv of [0, 1]) { const [x, y] = c(u, v + dv); deckCells.push(y * W + x); }
+        const walkFrom = (from, shut) => { const d = new Int32Array(W * H).fill(-1), q = [from]; d[from] = 0;
+          for (let i = 0; i < q.length; i++) for (const o of [1, -1, W, -W]) { const n = q[i] + o; if (d[n] < 0 && cells[n] === 1 && !shut.has(n)) { d[n] = d[q[i]] + 1; q.push(n); } } return d; };
+        const bypassed = () => { const s0 = start.cy * W + start.cx, e0 = exitR.cy * W + exitR.cx, over = walkFrom(s0, new Set()), round = walkFrom(s0, new Set(deckCells));
+          return cores.every((k) => round[k] >= 0) && round[e0] <= T.bypass * over[e0]; };
         const thinBy = ([x0, y0]) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (at(x0 + i, y0 + j) === 0 && at(x0 + i, y0 + j - 1) && at(x0 + i, y0 + j + 1)) return true; return false; };
-        if (before && (rift.some(thinBy) || walkedTo() > lostBefore)) { before.forEach((was, k) => { cells[k] = was; }); continue; }
+        if (before && (rift.some(thinBy) || walkedTo() > lostBefore || (T.bypass && !bypassed()))) { before.forEach((was, k) => { cells[k] = was; }); continue; }
         for (const [x, y] of rift) T.body.lay(x, y, hor);
         for (const q of rooms) if (crossesHall(q) && rift.some(([x, y]) => inRm(q, x, y))) q.rifted = 1;
-        const deck = []; for (let u = u0; u <= u1; u++) for (const dv of [0, 1]) { const [x, y] = c(u, v + dv); deck.push(y * W + x); deckUsed.push([x, y]); }
+        const deck = deckCells; for (const k of deck) deckUsed.push([k % W, Math.floor(k / W)]);
         T.body.under(deck); const cr = { kind: 'bridge', cells: deck, axis: hor ? 'x' : 'y', clean: 1, ...T.body.crossing, span: [u0, u1, v], posts: [], rift: 1 };
         const lit = R() < 0.5 ? [] : [R() < 0.5 ? 0 : 1];
         cr.posts = T.posts === false ? [] : bridgePosts(hor, u0, u1, v, lit);

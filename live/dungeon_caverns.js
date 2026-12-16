@@ -85,10 +85,15 @@
     for (let t = 0; t < BOX_TRIES * want && halls.length < want; t++) layHall('mouth');
     if (halls.length < C.halls[0] - fewer) return null;
     const joined = (a, b) => ways.some((w) => (w.a === a && w.b === b) || (w.a === b && w.b === a));
+    // up to `n` necks `w` wide between halls (not the boss's) not joined yet, laid `gap` cells of rock apart face to face; how many it laid
+    const joinFacing = (n, { gap, w: width }) => { const pairs = halls.flatMap((a, i) => halls.slice(i + 1).map((b) => [a, b])).filter(([a, b]) => { const f = facing(a, b);
+      return a !== bossBox && b !== bossBox && !joined(a, b) && f.axis && f.gap >= gap[0] && f.gap <= gap[1] && f.hi - f.lo >= width[0] + 2 * WAY_MARGIN; });
+      let laid = 0; while (laid < n && pairs.length) { const [a, b] = pairs.splice(Math.floor(R() * pairs.length), 1)[0], w = way(a, b, 'neck', span(ri, width)); if (w) { ways.push(w); laid++; } }
+      return laid; };
     // (a neck no hall found room for joins two halls laid a neck's length apart face to face, when two are)
-    const neckPairs = halls.flatMap((a, i) => halls.slice(i + 1).map((b) => [a, b])).filter(([a, b]) => { const f = facing(a, b);
-      return a !== bossBox && b !== bossBox && !joined(a, b) && f.axis && f.gap >= C.neck.gap[0] && f.gap <= C.neck.gap[1] && f.hi - f.lo >= C.neck.w[0] + 2 * WAY_MARGIN; });
-    while (necks > 0 && neckPairs.length) { const [a, b] = neckPairs.splice(Math.floor(R() * neckPairs.length), 1)[0], w = way(a, b, 'neck', span(ri, C.neck.w)); if (w) { ways.push(w); necks--; } }
+    necks -= joinFacing(necks, C.neck);
+    // a way round: halls already joined through others joined again face to face, so the floor has a loop and a second way on
+    joinFacing(span(ri, C.loop.n), C.loop);
     // (two halls laid side by side against each other are opened to each other: the rock between them is no wall left standing)
     for (let i = 0; i < halls.length; i++) for (let j = i + 1; j < halls.length; j++) { const a = halls[i], b = halls[j];
       if (a === bossBox || b === bossBox || joined(a, b) || !joinable(facing(a, b))) continue;

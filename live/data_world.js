@@ -356,7 +356,8 @@
   // the rock either side, under a plank bridge; two rifts `apart` cells apart at least; `cut`: a wider way's floor beside the deck
   // the rift may take, cells each side, `ledge` of it at least; `decks`: the axes its deck may run along ('x' across the screen, 'y'
   // down it; both when not given); `posts: false` lays its bridge without posts; `openAbove`: no cell of it under rock (a wall's face); `halls`: it may
-  // cross a fighting hall's box (the back wall's rows kept), no other room's
+  // cross a fighting hall's box (the back wall's rows kept), no other room's; `bypass`: every room is walked to with its deck shut,
+  // the stairs within that many times the walk over it
   const RIFT = { run: 6, off: 2, span: [3, 4], reach: [2, 4], apart: 12 };
   // a hewn floor's terrain details by kind (a floor look's relief, data_looks.js, names the kinds it takes and may set their knobs
   // over these). pit: `n` [fewest, most] halls of at least `size` cells round a chasm (a pit room); rift: `n` [fewest, most] rifts
@@ -366,7 +367,7 @@
   // floor's water is no relief of it: its look's small waters (data_looks.js `waters`)
   const RELIEF = {
     pit: { n: [1, 1], size: [10, 8] },
-    rift: { ...RIFT, n: [1, 1], run: 5, span: [2, 2], off: 0, cut: 4, ledge: 1, reach: [0, 0], decks: ['y'], posts: false, openAbove: true, halls: true, islet: 30 },
+    rift: { ...RIFT, n: [1, 1], run: 5, span: [2, 2], off: 0, cut: 4, ledge: 1, reach: [0, 0], decks: ['y'], posts: false, openAbove: true, halls: true, bypass: 1.5, islet: 30 },
   };
   const SET_ROOMY = 75;
   // the most of a stretch's dry floor its solid pieces and standing lights take: a set lays no solid piece past it, so a small or

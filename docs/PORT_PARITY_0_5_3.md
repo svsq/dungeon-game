@@ -1636,6 +1636,23 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] разлом обликов: без камня, у линии стены, настил вниз по экрану, не под лицом стены
 - [ ] ледник без залов с провалом
 
+## 90. Выбор пути на этажах обликов: петли между залами, разлом с обходом (2415)
+
+**Что делает JS.** Запись пещеры облика (`cavern`, `data_looks.js`) получила поле `loop: { n, w, gap }`: после залов, шей и ворот генератор (`dungeon_caverns.js` `layPlan`, общая функция `joinFacing`, ею же кладутся и шеи, не нашедшие зала) соединяет ещё `n` [3, 4] пар залов, уже связанных через другие, шеей `w` [3, 4] клетки шириной, если они стоят лицом друг к другу через `gap` [4, 14] клеток камня. Так ходы этажа обходят блоки тьмы и у лестницы есть второй путь.
+- **Разлом.** Ручка `bypass` 1,5 (`data_world.js` `RELIEF.rift`): разлом кладётся, только если с закрытым настилом каждая комната достижима, а путь к лестнице не длиннее 1,5 пути по настилу (`dungeon_terrain.js` `bypassed`). Этаж не строится вокруг одной переправы; разлом выпадает там, где у места есть обход.
+- **Ледник.** Вес узла-кольца `ice_ring` 1 → 2.
+- **Самопроверка.** `cavernShapeCheck`: поля `shape.rings` (блоков камня размером с `islet` и больше, вокруг которых идёт ход, на этаж; кирпич 0,3, ледник 0,75) и `shape.choice` (доля этажей со вторым путём к лестнице не длиннее 1,5×, середина первого пути закрыта, как в `terrain3.cjs`; 0,4); мост разлома садится обоими концами на пол пути, и без настила не отрезаны лестница и комнаты.
+
+**Где.** `live/data_looks.js` (`REDBRICK_CAVERN.loop`, `shape.rings`, `shape.choice`, `CAVERN_RANGES`, `CAVERN_SHAPE_FIELDS`, `GLACIER_HUB_FORMS`), `live/dungeon_caverns.js` (`joinFacing`), `live/data_world.js` (`RELIEF.rift.bypass`), `live/dungeon_terrain.js` (`bypassed`), `live/sim_checks_caverns.js` (`secondWay`, `riftIssues`).
+
+**Проверка JS.** `terrain3.cjs` (сиды 1–40): второй путь ≤ 1,5× на 46 → 58 этажах кирпича из 80 и 41 → 59 ледника (73 и 74 %); разлом на 21 этаже ледника из 80 (до 2414 на всех 80, после 2414 на 27), на главном пути 4, лестница без моста отрезана 0. Колец вокруг блока тьмы на этаж (замкнутый камень ≥ 30 клеток) у кирпича 0,01 → 0,76, у ледника 0,24 → 1,10; `shape.py` `loops_big_per_1000` ледника 0,11 → 0,58 (реф 0,75). Кампания байт в байт.
+
+**Учесть.** Порт берёт `loop` и `bypass` как данные; одна функция кладёт шеи между залами лицом к лицу для недостающих шей и для петель.
+
+- [ ] поле `loop` пещеры и шеи-петли между залами
+- [ ] разлом с обходом (`bypass`)
+- [ ] самопроверка колец и второго пути
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1715,4 +1732,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 31. Стены обликов лентой | `data_looks.js` `wallBand`, `WALL_MASS_REACH`; `scene_map.js` `topReach`, `voidFade`; `scene_light.js` `ABYSS_EDGE`; `scene_core.js` `LIT` `u_edge` | `floorLooksMappingCheck` | копировать данные + переписать |
 | 32. Пол обликов в ракурсе рефа | арт `floor_*_tex`, `floorpath_*_tex`, `dc_brickpatch_rb_*`, `dc_frostslab_gl_*` | `refwalls.py` | копировать арт |
 | 33. Провалы обликов — обрыв, разлом у стены, настил | `data_looks.js` `chasm`; `data_world.js` `RELIEF.rift`; `dungeon_terrain.js` разлом; `scene_map.js` `lookPits`, `dropCells`; `scene_world.js` `lookDeck` | `hewnFloorsCheck`, `r3probe.cjs` | копировать данные + переписать |
+| 34. Петли между залами, разлом с обходом | `data_looks.js` `cavern.loop`, `shape.rings`, `shape.choice`; `dungeon_caverns.js` `joinFacing`; `dungeon_terrain.js` `bypassed` | `cavernShapeCheck`, `terrain3.cjs` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |
