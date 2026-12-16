@@ -54,8 +54,8 @@
     const BROKEN_BANDS = [{ reach: 0 }, { reach: 1.5 }, { reach: D.WALL_MASS_REACH + 1 }, {}];
     for (const wallBand of BROKEN_BANDS) if (!D.looksIssues({ ...D.FLOOR_LOOKS, banded: { ...D.FLOOR_LOOKS.redbrick, id: 'banded', wallBand } }, {}).some((s) => s.includes('wall band'))) out.push(`floor looks: a wall band reaching ${JSON.stringify(wallBand.reach)} cells is not caught`);
     if (!D.looksIssues({ ...D.FLOOR_LOOKS, banded: { ...D.FLOOR_LOOKS.redbrick, id: 'banded', sheets: {} } }, {}).some((s) => s.includes('wall band'))) out.push('floor looks: a wall band with no wall-top sheet of its own is not caught');
-    const dry = { ...D.FLOOR_LOOKS, dry:{ ...D.FLOOR_LOOKS.redbrick, id: 'dry', water: { ...D.FLOOR_LOOKS.redbrick.water, deep: [0.1, 0.1], see: 2, frozen: 'yes', basin: '' } } };
-    if (D.looksIssues(dry, {}).filter((s) => s.includes('look dry: its water')).length < 4) out.push('floor looks: water with no deep colour, a share over 1, no frozen flag and no basin is not caught');
+    const dry = { ...D.FLOOR_LOOKS, dry:{ ...D.FLOOR_LOOKS.redbrick, id: 'dry', water: { ...D.FLOOR_LOOKS.redbrick.water, deep: [0.1, 0.1], see: 2, frozen: 'yes', basin: '', lipSides: 'left' } } };
+    if (D.looksIssues(dry, {}).filter((s) => s.includes('look dry: its water')).length < 5) out.push('floor looks: water with no deep colour, a share over 1, no frozen flag, no basin and no lip sides is not caught');
     // (small waters wetting more than the floor, a kind no layer lays, a leak out of a hole its dressing hangs nowhere, a stream with no
     // width: each caught)
     const RB = D.FLOOR_LOOKS.redbrick.waters, BROKEN_WATERS = [{ ...RB, share: 1.5 }, { ...RB, kinds: { ...RB.kinds, lake: { n: [1, 1] } } },

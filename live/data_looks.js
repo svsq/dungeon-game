@@ -50,13 +50,17 @@
   const RIM_DOOR_SIDES = ['u', 'l', 'r'];
   // a look's water (scene_world.js lookWater, LOOK_WATER in scene_core.js), read at a glance as floor, shallows a hero wades and deep
   // water no one crosses: shallow, the shallows' colour laid `see` thick over the floor under them (1 hides the floor); deep, the deep
-  // water's colour, opaque; lip, the pale line where water meets the floor; brink, the line where the shallows drop into the deep;
+  // water's colour, opaque; lip, the band `lipW` view px wide where water meets the floor, along every bank or only the top ones
+  // (lipSides, LIP_SIDES), lipGlow of it showing in the dark; brink, the line where the shallows drop into the deep;
+  // streak, the colour of the strokes a stream runs with, of the swells and of the rings drops leave in still water (drips: how many);
+  // snow, the frozen banks' patches of snow on the floor beside the ice; rag, how ragged the water's edge runs off the cells' line; wet, how dark the floor goes in a
+  // thin band beside open water;
   // bank, how dark the wet band of floor a cell wide round the deep water goes (0: none); shine, how strongly the fires and glints show
   // in it; flow, how strongly a stream's shallows run streaked down their flow (0: all of it lies still); own, the share of its own
   // colour it shows unlit, so it keeps its hue under the fires' orange; frozen, the shallows a sheet
   // of ice with cracks and snow along their banks, every source frozen where it fell and nothing ringing round what stands in it;
   // basin, the painting of a fountain's basin
-  const WATER_COLOURS = ['shallow', 'deep', 'lip', 'brink'], WATER_SHARES = ['see', 'bank', 'shine', 'flow', 'own'];
+  const WATER_COLOURS = ['shallow', 'deep', 'lip', 'brink', 'streak', 'snow'], WATER_SHARES = ['see', 'bank', 'shine', 'flow', 'own', 'lipGlow', 'rag', 'drips', 'wet'], LIP_SIDES = ['all', 'top'];
   // what walking in a floor's shallows is: wade, the share of the pace kept (1 for ice, which holds a foot as the floor does), stepMat, the
   // material a step on it sounds and kicks up as, grip, the share of its own pull on its pace a body's feet keep (1: the floor's own, no
   // slide; below 1 the body changes its pace, to start, to stop and to turn, by only that share each step, so it slides on). A floor whose
@@ -254,8 +258,10 @@
     scene: { amb: [0.28, 0.26, 0.24], ambK: 0.9, ambLvl: 1.8, torch: [1, 0.56, 0.2], torchR: 0.7, rock: [0.04, 0.026, 0.022] },
   };
   // the red brick's water (WATER_COLOURS): murky and warm as the brick round it, the deep water at about 0.7 of the floor's light so it
-  // reads as water and not as a pit, the shallows a thin olive film the floor shows through, a dark wet band of floor round the deep
-  const REDBRICK_WATER = { shallow: [0.11, 0.15, 0.13], deep: [0.1, 0.155, 0.13], lip: [0.62, 0.58, 0.44], brink: [0.06, 0.06, 0.045], see: 0.5, bank: 0.35, shine: 0.6, flow: 1, own: 0.2, frozen: false, basin: 'water_basin', ...WATER_FEET };
+  // reads as water and not as a pit, the shallows dark olive-brown under a dark wet edge, below the floor's light; a dark wet band of
+  // floor round the deep (a pale lip and a thin olive film read as a sticker laid on the floor, lighter than it)
+  const REDBRICK_WATER = { shallow: [0.05, 0.052, 0.034], deep: [0.1, 0.155, 0.13], lip: [0.06, 0.045, 0.03], brink: [0.06, 0.06, 0.045], streak: [0.34, 0.33, 0.25], snow: [0, 0, 0],
+    see: 0.75, bank: 0.35, shine: 0.6, flow: 1, own: 0.06, lipGlow: 0, rag: 0.14, drips: 1, wet: 0.35, lipW: 2.5, lipSides: 'all', frozen: false, basin: 'water_basin', ...WATER_FEET };
   // a look's small waters (dungeon_waters.js), the only water its hewn floors lay, none of it deep: share, the most of the floor's
   // walked cells all of it covers (a stream's dry ford counted); apart, the fewest cells between two sources on one top wall; kinds,
   // each `n` [fewest, most] a floor, laid leaks first, then fountains, then streams, while the share lasts. leak: water out of a hole
@@ -370,9 +376,11 @@
     tone: { ice_column_gl: [0.68, 0.74, 0.82], ice_altar_gl: [0.8, 0.84, 0.9] },
     scene: { amb: [0.16, 0.165, 0.18], ambK: 0.9, ambLvl: 2.1, torch: [1, 0.76, 0.5], torchR: 0.7, candle: [1, 0.78, 0.54], candleP: 1, rock: [0.018, 0.026, 0.045], litSat: 1 },
   };
-  // the glacier's water: frozen. The shallows a sheet of pale ice lighter than the slabs, the deep water open holes in it, dark blue-green
-  // under a pale rim of ice; no wet band, the ice's own rim marks the drop
-  const GLACIER_WATER = { shallow: [0.29, 0.34, 0.38], deep: [0.05, 0.14, 0.18], lip: [0.78, 0.86, 0.92], brink: [0.7, 0.82, 0.9], see: 0.7, bank: 0, shine: 0.35, flow: 0, own: 0.08, frozen: true, basin: 'water_basin_ice', wade: 1, stepMat: 'stone', grip: 0.15 };
+  // the glacier's water: frozen. The shallows a sheet of ice a little lighter than the slabs, cut to the cells' line, a pale rim only
+  // along its top banks and snow lying in patches beside it (a rim all round and ragged snow over its edge read as a white zigzag of
+  // lightning), the deep water open holes in it, dark blue-green under a pale rim of ice; no wet band, the ice's own rim marks the drop
+  const GLACIER_WATER = { shallow: [0.2, 0.235, 0.265], deep: [0.05, 0.14, 0.18], lip: [0.78, 0.86, 0.92], brink: [0.7, 0.82, 0.9], streak: [0.5, 0.58, 0.64], snow: [0.66, 0.71, 0.76],
+    see: 0.7, bank: 0, shine: 0.35, flow: 0, own: 0.05, lipGlow: 0.3, rag: 0, drips: 0, wet: 0, lipW: 4, lipSides: 'top', frozen: true, basin: 'water_basin_ice', wade: 1, stepMat: 'stone', grip: 0.15 };
   // the glacier's small waters, the brick's frozen as its water is: a leak an icicle down to a puddle of ice, a fountain and a stream
   // ice where they ran; its floors are bigger, so the same waters take a smaller share of them
   const GLACIER_WATERS = { share: 0.04, apart: 6, kinds: {
@@ -549,7 +557,7 @@
   // a look's water (WATER_COLOURS, WATER_SHARES): every colour set, every share from 0 to 1, frozen a yes or no, the basin a painting's name
   const waterIssues = (W) => [...WATER_COLOURS.filter((k) => !COLOUR(W[k])).map((k) => `has no ${k} colour`),
     ...WATER_SHARES.filter((k) => !(typeof W[k] === 'number' && W[k] >= 0 && W[k] <= 1)).map((k) => `has no ${k} share from 0 to 1`),
-    typeof W.frozen === 'boolean' ? null : 'is neither frozen nor open', W.wade > 0 && W.wade <= 1 ? null : 'has no wade share above 0 up to 1', W.grip > 0 && W.grip <= 1 ? null : 'has no grip above 0 up to 1', STEP_MATERIALS.includes(W.stepMat) ? null : 'has no step material', typeof W.basin === 'string' && W.basin ? null : 'has no basin painting'].filter(Boolean);
+    typeof W.frozen === 'boolean' ? null : 'is neither frozen nor open', W.lipW > 0 ? null : 'has no lip width', LIP_SIDES.includes(W.lipSides) ? null : 'has no lip sides', W.wade > 0 && W.wade <= 1 ? null : 'has no wade share above 0 up to 1', W.grip > 0 && W.grip <= 1 ? null : 'has no grip above 0 up to 1', STEP_MATERIALS.includes(W.stepMat) ? null : 'has no step material', typeof W.basin === 'string' && W.basin ? null : 'has no basin painting'].filter(Boolean);
   // a look's small waters (REDBRICK_WATERS): a share of the floor, the sources' gap, each kind one WATER_KIND_RANGES knows with its
   // count and its own ranges; a leak's holes wall details its dressing hangs (the dressing gives their widths), its pour a share
   const WATER_KIND_RANGES = { leak: ['n', 'puddle', 'lift'], fountain: ['n', 'width'], stream: ['n', 'width'] };

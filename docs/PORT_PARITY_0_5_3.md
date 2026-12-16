@@ -1692,6 +1692,27 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] `hubJitter` данными, разлом `run` 6
 - [ ] самопроверка `shape.bars`
 
+## 93. Малые воды обликов без «наклейки» (2418)
+
+**Что делает JS.** Запись `water` облика (`data_looks.js`) получила поля, шейдер `LOOK_WATER` (`scene_core.js`) читает их одним правилом для обоих обликов:
+- **Кромка.** `lip` — цвет полосы шириной `lipW` вью-px, где вода встречает пол; `lipSides` (`LIP_SIDES`: `all` или `top`) — по всем берегам или только по верхним; `lipGlow` — доля её свечения в темноте. Кирпич: тёмная мокрая кромка в 1 арт-пиксель по всем берегам, без свечения; ледник: светлая кромка в 2 арт-пикселя только сверху.
+- **Мокрый край.** `wet` — насколько темнеет пол в полосе `lipW × 1,5` рядом с открытой водой (кирпич 0,35, ледник 0).
+- **Край.** `rag` — насколько край воды уходит с линии клеток (кирпич 0,14, ледник 0: лёд ровно по клеткам, ступенями 2×2).
+- **Движение.** `streak` — цвет штрихов течения ручья, волн и колец капель; `drips` — кольца капель в стоячей воде (кирпич 1, ледник 0). Блики на ручье чаще (порог по `run`).
+- **Лёд.** Трещины внутри тёмные и тонкие; снег (`snow`) — пятнами на полу вдоль берега, а не полосой по краю льда.
+- **Тон.** Кирпич: вода тёмная оливково-бурая (`shallow` [0,05, 0,052, 0,034], `see` 0,75, `own` 0,06); ледник: лёд [0,2, 0,235, 0,265], `own` 0,05.
+- **Самопроверка.** `looksIssues` ловит запись воды без `lipW` и без `lipSides`; новые цвета и доли — в `WATER_COLOURS` и `WATER_SHARES`.
+
+**Где.** `live/data_looks.js` (`REDBRICK_WATER`, `GLACIER_WATER`, `WATER_COLOURS`, `WATER_SHARES`, `LIP_SIDES`, `waterIssues`), `live/scene_core.js` (`LOOK_WATER`), `live/scene_world.js` (униформы), `live/sim_checks_floorlooks.js`, `tools/measure/floors_frame/floorluma.js` (`shallowToNear`: вода к сухому полу в 2 клетках от неё).
+
+**Проверка JS.** `floorluma.js`, вода к полу кадра: кирпич `stream` 1,10 → 0,66, `fountain` 1,17 → 0,65, `leak` 1,63 → 0,81; ледник `stream` 1,99 → 1,38, `fountain` 1,97 → 1,46, `leak` 1,32 → 0,97. `lookbright.mjs` (сиды 1–6): клип ледника 0,0016 — от снежных шапок кромки стен у фонарей, не от льда.
+
+**Учесть.** Порт берёт поля `water` как данные; кромка, мокрый край, кольца капель и снег пятнами — один шейдер воды облика.
+
+- [ ] поля `lip`, `lipW`, `lipSides`, `lipGlow`, `wet`, `rag`, `streak`, `drips`, `snow` записи `water`
+- [ ] шейдер: кромка по сторонам, мокрый край, кольца капель, тёмные трещины, снег пятнами
+- [ ] самопроверка полей воды
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1774,4 +1795,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 34. Петли между залами, разлом с обходом | `data_looks.js` `cavern.loop`, `shape.rings`, `shape.choice`; `dungeon_caverns.js` `joinFacing`; `dungeon_terrain.js` `bypassed` | `cavernShapeCheck`, `terrain3.cjs` | копировать данные + переписать |
 | 35. Залы-галереи, цепочка в торец | `data_looks.js` коробки залов и камер, `along`, `shape.aspect`; `dungeon_caverns.js` `placed` | `cavernShapeCheck`, `remnants.py`, `plan.py` | копировать данные + переписать |
 | 36. Рваные ходы, ниши тайников | `data_looks.js` `rag`, `cacheNooks`, `hubJitter`, `shape.bars`; `dungeon_caverns.js` `ragBand`; `dungeon_terrain.js` `digNooks` | `cavernShapeCheck`, `remnants.py`, `edges.py` | копировать данные + переписать |
+| 37. Малые воды обликов: кромка, мокрый край, кольца, снег | `data_looks.js` `water` (`lip`, `lipW`, `lipSides`, `wet`, `rag`, `streak`, `drips`, `snow`); `scene_core.js` `LOOK_WATER` | `floorLooksMappingCheck` (`looksIssues`), `floorluma.js` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

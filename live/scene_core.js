@@ -612,46 +612,57 @@ void main(){ vec2 w = floor((u_box.xy + v_uv * u_box.zw) / 2.0) * 2.0 + 1.0;
   float a = max(inside * mix(mix(0.5, 0.8, depth), 0.97, dp), foam * 0.85), wet = (1.0 - inside) * smoothstep(-10.0, -1.0, d);
   o = vec4(col * a, a + wet * 0.2); }`;
   // a hewn floor's water in the look's colours (data_looks.js `water`), one pass over the view on the art grid, every edge a hard step:
-  // the shallows a film laid `see` thick over the floor, so its slabs show under them; the deep water opaque, cut from the shallows by
-  // the brink's line and from the floor by the pale lip, a dark wet band of floor a cell wide round it (u_bank, the floor cells by deep
-  // water). Still water only swells and glints; a stream's shallows run streaked by `flow`. Frozen, the shallows are a sheet of ice:
-  // cracks, a sheen, snow along their banks, nothing moving but a glint. The fires stand in it as columns broken into bands. It never
-  // runs past the open floor onto a wall's face (u_open). u_emit 1: the lip's and the glints' light, with the emit blend
+  // the shallows a layer `see` thick over the floor, so its slabs show under them; the deep water opaque, cut from the shallows by
+  // the brink's line and from the floor by the lip (along every bank, or only the top ones: u_lipTop), a dark wet band of floor a
+  // cell wide round it (u_bank, the floor cells by deep water). Still water swells, glints and rings where drops fall in (u_drips); a
+  // stream's shallows run streaked by `flow`. Frozen, the shallows are a sheet of ice: thin dark cracks, a sheen, snow in patches on
+  // the floor along its banks, a wet dark edge on the floor round open water (u_wet), nothing moving but a glint. The fires stand in it as columns broken into bands. It never runs past
+  // the open floor onto a wall's face (u_open). u_emit 1: the lip's and the glints' light, with the emit blend
   const LOOK_WATER = `
 uniform sampler2D u_mask, u_deep, u_bank, u_open; uniform vec4 u_box; uniform vec2 u_map; uniform vec4 u_fire[16]; uniform vec3 u_fireCol[16];
-uniform vec3 u_shallow, u_deepc, u_lip, u_brink; uniform float u_see, u_bankK, u_shine, u_flow, u_frozen, u_own, u_emit;
-float wetAt(vec2 p){ return texture(u_mask, p / u_map).r + (vnoise(p / 6.0) - 0.5) * 0.24; }
+uniform vec3 u_shallow, u_deepc, u_lip, u_brink, u_streak, u_snow; uniform float u_see, u_bankK, u_shine, u_flow, u_frozen, u_own, u_emit, u_lipGlow, u_rag, u_drips, u_lipW, u_lipTop, u_wet;
+const float SNOW_W = 2.0, SNOW_GROW = 10.0, SNOW_PATCH = 0.6, WET_REACH = 1.5, SNOW_A = 0.85, DRIP_RATE = 0.55, DRIP_R = 11.0, DRIP_SQUASH = 1.9;
+const vec2 DRIP_CELL = vec2(40.0, 24.0);
+float wetAt(vec2 p){ return texture(u_mask, p / u_map).r + (vnoise(p / 6.0) - 0.5) * u_rag; }
 void main(){ vec2 w = floor((u_box.xy + v_uv * u_box.zw) / 2.0) * 2.0 + 1.0;
   if (texture(u_open, w / u_map).r < 0.5) discard;
   float d = (wetAt(w) - 0.5) * 32.0;
-  if (d < 0.0) { float bk = texture(u_bank, w / u_map).r + (vnoise(w / 7.0) - 0.5) * 0.2;
-    if (u_emit > 0.5 || u_bankK <= 0.0 || bk < 0.5) discard;
-    float a = u_bankK * (d > -4.0 ? 1.0 : 0.65); o = vec4(0.0, 0.0, 0.0, a); return; }
+  if (d < 0.0) {
+    if (u_frozen > 0.5 && u_emit < 0.5 && d > -(SNOW_W + SNOW_GROW * vnoise(w / 5.0 + 3.0)) && vnoise(w / 7.0 + 11.0) > SNOW_PATCH) { o = vec4(u_snow * SNOW_A, SNOW_A); return; }
+    if (u_emit > 0.5) discard;
+    float bk = texture(u_bank, w / u_map).r + (vnoise(w / 7.0) - 0.5) * 0.2, wetEdge = u_wet * step(-u_lipW * WET_REACH, d);
+    float a = max(u_bankK * step(0.5, bk) * (d > -4.0 ? 1.0 : 0.65), wetEdge); if (a <= 0.0) discard; o = vec4(0.0, 0.0, 0.0, a); return; }
   float T = u_t * (1.0 - u_frozen);
   vec2 fl = texture(u_mask, w / u_map).gb * 2.0 - 1.0; float run = u_flow * smoothstep(0.1, 0.5, length(fl)); vec2 flow = length(fl) > 0.01 ? normalize(fl) : vec2(0.0, 1.0);
   vec2 p = w - flow * T * 26.0, q = vec2(dot(p, vec2(-flow.y, flow.x)), dot(p, flow));
   float dv = texture(u_deep, w / u_map).r + (vnoise(w / 11.0) - 0.5) * 0.2, dp = step(0.5, dv), into = (dv - 0.5) * 32.0;
-  float lip = step(d, 2.5), brink = dp * step(into, 3.0) * (1.0 - lip);
+  float topBank = 1.0 - step(0.5, wetAt(w - vec2(0.0, u_lipW + 2.0)));
+  float lip = step(d, u_lipW) * mix(1.0, topBank, u_lipTop), brink = dp * step(into, 3.0) * (1.0 - lip);
   // in the view's 3/4 the bank over the water shades it: a band under each top bank, deeper over the deep water
   float shade = (1.0 - step(0.5, wetAt(w - vec2(0.0, 10.0)))) * (1.0 - lip);
-  float streak = run * step(0.78, vnoise(vec2(q.x / 2.5, q.y / 16.0))) * step(0.45, vnoise(p / 23.0));
-  float swell = (1.0 - run) * (1.0 - u_frozen) * step(0.8, vnoise(vec2(w.x / 14.0 + T * 0.15, w.y / 4.0))) * step(0.45, vnoise(w / 40.0 + T * 0.05));
-  // the light the shallows' surface throws on their bed: a slow net of pale lines; on ice, its cracks
+  float streak = run * step(0.74, vnoise(vec2(q.x / 2.5, q.y / 14.0))) * step(0.4, vnoise(p / 23.0));
+  float still = (1.0 - run) * (1.0 - u_frozen) * (1.0 - dp);
+  float swell = still * step(0.8, vnoise(vec2(w.x / 14.0 + T * 0.15, w.y / 4.0))) * step(0.45, vnoise(w / 40.0 + T * 0.05));
+  vec2 dc = floor(w / DRIP_CELL), dh = vec2(hash(dc + 1.0), hash(dc + 2.0)); float age = fract(T * DRIP_RATE + hash(dc + 4.0));
+  float dr = length((w - (dc + 0.2 + 0.6 * dh) * DRIP_CELL) * vec2(1.0, DRIP_SQUASH));
+  float drip = u_drips * still * step(0.5, hash(dc + 6.0)) * step(abs(dr - age * DRIP_R), 1.0) * (1.0 - age) * step(u_lipW + 2.0, d);
+  // the light the shallows' surface throws on their bed: a slow net of pale lines; on ice, its thin dark cracks
   float net = (1.0 - dp) * step(abs(vnoise(w / mix(11.0, 18.0, u_frozen) + vec2(T * 0.08, -T * 0.05)) - 0.5), mix(0.03, 0.022, u_frozen)) * step(0.35, vnoise(w / 50.0 + 7.0));
   vec2 gc = floor(w / vec2(24.0, 12.0)), gl = w - (gc + vec2(0.3 + 0.4 * hash(gc + 3.0), 0.5)) * vec2(24.0, 12.0); float gh = hash(gc);
-  float glint = u_shine * step(0.82, gh) * step(0.55, sin(u_t * (0.8 + 1.6 * gh) + gh * 40.0)) * step(abs(gl.y), 1.0) * step(abs(gl.x), 1.0 + 2.0 * hash(gc + 5.0));
+  float glint = u_shine * step(0.82 - 0.12 * run, gh) * step(0.55, sin(u_t * (0.8 + 1.6 * gh) + gh * 40.0)) * step(abs(gl.y), 1.0) * step(abs(gl.x), 1.0 + 2.0 * hash(gc + 5.0));
   vec3 refl = vec3(0.0); float band = step(0.5, vnoise(vec2(w.x / 5.0 + sin(T * 0.7) * 0.6, w.y / 2.5 - T * (0.6 + 2.5 * run))));
   for (int i = 0; i < 16; i++) { vec2 r0 = w - u_fire[i].xy - vec2(sin(w.y * 0.25 + T * 1.4 + hash(u_fire[i].xy) * 6.283) * (1.5 + 3.0 * run), 44.0);
     refl += u_fireCol[i] * exp(-r0.x * r0.x / 70.0 - r0.y * r0.y / 1400.0) * u_fire[i].w * band; }
-  // the ice: a broad sheen across it and snow drifted along its banks
+  // the ice: a broad sheen across it
   float sheen = u_frozen * (1.0 - dp) * step(0.86, fract((w.x + w.y * 0.7) / 140.0 + 0.1 * vnoise(w / 30.0)));
-  float snow = u_frozen * (1.0 - dp) * step(d, 3.0 + 4.0 * vnoise(w / 9.0 + 3.0));
-  vec3 shallow = u_shallow * (1.0 - 0.25 * shade) + vec3(0.1) * sheen + vec3(0.16, 0.15, 0.12) * net, deep = u_deepc * (0.9 + 0.2 * vnoise(w / 30.0)) * (1.0 - 0.4 * shade);
-  vec3 col = mix(shallow, deep, dp) + u_shallow * 0.5 * streak + u_lip * 0.3 * swell + vec3(0.3, 0.36, 0.36) * glint + refl * 0.35 * u_shine;
-  col = mix(col, u_lip, max(lip, snow)); col = mix(col, u_brink, brink);
-  float body = mix(u_see + 0.25 * streak, 0.97, max(dp, brink)), a = max(max(lip, snow), body);
+  vec3 netCol = mix(vec3(0.16, 0.15, 0.12), -0.45 * u_shallow, u_frozen);
+  vec3 shallow = u_shallow * (1.0 - 0.25 * shade) + vec3(0.1) * sheen + netCol * net, deep = u_deepc * (0.9 + 0.2 * vnoise(w / 30.0)) * (1.0 - 0.4 * shade);
+  float stir = max(max(streak, drip), 0.3 * swell);
+  vec3 col = mix(mix(shallow, deep, dp), u_streak, stir) + vec3(0.3, 0.36, 0.36) * glint + refl * 0.35 * u_shine;
+  col = mix(col, u_lip, lip); col = mix(col, u_brink, brink);
+  float body = mix(u_see + (1.0 - u_see) * stir, 0.97, max(dp, brink)), a = max(lip, body);
   // (the water's own colour shows u_own of itself unlit, as an emitter: under the fires' orange alone its blue went and it read as mud)
-  if (u_emit > 0.5) { float g = (lip * 0.3 + glint) * 0.5, own = u_own * body * (1.0 - max(lip, snow)); if (g + own <= 0.0) discard; o = vec4(col * own + u_lip * g * 0.5, own + g * 0.5); return; }
+  if (u_emit > 0.5) { float g = (lip * u_lipGlow + glint) * 0.5, own = u_own * body * (1.0 - lip); if (g + own <= 0.0) discard; o = vec4(col * own + u_lip * g * 0.5, own + g * 0.5); return; }
   o = vec4(col * a, a); }`;
   // the serpent's strike zones on the ground (TASKS 324): what a blow will hit, filled from the middle outwards as the wind-up runs
   // out, rim and chevrons brightening to the instant it lands. u_kind 0 a sector or circle (bite, tail), 1 a strip (wave), 2 a fan of

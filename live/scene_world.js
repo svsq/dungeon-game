@@ -120,7 +120,8 @@
         u_fire: fires.flatMap((f) => [f[0], f[1], f[2], f[4]]), u_fireCol: fires.flatMap((f) => f[3]) }, cwX = G.xf(sx(box[0]), sy(box[1]), box[2], box[3]);
       const P = LW ? L.P.lookwater : L.P.cavewater;
       if (LW) Object.assign(cwU, { u_bank: bankTex(m), u_open: openTex(m), u_shallow: LW.shallow, u_deepc: LW.deep, u_lip: LW.lip, u_brink: LW.brink,
-        u_see: LW.see, u_bankK: LW.bank, u_shine: LW.shine, u_flow: LW.flow, u_own: LW.own, u_frozen: frozen ? 1 : 0 });
+        u_streak: LW.streak, u_snow: LW.snow, u_see: LW.see, u_bankK: LW.bank, u_shine: LW.shine, u_flow: LW.flow, u_own: LW.own, u_frozen: frozen ? 1 : 0,
+        u_lipGlow: LW.lipGlow, u_rag: LW.rag, u_drips: LW.drips, u_lipW: LW.lipW, u_lipTop: LW.lipSides === 'top' ? 1 : 0, u_wet: LW.wet });
       G.draw(P, Object.assign(cwU, { u_emit: 0 }), cwX); G.blend('emit'); G.draw(P, Object.assign(cwU, { u_emit: 1 }), cwX); G.blend(); }
     if (!viewW) for (const k of m.water || []) {
       const x = k % m.W, y = Math.floor(k / m.W), id = DUNGEON.roomAt(m, (x + 0.5) * TILE, (y + 0.5) * TILE);
