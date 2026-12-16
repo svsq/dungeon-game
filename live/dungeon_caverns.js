@@ -75,14 +75,21 @@
     // needs the room an open map has), then by a gate, then by a mouth
     const want = span(ri, C.halls);
     const anchors = () => halls.filter((q) => q !== bossBox).flatMap((q) => (q === hub ? Array(HUB_PULL).fill(q) : [q]));
-    const layHall = (kind) => { const pool = anchors(), anchor = pool[Math.floor(R() * pool.length)], J = JOINS[kind](C), { form, size } = formBox(C.forms, J.size);
-      const b = beside(anchor, ...size, SIDES[ri(0, 3)], span(ri, J.gap), J.w[0] + 2 * WAY_MARGIN);
+    // a box beside `anchor` on one of `sides`; end on, it is laid on an end of the anchor's long axis and lying its way (null when no
+    // side given is an end), so the floor opened to each other runs on as one gallery
+    const placed = (endOn, anchor, size, sides) => { if (!endOn) return { size, side: sides[Math.floor(R() * sides.length)] };
+      const across = anchor.w >= anchor.h, ends = sides.filter(([sx]) => !!sx === across); if (!ends.length) return null;
+      return { size: (size[0] >= size[1]) === across ? size : [size[1], size[0]], side: ends[Math.floor(R() * ends.length)] }; };
+    const layHall = (kind, endOn) => { const pool = anchors(), anchor = pool[Math.floor(R() * pool.length)], J = JOINS[kind](C), drawn = formBox(C.forms, J.size), form = drawn.form;
+      const at = placed(endOn, anchor, drawn.size, SIDES); if (!at) return false;
+      const b = beside(anchor, ...at.size, at.side, span(ri, J.gap), J.w[0] + 2 * WAY_MARGIN);
       const w = b && fits(b, anchor, true) && way(anchor, b, kind, span(ri, J.w));
       if (w) { halls.push(Object.assign(b, { form })); ways.push(w); } return !!w; };
     let necks = span(ri, C.neck.n) - (bossBox ? 1 : 0), gates = span(ri, C.gate.n);
     for (let t = 0; t < BOX_TRIES && necks > 0 && halls.length < want; t++) if (layHall('neck')) necks--;
     for (let t = 0; t < BOX_TRIES && gates > 0 && halls.length < want; t++) if (layHall('gate')) gates--;
-    for (let t = 0; t < BOX_TRIES * want && halls.length < want; t++) layHall('mouth');
+    // (with `along`, the halls a mouth joins are tried end on first, and beside any side only when no end has room)
+    for (const endOn of C.along ? [true, false] : [false]) for (let t = 0; t < BOX_TRIES * want && halls.length < want; t++) layHall('mouth', endOn);
     if (halls.length < C.halls[0] - fewer) return null;
     const joined = (a, b) => ways.some((w) => (w.a === a && w.b === b) || (w.a === b && w.b === a));
     // up to `n` necks `w` wide between halls (not the boss's) not joined yet, laid `gap` cells of rock apart face to face; how many it laid
@@ -102,15 +109,16 @@
     // against it and open to it by a mouth. Those off a passage are laid first: a door wants one, so the room a crowded floor has left
     // goes to them before the open ones
     const Ch = C.chamber, wantCh = span(ri, Ch.n), shut = Math.min(wantCh, span(ri, Ch.shut)), open = halls.filter((q) => q !== bossBox);
-    const layChamber = (byMouth) => { const anchor = open[Math.floor(R() * open.length)], { form, size } = formBox(Ch.forms, Ch.box);
-      const b = beside(anchor, ...size, CHAMBER_SIDES[ri(0, CHAMBER_SIDES.length - 1)], byMouth ? 0 : span(ri, Ch.passage), (byMouth ? Ch.mouth[0] : DOOR_W) + 2 * WAY_MARGIN);
+    const layChamber = (byMouth, endOn) => { const anchor = open[Math.floor(R() * open.length)], drawn = formBox(Ch.forms, Ch.box), form = drawn.form, at = placed(endOn, anchor, drawn.size, CHAMBER_SIDES);
+      if (!at) return; const b = beside(anchor, ...at.size, at.side, byMouth ? 0 : span(ri, Ch.passage), (byMouth ? Ch.mouth[0] : DOOR_W) + 2 * WAY_MARGIN);
       if (!b || !fits(b, anchor, false)) return;
       const f = facing(anchor, b), mid = f.axis === 'x' ? b.y + (b.h >> 1) : b.x + (b.w >> 1);
       if (!byMouth && (mid < f.lo + WAY_MARGIN || mid + DOOR_W > f.hi - WAY_MARGIN)) return;
       const w = byMouth ? way(anchor, b, 'mouth', span(ri, Ch.mouth)) : way(anchor, b, 'passage', DOOR_W, mid); if (!w) return;
       chambers.push(Object.assign(b, { form })); ways.push(w); };
-    for (let t = 0; t < BOX_TRIES * wantCh && chambers.length < shut; t++) layChamber(false);
-    for (let t = 0; t < BOX_TRIES * wantCh && chambers.length < wantCh; t++) layChamber(true);
+    const chamberEnds = Ch.along ? [true, false] : [false];
+    for (const endOn of chamberEnds) for (let t = 0; t < BOX_TRIES * wantCh && chambers.length < shut; t++) layChamber(false, endOn);
+    for (const endOn of chamberEnds) for (let t = 0; t < BOX_TRIES * wantCh && chambers.length < wantCh; t++) layChamber(true, endOn);
     if (chambers.length < Ch.n[0] - fewer) return null;
     return { halls, chambers, ways };
   };

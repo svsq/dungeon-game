@@ -153,7 +153,9 @@
     for (const id of D.LOOK_RUN_IDS) for (const sd of SEEDS) {
       const S = spawn(0, {}), R = newRun(S, id, sd), m = R.map, h = R.hero; S.run = R; S.screen = 'play';
       if (!m.water.length) continue;
-      const feet = D.waterFeetOf(m), wet = m.water[Math.floor(m.water.length / 2)], tag = `wade ${id} ${sd}`;
+      // (the hero walks right from a water cell no piece stands on, onto water as free)
+      const blocked = new Set(m.block), wetSet = new Set(m.water), clear = m.water.filter((k) => !blocked.has(k) && wetSet.has(k + 1) && !blocked.has(k + 1));
+      const feet = D.waterFeetOf(m), wet = clear.length ? clear[Math.floor(clear.length / 2)] : m.water[Math.floor(m.water.length / 2)], tag = `wade ${id} ${sd}`;
       const wetAt = [(wet % m.W + 0.5) * TILE, (Math.floor(wet / m.W) + 0.5) * TILE], dryAt = [m.spawn.x, m.spawn.y];
       const heroPace = ([x, y]) => { R.en = []; h.vx = h.vy = 0; S.ev = []; for (let i = 0; i < stepsOf(PACE_SECONDS); i++) { h.x = x; h.y = y; step(S, { keys: [], right: 1 }); } return h.vx; };
       const foePace = ([x, y]) => { const e = { x, y, vx: 0, vy: 0, type: 'skeleton' }; for (let i = 0; i < stepsOf(PACE_SECONDS); i++) steer(e, ENEMIES.skeleton, m, [], 1, 100, 0, 100); return e.vx; };
