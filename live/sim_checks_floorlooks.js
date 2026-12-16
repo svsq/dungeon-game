@@ -263,7 +263,19 @@
     if (!tried) out.push('fog edge: no floor of a look with a ragged fog to walk');
   }
 
+  // a look's web traps hang within its webAnchor of the rock, never spun over its open floor
+  function webAnchorCheck(out) {
+    let webs = 0;
+    for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const m = layFloor(mode, sd, f), reach = D.floorLookOf(m).webAnchor; if (!reach) continue;
+      const rockAt = (x, y) => x < 0 || y < 0 || x >= m.W || y >= m.H || m.cells[y * m.W + x] === 0;
+      for (const w of m.webs) { webs++; const x = Math.floor(w.x / TILE), y = Math.floor(w.y / TILE); let near = false;
+        for (let v = -reach; v <= reach && !near; v++) for (let u = -reach; u <= reach && !near; u++) near = rockAt(x + u, y + v);
+        if (!near) out.push(`web anchor ${mode} ${sd}/${f}: a web trap at (${x}, ${y}) hangs over the open floor, past ${reach} cell(s) off the rock`); } }
+    if (!webs) out.push('web anchor: no floor of a look with anchored webs laid a web to try');
+  }
+
   SIMX.checks.add('floorLooksRegistryCheck', registryCheck);
+  SIMX.checks.add('floorLooksWebAnchorCheck', webAnchorCheck, { slow: true });
   SIMX.checks.add('floorLooksFogEdgeCheck', fogEdgeCheck, { slow: true });
   SIMX.checks.add('floorLooksBreaksCheck', breaksCheck, { slow: true });
   SIMX.checks.add('floorLooksFloorsCheck', floorsCheck, { slow: true });

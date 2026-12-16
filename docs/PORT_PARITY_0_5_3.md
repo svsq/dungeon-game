@@ -1732,6 +1732,19 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] зазубрина прямых отрезков (`fogRuns`)
 - [ ] самопроверка `fogEdgeCheck`
 
+## 95. Паутина-ловушка обликов у стены (2421)
+
+**Что делает JS.** Поле облика `webAnchor` (`data_looks.js`, по умолчанию 0 — где угодно на полу комнаты, как раньше; кирпич и ледник `WEB_ANCHOR` = 1): паутина-ловушка комнаты пауков (`m.webs`, `dungeon_fill.js`) встаёт только на свободную клетку комнаты не дальше `webAnchor` клеток (по Чебышёву) от камня (`anchoredSpot`, `byRock`): кандидаты собираются по всей комнате, одна берётся жребием. Так она читается привязанной к стене, а не брошенной на пол. Сколько паутины на этаж — как прежде (кирпич 5,0 / 3,5 → 5,05 / 3,9, ледник 3,9 / 4,05 → 3,75 / 3,9). Кампания та же (`webAnchor` 0, старый поиск).
+
+**Где.** `live/data_looks.js` (`webAnchor`, `WEB_ANCHOR`), `live/dungeon_fill.js` (`webSpot`, `byRock`, `anchoredSpot`, `floorSpot`), `live/sim_checks_floorlooks.js` (`webAnchorCheck`).
+
+**Проверка JS.** `r3probe.cjs` (сиды 1–20): доля паутины-ловушки в 2 и больше клетках от камня 0,71 / 0,73 / 0,85 / 0,74 → 0 на всех четырёх этажах обликов. Самопроверка `floorLooksWebAnchorCheck` (сиды 1–6, этажи обликов). Шёлк на полу гнезда паука (`dc_webfloor_rb`, `dc_web_rb_*` в сет-пьесе зала босса) не тронут — так задумано.
+
+**Учесть.** Порт берёт `webAnchor` как данные; при 0 — прежний поиск клетки на полу комнаты.
+
+- [ ] поле `webAnchor` и выбор клетки у камня
+- [ ] самопроверка `webAnchorCheck`
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1816,4 +1829,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 36. Рваные ходы, ниши тайников | `data_looks.js` `rag`, `cacheNooks`, `hubJitter`, `shape.bars`; `dungeon_caverns.js` `ragBand`; `dungeon_terrain.js` `digNooks` | `cavernShapeCheck`, `remnants.py`, `edges.py` | копировать данные + переписать |
 | 37. Малые воды обликов: кромка, мокрый край, кольца, снег | `data_looks.js` `water` (`lip`, `lipW`, `lipSides`, `wet`, `rag`, `streak`, `drips`, `snow`); `scene_core.js` `LOOK_WATER` | `floorLooksMappingCheck` (`looksIssues`), `floorluma.js` | копировать данные + переписать |
 | 38. Туман обликов рваным краем | `data_looks.js` `raggedFog`; `sim_core.js` `reveal`, `fringeOf`, `fogRuns` | `floorLooksFogEdgeCheck` | копировать данные + переписать |
+| 39. Паутина-ловушка обликов у стены | `data_looks.js` `webAnchor`; `dungeon_fill.js` `anchoredSpot` | `floorLooksWebAnchorCheck`, `r3probe.cjs` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

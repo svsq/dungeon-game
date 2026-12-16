@@ -1015,8 +1015,15 @@
     // deprecated: kept for the map hash (GEN_PRINT, mapPrint); not ported to Godot (ambush)
     const webs = [], ambush = [];
     const trapCell = (x, y) => traps.some((t) => x >= t.x / TILE - 1 && x < t.x / TILE + 1 && y >= t.y / TILE - 1 && y < t.y / TILE + 1);
-    const floorSpot = (r) => { for (let k = 0; k < 40; k++) { const x = ri(r.x + 1, r.x + r.w - 2), y = ri(r.y + 1, r.y + r.h - 2);
-      if (free(x, y) && !solid.has(key(x, y)) && !doorway(x, y) && !trapCell(x, y)) { used.add(key(x, y)); return [x, y]; } } return null; };
+    const webSpot = (x, y) => free(x, y) && !solid.has(key(x, y)) && !doorway(x, y) && !trapCell(x, y);
+    // a look's web hangs from the rock (webAnchor: the most cells off it), so it reads as spun to a wall, not dropped on the floor
+    const byRock = (x, y, reach) => { for (let v = -reach; v <= reach; v++) for (let u = -reach; u <= reach; u++) if (at(x + u, y + v) === 0) return true; return false; };
+    const anchoredSpot = (r, reach) => { const near = [];
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (inRm(r, x, y) && webSpot(x, y) && byRock(x, y, reach)) near.push([x, y]);
+      if (!near.length) return null; const p = near[ri(0, near.length - 1)]; used.add(key(...p)); return p; };
+    const floorSpot = (r) => { if (look.webAnchor) return anchoredSpot(r, look.webAnchor);
+      for (let k = 0; k < 40; k++) { const x = ri(r.x + 1, r.x + r.w - 2), y = ri(r.y + 1, r.y + r.h - 2);
+      if (webSpot(x, y)) { used.add(key(x, y)); return [x, y]; } } return null; };
     for (const r of rooms) { const sp = enemies.filter((e) => e.room === r.id && e.type === 'spider').length; if (!sp) continue;
       for (let i = 0, n = sp >= 2 ? ri(2, 3) : R() < 0.5 ? 1 : 0; i < n; i++) { const p = floorSpot(r); if (p) webs.push({ x: wx(p[0]), y: p[1] * TILE + TILE / 2, v: ri(0, 1), s: 0.9 + 0.3 * R(), f: R() < 0.5 ? 1 : 0, torn: 0 }); } }
     // the caves' density pass (TASKS 330): a wall torch in every other big combat room, no vent or stand by a circle, and no mushroom
