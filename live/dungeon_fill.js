@@ -549,8 +549,10 @@
       for (let i = 0; i < nc; i++) { const p = (r.type === 'secret' ? spot(r, 1, 0, true) : null) || wallSpot(r, 'chest') || spot(r, 1, 0, true); if (p) chests.push({ x: wx(p[0]), y: wy(p[1]), tier: r.type === 'secret' ? 4 : r.islet || (r.locked && i === 0) ? 3 : r.locked || (r.pocket && !cave) ? 2 : 1, open: 0 }); }
       // a heap of gold is a secret or a locked room's reward only (a rich one), never left lying in the open
       if (r.type === 'secret' || (r.locked && R() < 0.6)) { const p = spot(r, 1, 0, 'gold'); if (p) pots.push({ x: wx(p[0]), y: wy(p[1]), kind: 'gold', hp: 1, rich: 1 }); }
-      // a room too narrow for a chest by its walls still pays: its chest stands on any free cell of it
-      if ((r.type === 'secret' || r.locked) && chests.length + pots.length === laidBefore) { const p = spot(r, 0); if (p) chests.push({ x: wx(p[0]), y: wy(p[1]), tier: r.type === 'secret' ? 4 : 3, open: 0 }); } };
+      // a room too narrow for a chest by its walls still pays: its chest stands on any free cell of it clear of the bulky props' widths,
+      // else a rich heap of gold (it draws over nothing), else the chest on any free cell
+      if ((r.type === 'secret' || r.locked) && chests.length + pots.length === laidBefore) { const tier = r.type === 'secret' ? 4 : 3, p = spot(r, 0, 0, true), g = p ? null : spot(r, 0, 0, 'gold');
+        if (g) pots.push({ x: wx(g[0]), y: wy(g[1]), kind: 'gold', hp: 1, rich: 1 }); else { const q = p || spot(r, 0); if (q) chests.push({ x: wx(q[0]), y: wy(q[1]), tier, open: 0 }); } } };
     for (const r of rooms) { if (r.type === 'shop') continue; secOpen = r.type === 'secret';
       const area = r.w * r.h, zb = r.zone || biome;
       // an accent zone is lit by hearths of its colour in the corners (and mid-sides of a long room), the arcane one round a crystal
