@@ -1604,6 +1604,18 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] верх стены до `reach` клеток камня, пустота сразу за ним
 - [ ] край пустоты: блок и шум из записи (лента по клеткам без шума)
 
+## 88. Пол обликов в ракурсе рефа: плиты сжаты по высоте, у ледника мельче (2410, решение автора 16.12.2026)
+
+**Что делает JS.** Только арт, код и данные не менялись. Листы пола `floor_rb_tex`, `floorpath_rb_tex`, `floor_gl_tex`, `floorpath_gl_tex` нарисованы заново: пол лежит в ракурсе камеры 3/4, как в рефах, а не строго сверху. Плиты шире, чем выше (у кирпича ряды 12–14 арт-px, плиты 20–44; у ледника ряды 10–12, плиты 11–26, в 2–3 раза мельче прежних), квадратных плит нет. Плиточные декали `dc_brickpatch_rb_a–c` и `dc_frostslab_gl_a–c` нарисованы в том же ракурсе. Пост-обработка пола кирпича — прежний `tools/fix_floor_rb.py` (исходник `art/old/floor_rb_tex.png`). Периоды повтора (`tile.floor` 512, `tile.floorPath` 256) и грейды пола прежние; средняя яркость и насыщенность листов в пределах ±3 единиц.
+
+**Где.** `art/prompts/floor_*_tex.txt`, `floorpath_*_tex.txt`, `dc_brickpatch_rb_*.txt`, `dc_frostslab_gl_*.txt`, `art/prompts/jobs_2409_2410*.json`; арт в `art/gen/`, `live/assets/`.
+
+**Проверка JS.** `tools/measure/floors_frame/refwalls.py`: высота к ширине плиты у кирпича 1,00 → 0,59 (реф 0,61), у ледника 0,95 → 0,79 (реф 0,85); дорожки 0,59 и 0,79. `qa.mjs` 16 состояний обликов ok.
+
+**Учесть.** Порт берёт эти листы как есть; если порт режет пол на атласы, ракурс в самом арте, движок пол не сжимает.
+
+- [ ] новые листы пола и плиточные декали обликов
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1681,4 +1693,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 29. Кромка у провалов обликов | `data_looks.js` `pitDrop`; `sim_core.js` `pitSet`, `fallsAt`, `hasDrops`, `brinkOf`, `solidAt`; `sim_enemies.js` `stepMonsters`; `sim_hero.js` `hitEnemy`; `scene_fx.js` кольцо кромки | `floorLooksPitDropCheck` | копировать данные + переписать |
 | 30. Скольжение по льду | `data_looks.js` `grip`; `sim_core.js` `gripK`, `slip`; `sim_hero.js` ввод; `sim_enemies.js` `steer` | `floorLooksSlideCheck`, `floorLooksWadeCheck` | копировать данные + переписать |
 | 31. Стены обликов лентой | `data_looks.js` `wallBand`, `WALL_MASS_REACH`; `scene_map.js` `topReach`, `voidFade`; `scene_light.js` `ABYSS_EDGE`; `scene_core.js` `LIT` `u_edge` | `floorLooksMappingCheck` | копировать данные + переписать |
+| 32. Пол обликов в ракурсе рефа | арт `floor_*_tex`, `floorpath_*_tex`, `dc_brickpatch_rb_*`, `dc_frostslab_gl_*` | `refwalls.py` | копировать арт |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |
