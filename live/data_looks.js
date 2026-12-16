@@ -52,8 +52,10 @@
   // basin, the painting of a fountain's basin
   const WATER_COLOURS = ['shallow', 'deep', 'lip', 'brink'], WATER_SHARES = ['see', 'bank', 'shine', 'flow', 'own'];
   // what walking in a floor's shallows is: wade, the share of the pace kept (1 for ice, which holds a foot as the floor does), stepMat, the
-  // material a step on it sounds and kicks up as. A floor whose look draws no water of its own (the old pools, the caves) has WATER_FEET.
-  const WATER_FEET = { wade: 0.75, stepMat: 'water' }, STEP_MATERIALS = ['water', 'stone'];
+  // material a step on it sounds and kicks up as, grip, the share of its own pull on its pace a body's feet keep (1: the floor's own, no
+  // slide; below 1 the body changes its pace, to start, to stop and to turn, by only that share each step, so it slides on). A floor whose
+  // look draws no water of its own (the old pools, the caves) has WATER_FEET.
+  const WATER_FEET = { wade: 0.75, stepMat: 'water', grip: 1 }, STEP_MATERIALS = ['water', 'stone'];
   const ZONE_BIOMES = ['crypt', 'arcane', 'dungeon'], ROOM_BIOMES = ['dungeon', 'crypt', 'lava', 'arcane'];
   const BIOME_LOOKS = {
     dungeon: { decals: ['dc_crack', 'dc_grime', 'dc_rubble', 'dc_slab', 'dc_straw', 'dc_shards', 'dc_leaves'], web: 0.35, lay: { rooms: 3, maze: 2 } },
@@ -354,7 +356,7 @@
   };
   // the glacier's water: frozen. The shallows a sheet of pale ice lighter than the slabs, the deep water open holes in it, dark blue-green
   // under a pale rim of ice; no wet band, the ice's own rim marks the drop
-  const GLACIER_WATER = { shallow: [0.29, 0.34, 0.38], deep: [0.05, 0.14, 0.18], lip: [0.78, 0.86, 0.92], brink: [0.7, 0.82, 0.9], see: 0.7, bank: 0, shine: 0.35, flow: 0, own: 0.08, frozen: true, basin: 'water_basin_ice', wade: 1, stepMat: 'stone' };
+  const GLACIER_WATER = { shallow: [0.29, 0.34, 0.38], deep: [0.05, 0.14, 0.18], lip: [0.78, 0.86, 0.92], brink: [0.7, 0.82, 0.9], see: 0.7, bank: 0, shine: 0.35, flow: 0, own: 0.08, frozen: true, basin: 'water_basin_ice', wade: 1, stepMat: 'stone', grip: 0.15 };
   // the glacier's small waters, the brick's frozen as its water is: a leak an icicle down to a puddle of ice, a fountain and a stream
   // ice where they ran; its floors are bigger, so the same waters take a smaller share of them
   const GLACIER_WATERS = { share: 0.04, apart: 6, kinds: {
@@ -524,7 +526,7 @@
   // a look's water (WATER_COLOURS, WATER_SHARES): every colour set, every share from 0 to 1, frozen a yes or no, the basin a painting's name
   const waterIssues = (W) => [...WATER_COLOURS.filter((k) => !COLOUR(W[k])).map((k) => `has no ${k} colour`),
     ...WATER_SHARES.filter((k) => !(typeof W[k] === 'number' && W[k] >= 0 && W[k] <= 1)).map((k) => `has no ${k} share from 0 to 1`),
-    typeof W.frozen === 'boolean' ? null : 'is neither frozen nor open', W.wade > 0 && W.wade <= 1 ? null : 'has no wade share above 0 up to 1', STEP_MATERIALS.includes(W.stepMat) ? null : 'has no step material', typeof W.basin === 'string' && W.basin ? null : 'has no basin painting'].filter(Boolean);
+    typeof W.frozen === 'boolean' ? null : 'is neither frozen nor open', W.wade > 0 && W.wade <= 1 ? null : 'has no wade share above 0 up to 1', W.grip > 0 && W.grip <= 1 ? null : 'has no grip above 0 up to 1', STEP_MATERIALS.includes(W.stepMat) ? null : 'has no step material', typeof W.basin === 'string' && W.basin ? null : 'has no basin painting'].filter(Boolean);
   // a look's small waters (REDBRICK_WATERS): a share of the floor, the sources' gap, each kind one WATER_KIND_RANGES knows with its
   // count and its own ranges; a leak's holes wall details its dressing hangs (the dressing gives their widths), its pour a share
   const WATER_KIND_RANGES = { leak: ['n', 'puddle', 'lift'], fountain: ['n', 'width'], stream: ['n', 'width'] };

@@ -1569,6 +1569,23 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] одна функция «обрыв» для кромки, сталкивания и падения врага
 - [ ] герой яму по-прежнему не проходит
 
+## 86. Скольжение по льду: запись воды этажа задаёт сцепление (2425, решение автора 16.12.2026)
+
+**Что делает JS.** На замёрзшей воде (лужи, ручьи, чаши и источники ледника, клетки `m.water`; не весь пол ледника) скользят и герой, и враги. Запись воды облика (`D.waterFeetOf(m)`) получила поле `grip`: доля своей тяги, которую держат ноги (кирпич и общая запись `WATER_FEET` 1, ледник 0,15). Ветвления по облику в коде нет.
+- **Одна функция.** `slip(was, want, grip)` (`sim_core.js`): из изменения темпа от прежнего `was` к заданному обычными правилами `want` берётся только доля `grip`; при `grip` 1 результат ровно `want`, то есть ход как был. `gripK(m, o)` = `grip` записи на клетке воды, иначе 1. Героя читает шаг ввода (`sim_hero.js`: разгон и торможение `app` по `K.ACC`, `K.DEC`), врага шаг `steer` (`sim_enemies.js`, призраки не скользят): оба считают свой темп как раньше и пропускают его через `slip`. Разгон и торможение выходят плавными, импульс держится, поворот идёт дугой (скорость по каждой оси меняется отдельно).
+- **Управляемость.** Направление удара идёт от мыши, рывок и натиск задают скорость сами (`dashX`, `dashY`), отбрасывание врага идёт через `kbx`, `kby`: `slip` их не трогает.
+- **Проверка записи.** `waterIssues`: `grip` больше 0 и не больше 1.
+
+**Где.** `live/data_looks.js` (`WATER_FEET`, `GLACIER_WATER`, `waterIssues`), `live/sim_core.js` (`gripK`, `slip`), `live/sim_hero.js`, `live/sim_enemies.js` (`steer`), `live/sim_checks_floorlooks.js` (`slideCheck`, `stopOf`, длина разбега `PACE_SECONDS` в `wadeCheck`).
+
+**Проверка JS.** `floorLooksSlideCheck` (сиды 1–6, оба забега облика): героя и скелет разгоняют, отпускают, ждут обычное время остановки (0,3 с) и меряют путь за следующие 0,3 с, а герою ещё боковой темп после поворота вправо-вниз; то же на сухом полу. Лишнее против сухого пола с поправкой на `wade` равно 0 при `grip` 1 (кирпич) и больше 0 на льду. `floorLooksWadeCheck` разбегается 4 с, чтобы лёд успевал набрать темп. `tune.cjs` чисто.
+
+**Учесть.** Порт читает `grip` из записи воды и пропускает темп героя и врага через одну функцию; ввод героя и приказ шагу врага остаются прежними. Врагу на льду нужно время остановиться: у него экспонента (скорость 9 в секунду), на льду её скорость умножена на `grip`. Бот и баланс на скользком льду не мерились.
+
+- [ ] поле `grip` записи воды и проверка
+- [ ] одна функция `slip` для героя и врага, при `grip` 1 ход без изменений
+- [ ] рывок, удар и отбрасывание на льду не скользят
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1644,4 +1661,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 27. Облики героя | `data_hero.js` `LOOK_IDS`, `LOOKS`, `lookOf`, `lookPick`; `sim_floor.js` `newRun`; `scene_hero.js`; `hud.js` `portraitOf`, `lookCells`; `ui_menu.js` `CLS_LOOK`; `sim_ui.js` `setLook`, `stepLook` | `lookCheck` | копировать данные + переписать |
 | 28. Ход по воде и приход героя в окно | `data_looks.js` `WATER_FEET`, `waterFeetOf`; `sim_core.js` `wadeK`; `data_runs.js` `LOOKED_FLOORS.start`; `sim_floor.js` `ARRIVALS`; `sim_hero.js` `killXp` | `floorLooksWadeCheck`, `floorLooksArrivalCheck` | копировать данные + переписать |
 | 29. Кромка у провалов обликов | `data_looks.js` `pitDrop`; `sim_core.js` `pitSet`, `fallsAt`, `hasDrops`, `brinkOf`, `solidAt`; `sim_enemies.js` `stepMonsters`; `sim_hero.js` `hitEnemy`; `scene_fx.js` кольцо кромки | `floorLooksPitDropCheck` | копировать данные + переписать |
+| 30. Скольжение по льду | `data_looks.js` `grip`; `sim_core.js` `gripK`, `slip`; `sim_hero.js` ввод; `sim_enemies.js` `steer` | `floorLooksSlideCheck`, `floorLooksWadeCheck` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

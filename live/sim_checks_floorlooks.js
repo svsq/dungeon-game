@@ -152,8 +152,8 @@
       if (!m.water.length) continue;
       const feet = D.waterFeetOf(m), wet = m.water[Math.floor(m.water.length / 2)], tag = `wade ${id} ${sd}`;
       const wetAt = [(wet % m.W + 0.5) * TILE, (Math.floor(wet / m.W) + 0.5) * TILE], dryAt = [m.spawn.x, m.spawn.y];
-      const heroPace = ([x, y]) => { R.en = []; h.vx = h.vy = 0; S.ev = []; for (let i = 0; i < 60; i++) { h.x = x; h.y = y; step(S, { keys: [], right: 1 }); } return h.vx; };
-      const foePace = ([x, y]) => { const e = { x, y, vx: 0, vy: 0, type: 'skeleton' }; for (let i = 0; i < 120; i++) steer(e, ENEMIES.skeleton, m, [], 1, 100, 0, 100); return e.vx; };
+      const heroPace = ([x, y]) => { R.en = []; h.vx = h.vy = 0; S.ev = []; for (let i = 0; i < stepsOf(PACE_SECONDS); i++) { h.x = x; h.y = y; step(S, { keys: [], right: 1 }); } return h.vx; };
+      const foePace = ([x, y]) => { const e = { x, y, vx: 0, vy: 0, type: 'skeleton' }; for (let i = 0; i < stepsOf(PACE_SECONDS); i++) steer(e, ENEMIES.skeleton, m, [], 1, 100, 0, 100); return e.vx; };
       const heroDry = heroPace(dryAt), heroWet = heroPace(wetAt), mats = S.ev.filter((e) => e.k === 'step' && e.wet).map((e) => e.mat);
       if (!(heroDry > 0) || !(foePace(dryAt) > 0)) { out.push(`${tag}: nobody walks on its dry floor`); continue; }
       if (Math.abs(heroWet / heroDry - feet.wade) > 0.01) out.push(`${tag}: the hero wades at ${(heroWet / heroDry).toFixed(3)} of his pace, its water sets ${feet.wade}`);
@@ -163,6 +163,37 @@
     const ice = D.waterFeetOf({ look: 'glacier', biome: D.FLOOR_LOOKS.glacier.biome }), open = D.waterFeetOf({ biome: 'cave' });
     if (ice.wade !== 1 || ice.stepMat === 'water') out.push('wade: the glacier\'s ice slows or splashes');
     if (open.wade >= 1 || open.stepMat !== 'water') out.push('wade: a floor with no water of its own does not wade slower');
+  }
+
+  const SETTLE_SECONDS = 0.3, TURN_SECONDS = 0.1, RUN_SECONDS = 1, PACE_SECONDS = 4, SLIDE_TOLERANCE = 1e-6;
+  const stepsOf = (seconds) => Math.round(seconds / SIMX.DT);
+
+  // a body's travel after it is let go, its sideways pace after a turn, from where it stands (kept there by the check, its pace kept)
+  function stopOf(S, m, at) { const R = S.run, h = R.hero; R.en = []; h.vx = h.vy = 0;
+    const heroRun = (keys, seconds, measure) => { let travelled = 0; for (let i = 0; i < stepsOf(seconds); i++) { [h.x, h.y] = at; step(S, { keys: [], ...keys }); if (measure) travelled += Math.hypot(h.vx, h.vy) * SIMX.DT; } return travelled; };
+    heroRun({ right: 1 }, RUN_SECONDS); heroRun({ down: 1 }, TURN_SECONDS); const turn = h.vx;
+    heroRun({ right: 1 }, RUN_SECONDS); heroRun({}, SETTLE_SECONDS);
+    const foe = { x: at[0], y: at[1], vx: 0, vy: 0, type: 'skeleton' }, foeRun = (want, seconds, measure) => { let travelled = 0;
+      for (let i = 0; i < stepsOf(seconds); i++) { [foe.x, foe.y] = at; steer(foe, ENEMIES.skeleton, m, [], want, 100, 0, 100); if (measure) travelled += Math.hypot(foe.vx, foe.vy) * SIMX.DT; } return travelled; };
+    foeRun(1, RUN_SECONDS); foeRun(0, SETTLE_SECONDS);
+    return { turn, hero: heroRun({}, SETTLE_SECONDS, true), foe: foeRun(0, SETTLE_SECONDS, true) }; }
+
+  // a body on its floor's water keeps the pull of its feet the water's grip says (waterFeetOf): with a grip of 1 it stops and turns as on
+  // dry floor, its pace only the wade's share of it; below 1 (ice) it travels on past that, the hero and the monsters alike
+  function slideCheck(out) {
+    const tried = new Set();
+    for (const id of D.LOOK_RUN_IDS) for (const sd of SEEDS) {
+      const S = spawn(0, {}), R = newRun(S, id, sd), m = R.map; S.run = R; S.screen = 'play';
+      if (!m.water.length) continue;
+      const feet = D.waterFeetOf(m), wet = m.water[Math.floor(m.water.length / 2)], tag = `slide ${id} ${sd}`; tried.add(id);
+      const onWater = stopOf(S, m, [(wet % m.W + 0.5) * TILE, (Math.floor(wet / m.W) + 0.5) * TILE]), onFloor = stopOf(S, m, [m.spawn.x, m.spawn.y]);
+      for (const [who, key] of [['the hero', 'hero'], ['a monster', 'foe'], ['the hero\'s sideways pace after a turn', 'turn']]) {
+        const extra = onWater[key] - feet.wade * onFloor[key];
+        if (feet.grip < 1 ? !(extra > SLIDE_TOLERANCE) : Math.abs(extra) > SLIDE_TOLERANCE) out.push(`${tag}: ${who} keeps ${extra.toFixed(3)} more on water of grip ${feet.grip} than on dry floor`); }
+    }
+    for (const id of D.LOOK_RUN_IDS) if (!tried.has(id)) out.push(`slide ${id}: no seed laid water to try`);
+    const ice = D.waterFeetOf({ look: 'glacier', biome: D.FLOOR_LOOKS.glacier.biome }), open = D.waterFeetOf({ biome: 'cave' }), brick = D.waterFeetOf({ look: 'redbrick', biome: D.FLOOR_LOOKS.redbrick.biome });
+    if (!(ice.grip < 1) || open.grip !== 1 || brick.grip !== 1) out.push('slide: only the glacier\'s ice is to slide on');
   }
 
   const BLOW_REACH = 40, SETTLE_STEPS = 90, EDGE_OFFSET = 0.25, HERO_PUSH_STEPS = 60, HERO_PUSH_STRIDE = 2, DUMMY_HP = 999;
@@ -217,6 +248,7 @@
   SIMX.checks.add('floorLooksFloorsCheck', floorsCheck, { slow: true });
   SIMX.checks.add('floorLooksMappingCheck', mappingCheck);
   SIMX.checks.add('floorLooksWadeCheck', wadeCheck, { slow: true });
+  SIMX.checks.add('floorLooksSlideCheck', slideCheck, { slow: true });
   SIMX.checks.add('floorLooksPitDropCheck', pitDropCheck, { slow: true });
   SIMX.checks.add('floorLooksArrivalCheck', arrivalCheck, { slow: true });
   SIMX.checks.add('floorLooksSeamsCheck', seamsCheck, { slow: true });

@@ -136,6 +136,10 @@
   // waterFeetOf), and it puts out a burning one
   const inWater = (m, o) => !!m.water && m.water.length > 0 && waterSet(m).has(Math.floor(o.y / TILE) * m.W + Math.floor(o.x / TILE));
   const wadeK = (m, o) => (inWater(m, o) ? D.waterFeetOf(m).wade : 1);
+  // how much of its own pull a body's feet keep (data_looks.js grip), and the pace a body takes when it has that much: of the change from
+  // its pace `was` to the pace `want` its own rules give, only the grip's share (the whole of it at a grip of 1: the pace is `want`)
+  const gripK = (m, o) => (inWater(m, o) ? D.waterFeetOf(m).grip : 1);
+  const slip = (was, want, grip) => (grip === 1 ? want : was + (want - was) * grip);
   const onPlate = (a, tr) => Math.abs(a.x - tr.x) < TILE - 4 && Math.abs(a.y - tr.y) < TILE - 6;
   // a web on the floor (dungeon.js m.webs) holds whoever wades in, spiders aside, until it is torn
   const WEB = { k: 0.4, mon: 0.5, rx: 28, ry: 17 };
@@ -388,7 +392,7 @@
   Object.assign(SIMX, {
     D, DG, TILE, ENEMIES, BAL, eliteK, windOf, under, ELITE_MODS, BASES, CONSUMABLES, RARITY, AFFIXES, ABILITIES, META, UI, DT, VIEW, VIEW_H, viewFor, setView, uiDy,
     zoomOf, WIN, toPx, K, EEL_MOUTH, rnd, ri, pick, ev, queueMsg, msgChain, showQueuedMsg, FROM, sealOf, RUN, STAGE, dep, lastFloor, exitKind, campaignDone, dif, who, statsOf, initStats, tally, deathOf, hardcore,
-    logFloor, add, potCount, angDiff, cell, inRoom1, inStart, CRUST, thinSet, crustSet, crustAt, chasm, pitAt, fallsAt, hasDrops, solidAt, dropCell, pushable,
+    logFloor, add, potCount, angDiff, cell, inRoom1, inStart, CRUST, thinSet, crustSet, crustAt, chasm, pitAt, fallsAt, hasDrops, solidAt, dropCell, pushable, gripK, slip,
     brinkOf, atBrink, onLava, wadeK, inWater, onPlate, WEB, webAt, GOO, ORB, soaked, gooAt, boxHit, move, shove, inSolid, nearestSpot, WALL_ESCAPE, trappedInProps, propEscape, propSeams, solidC, pinch,
     losClear, nearOnSegment, overLava, doorLock, doorTwin, flow, homeFlow, wallPropCells, reveal, clampCam, snapCam, camAimY, camEdges, CAM_FEET, CAM_LOOK });
 })(typeof window !== 'undefined' ? window : globalThis);

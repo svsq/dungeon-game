@@ -4,8 +4,8 @@
   const SIMX = root.SIMX;
   const {
     BAL, D, DG, DT, EEL_MOUTH, ELITE_MODS, ENEMIES, GOO, K, STAGE, TILE, WEB, angDiff, boxHit, cell, crustAt, dep, dif,
-    eliteK, ev, fallsAt, flow, gift, golemCrust, gooAt, hasDrops, homeFlow, inWater, kinOf, kindle, losClear, move, onLava, pinch, pyre, rnd, shove,
-    mapw, rev, solidAt, solidC, under, wadeK, wallPropCells, webAt, who, windOf } = SIMX;
+    eliteK, ev, fallsAt, flow, gift, golemCrust, gooAt, gripK, hasDrops, homeFlow, inWater, kinOf, kindle, losClear, move, onLava, pinch, pyre, rnd, shove,
+    mapw, rev, slip, solidAt, solidC, under, wadeK, wallPropCells, webAt, who, windOf } = SIMX;
   // ---------------- elite powers ----------------
   const MOD = Object.fromEntries(ELITE_MODS.map((m) => [m.id, m])), has = (e, id) => !!(e.mods && e.mods.includes(id));
   function rollMods(R, f, e) { const [a, b] = D.eliteMods(f), n = a + (b > a && rnd(R) < 0.5 ? 1 : 0), pool = D.modPool(R.mode, R.floor, ENEMIES[e.type].kind), out = [];
@@ -621,7 +621,8 @@
       else if (d > 0) { vx = dx / d * want; vy = dy / d * want; }
     }
     const sp = E.spd * eliteK(e, 'spd') * (e.slowK ?? 1) * kv * (E.ghost ? 1 : wadeK(m, e)) * (!E.ghost && !E.webImmune && webAt(m, e) ? WEB.mon : 1) * (!E.ghost && E.blood !== 'slime' && gooAt(m, e) ? GOO.mon : 1), k = 1 - Math.exp(-9 * DT);
-    e.vx += (vx * sp - e.vx) * k; e.vy += (vy * sp - e.vy) * k;
+    const grip = E.ghost ? 1 : gripK(m, e);
+    e.vx = slip(e.vx, e.vx + (vx * sp - e.vx) * k, grip); e.vy = slip(e.vy, e.vy + (vy * sp - e.vy) * k, grip);
   }
 
   Object.assign(SIMX, {
