@@ -1514,6 +1514,24 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] запись `bright`: числа рефа и допуски [вниз, вверх], проверка яркости кадров игры по ней
 - [ ] тёмная комната остаётся тёмной: её свет не зависит от эмбиента
 
+## 83. Ход по воде задаёт запись воды этажа: лёд не замедляет (2419)
+
+**Что делает JS.** Раньше любая клетка `m.water` замедляла героя и врагов до 0,75 (`WADE` в `sim_core.js`), а шаг писался `mat: 'water'`. Теперь запись воды этажа (`D.floorLookOf(m).water`) несёт два поля: `wade` — доля скорости на ней (кирпич 0,75, ледник 1), и `stepMat` — материал шага (кирпич `water`, ледник `stone`, у льда шаг как по полу). Этаж без своей воды (старые лужи, пещеры) берёт общую запись `WATER_FEET` (`wade` 0,75, `stepMat` `water`). Ветвления по облику в коде нет: `D.waterFeetOf(m)` отдаёт запись, сим читает из неё.
+- **Скорость.** `wadeK(m, o)` (`sim_core.js`) = `wade` записи на клетке воды, 1 вне её; его берут шаг героя (`sim_hero.js`) и два места врагов (`sim_enemies.js`: бег и `steer`, призраки не бредут). Константа `WADE` убрана.
+- **Шаг.** Событие `step` на воде несёт `mat: D.waterFeetOf(m).stepMat`; сцена по-прежнему не плещет на замёрзшей воде (`LOOK_WATER.frozen`).
+- **Не менялось.** `inWater` остаётся «клетка воды»: гасит горящих, прячет затаившихся (`lurk`), переправы и мосты воды не касаются.
+- **Проверка записи.** `waterIssues` (`data_looks.js`): `wade` больше 0 и не больше 1, `stepMat` из `STEP_MATERIALS`.
+
+**Где.** `live/data_looks.js` (`WATER_FEET`, `STEP_MATERIALS`, `REDBRICK_WATER`, `GLACIER_WATER`, `waterFeetOf`, `waterIssues`), `live/data.js` (экспорт), `live/sim_core.js` (`wadeK`), `live/sim_hero.js`, `live/sim_enemies.js`, `live/sim_checks_combat.js`, `live/sim_checks_floorlooks.js` (`wadeCheck`).
+
+**Проверка JS.** `floorLooksWadeCheck`: в обоих забегах облика на клетке воды герой и скелет идут с долей скорости записи (кирпич 0,75, ледник 1), шаги по воде пишут её `stepMat`; общая запись у этажа без своей воды; `combat` — брод по-прежнему замедляет на мелководье этажей кампании. `tune.cjs` чисто.
+
+**Учесть.** Порт хранит `wade` и `stepMat` в записи воды облика; общая запись — для этажей без своей воды.
+
+- [ ] запись воды этажа: `wade`, `stepMat`, общая запись для этажей без своей воды
+- [ ] ход героя и врагов по клетке воды = `wade` записи, призраки не бредут
+- [ ] шаг по воде пишет `stepMat` записи
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1587,4 +1605,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 26. Имя по основе, загрузка, HUD, лавка | `data_items.js` `uniqueName`, `UNIQUES.*.names`; `sim_items.js` `itemName`; `index.html` `#boot`; `hud.js` `buffList`, `signed`, `buffs`, лавка; `ui_town.js` `UI.shop` | `powerCheck` (`checkUniques`) | копировать данные + переписать |
 | 27. Журнал, записки, доска, разговор на kit B | `ui_town.js` `JOURNAL_BOOK`, `JOURNAL`, `NOTES_LIST`, `BOARD`, `bookTabs`, `UI.note`, `UI.talk` `paper`; `ui_kit.js` `PORT.frames.talk`, `portIn(art)`; `hud.js` `jBook`, `listRow`, `journal`, `notes`, `note`, `board`, `talk`; `sim_ui.js` `SCREEN.notes` | `kitScreensCheck`, `portCheck`, `labelFitCheck`, `uiCheck` | переписать |
 | 27. Облики героя | `data_hero.js` `LOOK_IDS`, `LOOKS`, `lookOf`, `lookPick`; `sim_floor.js` `newRun`; `scene_hero.js`; `hud.js` `portraitOf`, `lookCells`; `ui_menu.js` `CLS_LOOK`; `sim_ui.js` `setLook`, `stepLook` | `lookCheck` | копировать данные + переписать |
+| 28. Ход по воде | `data_looks.js` `WATER_FEET`, `waterFeetOf`; `sim_core.js` `wadeK` | `floorLooksWadeCheck` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

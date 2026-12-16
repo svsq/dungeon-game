@@ -3,9 +3,9 @@
 (function (root) {
   const SIMX = root.SIMX;
   const {
-    BAL, D, DG, DT, EEL_MOUTH, ELITE_MODS, ENEMIES, GOO, K, STAGE, TILE, WADE, WEB, angDiff, boxHit, cell, chasm, crustAt, dep, dif,
+    BAL, D, DG, DT, EEL_MOUTH, ELITE_MODS, ENEMIES, GOO, K, STAGE, TILE, WEB, angDiff, boxHit, cell, chasm, crustAt, dep, dif,
     eliteK, ev, flow, gift, golemCrust, gooAt, homeFlow, inWater, kinOf, kindle, losClear, move, onLava, pinch, pyre, rnd, shove,
-    mapw, rev, solidAt, solidC, under, wallPropCells, webAt, who, windOf } = SIMX;
+    mapw, rev, solidAt, solidC, under, wadeK, wallPropCells, webAt, who, windOf } = SIMX;
   // ---------------- elite powers ----------------
   const MOD = Object.fromEntries(ELITE_MODS.map((m) => [m.id, m])), has = (e, id) => !!(e.mods && e.mods.includes(id));
   function rollMods(R, f, e) { const [a, b] = D.eliteMods(f), n = a + (b > a && rnd(R) < 0.5 ? 1 : 0), pool = D.modPool(R.mode, R.floor, ENEMIES[e.type].kind), out = [];
@@ -598,7 +598,7 @@
   // walk straight to a spot in the open, slowing as it comes; false when a wall stands between
   function toward(e, E, m, gx, gy) { const dx = gx - e.x, dy = gy - e.y, d = Math.hypot(dx, dy);
     if (!losClear(m, e.x, e.y - 6, gx, gy - 6)) return false;
-    const sp = E.spd * eliteK(e, 'spd') * (e.slowK ?? 1) * (inWater(m, e) ? WADE : 1) * SS01(Math.max(0, Math.min(1, (d - 6) / 34))), k = 1 - Math.exp(-9 * DT); e.vx += (dx / (d || 1) * sp - e.vx) * k; e.vy += (dy / (d || 1) * sp - e.vy) * k; return true; }
+    const sp = E.spd * eliteK(e, 'spd') * (e.slowK ?? 1) * wadeK(m, e) * SS01(Math.max(0, Math.min(1, (d - 6) / 34))), k = 1 - Math.exp(-9 * DT); e.vx += (dx / (d || 1) * sp - e.vx) * k; e.vy += (dy / (d || 1) * sp - e.vy) * k; return true; }
   function skid(m, e, E) { const k = Math.exp(-14 * DT); e.vx *= k; e.vy *= k; const v = Math.hypot(e.vx, e.vy); if (v < 1) { e.vx = e.vy = 0; return; } move(m, e, e.vx * DT, e.vy * DT, E.r, true); e.dist += v * DT; }
   function steer(e, E, m, F, want, dx, dy, d, kv = 1) {
     let vx = 0, vy = 0;
@@ -618,7 +618,7 @@
       else if (cell(m, tx, ty) === 3 && !E.lava && !E.ghost) { const [lx, ly] = SIMX.landOf(m, e.x, e.y), gx = lx - e.x, gy = ly - 6 - e.y, gd = Math.hypot(gx, gy) || 1; vx = gx / gd; vy = gy / gd; }
       else if (d > 0) { vx = dx / d * want; vy = dy / d * want; }
     }
-    const sp = E.spd * eliteK(e, 'spd') * (e.slowK ?? 1) * kv * (!E.ghost && inWater(m, e) ? WADE : 1) * (!E.ghost && !E.webImmune && webAt(m, e) ? WEB.mon : 1) * (!E.ghost && E.blood !== 'slime' && gooAt(m, e) ? GOO.mon : 1), k = 1 - Math.exp(-9 * DT);
+    const sp = E.spd * eliteK(e, 'spd') * (e.slowK ?? 1) * kv * (E.ghost ? 1 : wadeK(m, e)) * (!E.ghost && !E.webImmune && webAt(m, e) ? WEB.mon : 1) * (!E.ghost && E.blood !== 'slime' && gooAt(m, e) ? GOO.mon : 1), k = 1 - Math.exp(-9 * DT);
     e.vx += (vx * sp - e.vx) * k; e.vy += (vy * sp - e.vy) * k;
   }
 

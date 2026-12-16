@@ -4,7 +4,7 @@
     aggroRoom, arenaSealed, BAL, BASES, begin, boxHit, brinkOf, castAbility, cell, D, DG, DOOM, dropCell, DT, endRun, ENEMIES, enterFloor, heroHit,
     heroSt, hitEnemy, hitProps, hurtHero, inRoom1, inStart, interact, inWater, isCons, itemPower, K, killEnemy, lastFloor, LOOT, losClear, MOD, move,
     newRun, persist, reveal, REWARD, rollItem, solidAt, solidC, solids, spawn, stats, steer, step, stepArena, throwAway, TILE, toPx, UI,
-    useItem, WADE, who } = SIMX;
+    useItem, who } = SIMX;
   const { fight, plainRun } = SIMX.checks.kit;
   function mageBoltCheck() {
     const out = [];
@@ -298,7 +298,7 @@
           const e = { x: wet ? (k0 % m.W + 0.5) * TILE : sp.x, y: wet ? (Math.floor(k0 / m.W) + 0.5) * TILE : sp.y, vx: 0, vy: 0, type: ghost ? 'ghost' : 'skeleton' };
           for (let i = 0; i < 120; i++) steer(e, ENEMIES[e.type], m, [], 1, 100, 0, 100); return e.vx;
         };
-        if (Math.abs(vx(true) / vx(false) - WADE) > 0.001) out.push('water check: monsters do not wade slower');
+        if (Math.abs(vx(true) / vx(false) - D.waterFeetOf(m).wade) > 0.001) out.push('water check: monsters do not wade slower');
         if (Math.abs(vx(true, true) / vx(false, true) - 1) > 0.001) out.push('water check: floating ghosts wade');
         for (const k of m.waterBridges) if (inWater(m, { x: (k % m.W + 0.5) * TILE, y: (Math.floor(k / m.W) + 0.5) * TILE })) out.push('water check: a stone crossing slows walkers');
         const e = Object.assign(foe, { x: h.x, y: h.y, burn: S.t + 3, calmT: 1e9, st: 'idle' }); R.en = [e]; S.ev = [];

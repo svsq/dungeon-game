@@ -51,6 +51,9 @@
   // of ice with cracks and snow along their banks, every source frozen where it fell and nothing ringing round what stands in it;
   // basin, the painting of a fountain's basin
   const WATER_COLOURS = ['shallow', 'deep', 'lip', 'brink'], WATER_SHARES = ['see', 'bank', 'shine', 'flow', 'own'];
+  // what walking in a floor's shallows is: wade, the share of the pace kept (1 for ice, which holds a foot as the floor does), stepMat, the
+  // material a step on it sounds and kicks up as. A floor whose look draws no water of its own (the old pools, the caves) has WATER_FEET.
+  const WATER_FEET = { wade: 0.75, stepMat: 'water' }, STEP_MATERIALS = ['water', 'stone'];
   const ZONE_BIOMES = ['crypt', 'arcane', 'dungeon'], ROOM_BIOMES = ['dungeon', 'crypt', 'lava', 'arcane'];
   const BIOME_LOOKS = {
     dungeon: { decals: ['dc_crack', 'dc_grime', 'dc_rubble', 'dc_slab', 'dc_straw', 'dc_shards', 'dc_leaves'], web: 0.35, lay: { rooms: 3, maze: 2 } },
@@ -234,7 +237,7 @@
   };
   // the red brick's water (WATER_COLOURS): murky and warm as the brick round it, the deep water at about 0.7 of the floor's light so it
   // reads as water and not as a pit, the shallows a thin olive film the floor shows through, a dark wet band of floor round the deep
-  const REDBRICK_WATER = { shallow: [0.11, 0.15, 0.13], deep: [0.1, 0.155, 0.13], lip: [0.62, 0.58, 0.44], brink: [0.06, 0.06, 0.045], see: 0.5, bank: 0.35, shine: 0.6, flow: 1, own: 0.2, frozen: false, basin: 'water_basin' };
+  const REDBRICK_WATER = { shallow: [0.11, 0.15, 0.13], deep: [0.1, 0.155, 0.13], lip: [0.62, 0.58, 0.44], brink: [0.06, 0.06, 0.045], see: 0.5, bank: 0.35, shine: 0.6, flow: 1, own: 0.2, frozen: false, basin: 'water_basin', ...WATER_FEET };
   // a look's small waters (dungeon_waters.js), the only water its hewn floors lay, none of it deep: share, the most of the floor's
   // walked cells all of it covers (a stream's dry ford counted); apart, the fewest cells between two sources on one top wall; kinds,
   // each `n` [fewest, most] a floor, laid leaks first, then fountains, then streams, while the share lasts. leak: water out of a hole
@@ -351,7 +354,7 @@
   };
   // the glacier's water: frozen. The shallows a sheet of pale ice lighter than the slabs, the deep water open holes in it, dark blue-green
   // under a pale rim of ice; no wet band, the ice's own rim marks the drop
-  const GLACIER_WATER = { shallow: [0.29, 0.34, 0.38], deep: [0.05, 0.14, 0.18], lip: [0.78, 0.86, 0.92], brink: [0.7, 0.82, 0.9], see: 0.7, bank: 0, shine: 0.35, flow: 0, own: 0.08, frozen: true, basin: 'water_basin_ice' };
+  const GLACIER_WATER = { shallow: [0.29, 0.34, 0.38], deep: [0.05, 0.14, 0.18], lip: [0.78, 0.86, 0.92], brink: [0.7, 0.82, 0.9], see: 0.7, bank: 0, shine: 0.35, flow: 0, own: 0.08, frozen: true, basin: 'water_basin_ice', wade: 1, stepMat: 'stone' };
   // the glacier's small waters, the brick's frozen as its water is: a leak an icicle down to a puddle of ice, a fountain and a stream
   // ice where they ran; its floors are bigger, so the same waters take a smaller share of them
   const GLACIER_WATERS = { share: 0.04, apart: 6, kinds: {
@@ -432,6 +435,7 @@
   // (a biome with no look of its own, the town's, is drawn as a plain look of it)
   const PLAIN_LOOKS = new Map(), plainLook = (biome) => { if (!PLAIN_LOOKS.has(biome)) PLAIN_LOOKS.set(biome, define(biome, { biome })); return PLAIN_LOOKS.get(biome); };
   const floorLookOf = (st) => FLOOR_LOOKS[st.look || st.biome] || plainLook(st.biome);
+  const waterFeetOf = (st) => floorLookOf(st).water || WATER_FEET;
   // a floor's biome as the scene draws it: the biome's record with the look's sheets, skin and light over it (the same object while the look is the same)
   // the look as the scene can draw it, `has` telling a painting it holds: a sheet with no art yet gives way to the biome's sheet and its repeat
   const drawnLooks = new Map();
@@ -520,7 +524,7 @@
   // a look's water (WATER_COLOURS, WATER_SHARES): every colour set, every share from 0 to 1, frozen a yes or no, the basin a painting's name
   const waterIssues = (W) => [...WATER_COLOURS.filter((k) => !COLOUR(W[k])).map((k) => `has no ${k} colour`),
     ...WATER_SHARES.filter((k) => !(typeof W[k] === 'number' && W[k] >= 0 && W[k] <= 1)).map((k) => `has no ${k} share from 0 to 1`),
-    typeof W.frozen === 'boolean' ? null : 'is neither frozen nor open', typeof W.basin === 'string' && W.basin ? null : 'has no basin painting'].filter(Boolean);
+    typeof W.frozen === 'boolean' ? null : 'is neither frozen nor open', W.wade > 0 && W.wade <= 1 ? null : 'has no wade share above 0 up to 1', STEP_MATERIALS.includes(W.stepMat) ? null : 'has no step material', typeof W.basin === 'string' && W.basin ? null : 'has no basin painting'].filter(Boolean);
   // a look's small waters (REDBRICK_WATERS): a share of the floor, the sources' gap, each kind one WATER_KIND_RANGES knows with its
   // count and its own ranges; a leak's holes wall details its dressing hangs (the dressing gives their widths), its pour a share
   const WATER_KIND_RANGES = { leak: ['n', 'puddle', 'lift'], fountain: ['n', 'width'], stream: ['n', 'width'] };
@@ -595,5 +599,5 @@
     return new Set([...L.decals, ...L.webs, ...Object.values(DR.pools || {}).flat(), ...flat, ...planNames]); };
   // the hall a look gives the boss of a floor (none: the floor's boss waits in a plain hall of the look)
   const bossHallOf = (look, boss) => (boss && look.bossHalls[boss]) || null;
-  Object.assign(D, { FLOOR_LOOKS, floorLookOf, bossHallOf, drawnLook, lookOwns, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, LIGHT_RULE, lightRuleOf, WATER_KIND_RANGES });
+  Object.assign(D, { FLOOR_LOOKS, floorLookOf, waterFeetOf, bossHallOf, drawnLook, lookOwns, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, LIGHT_RULE, lightRuleOf, WATER_KIND_RANGES });
 })(typeof window !== 'undefined' ? window : globalThis);

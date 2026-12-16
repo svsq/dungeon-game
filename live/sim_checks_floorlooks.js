@@ -1,6 +1,6 @@
 // live/sim_checks_floorlooks.js — selfCheck's part for the floor looks: the registry holds, every floor of a run that maps floors to looks gets one, an empty or doubled map is caught, and a new record is taken without a change of code. Node only, like sim_checks.js.
 (function (root) {
-  const SIMX = root.SIMX, { D, DG, newRun, spawn } = SIMX;
+  const SIMX = root.SIMX, { D, DG, ENEMIES, TILE, newRun, spawn, step, steer } = SIMX;
   const FIGHT_DECALS = ['dc_blood', 'dc_blood2', 'dc_coins', 'dc_bones', 'dc_sword'], WEB_DECAL = 'dc_web';
   const SEEDS = [1, 2, 3, 4, 5, 6], runsWithLooks = () => Object.entries(D.RUNS).filter(([, M]) => M.looks);
   const layFloor = (mode, runSeed, f) => DG.genFloor(runSeed * 31 + f * 1013, f, { mode, runSeed, from: 1, town: 0 });
@@ -145,10 +145,31 @@
           if (dry && free / dry < HALL_FREE_SHARE) out.push(`${tag}: a ${room.plan} stretch at (${x0}, ${y0}) leaves the hero ${free} of its ${dry} dry cells, under ${HALL_FREE_SHARE}`); } } }
   }
 
+  // wading is the floor's own water's (waterFeetOf): ice keeps the pace and kicks up what the floor does, the brick's shallows slow and splash
+  function wadeCheck(out) {
+    for (const id of D.LOOK_RUN_IDS) for (const sd of SEEDS) {
+      const S = spawn(0, {}), R = newRun(S, id, sd), m = R.map, h = R.hero; S.run = R; S.screen = 'play';
+      if (!m.water.length) continue;
+      const feet = D.waterFeetOf(m), wet = m.water[Math.floor(m.water.length / 2)], tag = `wade ${id} ${sd}`;
+      const wetAt = [(wet % m.W + 0.5) * TILE, (Math.floor(wet / m.W) + 0.5) * TILE], dryAt = [m.spawn.x, m.spawn.y];
+      const heroPace = ([x, y]) => { R.en = []; h.vx = h.vy = 0; S.ev = []; for (let i = 0; i < 60; i++) { h.x = x; h.y = y; step(S, { keys: [], right: 1 }); } return h.vx; };
+      const foePace = ([x, y]) => { const e = { x, y, vx: 0, vy: 0, type: 'skeleton' }; for (let i = 0; i < 120; i++) steer(e, ENEMIES.skeleton, m, [], 1, 100, 0, 100); return e.vx; };
+      const heroDry = heroPace(dryAt), heroWet = heroPace(wetAt), mats = S.ev.filter((e) => e.k === 'step' && e.wet).map((e) => e.mat);
+      if (!(heroDry > 0) || !(foePace(dryAt) > 0)) { out.push(`${tag}: nobody walks on its dry floor`); continue; }
+      if (Math.abs(heroWet / heroDry - feet.wade) > 0.01) out.push(`${tag}: the hero wades at ${(heroWet / heroDry).toFixed(3)} of his pace, its water sets ${feet.wade}`);
+      if (Math.abs(foePace(wetAt) / foePace(dryAt) - feet.wade) > 0.01) out.push(`${tag}: a monster wades at ${(foePace(wetAt) / foePace(dryAt)).toFixed(3)} of its pace, its water sets ${feet.wade}`);
+      if (!mats.length || mats.some((q) => q !== feet.stepMat)) out.push(`${tag}: the steps in its water sound as ${[...new Set(mats)]}, not ${feet.stepMat}`);
+    }
+    const ice = D.waterFeetOf({ look: 'glacier', biome: D.FLOOR_LOOKS.glacier.biome }), open = D.waterFeetOf({ biome: 'cave' });
+    if (ice.wade !== 1 || ice.stepMat === 'water') out.push('wade: the glacier\'s ice slows or splashes');
+    if (open.wade >= 1 || open.stepMat !== 'water') out.push('wade: a floor with no water of its own does not wade slower');
+  }
+
   SIMX.checks.add('floorLooksRegistryCheck', registryCheck);
   SIMX.checks.add('floorLooksBreaksCheck', breaksCheck, { slow: true });
   SIMX.checks.add('floorLooksFloorsCheck', floorsCheck, { slow: true });
   SIMX.checks.add('floorLooksMappingCheck', mappingCheck);
+  SIMX.checks.add('floorLooksWadeCheck', wadeCheck, { slow: true });
   SIMX.checks.add('floorLooksSeamsCheck', seamsCheck, { slow: true });
   SIMX.checks.add('floorLooksHallRoomCheck', hallRoomCheck, { slow: true });
   SIMX.checks.add('floorLooksPropSizeCheck', propSizeCheck);
