@@ -137,6 +137,14 @@
       for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) out.add(y * m.W + x);
       for (const [a, b, c, d] of r.wings || []) for (let y = b; y < b + d; y++) for (let x = a; x < a + c; x++) out.add(y * m.W + x); }
     return out; }
+  // the cells a dark room puts out: its own open floor as its form cut it (never a neighbour's floor its box reaches over) and the rock
+  // touching that floor, so its walls stand dark over it and the dark ends along the room's own edge
+  function darkRoomCells(m, r) { const W = m.W, H = m.H, out = new Set(), floor = [];
+    for (const [bx, by, bw, bh] of DG.rectsOf(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) {
+      const k = y * W + x; if (!DG.isRockCell(m.cells[k]) && DG.roomAt(m, (x + 0.5) * TILE, (y + 0.5) * TILE) === r.id) floor.push(k); }
+    for (const k of floor) { const x = k % W, y = (k - x) / W; out.add(k);
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; if (X >= 0 && X < W && Y >= 0 && Y < H && DG.isRockCell(m.cells[Y * W + X])) out.add(Y * W + X); } }
+    return out; }
   // the floor's curses (TASKS 364): each the cursed chest's or a bitter fountain's, kept with the floor in its events
   const hexN = (R) => (R.events || []).filter((E) => E.hex).length;
   // a floor's blessing from its fountain comes back with the floor: arrive() clears the hero's, then this gives it again
@@ -171,5 +179,5 @@
   function stepEvents(S, R) { const h = R.hero;
     for (const E of eventsOf(R)) if (E.st === 'idle' && D.EVENTS.pool[E.id].walk && h.deadT < 0 && DG.roomAt(R.map, h.x, h.y) === E.room) eventStart(S, R, E);
     for (const E of eventsOf(R)) if (E.st === 'on') { const F = EVENT_RULES[E.id]; if (F && F.step) F.step(S, R, E); } }
-  Object.assign(SIMX, { EVENT_RULES, captiveGoals, captiveGoalReached, DICE_FATES, DICE_LINE, diceFate, diceFacesOf, eventBet, trialN, trialPay, eventSay, trialWaveOf, lootK, darkMask, hexN, eventsArrive, eventsOf, eventsBuild, eventNear, eventUse, eventStart, eventsLeave, stepEvents });
+  Object.assign(SIMX, { EVENT_RULES, captiveGoals, captiveGoalReached, DICE_FATES, DICE_LINE, diceFate, diceFacesOf, eventBet, trialN, trialPay, eventSay, trialWaveOf, lootK, darkMask, darkRoomCells, hexN, eventsArrive, eventsOf, eventsBuild, eventNear, eventUse, eventStart, eventsLeave, stepEvents });
 })(typeof window !== 'undefined' ? window : globalThis);
