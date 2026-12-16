@@ -1779,6 +1779,19 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] гашение рядами с лампой, кайма с долей лампы
 - [ ] самопроверка `darkCellsCheck`
 
+## 98. Толпа не выталкивает отброшенного монстра с края провала (2426)
+
+**Что делает JS.** Разведение монстров («separation», `sim_enemies.js`) двигает каждого через `crowd`: пока монстра несёт отброс (`kbx`/`kby`), его шаг разведения идёт с тем же правом на провал облика и пропасть магмы, что у отброса (`flightOk`, право 2). Раньше разведение двигало его без этого права: монстр, уже заходящий краем в клетку провала, тут же выталкивался назад («started inside a blocked cell: step out») и не падал, если рядом стоял другой. Монстр без отброса разводится как прежде.
+
+**Где.** `live/sim_enemies.js` (`crowd`, `flightOk`), `live/sim_checks_floorlooks.js` (`pitDropCheck`, `edgesOf`).
+
+**Проверка JS.** `floorLooksPitDropCheck`: на каждом крае провала этажей обликов (сиды проверки) двое скелетов в одной точке, удар одного к провалу — он падает. Без правки падает на 4 этажах (например, `looks_glacier` 3/2, край (35, 11)); на пробном прогоне 122 края — 5 промахов без правки, 0 с ней.
+
+**Учесть.** Порт даёт разведению толпы то же право на провал, что у отброса, пока тело летит.
+
+- [ ] разведение с правом отброса (`crowd`)
+- [ ] самопроверка толпы у края в `pitDropCheck`
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1866,4 +1879,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 39. Паутина-ловушка обликов у стены | `data_looks.js` `webAnchor`; `dungeon_fill.js` `anchoredSpot` | `floorLooksWebAnchorCheck`, `r3probe.cjs` | копировать данные + переписать |
 | 40. Пробка от 40 px, скамьи у проёмов, броды по всей ширине | `data_looks.js` `WAYS`; `dungeon_ways.js`; `dungeon_waters.js` `fordsAcross`; `dungeon_fill.js` переклад | `dressCheck` (`wayIssues`), `summary.cjs`, `terrain3.cjs` | копировать данные + переписать |
 | 41. Тёмная комната по своим клеткам, мягкая кайма | `sim_events.js` `darkRoomCells`; `dungeon.js` `isRockCell`; `scene_light.js` `darkShape`, `DARK_EDGE`, `DARK_FRINGE` | `darkCellsCheck` | копировать данные + переписать |
+| 42. Толпа у края провала не мешает падению | `sim_enemies.js` `crowd`, `flightOk` | `floorLooksPitDropCheck` | переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

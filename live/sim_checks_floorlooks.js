@@ -205,15 +205,16 @@
   const pitMonster = (R, x, y) => ({ id: R.nextId++, type: 'skeleton', x, y, vx: 0, vy: 0, hp: DUMMY_HP, max: DUMMY_HP, dmg: 0, elite: 0, room: -1, st: 'chase', t0: 0, face: 1, aimA: 0, cdT: 99, hitT: -9, deadT: -1, dist: 0, kbx: 0, kby: 0, burn: 0, burnT: 0, seenT: -9 });
   const cellCentre = (m, k) => [(k % m.W + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE];
   // the first free floor cell of a map (no prop's block on it) with a pit beside it and two floor cells behind, with the unit step toward the pit
-  const edgeOf = (m) => { const pits = new Set(m.pits), blocked = new Set(m.block), steps = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const edgesOf = (m) => { const pits = new Set(m.pits), blocked = new Set(m.block), steps = [[1, 0], [-1, 0], [0, 1], [0, -1]], out = [];
     for (let k = m.W * 3; k < m.W * (m.H - 3); k++) { if (m.cells[k] !== 1 || blocked.has(k)) continue;
-      const step = steps.find(([dx, dy]) => { const o = dx + dy * m.W; return pits.has(k + o) && m.cells[k - o] === 1 && m.cells[k - 2 * o] === 1; }); if (step) return { k, dx: step[0], dy: step[1] }; }
-    return null; };
+      for (const [dx, dy] of steps) { const o = dx + dy * m.W; if (pits.has(k + o) && m.cells[k - o] === 1 && m.cells[k - 2 * o] === 1) out.push({ k, dx, dy }); } }
+    return out; };
+  const edgeOf = (m) => edgesOf(m)[0] || null;
 
   // a look that says its pits drop (pitDrop) lets a blow toward one carry a monster in, where it falls; the hero finds a wall there, as ever
   function pitDropCheck(out) {
     for (const [id, L] of Object.entries(D.FLOOR_LOOKS)) if (L.pitDrop && !L.relief.pit && !L.relief.rift) out.push(`pit drop: ${id} drops into pits it never lays`);
-    let tried = 0;
+    let tried = 0, crowdTried = 0;
     for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const S = spawn(0, {}); S.run = newRun(S, mode, sd); if (f > 1) SIMX.enterFloor(S, S.run, f); S.screen = 'play';
       const R = S.run, m = R.map, tag = `pit drop ${mode} ${sd}/${f}`, edge = m.pits.length ? edgeOf(m) : null; if (!edge) continue;
       if (hasDrops(m) !== !!D.floorLookOf(m).pitDrop) { out.push(`${tag}: its drops do not follow its look's pitDrop`); continue; } if (!hasDrops(m)) continue;
@@ -227,11 +228,18 @@
       for (let i = 0; i < SETTLE_STEPS; i++) step(S, { keys: [] });
       if (into.fallT === undefined) out.push(`${tag}: a skeleton driven at a pit does not fall`);
       if (away.fallT !== undefined) out.push(`${tag}: a skeleton driven away from a pit falls`);
+      // at every edge of the floor, a second skeleton standing on the same spot: the crowd's push may not step the flown one back off the brink
+      for (const crowdEdge of edgesOf(m)) { const [ex, ey] = cellCentre(m, crowdEdge.k), fx = ex + crowdEdge.dx * EDGE_OFFSET * TILE, fy = ey + crowdEdge.dy * EDGE_OFFSET * TILE;
+        const flown = pitMonster(R, fx, fy), crowd = pitMonster(R, fx, fy); R.en = [flown, crowd]; crowdTried++;
+        hitEnemy(S, R, flown, 1, false, fx - crowdEdge.dx * BLOW_REACH, fy - crowdEdge.dy * BLOW_REACH);
+        for (let i = 0; i < SETTLE_STEPS; i++) step(S, { keys: [] });
+        if (flown.fallT === undefined) { out.push(`${tag}: a skeleton driven at a pit at (${crowdEdge.k % m.W}, ${Math.floor(crowdEdge.k / m.W)}) with another on its spot does not fall`); break; } }
       const h = R.hero; [h.x, h.y] = [cx, cy];
       for (let i = 0; i < HERO_PUSH_STEPS; i++) move(m, h, dx * HERO_PUSH_STRIDE, dy * HERO_PUSH_STRIDE, K.R, false);
       if (m.pits.includes(Math.floor(h.y / TILE) * m.W + Math.floor(h.x / TILE))) out.push(`${tag}: the hero walks into a pit`);
     }
     if (!tried) out.push('pit drop: no floor of the looks laid a pit edge to try');
+    if (!crowdTried) out.push('pit drop: no pit edge to try a crowd at');
   }
 
   // a stretch that starts below the campaign's first floor brings the campaign's hero: the levels and arms the floors above give, laid out as

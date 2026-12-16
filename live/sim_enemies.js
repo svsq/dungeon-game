@@ -530,7 +530,7 @@
     // separation: monsters don't stack
     const live2 = R.en.filter((e) => e.deadT < 0 && e.st !== 'idle' && e.st !== 'leap' && !ENEMIES[e.type].deep);
     for (let i = 0; i < live2.length; i++) for (let j = i + 1; j < live2.length; j++) { const a = live2[i], b = live2[j], ra = ENEMIES[a.type].r + ENEMIES[b.type].r + 4;
-      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d < ra && d > 0.01) { const p = (ra - d) * 0.5; move(m, a, -dx / d * p, -dy / d * p, ENEMIES[a.type].r, true); move(m, b, dx / d * p, dy / d * p, ENEMIES[b.type].r, true); } }
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d < ra && d > 0.01) { const p = (ra - d) * 0.5; crowd(m, a, -dx / d * p, -dy / d * p); crowd(m, b, dx / d * p, dy / d * p); } }
     // whatever moved them (walking, knockback, a lunge, the crowd), monsters stand clear of props; a ghost floats through
     // a top or bottom door's leaf stands edge-on against its left jamb: held to a strip LEAF wide there for monsters, so the brute (r 23) fits
     // the 54 px left beside it; the hero still keeps off the whole cell (TASKS 1351, 1783)
@@ -602,6 +602,8 @@
   function skid(m, e, E) { const k = Math.exp(-14 * DT); e.vx *= k; e.vy *= k; const v = Math.hypot(e.vx, e.vy); if (v < 1) { e.vx = e.vy = 0; return; } move(m, e, e.vx * DT, e.vy * DT, E.r, true); e.dist += v * DT; }
   // a body still flying from a blow keeps the drop it is flown into: its own walking step, which would put it back on the floor, lets it be
   const flightOk = (m, e, E, own) => ((e.kbx || e.kby) && !E.ghost && hasDrops(m) && !D.BOSSES[e.type] ? 2 : own);
+  // the crowd's push keeps it too, else a neighbour pressing on a body flown over the brink steps it back onto the floor
+  const crowd = (m, e, dx, dy) => { const E = ENEMIES[e.type]; move(m, e, dx, dy, E.r, true, flightOk(m, e, E)); };
   function steer(e, E, m, F, want, dx, dy, d, kv = 1) {
     let vx = 0, vy = 0;
     if (want !== 0) {
