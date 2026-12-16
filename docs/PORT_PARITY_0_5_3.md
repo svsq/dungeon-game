@@ -1745,6 +1745,26 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] поле `webAnchor` и выбор клетки у камня
 - [ ] самопроверка `webAnchorCheck`
 
+## 96. Мелочи расстановки обликов: пробка от 40 px, скамьи, вода под вещами, броды (2422)
+
+**Что делает JS.** Только этажи обликов (кампания та же):
+- **Пробка** (`dungeon_ways.js` `hidesWayUp`, `data_looks.js` `WAYS.plug`). Правило теперь для вещей от `plug.least` = 40 px (было от `wall` = 48): бочка-люлька, ящик-фонарь (41 px) тоже под ним. Вещь отказывается ещё и под верхним проёмом любой комнаты (и тайной, и лавки — `skip` тоже): её нога в 1–`plug.rows` = 4 рядах под ним, рисунок закрывает не меньше `plug.share` = 0,5 его ширины (`underOpening`).
+- **Скамьи** (`WAYS.aloof`, у ледника `{ n: ['bench_gl_a', 'bench_gl_b'], reach: 2 }`): такая вещь не встаёт ближе 2 клеток к клетке проёма (`crowdsOpening`, его же спрашивает самопроверка).
+- **Броды** (`dungeon_waters.js` `fordsAcross`): если русло ручья или фонтана режет сухой пол комнаты на куски, ряды русла, по обе стороны которых лежат разные куски (середина комнаты первой), становятся бродом по всей ширине русла, по `FORD_ROWS` = 2 ряда, пока пол не станет одним куском. Чаша фонтана стоит на первом ряде русла — он сухой (`BASIN_ROWS`). Брод и `WAYS.ford` = 2 клетки пола от каждого берега по его ряду — в `lane` (ничего твёрдого).
+- **Переклад** (`dungeon_fill.js`): этаж облика перекладывается, если русла (без бродов) вместе с вещами и горшками отрезают пол от входа или режут комнату ручья (`DGX.splitsRoom`).
+- **Самопроверка** (`sim_checks_dress.js` `wayIssues`): нет твёрдой вещи на воде, скамьи у проёма, ручья, режущего свою комнату; проверка пробки уже была.
+
+**Где.** `live/data_looks.js` (`WAYS.plug`, `WAYS.aloof`, `WAYS.ford`, `GLACIER_DRESS.ways`), `live/dungeon_ways.js` (`underOpening`, `hidesWayUp`, `crowdsOpening`, `fords`), `live/dungeon_waters.js` (`dryPieces`, `fordsAcross`, `BASIN_ROWS`, `splitsRoom`), `live/dungeon_fill.js` (переклад, `fords` для хранителя), `live/sim_checks_dress.js`.
+
+**Проверка JS.** Сиды 1–40: верхних проёмов под нарисованной вещью 5 → 0 (кирпич) и 16 → 0 (ледник); скамей у проёмов (в 2 клетках) 34 → 0; клеток воды под твёрдыми вещами 74 / 51 → 0 (все были под чашами фонтанов); ручьёв и фонтанов, режущих свой зал при броде, 13 / 22 → 0 (`terrain3.cjs`); твёрдых вещей на этаж 51 → 52 и 65 → 64. Кампания байт в байт.
+
+**Учесть.** Порт берёт `plug`, `aloof`, `ford` как данные хранителя ходов; броды по всей ширине и сухой ряд под чашей — часть кладки малых вод; переклад — общий для этажей облика.
+
+- [ ] пробка от `plug.least` и под верхним проёмом
+- [ ] `aloof` для скамей
+- [ ] броды по всей ширине русла, сухой ряд под чашей, кайма брода в `lane`
+- [ ] переклад при отрезанном вброд поле, самопроверка
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1830,4 +1850,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 37. Малые воды обликов: кромка, мокрый край, кольца, снег | `data_looks.js` `water` (`lip`, `lipW`, `lipSides`, `wet`, `rag`, `streak`, `drips`, `snow`); `scene_core.js` `LOOK_WATER` | `floorLooksMappingCheck` (`looksIssues`), `floorluma.js` | копировать данные + переписать |
 | 38. Туман обликов рваным краем | `data_looks.js` `raggedFog`; `sim_core.js` `reveal`, `fringeOf`, `fogRuns` | `floorLooksFogEdgeCheck` | копировать данные + переписать |
 | 39. Паутина-ловушка обликов у стены | `data_looks.js` `webAnchor`; `dungeon_fill.js` `anchoredSpot` | `floorLooksWebAnchorCheck`, `r3probe.cjs` | копировать данные + переписать |
+| 40. Пробка от 40 px, скамьи у проёмов, броды по всей ширине | `data_looks.js` `WAYS`; `dungeon_ways.js`; `dungeon_waters.js` `fordsAcross`; `dungeon_fill.js` переклад | `dressCheck` (`wayIssues`), `summary.cjs`, `terrain3.cjs` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

@@ -67,12 +67,35 @@
   const unbroken = (W, { path }) => { const own = new Set(path), seen = new Set([path[0]]), todo = [path[0]];
     for (let i = 0; i < todo.length; i++) for (const d of N4(W)) { const n = todo[i] + d; if (own.has(n) && !seen.has(n)) { seen.add(n); todo.push(n); } }
     return seen.size === own.size; };
+  // the pieces a room's floor falls into with the cells `bed` shut (a stream's bed but for its fords): a Map of cell → piece
+  const dryPieces = (G, r, bed) => { const { W, at } = G, shut = bed instanceof Set ? bed : new Set(bed), piece = new Map(); let n = 0;
+    const dry = (k) => { const x = k % W, y = Math.floor(k / W); return DGX.inRm(r, x, y) && at(x, y) === 1 && !shut.has(k); };
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const k0 = y * W + x; if (piece.has(k0) || !dry(k0)) continue;
+      const todo = [k0]; piece.set(k0, n); for (let i = 0; i < todo.length; i++) for (const d of N4(W)) { const k = todo[i] + d; if (!piece.has(k) && dry(k)) { piece.set(k, n); todo.push(k); } }
+      n++; }
+    return piece; };
+  // a stream's ford goes across its whole bed wherever the bed cuts its room's dry floor in two: while a piece of the floor is left that
+  // only wading reaches, the bed's rows (FORD_ROWS of them, the room's middle first) whose banks lie in two pieces go dry
+  const FORD_ROWS = 2;
+  const fordsAcross = (G, r, course) => { const { W } = G, byRow = new Map();
+    for (const k of course.wade) { const y = Math.floor(k / W); if (!byRow.has(y)) byRow.set(y, []); byRow.get(y).push(k); }
+    const mid = r.y + r.h / 2, rows = [...byRow.keys()].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
+    const shut = () => { const dry = new Set(course.bridge); return course.path.filter((k) => !dry.has(k)); };
+    for (;;) { const piece = dryPieces(G, r, shut()); if (new Set(piece.values()).size < 2) return;
+      const joins = (y) => { const cells = byRow.get(y) || [], xs = cells.map((k) => k % W), sides = [y * W + Math.min(...xs) - 1, y * W + Math.max(...xs) + 1].map((k) => piece.get(k));
+        return cells.length && sides.every((p) => p !== undefined) && sides[0] !== sides[1]; };
+      const y = rows.find(joins); if (y === undefined) return;
+      for (let i = 0; i < FORD_ROWS; i++) { const cells = byRow.get(y + i) || []; course.wade = course.wade.filter((k) => !cells.includes(k)); course.bridge.push(...cells); byRow.delete(y + i); } } };
   // a fountain or a stream, `want` of them, each in a room of its own, `apart` from the sources laid, over no water laid before
+  // a fountain's basin stands on its stream's first row: the cells under it stay dry, the water runs out from under its rim
+  const BASIN_ROWS = { fountain: 1, stream: 0 };
   const layRoomStreams = (name) => (G, kind, want) => { const { rng } = G; let laid = 0;
     const rooms = G.rooms.filter((r) => G.streamRoom(r) && !r.trap && wetRoom(r) && !G.waterFeatures.some((q) => q.room === r.id));
     for (const r of shuffled(rooms, rng)) { if (laid >= want) break;
       const w = between(rng, kind.width), course = G.streamCourse(r, w, (x) => apartFromSources(G, x, r.y, w));
       if (!course || course.path.length < r.h || course.path.some((k) => G.wet.has(k)) || !unbroken(G.W, course) || !G.fits(course.path.length)) continue;
+      course.wade = course.wade.filter((k) => Math.floor(k / G.W) >= r.y + BASIN_ROWS[name]);
+      fordsAcross(G, r, course);
       for (const k of course.wade) G.addWater(k, 1);
       G.cover(course.path.length); G.streamFeature(r, name, w, course); laid++; }
     return laid; };
@@ -88,5 +111,7 @@
     for (const [name, lay] of Object.entries(WATER_LAYERS)) { const kind = spec.kinds[name]; if (kind) lay(L, kind, between(G.rng, kind.n)); } };
   // the pieces the small waters hang on the walls (a leak's hole), as the dressing hangs its wall details
   DGX.waterDecor = (waterFeatures) => waterFeatures.filter((q) => q.hole).map((q) => ({ x: q.x, y: q.wallY * TILE - DGX.DETAIL_FOOT - q.lift, n: q.hole, wall: 1 }));
-  Object.assign(DGX, { WATER_LAYERS: Object.keys(WATER_LAYERS), DRY_ROLES, PUDDLE_ROWS });
+  // whether a room's dry floor, the cells `shut` left out, falls into more than one piece
+  const splitsRoom = (G, r, shut) => new Set(dryPieces(G, r, shut).values()).size > 1;
+  Object.assign(DGX, { WATER_LAYERS: Object.keys(WATER_LAYERS), DRY_ROLES, PUDDLE_ROWS, splitsRoom });
 })(typeof window !== 'undefined' ? window : globalThis);

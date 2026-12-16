@@ -141,7 +141,7 @@
     // stairs / boss altar
     const sx = exitR.cx, sy = exitR.cy + (boss ? (plat ? Math.ceil(AR.arena.lake[1]) + 2 : 4) : 0); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 2; i++) used.add(key(sx + i, sy + j));
     const exit = { x: sx * TILE + TILE, y: sy * TILE + TILE / 2, tx: sx, ty: sy };
-    const ways = DGX.wayKeeper({ look, W, at, rooms, exit });
+    const ways = DGX.wayKeeper({ look, W, at, rooms, exit, fords: waterBridges });
     // the campaign's last floor (TASKS 354): beside the portal out, the stairs on down into the endless descent, shut till the
     // serpent falls; on open floor to the portal's right, else the spot of its room nearest the portal that has room (the altar
     // stands on its left)
@@ -1310,8 +1310,12 @@
       const fill = (skip) => { const seen = new Uint8Array(W * H), st = [Math.floor(spawn.y / TILE) * W + Math.floor(spawn.x / TILE)]; seen[st[0]] = 1; while (st.length) { const k = st.pop(); for (const d of [1, -1, W, -W]) { const n = k + d; if (!seen[n] && cells[n] === 1 && !bs.has(n) && !skip.has(n)) { seen[n] = 1; st.push(n); } } } return seen; };
       const a = fill(new Set()), b = fill(tc); let cut = -1; for (let k = 0; k < a.length; k++) if (a[k] && !b[k] && !tc.has(k)) { cut = k; break; } if (cut < 0) break;
       const cx = cut % W, cy = Math.floor(cut / W); let bi = -1, bd = 1e9; traps.forEach((t, i) => { if (t.cor) return; const d = Math.hypot(t.x / TILE - cx, t.y / TILE - cy); if (d < bd) { bd = d; bi = i; } }); if (bi < 0) break; traps.splice(bi, 1); }
-    // a hewn floor's narrow ways (its rough walls, its water) may still be shut by the things on them, pots too: it is laid again
-    if (hewn && shutsFloor(new Set(block.concat(pots.map((p) => Math.floor(p.y / TILE) * W + Math.floor(p.x / TILE)))))) return null;
+    // a hewn floor's narrow ways (its rough walls, its water) may still be shut by the things on them, pots too: it is laid again; and
+    // so it is when its streams' beds, their fords left dry, cut off a piece of its floor only wading reaches
+    // (or splits a stream's room in two, where the piece cut off is reached only round through the other rooms)
+    const streamBeds = waterFeatures.filter((q) => q.bridge).flatMap((q) => { const ford = new Set(q.bridge); return q.cells.filter((k) => !ford.has(k)); });
+    const dryShut = new Set(block.concat(pots.map((p) => Math.floor(p.y / TILE) * W + Math.floor(p.x / TILE)), streamBeds));
+    if (hewn && (shutsFloor(dryShut) || waterFeatures.some((q) => q.bridge && DGX.splitsRoom({ W, at }, rooms[q.room], dryShut)))) return null;
     // (a floor type's invariants selfCheck holds it to, kept by a retry, TASKS 432: the plateaus' sizes vary, and a rare floor
     // came out with its lava past its type's share or a lava cave with one way over its streams)
     if (plat) { const fl = cells.filter((c) => c === 1).length, sh = shareOf, share = lava.length / (fl + lava.length);

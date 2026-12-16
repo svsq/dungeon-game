@@ -114,7 +114,7 @@
   // opening, a passage out of it, the stairs or their way in, nor a wide one over a narrow way up out of its cells (a shop's or a
   // cache's own pieces keep their layout)
   function wayIssues(m, L, tag, out) {
-    const at = (x, y) => (x < 0 || y < 0 || x >= m.W || y >= m.H ? undefined : m.cells[y * m.W + x]), keeper = DGX.wayKeeper({ look: L, W: m.W, at, rooms: m.rooms, exit: m.exit });
+    const at = (x, y) => (x < 0 || y < 0 || x >= m.W || y >= m.H ? undefined : m.cells[y * m.W + x]), keeper = DGX.wayKeeper({ look: L, W: m.W, at, rooms: m.rooms, exit: m.exit, fords: m.waterBridges });
     const things = [...m.decor.filter((d) => d.solid && !d.wall).map((d) => ({ n: d.n, d, cells: Array.from({ length: 2 * (d.span || 0) + 1 }, (_, i) => footCell(m, d) - (d.span || 0) + i) })),
       ...m.chests.map((c) => ({ n: 'chest', cells: [footCell(m, c)] })), ...m.pots.map((p) => ({ n: p.kind, cells: [footCell(m, p)] }))];
     for (const q of things) { const k = q.cells.find((c) => keeper.lane.has(c)); if (k !== undefined) out.push(`${tag}: a ${q.n} stands on a hall's way in at ${k % m.W},${Math.floor(k / m.W)}`); }
@@ -122,6 +122,12 @@
     for (const d of m.decor) { if (!d.solid || d.wall || ownLayout(d)) continue; const box = DGX.drawnBox(d.alt || d.n, d.x, d.y);
       if (keeper.sight.some((q) => Math.min(box[2], q[2]) - Math.max(box[0], q[0]) > L.dress.ways.pad && Math.min(box[3], q[3]) - Math.max(box[1], q[1]) > L.dress.ways.pad)) out.push(`${tag}: ${d.alt || d.n} is drawn over a way in or the stairs at ${d.x},${d.y}`);
       if (keeper.hidesWayUp(d.alt || d.n, d.x, d.y)) out.push(`${tag}: ${d.alt || d.n} is drawn over a narrow way up at ${d.x},${d.y}`); }
+    for (const q of things) if (q.d && keeper.crowdsOpening(q.d.alt || q.d.n, q.cells.map((k) => [k % m.W, Math.floor(k / m.W)]))) out.push(`${tag}: ${q.d.alt || q.d.n} stands by a hall's opening at ${q.d.x},${q.d.y}`);
+    // nothing solid on the water, and no stream's bed, its fords left dry, cuts its room's floor in two
+    const wet = new Set(m.water), shut = new Set([...m.block, ...m.pots.map((p) => footCell(m, p))]), wetUnder = m.block.find((k) => wet.has(k));
+    if (wetUnder !== undefined) out.push(`${tag}: a solid piece stands on the water at ${wetUnder % m.W},${Math.floor(wetUnder / m.W)}`);
+    for (const q of m.waterFeatures || []) { if (!q.bridge) continue; const ford = new Set(q.bridge), bedShut = new Set([...shut, ...q.cells.filter((k) => !ford.has(k))]);
+      if (DGX.splitsRoom({ W: m.W, at }, m.rooms[q.room], bedShut)) out.push(`${tag}: the ${q.kind} in room ${q.room} cuts off a piece of its floor only wading reaches`); }
   }
   // a web hung in a top corner faces it: mirrored when its picture is spun into the other corner (a look's `spun`), so its spun corner
   // meets the walls' top edge, not the room

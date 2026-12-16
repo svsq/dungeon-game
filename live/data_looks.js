@@ -199,8 +199,11 @@
   // view px; a piece drawn `wall` view px wide or wider stands within `near` cells of the rock or deep water unless its plan lets it
   // into the middle; rooms of the types `skip` keep their own layout; plug: such a piece is not drawn over a narrow way up from its
   // cells (floor `run` rows straight up, each `wide` cells across or less) by `cover` of the way's first cell, its drawing's `edge` px
-  // at each side left out
-  const WAYS = { throat: 3, mouth: 2, front: 2, pad: 4, wall: 48, near: 1, skip: ['shop', 'secret'], plug: { run: 3, wide: 3, cover: 0.4, edge: 4 } };
+  // at each side left out, nor under a hall's top opening, its foot within `rows` rows of it and its drawing over `share` of its
+  // width (a way up seen behind it), for a piece drawn `least` view px wide or wider; aloof: the pieces `n` that stand no nearer
+  // than `reach` cells to an opening (a bench by one read as a bar across it); ford: a stream's ford and this many cells of floor
+  // off each of its banks take nothing solid
+  const WAYS = { throat: 3, mouth: 2, front: 2, pad: 4, wall: 48, near: 1, ford: 2, skip: ['shop', 'secret'], plug: { least: 40, run: 3, wide: 3, cover: 0.4, edge: 4, rows: 4, share: 0.5 }, aloof: { n: [], reach: 0 } };
   const REDBRICK_DRESS = {
     decals: { per100: 30, foot: 0.4, fight: 0.3, light: 0.12, path: 0.14, most: 0.12 },
     pools: {
@@ -352,7 +355,7 @@
     pay: { n: 1, tier: 2 },
     flat: ['grate_gl_a', 'grate_gl_b', 'hatch_gl_a', 'hatch_gl_b', 'stairs_small_gl', 'web_nest_gl', 'ritual_circle_gl'],
     offDeep: ['long_table_gl_a', 'long_table_gl_b', 'long_table_gl_c', 'campring_gl'],
-    repeat: 0.15, furnish: 76, ways: WAYS, rewardFirst: true,
+    repeat: 0.15, furnish: 76, ways: { ...WAYS, aloof: { n: ['bench_gl_a', 'bench_gl_b'], reach: 2 } }, rewardFirst: true,
   };
   // the glacier floor's light (glacier_elements.md §9: 8 sources a frame, lanterns on crates, a brazier, the fire under the kitchen's
   // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT.
