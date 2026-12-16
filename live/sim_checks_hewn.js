@@ -11,7 +11,7 @@
   // drop is its rift alone, on a floor in two at most, and no hall of its sinks into a pit: a floor of it keeps three), the share of the
   // campaign's chests and doors on the floors of the same numbers kept at least (a look laid as caves keeps its cavern's share of the
   // doors), the share of a rift's look's floors it crosses [least, most]: one floor in two at most, the floor not built round it
-  const STRAIGHT_MAX = 0.5, RELIEF_MIN = 2.5, CHESTS_KEPT = 0.7, DOORS_KEPT = 0.6, RIFT_SHARE = [0.2, 0.5];
+  const STRAIGHT_MAX = 0.7, RELIEF_MIN = 2.5, CHESTS_KEPT = 0.7, DOORS_KEPT = 0.6, RIFT_SHARE = [0.2, 0.5];
   const WALKED = new Set([1, 4, 5]), ROCK = new Set([0, 4]);
   const layFloor = (mode, runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode, runSeed, from: 1, town: 0 });
   const cellOf = (m, o) => Math.floor(o.y / TILE) * m.W + Math.floor(o.x / TILE);

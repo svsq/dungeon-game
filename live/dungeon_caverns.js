@@ -1,6 +1,6 @@
 // live/dungeon_caverns.js — a hewn look's floor of caves (the look's `cavern`, data_looks.js): a big middle hall and halls round it,
-// most set flush against the hall they hang off and open to it by a wide mouth, lobes of one cave; a neck or two narrower and longer,
-// a gate a door wide; small chambers off the halls, some open by a mouth, the rest by a passage a door wide; every hall and chamber
+// each set its cavern's `gap` of rock off the hall it hangs off and open to it by a mouth as wide as its cavern's `mouth`; a neck or
+// two longer, a gate a door wide; small chambers off the halls, some open by a mouth, the rest by a passage a door wide; every hall and chamber
 // cut to a form of its own (dungeon_forms.js), and the dark between the halls no way joins. The rooms and links stages hand a floor
 // whose look has one here.
 // Stages of tryGen (ARCHITECTURE.md §4.2): they read the floor's shared values from GF and leave there what later stages use; null rerolls.
@@ -117,7 +117,7 @@
     // goes to them before the open ones
     const Ch = C.chamber, wantCh = span(ri, Ch.n), shut = Math.min(wantCh, span(ri, Ch.shut)), open = halls.filter((q) => q !== bossBox);
     const layChamber = (byMouth, endOn) => { const anchor = open[Math.floor(R() * open.length)], drawn = formBox(Ch.forms, Ch.box), form = drawn.form, at = placed(endOn, anchor, drawn.size, CHAMBER_SIDES);
-      if (!at) return; const b = beside(anchor, ...at.size, at.side, byMouth ? 0 : span(ri, Ch.passage), (byMouth ? Ch.mouth[0] : DOOR_W) + 2 * WAY_MARGIN);
+      if (!at) return; const b = beside(anchor, ...at.size, at.side, span(ri, byMouth ? Ch.gap : Ch.passage), (byMouth ? Ch.mouth[0] : DOOR_W) + 2 * WAY_MARGIN);
       if (!b || !fits(b, anchor, false)) return;
       const f = facing(anchor, b), mid = f.axis === 'x' ? b.y + (b.h >> 1) : b.x + (b.w >> 1);
       if (!byMouth && (mid < f.lo + WAY_MARGIN || mid + DOOR_W > f.hi - WAY_MARGIN)) return;
@@ -214,6 +214,14 @@
         for (const d of [1, -1, W, -W]) { const n = k + d; if (n >= 0 && n < W * H && cells[n] === 0 && !seen[n]) { seen[n] = 1; part.push(n); } } }
       if (!outer && part.length < most) out.push(...part); }
     return out; };
+  // a one-cell tooth of the edge squared off, `passes` times over: a knob of rock with floor on three sides dug out, a niche of floor
+  // with rock on three sides filled (never a kept cell), so the edge runs in straight stretches and whole staircases
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], TOOTH_SIDES = 3;
+  const squareTeeth = (GF, passes) => { const { W, H, at, keep, set } = GF, sides = (x, y, v) => N4.filter(([i, j]) => at(x + i, y + j) === v).length;
+    for (let pass = 0, moved = true; moved && pass < passes; pass++) { moved = false;
+      for (let y = MARGIN.top; y < H - MARGIN.bottom; y++) for (let x = MARGIN.left; x < W - MARGIN.right; x++) { const v = at(x, y);
+        if (v === 0 && sides(x, y, 1) >= TOOTH_SIDES) { set(x, y, 1); moved = true; }
+        else if (v === 1 && sides(x, y, 0) >= TOOTH_SIDES && !keep.has(y * W + x)) { set(x, y, 0); moved = true; } } } };
   const fillIslets = (GF, most) => { for (const k of DGX.enclosedRock(GF.cells, GF.W, GF.H, most)) GF.set(k % GF.W, Math.floor(k / GF.W), 1); };
 
   DGX.cavernLinks = (GF) => {
@@ -223,7 +231,7 @@
     openThinWalls(GF, banded);
     rock.smooth(C.smooth); rock.dropUnreached(); fillIslets(GF, C.islet); rock.tidy();
     const P = DGX.roughPlan(rooms, cells, W, H); rock.breakRuns(P.skip, C.rough, P.dig);
-    fillIslets(GF, C.islet); rock.tidy(); rock.dropUnreached();
+    fillIslets(GF, C.islet); rock.tidy(); squareTeeth(GF, C.trim || 0); rock.dropUnreached();
     // (no way it lays is narrower than a door: a pinch the rounding of the rock left one cell wide lays the floor again)
     if (DGX.narrowTo(cells, W, H, rooms[0].cy * W + rooms[0].cx, rooms.map((r) => r.cy * W + r.cx)).length) return null;
     const edges = cavernWays.map((w) => [w.a, w.b, DGX.roomDist(rooms[w.a], rooms[w.b])]), adj = rooms.map(() => []);
