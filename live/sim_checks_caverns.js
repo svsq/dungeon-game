@@ -2,7 +2,7 @@
 // checked, each look's floors keep the shape its cavern's `shape` asks for (the halls' share of the floor, the median width, the
 // corridors' share, the straight edge within its band, its big halls no fewer than the cavern's least), and read as one cave, not a
 // cluster of rooms: few pieces of wide floor, the biggest holding its share of the floor, halls of several forms and of sizes far
-// apart and longer than wide, its ways running round blocks of rock and its stairs with a second way. Every floor is laid on its cavern's map size, every
+// apart and longer than wide, few of its narrow ways ruled straight bars, its ways running round blocks of rock and its stairs with a second way. Every floor is laid on its cavern's map size, every
 // rift's bridge lands at both ends and nothing is cut off without it, and every floor has no rock enclosed in it and no way to a room narrower than
 // two cells; every form a look cuts its rooms to is one its kind's shaper reads; every door stands in a wall its look takes doors in, rock either side; every piece against the top wall stands whole on one flat stretch of it, every piece flat in the floor lies on dry floor off deep water, and every big piece of its `offDeep` stands a cell off it. The shape is read as the geometry critic's tools read it
 // (tools/measure/floors_fidelity/shape.py, plan.py), so they give the same numbers. Node only, like sim_checks.js.
@@ -19,6 +19,9 @@
   // a hall's length over its width: the long side of the box of each stretch WIDE_MIN cells wide and more over its short side, for
   // the stretches of ASPECT_LEAST cells and more (tools/measure/floors_fidelity/remnants.py)
   const ASPECT_LEAST = 40;
+  // a bar: a piece of the corridor cells whose box is BAR_THICK cells across at most, BAR_LONG long at least and filled to BAR_FILL, a
+  // ruled slot of a way (remnants.py)
+  const BAR_THICK = 3, BAR_LONG = 4, BAR_FILL = 0.85;
   // a second way to the stairs counts when, the first way's middle shut (all but SECOND_WAY_ENDS cells at each end), it is no longer
   // than SECOND_WAY times the first, as the game critic's tool walks it (tools/measure/floors_game/terrain3.cjs)
   const SECOND_WAY = 1.5, SECOND_WAY_ENDS = 3;
@@ -74,8 +77,10 @@
       for (let j = -NECK_REACH; j <= NECK_REACH; j++) for (let i = -NECK_REACH; i <= NECK_REACH; i++) { const nx = x + i, ny = y + j;
         if (i * i + j * j <= NECK_REACH * NECK_REACH && nx >= 0 && ny >= 0 && nx < W && ny < H && width[ny * W + nx] >= WIDE_MIN) return true; }
       return false; };
+    const corridor = (k) => open[k] && width[k] <= NARROW_MAX && !wideNear(k);
     return { halls: widths.filter((w) => w >= HALL_MIN).length / cells.length, width: median(widths),
-      corridors: cells.filter((k) => width[k] <= NARROW_MAX && !wideNear(k)).length / cells.length,
+      corridors: cells.filter(corridor).length / cells.length,
+      bars: piecesOf(corridor, W, H).filter((p) => Math.min(p.w, p.h) <= BAR_THICK && Math.max(p.w, p.h) >= BAR_LONG && p.cells / (p.w * p.h) >= BAR_FILL).length,
       straight: runs.filter((n) => n >= STRAIGHT_RUN).reduce((a, n) => a + n, 0) / Math.max(1, edges),
       pieces: piecesOf((k) => width[k] >= PIECE_WIDTH, W, H).filter((p) => p.cells >= PIECE_LEAST).length,
       merged: Math.max(0, ...piecesOf((k) => width[k] >= MERGE_WIDTH, W, H).map((p) => p.cells)) / cells.length,
@@ -158,6 +163,7 @@
       const forms = new Set(list.flatMap((q) => q.forms)).size; if (forms < S.forms) out.push(`${tag}: ${forms} forms of hall over the floors checked, under ${S.forms}`);
       if (at('spread') < S.spread) out.push(`${tag}: its biggest hall's box ${at('spread').toFixed(1)} times its smallest's, under ${S.spread}`);
       const aspect = median(list.flatMap((q) => q.aspects)); if (aspect < S.aspect) out.push(`${tag}: its halls ${aspect.toFixed(2)} times as long as wide (the median), under ${S.aspect}`);
+      if (at('bars') > S.bars) out.push(`${tag}: ${at('bars').toFixed(2)} ruled bars of narrow way a floor, over ${S.bars}`);
       if (at('rings') < S.rings) out.push(`${tag}: ${at('rings').toFixed(2)} blocks of rock a floor its ways run round, under ${S.rings}`);
       if (at('choice') < S.choice) out.push(`${tag}: a second way to the stairs on ${at('choice').toFixed(2)} of its floors, under ${S.choice}`); }
     if (!laid.length) { out.push('cavern: no floor of the looks run is laid as caves'); return; }

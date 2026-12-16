@@ -367,7 +367,7 @@
   // floor's water is no relief of it: its look's small waters (data_looks.js `waters`)
   const RELIEF = {
     pit: { n: [1, 1], size: [10, 8] },
-    rift: { ...RIFT, n: [0, 1], run: 5, span: [2, 2], off: 0, cut: 4, ledge: 1, reach: [0, 0], decks: ['y'], posts: false, openAbove: true, halls: true, bypass: 1.5, islet: 30 },
+    rift: { ...RIFT, n: [1, 1], run: 6, span: [2, 2], off: 0, cut: 4, ledge: 1, reach: [0, 0], decks: ['y'], posts: false, openAbove: true, halls: true, bypass: 1.5, islet: 30 },
   };
   const SET_ROOMY = 75;
   // the most of a stretch's dry floor its solid pieces and standing lights take: a set lays no solid piece past it, so a small or

@@ -1672,6 +1672,26 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] `along` для залов на устье и камер
 - [ ] самопроверка `shape.aspect`, пороги ледника
 
+## 92. Рваные ходы и ниши тайников на этажах обликов (2417)
+
+**Что делает JS.**
+- **Рваные ходы.** Поле пещеры `rag: { bend, widen }` (`data_looks.js`, `dungeon_caverns.js` `ragBand`). Горловины, ворота, проходы к камерам и петли за `DOOR_RUN` = 2 прямыми клетками у каждого конца (дверь и её створка) с долей `bend` уступом сдвигаются на клетку вбок и обратно. Клетки уступа копаются на клетку шире, чтобы тело в две клетки проходило. `widen` клеток хода расширены на клетку вбок. Вбок копается только при `RAG_ROCK` = 2 клетках камня за копаемой, назад в камень возвращаются только клетки, вырытые самим ходом. Поток случайных чисел свой (`WAY_RAG_SEED`), стадии после ходов кладутся как без него.
+- **Ниши тайников.** Поле облика `cacheNooks` [наименьше, наибольше] (по умолчанию [0, 0], кирпич и ледник [1, 2]; `dungeon_terrain.js` `digNooks`, свой поток `CACHE_NOOK_SEED`). У тайника этажа облика за длинной стороной, не со стороны входа, вырыты ниши в клетку, если за нишей две клетки камня и по бокам камень. Кампания не меняется.
+- **Узел.** Смещение от середины карты — поле пещеры `hubJitter` (0,12, было константой).
+- **Разлом ледника.** `RELIEF.rift`: `n` [1, 1], `run` 6 (вместо жребия этажа [0, 1] из блока 91).
+- **Самопроверка.** `cavernShapeCheck`: `shape.bars` — бруски узкого хода на этаж не больше (кирпич 1,5, ледник 1), брусок читается как в `remnants.py`.
+
+**Где.** `live/dungeon_caverns.js` (`ragBand`, `digWay`, `DOOR_RUN`, `RAG_ROCK`, `WAY_RAG_SEED`, `hubJitter`), `live/dungeon_terrain.js` (`digNooks`, `CACHE_NOOK_SEED`), `live/data_looks.js` (`rag`, `hubJitter`, `cacheNooks`, `shape.bars`), `live/data_world.js` (`RELIEF.rift`), `live/sim_checks_caverns.js` (`bars`).
+
+**Проверка JS.** Сиды 1–40: брусков 1,64 → 0,64 (кирпич) и 2,16 → 0,60 (ледник), прямой край 0,275 → 0,257 и 0,273 → 0,239; IoU не изменился. Кампания байт в байт.
+
+**Учесть.** Порт берёт `rag` и `cacheNooks` как данные; уступ и расширение — часть копания хода, ниши — часть копания тайника, каждое со своим потоком.
+
+- [ ] рваные ходы (`rag`)
+- [ ] ниши тайников (`cacheNooks`)
+- [ ] `hubJitter` данными, разлом `run` 6
+- [ ] самопроверка `shape.bars`
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1753,4 +1773,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 33. Провалы обликов — обрыв, разлом у стены, настил | `data_looks.js` `chasm`; `data_world.js` `RELIEF.rift`; `dungeon_terrain.js` разлом; `scene_map.js` `lookPits`, `dropCells`; `scene_world.js` `lookDeck` | `hewnFloorsCheck`, `r3probe.cjs` | копировать данные + переписать |
 | 34. Петли между залами, разлом с обходом | `data_looks.js` `cavern.loop`, `shape.rings`, `shape.choice`; `dungeon_caverns.js` `joinFacing`; `dungeon_terrain.js` `bypassed` | `cavernShapeCheck`, `terrain3.cjs` | копировать данные + переписать |
 | 35. Залы-галереи, цепочка в торец | `data_looks.js` коробки залов и камер, `along`, `shape.aspect`; `dungeon_caverns.js` `placed` | `cavernShapeCheck`, `remnants.py`, `plan.py` | копировать данные + переписать |
+| 36. Рваные ходы, ниши тайников | `data_looks.js` `rag`, `cacheNooks`, `hubJitter`, `shape.bars`; `dungeon_caverns.js` `ragBand`; `dungeon_terrain.js` `digNooks` | `cavernShapeCheck`, `remnants.py`, `edges.py` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

@@ -15,14 +15,21 @@
   // a mouth's oval reaches this many cells into each of its boxes past the rock between them, and its middle rows (this many either
   // side of its middle) are dug on through each box to the floor, so the two always meet
   const MOUTH_REACH = 3, MOUTH_CORE = 1;
+  // a way's cells at each end that stay straight however ragged the rest: a door stands on the first past a room's box, its leaf
+  // rests against the rock beside the next
+  const DOOR_RUN = 2;
+  // the rock a ragged way's side keeps past a cell it digs out
+  const RAG_ROCK = 2;
+  // the stream a ragged way is drawn from, apart from the floor's own, so the stages after the ways lay as they would
+  const WAY_RAG_SEED = 0x7c31;
   // rock this many cells thick at most between two floors, across a row or down a column, is a partition no cave has
   const THIN_WALL = 2;
   // tries at a whole plan, and at one box of it; a loose try (past the floor's strict ones) takes LOOSE_FEWER halls and chambers
   // fewer than its cavern's least, before the floor falls back to the plain rooms
   const PLAN_TRIES = 24, BOX_TRIES = 160, LOOSE_FEWER = 1;
-  // how much likelier a new hall is set beside the middle one than beside another, so the halls ring it; how far off the map's
-  // middle the middle hall may stand, a share of the map's size
-  const HUB_PULL = 3, HUB_JITTER = 0.12;
+  // how much likelier a new hall is set beside the middle one than beside another, so the halls ring it (how far off the map's middle
+  // the middle hall may stand is its cavern's `hubJitter`, a share of the map's size)
+  const HUB_PULL = 3;
   const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   // a chamber is never set below its hall: its way in would come through its back wall, where a built room's things stand (the
   // merchant's counter, an altar, racks)
@@ -68,7 +75,7 @@
     if (bossBox) { halls.push(bossBox);
       for (let t = 0; t < BOX_TRIES && !hub; t++) { const { form, size } = formBox(C.hubForms, C.hub), b = beside(bossBox, ...size, bossBox.inward, span(ri, C.neck.gap), DOOR_W + 2 * WAY_MARGIN);
         const w = b && fits(b, bossBox, true) && way(bossBox, b, 'neck', DOOR_W); if (w) { hub = Object.assign(b, { form }); halls.push(b); ways.push(w); } } }
-    else for (let t = 0; t < BOX_TRIES && !hub; t++) { const { form, size: [w, h] } = formBox(C.hubForms, C.hub), jx = Math.round(W * HUB_JITTER), jy = Math.round(H * HUB_JITTER);
+    else for (let t = 0; t < BOX_TRIES && !hub; t++) { const { form, size: [w, h] } = formBox(C.hubForms, C.hub), jx = Math.round(W * C.hubJitter), jy = Math.round(H * C.hubJitter);
       const b = { x: ((W - w) >> 1) + ri(-jx, jx), y: ((H - h) >> 1) + ri(-jy, jy), w, h, form }; if (fits(b, null, true)) { hub = b; halls.push(b); } }
     if (!hub) return null;
     // the other halls, each beside one laid before (the middle one likelier): first those joined by a neck (a hall a neck's length off
@@ -173,8 +180,24 @@
     for (let t = w.lo; t <= w.hi; t++) { const s = (t + 0.5 - mid) / half, depth = reach * Math.sqrt(Math.max(0, 1 - s * s));
       for (let u = Math.max(pMid + 1, Math.floor(seam - depth)); u < Math.min(qMid, Math.ceil(seam + depth)); u++) set(...xy(u, t), 1);
       if (Math.abs(t + 0.5 - mid) <= MOUTH_CORE + 0.5) digBand(GF, w, t, null); } };
-  // a neck's, a gate's and a passage's band keeps its width through the smoothing; a mouth is the halls' to round off
-  const digWay = (GF, w, banded) => { if (w.kind === 'mouth') { digMouth(GF, w); return; } for (let t = w.lo; t <= w.hi; t++) digBand(GF, w, t, banded); };
+  // a band ragged by its cavern's `rag`: past DOOR_RUN cells at each end, the `bend` share of the ways step a cell to one side and back
+  // (the steps dug a cell wider, so a body two cells wide still passes), and `widen` cells of it are a cell wider on a side
+  // (`dug`: the cells the band itself opened, the only ones a step gives back to the rock; a cell is dug out to a side only with
+  // RAG_ROCK cells of rock past it, or the wall left between it and the next floor is too thin to stand)
+  const ragBand = (GF, w, rag, banded, dug, R) => { const { at, keep, set, W } = GF, ri = (lo, hi) => lo + Math.floor(R() * (hi - lo + 1)), { xy, pEnd, qStart } = wayEnds(GF, w), from = pEnd + DOOR_RUN, to = qStart - 1 - DOOR_RUN;
+    if (to < from) return; const side = (t) => (t > w.hi ? 1 : -1), solid = (u, t) => { for (let d = 0; d <= RAG_ROCK; d++) if (at(...xy(u, t + side(t) * d)) !== 0) return false; return true; };
+    const dig = (u, t) => { if (!solid(u, t)) return false; const [x, y] = xy(u, t); set(x, y, 1); keep.add(y * W + x); banded.add(y * W + x); return true; };
+    const fill = (u, t) => { const [x, y] = xy(u, t), k = y * W + x; if (!dug.has(k)) return; set(x, y, 0); keep.delete(k); banded.delete(k); };
+    if (to > from && R() < rag.bend) { const toward = R() < 0.5 ? -1 : 1, near = toward > 0 ? w.lo : w.hi, far = toward > 0 ? w.hi + 1 : w.lo - 1;
+      const room = []; for (let u = from; u <= to; u++) room.push(solid(u, far));
+      if (room.every(Boolean)) { for (let u = from; u <= to; u++) dig(u, far); for (let u = from + 1; u < to; u++) fill(u, near); } }
+    for (let n = span(ri, rag.widen); n > 0; n--) dig(ri(from, to), R() < 0.5 ? w.lo - 1 : w.hi + 1); };
+  // a neck's, a gate's and a passage's band keeps its width through the smoothing (ragged when its cavern has a `rag`); a mouth is the
+  // halls' to round off
+  const digWay = (GF, w, banded, rag) => { if (w.kind === 'mouth') { digMouth(GF, w); return; } const { at, W } = GF, { xy, pEnd, qStart } = wayEnds(GF, w), dug = new Set();
+    for (let t = w.lo; t <= w.hi; t++) for (let u = pEnd; u < qStart; u++) { const [x, y] = xy(u, t); if (at(x, y) !== 1) dug.add(y * W + x); }
+    for (let t = w.lo; t <= w.hi; t++) digBand(GF, w, t, banded);
+    if (rag) ragBand(GF, w, rag, banded, dug, rag.rng); };
   // a partition of rock THIN_WALL thick (two halls set against each other leave it where their forms meet past their mouth) is dug
   // out and the floors merge, unless it stands beside a kept band
   const openThinWalls = (GF, banded) => { const { W, H, cells, set } = GF, thin = [];
@@ -195,7 +218,8 @@
 
   DGX.cavernLinks = (GF) => {
     const { H, W, cells, rooms, cavern: C, cavernWays } = GF, rock = DGX.rockTools(GF), banded = new Set();
-    for (const w of cavernWays) digWay(GF, w, banded);
+    const rag = C.rag && { ...C.rag, rng: DGX.mul32(GF.seed ^ WAY_RAG_SEED) };
+    for (const w of cavernWays) digWay(GF, w, banded, rag);
     openThinWalls(GF, banded);
     rock.smooth(C.smooth); rock.dropUnreached(); fillIslets(GF, C.islet); rock.tidy();
     const P = DGX.roughPlan(rooms, cells, W, H); rock.breakRuns(P.skip, C.rough, P.dig);

@@ -14,7 +14,8 @@
   // its brightness in play against its concept frame (REDBRICK_BRIGHT; none: not held to one);
   // propSize: name → [width, height, material] of the props only this look has, read into PROP_W, PROP_H and PROP_MAT; halls: the forms a hewn floor cuts its plain rooms to (none: the floor
   // keeps the old straight-walled rooms); cavern: a hewn floor laid as caves (REDBRICK_CAVERN; none: as rooms and corridors);
-  // relief: a hewn floor's terrain details; light: its lights (REDBRICK_LIGHT); bossHalls: its bosses' halls (REDBRICK_BOSS_HALLS);
+  // relief: a hewn floor's terrain details; cacheNooks: [fewest, most] cells a hewn floor's cache is dug out past its long side, so it
+  // reads as a pocket of the cave, not a slot cut in the rock; light: its lights (REDBRICK_LIGHT); bossHalls: its bosses' halls (REDBRICK_BOSS_HALLS);
   // webs: the cobweb decals its rooms' top corners take; spun: the top corner a web or a nest of its is drawn spun into (-1 left, 1 right;
   // unset: left), so a web hung in the other corner, or laid in a hall's corner on that side, is mirrored; banner: the chance a stretch of top wall hangs a banner; biomeProps: whether
   // its rooms draw on the biome's props as well as its own; alt: prop name → the paintings this look draws it as (the prop keeps its
@@ -43,7 +44,7 @@
   const TRAP_PATTERNS = ['scatter', 'checker', 'diagonal'];
   const PLAIN_TRAP = { plate: 'trap_plate', spikes: ['trap_spike', 'trap_spike_s'], holes: { x: [0.29, 0.70], y: [0.255, 0.655] }, grade: [1, 1, 0, 1], patterns: TRAP_PATTERNS, perRoom: null, aligned: true };
   const LOOK_DEFAULTS = { trap: PLAIN_TRAP, web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {},
-    webs: ['dc_web'], spun: {}, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, waters: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false, secretCovers: PLAIN_SECRET_COVERS, topScatter: false, bright: null, chasm: null, pitDrop: false, wallBand: null };
+    webs: ['dc_web'], spun: {}, cacheNooks: [0, 0], banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, waters: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false, secretCovers: PLAIN_SECRET_COVERS, topScatter: false, bright: null, chasm: null, pitDrop: false, wallBand: null };
   // a look with a low rim for its rooms' bottom walls: a leaf there stands taller than its wall, with no jamb beside it and nothing for
   // the open leaf to lie against, so its doors stand only in the tall walls
   const RIM_DOOR_SIDES = ['u', 'l', 'r'];
@@ -99,11 +100,13 @@
   const HEWN_LAY = { vaults: 1 };
   // a hewn look's floor of caves (dungeon_caverns.js), a record of `cavern`: size, the floor's map [width, height] in cells, over its
   // run's (the halls keep their boxes, a map that holds more of them lays more); halls, [fewest, most] big halls (a boss's counted), the
-  // first the middle one of hub's box ([width range], [height range]) cut to one of hubForms, the rest of hall's cut to one of forms,
+  // first the middle one of hub's box ([width range], [height range]) cut to one of hubForms, set off the map's middle by up to
+  // hubJitter of its size, the rest of hall's cut to one of forms,
   // each set beside one laid before, gap cells of rock between their boxes, open to it by a mouth `mouth` cells wide; halls not joined
   // keep gulf cells of dark between their boxes at least, and two set a gap apart side by side are opened to each other as well;
   // along: a hall a mouth joins and a chamber are tried first on an end of their anchor's long axis, lying its way, so the floor opened
-  // to each other runs on as galleries; loop: n, [fewest, most] necks w wide laid between halls already joined through others, `gap` cells of rock apart face to face,
+  // to each other runs on as galleries; rag: the necks, gates, passages and loops past the cells a door takes at each end, the `bend`
+  // share of them stepping a cell aside and back, `widen` [fewest, most] cells of each a cell wider; loop: n, [fewest, most] necks w wide laid between halls already joined through others, `gap` cells of rock apart face to face,
   // so the floor's ways run round a block of dark and the stairs have a second way;
   // neck: n, [fewest, most] of the joins laid as necks, w wide over gap cells of rock to a hall of its `hall` box (the boss's hall
   // hangs off the floor by one a door wide); gate: n, [fewest, most] of the joins laid as gates, a door wide over gap cells of rock; chamber: n, [fewest,
@@ -121,9 +124,10 @@
   // (the glacier's lower: no flooded lowland closes a hall's second way now, so fewer of its halls take doors); rings, the rock blocks
   // a floor's ways run round (enclosed rock of `islet` cells and more) a floor, at least; choice, the share of the floors with a second
   // way to the stairs (the first's middle shut) no longer than SECOND_WAY times the first, at least; aspect, the median of its stretches
-  // seven cells wide's long side over the short, at least. (The glacier's halls, widths, corridors, pieces and merged stretch are its
+  // seven cells wide's long side over the short, at least; bars, the ruled straight slots of narrow way a floor (a corridor's piece
+  // three cells across at most, four long and nearly full), at most. (The glacier's halls, widths, corridors, pieces and merged stretch are its
   // floors' since its halls were cut to long galleries ten to twelve cells thick: each stretch is narrower and its ends taper.)
-  const CAVERN_SHAPE_FIELDS = ['halls', 'width', 'corridors', 'pieces', 'merged', 'forms', 'spread', 'doors', 'rings', 'choice', 'aspect'];
+  const CAVERN_SHAPE_FIELDS = ['halls', 'width', 'corridors', 'pieces', 'merged', 'forms', 'spread', 'doors', 'rings', 'choice', 'aspect', 'bars'];
   const REDBRICK_HUB_FORMS = [{ id: 'cave_hub', kind: 'lobes', p: 1, n: [3, 4], main: [[0.6, 0.8], [0.7, 0.9]], lobe: [[0.35, 0.5], [0.4, 0.6]], round: [2, 2.4], rag: 0.8, edge: [0.1, 1] }];
   const REDBRICK_HALL_FORMS = [
     { id: 'cave_oval', kind: 'oval', p: 3, round: [2.6, 3.2], rag: 1, edge: [0.2, 1.2] },
@@ -132,11 +136,11 @@
     { id: 'cave_tongue', kind: 'tongue', p: 1, box: [[20, 26], [10, 12]], turn: 1, len: [4, 6], width: [3, 4], front: 0.6, round: [2.2, 2.8], rag: 0.7, edge: [0.1, 1] }];
   const REDBRICK_CHAMBER_FORMS = [{ id: 'nook_oval', kind: 'oval', p: 2, turn: 1, round: [2, 2.6], rag: 0.9, edge: [0.1, 1] },
     { id: 'nook_lobes', kind: 'lobes', p: 1, turn: 1, n: [2, 2], main: [[0.65, 0.85], [0.7, 0.9]], lobe: [[0.35, 0.5], [0.4, 0.6]], round: [2, 2.4], rag: 0.7, edge: [0.1, 0.9] }];
-  const REDBRICK_CAVERN = { size: [68, 50], halls: [5, 7], hub: [[26, 30], [12, 14]], hall: [[18, 28], [10, 12]], gap: [2, 2], gulf: 4, mouth: [5, 8], along: true,
-    neck: { n: [1, 1], w: [2, 3], gap: [4, 6], hall: [[22, 28], [10, 11]] }, gate: { n: [0, 1], gap: [3, 4] }, loop: { n: [3, 4], w: [3, 4], gap: [4, 14] },
+  const REDBRICK_CAVERN = { size: [68, 50], halls: [5, 7], hub: [[26, 30], [12, 14]], hubJitter: 0.12, hall: [[18, 28], [10, 12]], gap: [2, 2], gulf: 4, mouth: [5, 8], along: true,
+    neck: { n: [1, 1], w: [2, 3], gap: [4, 6], hall: [[22, 28], [10, 11]] }, gate: { n: [0, 1], gap: [3, 4] }, loop: { n: [3, 4], w: [3, 4], gap: [4, 14] }, rag: { bend: 0.8, widen: [1, 2] },
     chamber: { n: [4, 5], along: true, box: [[11, 15], [6, 8]], shut: [1, 2], mouth: [5, 6], passage: [3, 4], gulf: 3, forms: REDBRICK_CHAMBER_FORMS },
     hubForms: REDBRICK_HUB_FORMS, forms: REDBRICK_HALL_FORMS, smooth: 1, islet: 30, rough: 3, pop: 1.6, chest: 0.5,
-    shape: { halls: 0.4, width: 7, corridors: 0.15, straight: [0.1, 0.3], pieces: 5.5, merged: 0.26, forms: 3, spread: 1.8, doors: 0.25, rings: 0.3, choice: 0.4, aspect: 1.4 } };
+    shape: { halls: 0.4, width: 7, corridors: 0.15, straight: [0.1, 0.3], pieces: 5.5, merged: 0.26, forms: 3, spread: 1.8, doors: 0.25, rings: 0.3, choice: 0.4, aspect: 1.4, bars: 1.5 } };
   const GLACIER_HUB_FORMS = [{ ...REDBRICK_HUB_FORMS[0], id: 'ice_hub', p: 3, main: [[0.6, 0.8], [0.8, 1]] }, { id: 'ice_ring', kind: 'pillar', p: 2, column: [[3.5, 4.5], [3.2, 3.8]], round: [2, 2.4], rag: 0.7, edge: [0, 0.9] }];
   const GLACIER_HALL_FORMS = [
     { id: 'ice_oval', kind: 'oval', p: 3, round: [2.6, 3.2], rag: 0.9, edge: [0, 1] },
@@ -145,7 +149,7 @@
     { id: 'ice_tongue', kind: 'tongue', p: 1, box: [[20, 26], [11, 13]], turn: 1, len: [4, 6], width: [3, 4], front: 0.6, round: [2.4, 3], rag: 0.6, edge: [0, 0.9] }];
   const GLACIER_CAVERN = { ...REDBRICK_CAVERN, size: [80, 60], hub: [[30, 36], [16, 19]], hall: [[20, 26], [10, 12]], mouth: [6, 8], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], gap: [7, 9], hall: [[20, 26], [10, 12]] },
     chamber: { ...REDBRICK_CAVERN.chamber, box: [[12, 16], [6, 7]], mouth: [7, 8] }, hubForms: GLACIER_HUB_FORMS, forms: GLACIER_HALL_FORMS,
-    shape: { halls: 0.5, width: 8, corridors: 0.12, straight: [0.1, 0.3], pieces: 5.5, merged: 0.3, forms: 3, spread: 1.8, doors: 0.15, rings: 0.75, choice: 0.4, aspect: 1.4 } };
+    shape: { halls: 0.5, width: 8, corridors: 0.12, straight: [0.1, 0.3], pieces: 5.5, merged: 0.3, forms: 3, spread: 1.8, doors: 0.15, rings: 0.75, choice: 0.4, aspect: 1.3, bars: 1 } };
   // a breakable prop: hp, the blows it takes; loot, the pot whose drops it pays (sim_world.js POT_DROPS); kind, the break it sounds as;
   // debris, what it leaves on the floor [material, pieces, spread] (scene_actors.js DEBRIS_LOOK). The lamps on crates stay whole: their
   // light is the hall's
@@ -431,7 +435,7 @@
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, guardroom: 3, winecellar: 3, dininghall: 3, cells: 2, dais: 1 },
       halls: [{ id: 'square', p: 4, round: [2.8, 3.6], rag: 0.5, edge: [-0.2, 0.7] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
-      relief: { pit: { n: [1, 1] } },
+      relief: { pit: { n: [1, 1] } }, cacheNooks: [1, 2],
       webs: ['dc_web_rb_a', 'dc_web_rb_b'], spun: { dc_web_rb_a: -1, dc_web_rb_b: -1 }, banner: 0, biomeProps: false, dress: REDBRICK_DRESS, light: hallsLit(REDBRICK_LIGHT, REDBRICK_BOSS_HALLS), bossHalls: REDBRICK_BOSS_HALLS,
       alt: { torch_stand: ['lantern_rb_a', 'lantern_rb_b'], candlestick: ['lantern_rb_b'], candelabra: ['lantern_rb_a', 'lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
     // (the glacier's floor sheet is painted at a saturation of 0.42 where the concept's floor reads 0.30: its floor grade takes a quarter off)
@@ -445,7 +449,7 @@
       alt: { torch_stand: GLACIER_LANTERNS, candlestick: GLACIER_LANTERNS, candelabra: GLACIER_LANTERNS, table: ['stool_gl_a'], shop_shelf: ['wine_rack_gl_a', 'wine_rack_gl_b'], pillar: ['ice_column_gl'] },
       halls: [{ id: 'block', p: 3, round: [2.8, 3.8], rag: 0.6, edge: [-0.2, 0.8] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.8, edge: [0, 1] },
         { id: 'grotto', p: 3, round: [1.8, 2.2], rag: 1.1, edge: [0.2, 1.3] }],
-      relief: { rift: {} } }),
+      relief: { rift: {} }, cacheNooks: [1, 2] }),
   });
   // a look's relief kind with its knobs over the defaults
   const reliefOf = (look, kind) => (look.relief[kind] ? { ...D.RELIEF[kind], ...look.relief[kind] } : null);
@@ -476,7 +480,7 @@
 
   // what a registry or a map of floors to looks gets wrong, as lines for a check: unknown names, a look without its biome, a floor with none or two
   const LOOK_FIELDS = { trap: 'object', biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object',
-    webs: 'array', spun: 'object', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', waters: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean', secretCovers: 'array', topScatter: 'boolean', bright: 'object', chasm: 'object', pitDrop: 'boolean', wallBand: 'object' };
+    webs: 'array', spun: 'object', cacheNooks: 'array', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', waters: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean', secretCovers: 'array', topScatter: 'boolean', bright: 'object', chasm: 'object', pitDrop: 'boolean', wallBand: 'object' };
   const kindOf = (v) => (Array.isArray(v) ? 'array' : typeof v);
   const isRange = (a, low) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === 'number' && v >= low) && a[0] <= a[1];
   const hallIssues = (h) => [typeof h.id === 'string' && h.id ? null : 'has no id', h.p > 0 ? null : 'has no weight', isRange(h.round, 1) ? null : 'has no corner range from 1',
@@ -485,7 +489,7 @@
   // look's halls' records (each kind's own knobs are its shaper's to check, dungeon_forms.js), a form's own box a pair of ranges
   const CAVERN_RANGES = [['halls'], ['hub', 0], ['hub', 1], ['hall', 0], ['hall', 1], ['gap'], ['mouth'], ['neck', 'n'], ['neck', 'w'], ['neck', 'gap'], ['neck', 'hall', 0],
     ['neck', 'hall', 1], ['gate', 'n'], ['gate', 'gap'], ['chamber', 'n'], ['chamber', 'box', 0], ['chamber', 'box', 1], ['chamber', 'shut'], ['chamber', 'mouth'], ['chamber', 'passage'], ['loop', 'n'], ['loop', 'w'], ['loop', 'gap'], ['shape', 'straight']];
-  const CAVERN_NUMBERS = [['gulf'], ['smooth'], ['islet'], ['rough'], ['pop'], ['chest'], ['chamber', 'gulf']];
+  const CAVERN_NUMBERS = [['gulf'], ['smooth'], ['islet'], ['rough'], ['pop'], ['chest'], ['chamber', 'gulf'], ['hubJitter']];
   const CAVERN_FORM_LISTS = [['hubForms'], ['forms'], ['chamber', 'forms']];
   const fieldAt = (o, path) => path.reduce((v, k) => (v === null || v === undefined ? v : v[k]), o);
   const cavernIssues = (C) => { const out = [];
@@ -582,6 +586,7 @@
       if (L.id !== id) out.push(`look ${id}: its id reads «${L.id}»`);
       for (const [k, kind] of Object.entries(LOOK_FIELDS)) if (kindOf(L[k]) !== kind) out.push(`look ${id}: ${k} is not ${kind}`);
       if (!BIOMES[L.biome]) out.push(`look ${id}: the biome «${L.biome}» is not one of BIOMES`);
+      if (!isRange(L.cacheNooks, 0)) out.push(`look ${id}: cacheNooks is no [fewest, most]`);
       for (const cover of Array.isArray(L.secretCovers) ? L.secretCovers : []) if (!PLAIN_SECRET_COVERS.includes(cover)) out.push(`look ${id}: the cache cover «${cover}» is not one of ${[...new Set(PLAIN_SECRET_COVERS)].join(', ')}`);
       for (const side of Array.isArray(L.doorSides) ? L.doorSides : []) if (!ROOM_SIDES.includes(side)) out.push(`look ${id}: the door side «${side}» is not one of ${ROOM_SIDES.join(', ')}`);
       for (const z of L.zones || []) if (!BIOMES[z]) out.push(`look ${id}: the zone «${z}» is not one of BIOMES`);

@@ -6,6 +6,8 @@
     wayRooms, shuffleBy } = DGX;
   // how far past a bridge's end its landing is looked for, as DUNGEON.bridgeLands does
   const LANDING_REACH = 4;
+  // the stream a hewn cache's nooks are drawn from, apart from the floor's own so the caches and all after them lie as before
+  const CACHE_NOOK_SEED = 0x2417;
   const walkCell = (c) => c === 1 || c === 4 || c === 5;
   // an end of a bridge lands when either of its two lanes meets floor or another crossing past it, over lava only, within LANDING_REACH
   function bridgeEndLands(cells, W, c, end, dir, others) { const [, , v0] = c.span, hor = c.axis === 'x';
@@ -898,6 +900,13 @@
       const rockAt = (x, y) => x >= 2 && y >= (pl ? 0 : 3) && x <= W - 3 && y <= H - 3 && at(x, y) === 0 && !srcRock.has(y * W + x);
       // a hewn hall's box is rock in its cut corners: a cache dug there stood in the hall's box, and its floor read as a way into the hall
       const inHallBox = (x, y, w, h) => rooms.some((q) => q.form && x < q.x + q.w && x + w > q.x && y < q.y + q.h && y + h > q.y);
+      // a hewn look's cache dug out a cell past its long side (not the side its way comes in by) in its look's `cacheNooks` places,
+      // each in rock with rock beyond it, off the cache's corners
+      const Nk = mul32(seed ^ CACHE_NOOK_SEED), digNooks = (r, inSide) => { const [n0, n1] = look.cacheNooks, along = r.w >= r.h;
+        const sides = (along ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]]).filter(([sx, sy]) => sx !== inSide[0] || sy !== inSide[1]);
+        for (let n = n0 + Math.floor(Nk() * (n1 - n0 + 1)); n > 0; n--) { const [sx, sy] = sides[Math.floor(Nk() * sides.length)], u = 1 + Math.floor(Nk() * ((along ? r.w : r.h) - 2));
+          const x = along ? r.x + u : sx < 0 ? r.x - 1 : r.x + r.w, y = along ? (sy < 0 ? r.y - 1 : r.y + r.h) : r.y + u;
+          if (rockAt(x, y) && rockAt(x + sx, y + sy) && rockAt(x + 2 * sx, y + 2 * sy) && rockAt(x + sy, y + sx) && rockAt(x - sy, y - sx)) set(x, y, 1); } };
       for (let k = 0; k < 8000 && secrets.length < want; k++) {
         // (a plateau's caches are sought only along the wall's foot, the rows a host floor under it can stand on)
         const hx = ri(2, W - 3), hy = pl ? ri(AR.cacheRows + 5, AR.cliff) : ri(3, H - 3), [dx, dy, dir] = DIRS[pl ? 0 : ((v) => (!cave && v < 0.55 ? 0 : Math.min(3, Math.floor((cave ? v : (v - 0.55) / 0.45) * 4))))(R())], px = dy ? 1 : 0, py = dx ? 1 : 0;
@@ -932,6 +941,7 @@
         if (!ok) continue;
         const sr = { x: rx, y: ry, w: rw, h: rh, cx: rx + (rw >> 1), cy: ry + (rh >> 1), type: 'secret', id: rooms.length };
         rooms.push(sr); for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) set(x, y, 1);
+        if (hewn) digNooks(sr, [-dx, -dy]);
         const wall = [], hide = [], front = [];
         for (let d = 1; d <= 2 + plen; d++) for (let l = 0; l <= 1; l++) { const [x, y] = C(d, l); set(x, y, d <= 2 ? 4 : 1); if (d <= 2) wall.push([x, y]); hide.push(y * W + x); }
         for (let d = -1; d <= 0; d++) for (let l = -1; l <= 2; l++) front.push(C(d, l));
