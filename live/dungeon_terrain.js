@@ -921,12 +921,12 @@
       // a hewn hall's box is rock in its cut corners: a cache dug there stood in the hall's box, and its floor read as a way into the hall
       const inHallBox = (x, y, w, h) => rooms.some((q) => q.form && x < q.x + q.w && x + w > q.x && y < q.y + q.h && y + h > q.y);
       // a hewn look's cache dug out a cell past its long side (not the side its way comes in by) in its look's `cacheNooks` places,
-      // each in rock with rock beyond it, off the cache's corners
+      // each in rock with rock beyond it, off the cache's corners and two cells off another nook (one between leaves a one-cell wall)
       const Nk = mul32(seed ^ CACHE_NOOK_SEED), digNooks = (r, inSide) => { const [n0, n1] = look.cacheNooks, along = r.w >= r.h;
         const sides = (along ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]]).filter(([sx, sy]) => sx !== inSide[0] || sy !== inSide[1]);
         for (let n = n0 + Math.floor(Nk() * (n1 - n0 + 1)); n > 0; n--) { const [sx, sy] = sides[Math.floor(Nk() * sides.length)], u = 1 + Math.floor(Nk() * ((along ? r.w : r.h) - 2));
           const x = along ? r.x + u : sx < 0 ? r.x - 1 : r.x + r.w, y = along ? (sy < 0 ? r.y - 1 : r.y + r.h) : r.y + u;
-          if (rockAt(x, y) && rockAt(x + sx, y + sy) && rockAt(x + 2 * sx, y + 2 * sy) && rockAt(x + sy, y + sx) && rockAt(x - sy, y - sx)) set(x, y, 1); } };
+          if (rockAt(x, y) && rockAt(x + sx, y + sy) && rockAt(x + 2 * sx, y + 2 * sy) && [1, 2].every((k) => rockAt(x + k * sy, y + k * sx) && rockAt(x - k * sy, y - k * sx))) set(x, y, 1); } };
       // the cells off a host floor cell (hx, hy) going (dx, dy): (depth, lateral) → cell, depth from the host floor (0) into the rock,
       // lateral 0–1 the two-cell-wide opening; `all` whether every cell of a block of them passes f
       const offHost = (hx, hy, dx, dy) => { const px = dy ? 1 : 0, py = dx ? 1 : 0, C = (d, l) => [hx + dx * d + px * l, hy + dy * d + py * l];
