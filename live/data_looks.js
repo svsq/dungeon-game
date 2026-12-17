@@ -281,9 +281,14 @@
     offDeep: ['long_table_rb_a', 'long_table_rb_b', 'long_table_rb_c', 'cage_fence_rb_a', 'cage_fence_rb_b', 'hearth_ring_rb', 'dais_rb'],
     // a plan already laid on the floor is drawn again at this share of its weight
     repeat: 0.35,
-    // a room is furnished to its plan and lit once for every this many cells of its dry floor (dungeon_fill.js partsOf): a cave's
-    // hall as big as three of the old rooms reads as three of them side by side
-    furnish: 45,
+    // a room is furnished to its plan once for every `furnish` cells of its dry floor and lit once for every `lit` (dungeon_fill.js
+    // partsOf, litPartsOf): a cave's hall as big as three of the old rooms reads as three of them side by side
+    // (lit like it is furnished, every 45 cells, a floor stood 18 standing lanterns against the concept's 13; furnished every 75 cells,
+    // a hall's set stood in the middle of its long stretch, a fifth of its solid pieces off the walls)
+    furnish: 45, lit: 75,
+    // fill: what the old furnishing lays in a dressed hall, `bones` the share of its plan's bones and `stacks` the most piles of barrels
+    // and crates a stretch (two piles a stretch beside the plans' own casks stood 8–10 barrels in a frame; the dressing lays its bones as stains)
+    fill: { bones: 0.75, stacks: 1 },
     ways: WAYS,
     // a locked room lays its reward before its furniture (dungeon_fill.js layReward)
     rewardFirst: true,
@@ -308,7 +313,8 @@
       hearth_ring_rb: { reach: 4, lightsHall: true, up: 22, r: 210, amt: 1.25, col: REDBRICK_FIRE, core: [70, 1.6], fire: [22, 0.8], embers: 5 },
       stove_rb: { reach: 2, up: 18, r: 110, amt: 0.7, col: [0.87, 0.48, 0.1], fire: [8, 0.6] },
     },
-    stand: { lantern_rb_a: [215, 1.3, REDBRICK_LAMP], lantern_rb_b: [185, 1.15, REDBRICK_LAMP] },
+    // (at 1.3 and 1.15 the lamps' pools stood 1.81–1.84 over the floor against the concept's 1.44, the frame read as an orange ground)
+    stand: { lantern_rb_a: [215, 1.1, REDBRICK_LAMP], lantern_rb_b: [185, 0.98, REDBRICK_LAMP] },
     flame: { lantern_rb_a: [[0, 40, 6, 10]], lantern_rb_b: [[0, 26, 7, 12]] },
     shaft: { plans: ['winecellar', 'cells'], grid: 4, pane: 24, col: [0.95, 1, 1.06], amt: 3.2, up: 110, reach: 2 },
     // (the brick's water had no light of its own and sank to the void's level, read as a pit: a dull warm sheen off it)
@@ -409,7 +415,8 @@
     pay: { n: 1, tier: 2 },
     flat: ['grate_gl_a', 'grate_gl_b', 'hatch_gl_a', 'hatch_gl_b', 'stairs_small_gl', 'web_nest_gl', 'ritual_circle_gl'],
     offDeep: ['long_table_gl_a', 'long_table_gl_b', 'long_table_gl_c', 'campring_gl'],
-    repeat: 0.15, furnish: 76, ways: { ...WAYS, aloof: { n: ['bench_gl_a', 'bench_gl_b'], reach: 2 } }, rewardFirst: true,
+    // (a stretch of 76 cells laid 58 props a screen against the concept's 45–50)
+    repeat: 0.15, furnish: 90, ways: { ...WAYS, aloof: { n: ['bench_gl_a', 'bench_gl_b'], reach: 2 } }, rewardFirst: true,
   };
   // the glacier floor's light (glacier_elements.md §9: 8 sources a frame, lanterns on crates, a brazier, the fire under the kitchen's
   // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT.
@@ -431,7 +438,8 @@
       campring_gl: { reach: 3, lightsHall: true, up: 14, r: 190, amt: 1.5, col: [1, 0.5, 0.12], core: [60, 1.5], fire: [18, 0.8], embers: 4 },
       ice_pile_gl: { reach: 2, up: 30, r: 90, amt: 0.45, col: ICE_GLOW },
     },
-    stand: { lantern_crate_gl_a: [220, 1.5, LANTERN_GL], lantern_crate_gl_b: [200, 1.4, LANTERN_GL], lantern_keg_gl: [220, 1.5, LANTERN_GL] },
+    // (at 1.5 the lanterns' pools stood 1.66 over the floor against the concept's 1.32)
+    stand: { lantern_crate_gl_a: [220, 1.28, LANTERN_GL], lantern_crate_gl_b: [200, 1.19, LANTERN_GL], lantern_keg_gl: [220, 1.28, LANTERN_GL] },
     flame: { lantern_crate_gl_a: [[0, 36, 6, 10]], lantern_crate_gl_b: [[26, 14, 5, 9]], lantern_keg_gl: [[0, 38, 6, 10]] },
     lows: { r: 210, amt: 0.4, col: ICE_GLOW, step: 5 },
     tone: { ice_column_gl: [0.68, 0.74, 0.82], ice_altar_gl: [0.8, 0.84, 0.9] },
@@ -596,7 +604,8 @@
     if (row && !(row.depth > 0 && row.depth <= 1 && row.cover > 0 && row.cover <= 1 && DR.pools.row.every((n) => Number.isInteger(row.runs[n]) && row.runs[n] > 0))) out.push('lays its long foot pieces on no run of whole cells, no depth within a cell or no share of the wall\'s foot');
     out.push(...hangIssues(DR.wall), ...hangIssues(DR.rimHang));
     if (DR.rimHang && !(DR.rimHang.per8 > 0)) out.push('hangs nothing under its rim');
-    if (DR.furnish !== undefined && !(DR.furnish > 0)) out.push('furnishes its rooms by no count of cells');
+    for (const k of ['furnish', 'lit']) if (DR[k] !== undefined && !(DR[k] > 0)) out.push(`${k === 'lit' ? 'lights' : 'furnishes'} its rooms by no count of cells`);
+    if (DR.fill && !Object.values(DR.fill).every((v) => v >= 0)) out.push('fills its halls by no share or count');
     if (DR.ways && !(['throat', 'mouth', 'front', 'pad', 'wall', 'near'].every((k) => DR.ways[k] >= 0) && Array.isArray(DR.ways.skip))) out.push('keeps its ways by no counts');
     return out; };
   // a boss hall (REDBRICK_BOSS_HALLS): its box, its form, its pieces each with a place the dressing knows and a count, its wall details and its lights

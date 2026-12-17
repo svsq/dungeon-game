@@ -105,11 +105,19 @@
       const by = others.reduce((a, q) => (Math.hypot(q.x - p.x, q.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? q : a));
       if (by.kind === p.kind) out.push(`${tag}: the ${p.kind} at ${p.x},${p.y} stands by a ${by.kind} in its pile`); }
   }
+  // what the old furnishing lays in a dressed hall (the dressing's `fill`): no more piles of barrels and crates than `stacks` a stretch,
+  // no more bones than the `bones` share of its plan's a stretch
+  function fillIssues(m, DR, tag, out) { const F = DR.fill; if (!F) return;
+    for (const r of m.rooms) { const P = D.ROOM_PLANS[r.plan]; if (!P || r.type === 'boss') continue; const inR = (o) => DGX.standsIn(r, o), stretches = (r.parts || [r]).length;
+      const piles = new Set(m.pots.filter((p) => p.stack !== undefined && inR(p)).map((p) => p.stack)).size, bones = m.decor.filter((d) => d.n === 'bones' && inR(d)).length;
+      if (F.stacks !== undefined && piles > F.stacks * stretches) out.push(`${tag}: room ${r.id} lays ${piles} piles in ${stretches} stretches, more than ${F.stacks} a stretch`);
+      if (F.bones !== undefined && bones > Math.floor((P.bones || 0) * F.bones) * stretches) out.push(`${tag}: room ${r.id} lays ${bones} bones, more than its plan's share`); }
+  }
   // a hall one of its own pieces lights (`lightsHall`) keeps a light of the rule's `yields` only for a chest of its or for another room it
-  // reaches; a hall lit stretch by stretch (its `parts`) is held to it only in the stretches such a piece stands in
+  // reaches; a hall lit stretch by stretch (its `litParts`, else its `parts`) is held to it only in the stretches such a piece stands in
   function yieldIssues(m, L, tag, out) {
     const rule = D.lightRuleOf(L), glow = L.light.glow || {}, LR = DGX.LIGHT_R, inBox = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
-    const stretchOf = (r, o) => (r.parts || [[r.x, r.y, r.w, r.h]]).findIndex(([x, y, w, h]) => DGX.standsIn({ x, y, w, h }, o));
+    const stretchOf = (r, o) => (r.litParts || r.parts || [[r.x, r.y, r.w, r.h]]).findIndex(([x, y, w, h]) => DGX.standsIn({ x, y, w, h }, o));
     const reaches = (o, [x, y, reach]) => Math.hypot(x - o.x, (y - o.y) / DGX.LIGHT_SQUASH) <= reach * TILE;
     const lights = [...m.torches.map((t) => [t.x, t.y, LR[t.kind], t]), ...m.decor.filter((d) => LR[d.n]).map((d) => [d.x, d.y, LR[d.n], d]), ...m.shrines.map((q) => [q.x, q.y, LR.shrine, q])];
     for (const r of m.rooms) { const lit = new Set(m.decor.filter((d) => d.r === r.id && !d.wall && (glow[d.n] || {}).lightsHall).map((d) => stretchOf(r, d)).filter((i) => i >= 0));
@@ -186,7 +194,7 @@
     const byLook = {};
     for (const sd of SEEDS) for (const [mode, f, campaignFloor] of D.LOOK_FLOORS) { const m = layFloor(mode, sd, f), L = D.floorLookOf(m), tag = `dress ${L.id} ${sd}/${f}`;
       if (!L.dress.decals) { if (m.trim || m.decor.some((d) => d.span !== undefined || d.alt)) out.push(`${tag}: an undressed floor carries a dressing`); continue; }
-      placeIssues(m, L.dress, tag, out); pileIssues(m, L.dress, tag, out); yieldIssues(m, L, tag, out); detailIssues(m, L, tag, out); wayIssues(m, L, tag, out); rewardIssues(m, tag, out); webIssues(m, L, tag, out); trapIssues(m, L, tag, out);
+      placeIssues(m, L.dress, tag, out); pileIssues(m, L.dress, tag, out); fillIssues(m, L.dress, tag, out); yieldIssues(m, L, tag, out); detailIssues(m, L, tag, out); wayIssues(m, L, tag, out); rewardIssues(m, tag, out); webIssues(m, L, tag, out); trapIssues(m, L, tag, out);
       (byLook[L.id] = byLook[L.id] || []).push(m);
       const campaign = layFloor('campaign', sd, campaignFloor);
       if (campaign.trim || campaign.decor.some((d) => d.span !== undefined || d.alt)) out.push(`campaign ${sd}/${campaignFloor}: a floor of the campaign carries a dressing`);

@@ -77,7 +77,7 @@
   // ctx: the fill stage's floor and its helpers (dungeon_fill.js)
   const dresser = (ctx) => {
     const { look, seed, W, H, at, rooms, wet, used, bulk, wide, key, free, claim, doorway, half, decor, pots, chests, torches, shrines, traps, doors,
-      spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies, partsOf, ways } = ctx;
+      spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies, partsOf, litPartsOf, ways } = ctx;
     const DR = look.dress, Dz = mul32(seed ^ DRESS_SEED), dri = (lo, hi) => lo + Math.floor(Dz() * (hi - lo + 1)), pick = (list) => list[Math.floor(Dz() * list.length)];
     const inBox = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
     const rock = (x, y) => { const c = at(x, y); return c === 0 || c === undefined; };
@@ -215,10 +215,10 @@
         p.kind = PK[(PK.indexOf(by.kind) + 1) % PK.length]; } };
     // a hall whose own piece lights it (a glow with `lightsHall`) lets the rule's laid lights (`yields`) give way, unless a chest of
     // the hall would be left out of every light's whole reach or the light reaches into another room (it may be that room's only light);
-    // a hall lit stretch by stretch (partsOf) only in the stretches such a piece stands in
+    // a hall lit stretch by stretch (litPartsOf) only in the stretches such a piece stands in
     const LT = look.light, LRULE = D.lightRuleOf(look), LIGHT_R = DGX.LIGHT_R;
     const reachesFrom = (o, list) => list.some(([x, y, reach]) => Math.hypot(x - o.x, (y - o.y) / LIGHT_SQUASH) <= reach * TILE);
-    const giveWay = (r) => { const stretches = partsOf(r), stretchOf = (o) => stretches.findIndex((p) => DGX.standsIn(p, o));
+    const giveWay = (r) => { const stretches = litPartsOf(r), stretchOf = (o) => stretches.findIndex((p) => DGX.standsIn(p, o));
       const lit = new Set(decor.filter((d) => d.r === r.id && !d.wall && ((LT.glow || {})[d.n] || {}).lightsHall).map(stretchOf).filter((i) => i >= 0)); if (!lit.size) return;
       const lightsBut = (gone) => [...torches.map((t) => [t.x, t.y, LIGHT_R[t.kind]]), ...decor.filter((d) => d !== gone && LIGHT_R[d.n]).map((d) => [d.x, d.y, LIGHT_R[d.n]]), ...shrines.map((s) => [s.x, s.y, LIGHT_R.shrine])];
       const intoOther = (s) => rooms.some((q) => q !== r && cellsOf(q, () => true).some(([x, y]) => reachesFrom({ x: wx(x), y: wy(y) }, [[s.x, s.y, LIGHT_R[s.n]]])));

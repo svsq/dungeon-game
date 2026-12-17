@@ -378,7 +378,8 @@
   // the most of a stretch's dry floor its solid pieces and standing lights take: a set lays no solid piece past it, so a small or
   // ragged stretch keeps its table and leaves out the benches and crates that would leave the hero no room round it
   const SET_CROWD = 0.18;
-  // the glacier's standing lanterns: a hall's set and the look's standing lights take one of them by place
+  // the glacier's standing lanterns: a hall's set and the look's standing lights take one of them by place; a set lays one only as
+  // its corner allows (the author's decision of 18.12.2026: fewer lanterns on crates in the plans, the halls lit by their braziers and fires)
   const GLACIER_LANTERNS = ['lantern_crate_gl_a', 'lantern_keg_gl'];
   const ROOM_PLANS = {
     arena: { need: [], w: 0, bones: 0 },
@@ -434,7 +435,7 @@
     // its broken barrel, the spider's nest in a corner under its web
     icearmory: { need: ['rack_sword_gl_a'], w: 3, min: [7, 5], back: { n: ['rack_sword_gl_a', 'rack_sword_gl_b'], mode: 'row', max: 2 }, stacks: 1, bones: 1,
       set: [{ n: ['shields_gl'], at: ['back', 'wall'], k: [1, 1] }, { n: ['rack_spear_gl', 'rack_axe_gl'], at: 'back', k: [0, 1] }, { n: ['grindstone_gl'], at: ['wall', 'floor'], k: [1, 1] },
-        { n: ['trough_gl'], at: 'by', of: ['grindstone_gl'], side: 'beside', snug: 1, k: [1, 1] }, { n: GLACIER_LANTERNS, at: 'corner', k: [1, 1] },
+        { n: ['trough_gl'], at: 'by', of: ['grindstone_gl'], side: 'beside', snug: 1, k: [1, 1] }, { n: GLACIER_LANTERNS, at: 'corner', k: [0, 1] },
         { n: ['arrows_crate_gl', 'frost_crate_gl'], at: ['corner', 'wall'], k: [1, 2] }, { n: ['hatch_gl_a', 'hatch_gl_b'], at: 'floor', k: [0, 1] }],
       litter: ['dc_splinters_gl', 'dc_iceshard_gl_b', 'hoop_gl', 'rope_gl_a'] },
     garrison: { need: ['brazier_gl'], w: 3, min: [9, 6], stacks: 0, bones: 1,
@@ -465,7 +466,7 @@
       set: [{ n: ['barrel_cradle_gl_a', 'barrel_cradle_gl_b'], at: 'row', depth: 3, mid: 1, k: [3, 4] }, { n: ['barrel_broken_gl'], at: ['wall', 'floor'], k: [1, 1], least: SET_ROOMY },
         { n: ['dc_winepuddle_gl'], at: 'by', of: ['barrel_broken_gl'], side: 'below', mid: 1, k: [1, 1] }, { n: ['dc_winedrops_gl_a', 'dc_winedrops_gl_b'], at: 'by', of: ['barrel_broken_gl'], side: 'beside', k: [1, 2] },
         { n: ['keg_gl_a', 'keg_gl_b'], at: 'by', of: ['barrel_cradle_gl_a', 'barrel_cradle_gl_b'], side: 'below', snug: 1, mid: 1, k: [1, 1] },
-        { n: GLACIER_LANTERNS, at: 'corner', k: [1, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
+        { n: GLACIER_LANTERNS, at: 'corner', k: [0, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
       litter: ['dc_bottle_gl', 'dc_winedrops_gl_b', 'hoop_gl'] },
     nest: { need: ['spider_egg_gl_a'], w: 1, min: [9, 7], bones: 3, pay: 1,
       set: [{ n: ['web_nest_gl'], at: 'corner', k: [1, 1] }, { n: ['spider_egg_gl_a', 'spider_egg_gl_b'], at: ['corner', 'wall'], open: 1, k: [2, 3] },

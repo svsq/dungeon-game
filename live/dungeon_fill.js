@@ -324,7 +324,7 @@
         else for (let i = 0; i < open.length; i++) { const q = Math.hypot(lx - ox[i], (ly - oy[i]) / 0.8) / s; if (q !== q || q < near[i]) near[i] = q; } };
       for (const l of lights) shine(l);
       // (a dressed hall one of its own pieces lights, dungeon_dress.js, is covered by it where the piece stands, the whole room or the
-      // stretch of it partsOf gives: only its loot may take a light more)
+      // stretch of it litPartsOf gives: only its loot may take a light more)
       const selfLit = decor.some((d) => d.r === r.id && !d.wall && ((look.light.glow || {})[d.n] || {}).lightsHall && inR(d));
       const darkAt = (i) => (lights.length ? near[i] : 9) > LRULE.reach, covered = () => { if (selfLit) return true; let n = 0; for (let i = 0; i < open.length; i++) if (!darkAt(i)) n++; return n >= LRULE.cover * open.length; };
       // (a rule that leaves the dark still lights every chest of the room within a light's whole reach: no loot is left in the dark)
@@ -448,12 +448,13 @@
     const lookOf = (zb) => (zb === biome ? look : D.floorLookOf({ biome: zb }));
     // a boss hall that brings its own lights (data_looks.js bossHalls) takes none of the look's rule
     const hallLit = hewn && look.dress.decals && !!(D.bossHallOf(look, bossType) || {}).light;
-    // a room is furnished to its plan and lit once for every `furnish` cells of its dry floor (its look's dressing's), at least once,
-    // each time in its own stretch of its box along the long side: a cave's big hall reads as its plan's rooms side by side. A boss's
-    // hall is laid whole, its pieces placed for its own box. A room laid in stretches keeps their boxes ([x, y, w, h]) in `parts`
+    // a room is furnished to its plan once for every `furnish` cells of its dry floor (its look's dressing's), at least once, each time
+    // in its own stretch of its box along the long side: a cave's big hall reads as its plan's rooms side by side; it is lit once for
+    // every `lit` cells (`furnish` when the dressing names none) the same way. A boss's hall is laid whole, its pieces placed for its own
+    // box. A room laid in stretches keeps their boxes ([x, y, w, h]) in `parts`, and its light stretches, when they differ, in `litParts`
     // (each stretch takes an even share of the dry floor, not of the box: a cave's box cut evenly left a stretch of a few cells of floor
     // at its ragged end, and its light and pieces crowded them)
-    const parts = new Map(), partsOf = (r) => { const per = look.dress.furnish; if (!per || r.type === 'boss') return [r];
+    const stretchesBy = (per, field) => { const parts = new Map(); return (r) => { if (!per || r.type === 'boss') return [r];
       if (parts.has(r.id)) return parts.get(r.id);
       const long = r.w >= r.h, side = long ? r.w : r.h, across = long ? r.h : r.w;
       const dryAcross = Array.from({ length: side }, (_, i) => { let n = 0;
@@ -462,8 +463,10 @@
       for (let i = 0, sum = 0; i < side - 1 && cuts.length < n; i++) { sum += dryAcross[i]; if (sum * n >= cuts.length * dry) cuts.push(i + 1); }
       cuts.push(side);
       const got = cuts.length === 2 ? [r] : cuts.slice(1).map((end, i) => (long ? { ...r, x: r.x + cuts[i], w: end - cuts[i] } : { ...r, y: r.y + cuts[i], h: end - cuts[i] }));
-      if (got.length > 1) r.parts = got.map((q) => [q.x, q.y, q.w, q.h]);
-      parts.set(r.id, got); return got; };
+      if (got.length > 1) r[field] = got.map((q) => [q.x, q.y, q.w, q.h]);
+      parts.set(r.id, got); return got; }; };
+    const partsOf = stretchesBy(look.dress.furnish, 'parts'), litEvery = look.dress.lit ?? look.dress.furnish;
+    const litPartsOf = litEvery === look.dress.furnish ? partsOf : stretchesBy(litEvery, 'litParts');
     const furnish = (r, zb) => {
       const planLook = lookOf(zb), weightOf = (k) => (planLook.planWeight[k] ?? D.ROOM_PLANS[k].w) * (laidPlans.has(k) ? planLook.dress.repeat ?? 1 : 1);
       const pool = new Set([...(planLook.biomeProps ? D.BIOMES[zb].props : []), ...planLook.props, ...(r.zone === 'crypt' ? ['coffin', 'grave'] : []), ...(r.zone === 'arcane' ? ['crystal'] : [])]), has = (ns) => ns.filter((n) => pool.has(n));
@@ -518,7 +521,8 @@
       // stacks of barrels and crates in corners, read as one pile (they overlap on purpose)
       const corners = [[r.x, r.y + r.h - 1, 1, -1], [r.x + r.w - 1, r.y + r.h - 1, -1, -1], [r.x, r.y, 1, 1], [r.x + r.w - 1, r.y, -1, 1]];
       for (let q = corners.length - 1; q > 0; q--) { const z = Math.floor(R() * (q + 1)); [corners[q], corners[z]] = [corners[z], corners[q]]; }
-      let stacks = r.type === 'start' ? Math.min(1, P.stacks || 0) : P.stacks || 0;
+      const own = look.dress.fill || {}, planStacks = r.type === 'start' ? Math.min(1, P.stacks || 0) : P.stacks || 0;
+      let stacks = Math.min(planStacks, own.stacks ?? planStacks);
       for (const [bx, by, ix, iy] of corners) { if (stacks <= 0) break; const corner = cornerward(r, bx, by, ix, iy); if (!corner) continue;
         const [x0, y0] = corner; if (at(x0 - ix, y0) !== 0 || at(x0, y0 - iy) !== 0) continue;
         const cells = [[x0, y0], [x0 + ix, y0], [x0, y0 + iy]].slice(0, 2 + (R() < 0.6 ? 1 : 0)).filter(([x, y]) => inR(x, y) && free(x, y) && !doorway(x, y) && roomyCell(x, y) && !wide.some(([ex, ey, eh]) => Math.abs(ey - y) <= 1 && Math.abs(ex - wx(x)) < eh + 28) && ways.fits(PILE_DRAWN, wx(x), wy(y), [[x, y]], true));
@@ -533,7 +537,7 @@
         for (let y = r.y + 2; y < r.y + r.h - 1 && n < 3; y += 2) { const x = wallX(r, y, s);
           if (at(x + s, y) === 0 && free(x, y) && !doorway(x, y) && roomy(x, y, P.side) && keeps([[x, y]])) { claim(x, y, P.side); pots.push({ x: wx(x), y: wy(y), kind: P.side, hp: 1 }); n++; } } }
       // bones by the walls, never strewn across the floor
-      for (let q = 0, n = ri(0, P.bones || 0); q < n; q++) for (let k = 0; k < 20; k++) { const side = ri(0, 2), bx = side === 0 ? r.x : side === 1 ? r.x + r.w - 1 : ri(r.x, r.x + r.w - 1), by = side === 2 ? r.y + r.h - 1 : ri(r.y + 1, r.y + r.h - 1);
+      for (let q = 0, n = ri(0, Math.floor((P.bones || 0) * (own.bones ?? 1))); q < n; q++) for (let k = 0; k < 20; k++) { const side = ri(0, 2), bx = side === 0 ? r.x : side === 1 ? r.x + r.w - 1 : ri(r.x, r.x + r.w - 1), by = side === 2 ? r.y + r.h - 1 : ri(r.y + 1, r.y + r.h - 1);
         const x = side === 2 ? bx : wallX(r, by, side === 0 ? -1 : 1), y = side === 2 ? bottomWallY(r, bx) : by;
         if (free(x, y) && !doorway(x, y)) { used.add(key(x, y)); decor.push({ x: wx(x), y: wy(y), n: 'bones' }); break; } } };
     // a chest stands against a side or the front wall, out of the ways in
@@ -649,7 +653,7 @@
       // one group at most, and never at the foot of a statue, a rack or a sconce: candles piled on a pedestal read as clutter
       if (!cave) for (let i = 0, n = R() < LRULE.candles ? 1 : 0; i < n; i++) { const x = ri(r.x + 1, r.x + r.w - 2); if (!free(x, r.y) || at(x, r.y - 1) !== 0 || doorway(x, r.y) || !roomy(x, r.y, 'candles') || tallAt(wx(x), r.y, 14) || hungAt(wx(x), r.y, 6)) continue; used.add(key(x, r.y)); decor.push({ x: wx(x) + ri(-6, 6), y: r.y * TILE + 20, n: 'candles' }); }
       if (r.type === 'shrine') shrines.push({ x: wx(r.cx), y: wy(r.cy), used: 0 });
-      if (!(r.type === 'boss' && hallLit)) for (const part of partsOf(r)) lightRoom(part, []);
+      if (!(r.type === 'boss' && hallLit)) for (const part of litPartsOf(r)) lightRoom(part, []);
     }
     secOpen = false;
     // a boss's chest (TASKS 1356), from a stream of its own: the rest of the floor stays as it was
@@ -1080,7 +1084,7 @@
     const DECAL_HALF = [20, 20], fitDecal = (d, box = DECAL_HALF) => { if (inCircle(d.x, d.y)) return; const [hw, hh] = box; for (let s = d.s; s >= 0.5; s -= 0.05) if (onFloor(d.x, d.y, hw * s, hh * s)) { d.s = s; decals.push(d); return; } };
     // a dressed floor (dungeon_dress.js) lays its set pieces, wall details and rim pieces now that the hero's ways in are known, then its own decals
     const dress = hewn && look.dress.decals ? DGX.dresser({ look, seed, W, H, at, cells, rooms, wet, used, bulk, wide, key, free, claim, doorway, half, decor, pots, chests, torches, shrines, traps, doors,
-      spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies, partsOf, ways }) : null;
+      spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies, partsOf, litPartsOf, ways }) : null;
     const trim = dress ? dress.halls() : [];
     if (dress) dress.decals(fitDecal);
     else for (const r of rooms) { const decalPool = lookOf(r.zone || biome).decals, n = Math.round(r.w * r.h / (plat ? 4 : 6));
@@ -1120,7 +1124,7 @@
     // (a plateau's merchant has a whole plateau, TASKS 422: lit again with the rest, his lamps and fire counted)
     const shopLights = () => shop.lanterns.map((q) => [q.x, q.y, LIGHT_R.wall]).concat([[shop.x, shop.y, LIGHT_R.fire]]);
     // (a campaign shop is lit by its lamps; a wide one, TASKS 374's larger rooms, takes a sconce where they fall short)
-    for (const r of rooms) if (!partsOf(r).every((part) => lightRoom(part, r.type === 'shop' ? shopLights() : shaftLights(r), r.type === 'shop' && !plat || undefined, true))) return null;
+    for (const r of rooms) if (!litPartsOf(r).every((part) => lightRoom(part, r.type === 'shop' ? shopLights() : shaftLights(r), r.type === 'shop' && !plat || undefined, true))) return null;
     // (the last lights may light a chest a laid light stood for: the dressing's own lights take its place again)
     if (dress) dress.yieldLights();
     // the magma caves' hazards (TASKS 406, data.js HAZ): vents out on a plateau's open floor (a fissure's mouth, 3×3 of free floor

@@ -982,10 +982,13 @@
     const slantSconce = (R) => { const m = R.map, tc = m.torches.find((q) => q.kind === 'wall' && !q.side && SCX.torchY(m, q) !== q.y);
       return tc ? focusAt(m, tc.x, tc.y, floorNear(m, tc.x + DECK_LEAD * TILE, tc.y + 2 * TILE)) : null; };
     // the hero walked up a side wall's steep slant as far as its line lets him, his feet on the rock the slant cuts off
-    const STEEP_ROWS = 1, slantStand = (R) => { const m = R.map, r = SIM.K.R, column = SIM.Q.wallSlants(m).columns.find((q) => q.back && Math.abs(q.from - q.to) > STEEP_ROWS && !m.block.includes(q.row * m.W + q.x));
-      if (!column) return null; const x = (column.x + 0.5) * TILE, lineAt = (X) => (column.row + DUNGEON.slantRowsAt(column, Math.max(0, Math.min(1, X / TILE - column.x)))) * TILE;
-      const y = Math.ceil(Math.max(lineAt(x - r), lineAt(x), lineAt(x + r)) + r * SIM.Q.bodyBox.top) + 1;
-      return focusAt(m, x, y, [x, y]); };
+    // (the first steep column's foot may lie in the rock or under a prop: the next one is taken)
+    const STEEP_ROWS = 1, slantStand = (R) => { const m = R.map, r = SIM.K.R;
+      const footOf = (column) => { const x = (column.x + 0.5) * TILE, lineAt = (X) => (column.row + DUNGEON.slantRowsAt(column, Math.max(0, Math.min(1, X / TILE - column.x)))) * TILE;
+        return [x, Math.ceil(Math.max(lineAt(x - r), lineAt(x), lineAt(x + r)) + r * SIM.Q.bodyBox.top) + 1]; };
+      const walkable = ([x, y]) => { const k = Math.floor(y / TILE) * m.W + Math.floor(x / TILE); return m.cells[k] === 1 && !m.block.includes(k); };
+      const foot = SIM.Q.wallSlants(m).columns.filter((q) => q.back && Math.abs(q.from - q.to) > STEEP_ROWS && !m.block.includes(q.row * m.W + q.x)).map(footOf).find(walkable);
+      return foot ? focusAt(m, foot[0], foot[1], foot) : null; };
     const lookNames = {};
     const lookScene = (name, entry, find, seeds = LOOK_SEEDS) => { lookNames[entry.look].push(name); if (!keep(name, 'states')) return;
       let found = false; const LK = D.FLOOR_LOOKS[entry.look];
