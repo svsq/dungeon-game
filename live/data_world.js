@@ -421,7 +421,7 @@
         { n: ['woodpile_rb'], at: 'by', of: ['hearth_ring_rb', 'stove_rb'], side: 'beside', k: [1, 1] }, { n: ['bucket_rb', 'side_table_rb'], at: 'wall', k: [0, 1] }, { n: ['hatch_rb_a', 'hatch_rb_b'], at: 'floor', k: [0, 1] }],
       litter: ['bowl_rb', 'dc_crumbs_rb', 'dc_grease_rb'] },
     cells: { need: ['cage_fence_rb_a'], w: 2, min: [9, 7], bones: 3,
-      set: [{ n: ['cage_fence_rb_a', 'cage_fence_rb_b'], at: 'row', depth: 2, mid: 1, k: [2, 3] }, { n: ['cage_door_rb'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'beside', snug: 1, open: 1, k: [1, 2] },
+      set: [{ n: ['cage_fence_rb_a', 'cage_fence_rb_b'], at: 'row', depth: 2, backed: 1, mid: 1, k: [2, 3] }, { n: ['cage_door_rb'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'beside', snug: 1, open: 1, k: [1, 2] },
         { n: ['dc_strawbed_rb_a', 'dc_strawbed_rb_b'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'above', k: [1, 2] }, { n: ['shackles_rb'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'above', open: 1, k: [0, 1] },
         { n: ['spider_egg_rb_a', 'spider_egg_rb_b'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'above', open: 1, k: [0, 2] },
         { n: ['chain_table_rb'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'below', reach: 3, k: [0, 1] }, { n: ['grate_big_rb', 'hatch_rb_a'], at: 'floor', k: [0, 1] }],

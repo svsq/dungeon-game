@@ -323,7 +323,20 @@
     if (!flats) out.push('flat pieces: no floor of a look laid a piece flat in the floor to try');
   }
 
+  // a set's row piece marked `backed` (a fence closing a cell) stands with every column under its drawn width shut against the top wall
+  function backedRowCheck(out) {
+    const depthOf = D.backedRows(), TILE = D.TILE, slack = root.DGX.BACKED_SLACK; let rows = 0;
+    if (!depthOf.size) { out.push('backed rows: no set entry is marked backed'); return; }
+    for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const m = layFloor(mode, sd, f), at = (x, y) => m.cells[y * m.W + x];
+      for (const d of m.decor.filter((q) => depthOf.has(q.n))) { rows++; const depth = depthOf.get(d.n), y = Math.floor((d.y - 1) / TILE), hw = D.PROP_W[d.n] / 2;
+        for (let x = Math.floor((d.x - hw) / TILE); x <= Math.floor((d.x + hw - 1) / TILE); x++) {
+          const open = Array.from({ length: depth }, (_, j) => at(x, y - 1 - j)).every((c) => c === 1), shut = Array.from({ length: slack + 1 }, (_, i) => at(x, y - depth - 1 - i)).some((c) => c === 0 || c === undefined);
+          if (!open || !shut) { out.push(`backed rows ${mode} ${sd}/${f}: ${d.n} at (${d.x}, ${d.y}) stands loose over column ${x}`); break; } } } }
+    if (!rows) out.push('backed rows: no floor of a look laid a backed row piece to try');
+  }
+
   SIMX.checks.add('floorLooksRegistryCheck', registryCheck);
+  SIMX.checks.add('floorLooksBackedRowCheck', backedRowCheck, { slow: true });
   SIMX.checks.add('floorLooksFlatClearCheck', flatClearCheck, { slow: true });
   SIMX.checks.add('floorLooksWebAnchorCheck', webAnchorCheck, { slow: true });
   SIMX.checks.add('floorLooksFogEdgeCheck', fogEdgeCheck, { slow: true });

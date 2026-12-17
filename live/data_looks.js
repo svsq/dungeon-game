@@ -348,7 +348,7 @@
     // the spider's nest (study/floors18/redbrick_elements.md, the cells' nest grown into a hall): cocoons in the old cells and along
     // the walls, silk over the floor and the walls, eggs, bones and blood, a clutch of eggs giving off a sick light
     boss_spider: { box: [20, 14], form: { id: 'nest', p: 1, round: [1.8, 2.2], rag: 1.1, edge: [0.2, 1.2] }, clear: 2,
-      set: [{ n: ['web_nest_rb'], at: 'corner', k: [2, 3] }, { n: ['cage_fence_rb_a', 'cage_fence_rb_b'], at: 'row', depth: 2, k: [1, 1] },
+      set: [{ n: ['web_nest_rb'], at: 'corner', k: [2, 3] }, { n: ['cage_fence_rb_a', 'cage_fence_rb_b'], at: 'row', depth: 2, backed: 1, k: [1, 1] },
         { n: ['cage_door_rb'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'beside', snug: 1, open: 1, k: [1, 1] },
         { n: ['cocoon_rb_a', 'cocoon_rb_b'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'above', open: 1, k: [1, 1] },
         { n: ['cocoon_rb_a', 'cocoon_rb_b'], at: ['corner', 'wall'], k: [1, 2] }, { n: ['egg_clutch_rb'], at: ['corner', 'wall'], k: [1, 1] },
@@ -738,5 +738,8 @@
     return new Set([...L.decals, ...L.webs, ...Object.values(DR.pools || {}).flat(), ...flat, ...planNames]); };
   // the hall a look gives the boss of a floor (none: the floor's boss waits in a plain hall of the look)
   const bossHallOf = (look, boss) => (boss && look.bossHalls[boss]) || null;
-  Object.assign(D, { FLOOR_LOOKS, floorLookOf, leftStanding, waterFeetOf, bossHallOf, drawnLook, lookOwns, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, WALL_MASS_REACH, LIGHT_RULE, lightRuleOf, WATER_KIND_RANGES });
+  // the row pieces a set marks `backed` (a fence closing a cell against the top wall), by name, with the rows of floor they close
+  const backedRows = () => new Map([...Object.values(D.ROOM_PLANS), ...Object.values(FLOOR_LOOKS).flatMap((L) => Object.values(L.bossHalls))]
+    .flatMap((P) => P.set || []).filter((e) => e.at === 'row' && e.backed).flatMap((e) => [].concat(e.n).map((n) => [n, e.depth || 1])));
+  Object.assign(D, { FLOOR_LOOKS, floorLookOf, backedRows, leftStanding, waterFeetOf, bossHallOf, drawnLook, lookOwns, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, WALL_MASS_REACH, LIGHT_RULE, lightRuleOf, WATER_KIND_RANGES });
 })(typeof window !== 'undefined' ? window : globalThis);

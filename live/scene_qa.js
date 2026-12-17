@@ -972,6 +972,8 @@
       flatby: (R, LK) => { const m = R.map, flat = new Set(LK.dress.flat || []), lying = m.decals.filter((d) => flat.has(d.n)); if (!lying.length) return null;
         const near = (d) => [...lying.filter((o) => o !== d), ...m.decor.filter((o) => !o.wall), ...R.chests].filter((o) => Math.hypot(o.x - d.x, o.y - d.y) < FLAT_CROWD * TILE).length;
         const best = lying.map((d) => [near(d), d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(m, best.x, best.y, floorNear(m, best.x + DECK_LEAD * TILE, best.y)); },
+      // a row piece closing a cell against the top wall (a set's `backed` fence), every column under it shut by the wall behind
+      backed: (R) => { const rows = D.backedRows(), d = R.map.decor.find((q) => rows.has(q.n)); return d ? focusAt(R.map, d.x, d.y, floorNear(R.map, d.x, d.y + DECK_LEAD * TILE)) : null; },
       // a web in a top corner, spun into it: one by a light that shows it first, then one by a right wall, where a picture spun the
       // other way showed its fan to the wall
       web: (R, LK, S) => { const m = R.map, lights = [...m.torches, ...m.decor.filter((d) => !d.wall && (LK.light.flame || {})[d.alt || d.n])];

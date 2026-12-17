@@ -38,6 +38,8 @@
     return true; };
   // pieces standing snug may come this close, as a share of their two half widths
   const SNUG_OVERLAP = 0.8;
+  // how many rows further than its depth the wall may stand behind a backed row piece (a hall's back wall steps)
+  const BACKED_SLACK = 1;
   // a wide piece blocks the cells its drawn width covers, less this much at each end (view px)
   const SPAN_INSET = 8;
   // a light's reach is read on the floor squashed to the view's slant, as the generator's lightRoom reads it
@@ -169,6 +171,13 @@
     const cornerSide = (x, y) => (rock(x - 1, y) ? -1 : rock(x + 1, y) ? 1 : 0);
     // one piece n of entry e at (x, y), `snug` the pieces it may stand close by: the piece laid, or null when the cell does not take it
     const laid = (list, o) => { list.push(o); return o; };
+    // a row piece that closes a space against the top wall (a set entry's `backed`: the cells' and the nest's fence): every column under
+    // its drawn width has `depth` rows of floor behind it and the rock right past them, so it never stands loose across a ragged hall
+    const backedRow = (n, x, y, depth) => { const hw = (D.PROP_W[n] || TILE) / 2;
+      for (let cx = Math.floor((wx(x) - hw) / TILE); cx <= Math.floor((wx(x) + hw - 1) / TILE); cx++) {
+        for (let j = 1; j <= depth; j++) if (at(cx, y - j) !== 1) return false;
+        if (!Array.from({ length: BACKED_SLACK + 1 }, (_, i) => y - depth - 1 - i).some((ry) => rock(cx, ry))) return false; }
+      return true; };
     const dryUnder = (n, x, y) => flatDry(at, wet, W, n, wx(x), (y + 0.5) * TILE);
     const put = (r, e, at, n, x, y, by, snug) => {
       const k = y * W + x;
@@ -179,6 +188,7 @@
       if (!standable(r, e, x, y) || !free(x, y) || hard.has(k) || !offFlat(n, wx(x), at === 'back' ? y * TILE + BACK_FOOT : wy(y))) return null;
       if (standsLit(look, { n }) && standingLightNear(look, decor, wx(x), wy(y))) return null;
       if (e.open) { used.add(key(x, y)); return laid(decor, { x: wx(x), y: wy(y), n, r: r.id }); }
+      if (at === 'row' && e.backed && !backedRow(n, x, y, e.depth || 1)) return false;
       const back = at === 'back', s = spanOf(n), cs = spanCells(x, y, s);
       if (!cs.every(([cx, cy]) => standable(r, e, cx, cy) && free(cx, cy) && !hard.has(cy * W + cx) && (!back || rock(cx, cy - 1)))) return false;
       if (D.WALL_PIECES.has(n) && rock(x, y - 1) && !flatFace(ctx.at, wx(x), y, D.backPropWidth(n) / 2)) return false;
@@ -343,5 +353,5 @@
     return gap > 0 && decor.some((d) => standsLit(look, d) && Math.hypot(d.x - px, d.y - py) < gap); };
   // the top corner a look's web or nest is drawn spun into (-1 left, 1 right): left unless its look's `spun` says otherwise
   const spunSide = (look, n) => (look.spun && look.spun[n]) || -1;
-  Object.assign(DGX, { dresser, flatFace, flatDry, flatBox, standBox, boxesMeet, clearOfDeep, spanOf, paintedAs, spunSide, standsLit, standingLightNear, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, DETAIL_FOOT, BACK_FOOT, BACK_SLACK });
+  Object.assign(DGX, { dresser, flatFace, flatDry, flatBox, standBox, boxesMeet, BACKED_SLACK, clearOfDeep, spanOf, paintedAs, spunSide, standsLit, standingLightNear, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, DETAIL_FOOT, BACK_FOOT, BACK_SLACK });
 })(typeof window !== 'undefined' ? window : globalThis);

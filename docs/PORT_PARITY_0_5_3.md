@@ -2090,6 +2090,16 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] плоская вещь своим размером или никак
 - [ ] у кирпича без `wd_hole_rb_b`/`_c`
 
+## 123. Ограда камеры стоит только вплотную к стене (2433)
+
+**Что делает JS.** Запись набора `at: 'row'` с `backed: 1` (ограды `cage_fence_rb_a/b` плана `cells` и зала-гнезда) ставится, только если под всей её нарисованной шириной (`PROP_W`) позади `depth` рядов пола, а сразу за ними (или на `BACKED_SLACK` = 1 ряд дальше) камень. Иначе ограда не ставится, и с ней не ставятся вещи «by» при ней.
+
+**Где.** `live/dungeon_dress.js` (`backedRow`, `BACKED_SLACK`, `put`), `live/data_world.js` (`cells`), `live/data_looks.js` (`bossHalls`, `backedRows`), `live/scene_qa.js` (`backed`).
+
+**Проверка JS.** `floorLooksBackedRowCheck`, `tools/measure/grates/fences.cjs`, QA `redbrick_backed`.
+
+- [ ] ограда с `backed` не стоит поперёк зала: каждая колонна под ней закрыта стеной
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
