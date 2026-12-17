@@ -87,27 +87,39 @@
     const placed = (endOn, anchor, size, sides) => { if (!endOn) return { size, side: sides[Math.floor(R() * sides.length)] };
       const across = anchor.w >= anchor.h, ends = sides.filter(([sx]) => !!sx === across); if (!ends.length) return null;
       return { size: (size[0] >= size[1]) === across ? size : [size[1], size[0]], side: ends[Math.floor(R() * ends.length)] }; };
-    const layHall = (kind, endOn) => { const pool = anchors(), anchor = pool[Math.floor(R() * pool.length)], J = JOINS[kind](C), drawn = formBox(C.forms, J.size), form = drawn.form;
-      const at = placed(endOn, anchor, drawn.size, SIDES); if (!at) return false;
+    // a hall of `kind` beside one laid before with its way to it, or null when the place drawn has no room
+    const hallAt = (kind, endOn) => { const pool = anchors(), anchor = pool[Math.floor(R() * pool.length)], J = JOINS[kind](C), drawn = formBox(C.forms, J.size), form = drawn.form;
+      const at = placed(endOn, anchor, drawn.size, SIDES); if (!at) return null;
       const b = beside(anchor, ...at.size, at.side, span(ri, J.gap), J.w[0] + 2 * WAY_MARGIN);
       const w = b && fits(b, anchor, true) && way(anchor, b, kind, span(ri, J.w));
-      if (w) { halls.push(Object.assign(b, { form })); ways.push(w); } return !!w; };
+      return w ? { box: Object.assign(b, { form }), way: w } : null; };
+    const offHub = ({ box }) => Math.hypot(box.x + box.w / 2 - (hub.x + hub.w / 2), box.y + box.h / 2 - (hub.y + hub.h / 2));
+    // one more box of `list`: tried end on first with the chance `along`, and beside any side when it is not or no end has room; of
+    // the first `huddle` places drawn that have room it takes the one nearest the middle hall, so the floor gathers round it and
+    // does not trail off in rows. False once no place has room
+    const layOne = (list, { along, huddle }, placeAt) => { const ends = R() < along ? [true, false] : [false];
+      for (const endOn of ends) { const found = [];
+        for (let t = 0; t < BOX_TRIES && found.length < huddle; t++) { const place = placeAt(endOn); if (place) found.push(place); }
+        if (!found.length) continue;
+        const best = found.reduce((a, q) => (offHub(q) < offHub(a) ? q : a)); list.push(best.box); ways.push(best.way); return true; }
+      return false; };
+    const aside = { along: 0, huddle: C.huddle };
     let necks = span(ri, C.neck.n) - (bossBox ? 1 : 0), gates = span(ri, C.gate.n);
-    for (let t = 0; t < BOX_TRIES && necks > 0 && halls.length < want; t++) if (layHall('neck')) necks--;
-    for (let t = 0; t < BOX_TRIES && gates > 0 && halls.length < want; t++) if (layHall('gate')) gates--;
-    // (with `along`, the halls a mouth joins are tried end on first, and beside any side only when no end has room)
-    for (const endOn of C.along ? [true, false] : [false]) for (let t = 0; t < BOX_TRIES * want && halls.length < want; t++) layHall('mouth', endOn);
+    while (necks > 0 && halls.length < want && layOne(halls, aside, () => hallAt('neck', false))) necks--;
+    while (gates > 0 && halls.length < want && layOne(halls, aside, () => hallAt('gate', false))) gates--;
+    while (halls.length < want && layOne(halls, C, (endOn) => hallAt('mouth', endOn)));
     if (halls.length < C.halls[0] - fewer) return null;
+    const open = halls.filter((q) => q !== bossBox);
     const joined = (a, b) => ways.some((w) => (w.a === a && w.b === b) || (w.a === b && w.b === a));
-    // up to `n` necks `w` wide between halls (not the boss's) not joined yet, laid `gap` cells of rock apart face to face; how many it laid
-    const joinFacing = (n, { gap, w: width }) => { const pairs = halls.flatMap((a, i) => halls.slice(i + 1).map((b) => [a, b])).filter(([a, b]) => { const f = facing(a, b);
-      return a !== bossBox && b !== bossBox && !joined(a, b) && f.axis && f.gap >= gap[0] && f.gap <= gap[1] && f.hi - f.lo >= width[0] + 2 * WAY_MARGIN; });
+    // up to `n` necks `w` wide between `boxes` not joined yet, laid `gap` cells of rock apart face to face (never into a chamber from
+    // above, through its back wall); how many it laid
+    const overBack = (a, b, f) => f.axis === 'y' && chambers.includes(a.y < b.y ? b : a);
+    const joinFacing = (boxes, n, { gap, w: width }) => { const pairs = boxes.flatMap((a, i) => boxes.slice(i + 1).map((b) => [a, b])).filter(([a, b]) => { const f = facing(a, b);
+      return !joined(a, b) && !overBack(a, b, f) && f.axis && f.gap >= gap[0] && f.gap <= gap[1] && f.hi - f.lo >= width[0] + 2 * WAY_MARGIN; });
       let laid = 0; while (laid < n && pairs.length) { const [a, b] = pairs.splice(Math.floor(R() * pairs.length), 1)[0], w = way(a, b, 'neck', span(ri, width)); if (w) { ways.push(w); laid++; } }
       return laid; };
     // (a neck no hall found room for joins two halls laid a neck's length apart face to face, when two are)
-    necks -= joinFacing(necks, C.neck);
-    // a way round: halls already joined through others joined again face to face, so the floor has a loop and a second way on
-    joinFacing(span(ri, C.loop.n), C.loop);
+    necks -= joinFacing(open, necks, C.neck);
     // (two halls laid side by side against each other are opened to each other: the rock between them is no wall left standing)
     for (let i = 0; i < halls.length; i++) for (let j = i + 1; j < halls.length; j++) { const a = halls[i], b = halls[j];
       if (a === bossBox || b === bossBox || joined(a, b) || !joinable(facing(a, b))) continue;
@@ -115,18 +127,21 @@
     // the chambers, each off a hall (not the boss's): `shut` of them off it by a passage a door wide through its middle, the rest set
     // against it and open to it by a mouth. Those off a passage are laid first: a door wants one, so the room a crowded floor has left
     // goes to them before the open ones
-    const Ch = C.chamber, wantCh = span(ri, Ch.n), shut = Math.min(wantCh, span(ri, Ch.shut)), open = halls.filter((q) => q !== bossBox);
-    const layChamber = (byMouth, endOn) => { const anchor = open[Math.floor(R() * open.length)], drawn = formBox(Ch.forms, Ch.box), form = drawn.form, at = placed(endOn, anchor, drawn.size, CHAMBER_SIDES);
-      if (!at) return; const b = beside(anchor, ...at.size, at.side, span(ri, byMouth ? Ch.gap : Ch.passage), (byMouth ? Ch.mouth[0] : DOOR_W) + 2 * WAY_MARGIN);
-      if (!b || !fits(b, anchor, false)) return;
+    const Ch = C.chamber, wantCh = span(ri, Ch.n), shut = Math.min(wantCh, span(ri, Ch.shut));
+    const chamberAt = (byMouth, endOn) => { const anchor = open[Math.floor(R() * open.length)], drawn = formBox(Ch.forms, Ch.box), form = drawn.form, at = placed(endOn, anchor, drawn.size, CHAMBER_SIDES);
+      if (!at) return null; const b = beside(anchor, ...at.size, at.side, span(ri, byMouth ? Ch.gap : Ch.passage), (byMouth ? Ch.mouth[0] : DOOR_W) + 2 * WAY_MARGIN);
+      if (!b || !fits(b, anchor, false)) return null;
       const f = facing(anchor, b), mid = f.axis === 'x' ? b.y + (b.h >> 1) : b.x + (b.w >> 1);
-      if (!byMouth && (mid < f.lo + WAY_MARGIN || mid + DOOR_W > f.hi - WAY_MARGIN)) return;
-      const w = byMouth ? way(anchor, b, 'mouth', span(ri, Ch.mouth)) : way(anchor, b, 'passage', DOOR_W, mid); if (!w) return;
-      chambers.push(Object.assign(b, { form })); ways.push(w); };
-    const chamberEnds = Ch.along ? [true, false] : [false];
-    for (const endOn of chamberEnds) for (let t = 0; t < BOX_TRIES * wantCh && chambers.length < shut; t++) layChamber(false, endOn);
-    for (const endOn of chamberEnds) for (let t = 0; t < BOX_TRIES * wantCh && chambers.length < wantCh; t++) layChamber(true, endOn);
+      if (!byMouth && (mid < f.lo + WAY_MARGIN || mid + DOOR_W > f.hi - WAY_MARGIN)) return null;
+      const w = byMouth ? way(anchor, b, 'mouth', span(ri, Ch.mouth)) : way(anchor, b, 'passage', DOOR_W, mid);
+      return w ? { box: Object.assign(b, { form }), way: w } : null; };
+    while (chambers.length < shut && layOne(chambers, Ch, (endOn) => chamberAt(false, endOn)));
+    while (chambers.length < wantCh && layOne(chambers, Ch, (endOn) => chamberAt(true, endOn)));
     if (chambers.length < Ch.n[0] - fewer) return null;
+    // a way round: halls and the chambers open by a mouth, already joined through others, joined again face to face, so the floor's
+    // ways run round blocks of dark and the stairs have a second way
+    const shutOff = new Set(ways.filter((w) => w.kind === 'passage').map((w) => w.b));
+    joinFacing([...open, ...chambers.filter((q) => !shutOff.has(q))], span(ri, C.loop.n), C.loop);
     return { halls, chambers, ways };
   };
 
@@ -166,13 +181,23 @@
   // box's floor to the second's (into a box only as far as its floor, never past its middle); a neck's and a passage's are kept
   // through the smoothing, so they keep their width
   const wayEnds = (GF, w) => { const A = GF.rooms[w.a], B = GF.rooms[w.b], hor = w.axis === 'x', [P, Q] = (hor ? A.x < B.x : A.y < B.y) ? [A, B] : [B, A];
-    return { hor, xy: (u, t) => (hor ? [u, t] : [t, u]), pEnd: hor ? P.x + P.w : P.y + P.h, qStart: hor ? Q.x : Q.y, pMid: hor ? P.cx : P.cy, qMid: hor ? Q.cx : Q.cy }; };
+    return { hor, P, Q, xy: (u, t) => (hor ? [u, t] : [t, u]), pEnd: hor ? P.x + P.w : P.y + P.h, qStart: hor ? Q.x : Q.y, pMid: hor ? P.cx : P.cy, qMid: hor ? Q.cx : Q.cy }; };
   // (`banded`: the cells of the bands kept, whose rock either side holds a door or a neck's width)
-  const digBand = (GF, w, t, banded) => { const { at, keep, set, W } = GF, { xy, pEnd, qStart, pMid, qMid } = wayEnds(GF, w);
-    const dig = (u) => { const [x, y] = xy(u, t); set(x, y, 1); if (banded) { keep.add(y * W + x); banded.add(y * W + x); } };
-    for (let u = pEnd - 1; u > pMid && !at(...xy(u, t)); u--) dig(u);
-    for (let u = pEnd; u < qStart; u++) dig(u);
-    for (let u = qStart; u < qMid && !at(...xy(u, t)); u++) dig(u); };
+  const bandCells = (GF, w, t) => { const { at } = GF, { xy, pEnd, qStart, pMid, qMid } = wayEnds(GF, w), out = [];
+    for (let u = pEnd - 1; u > pMid && !at(...xy(u, t)); u--) out.push(xy(u, t));
+    for (let u = pEnd; u < qStart; u++) out.push(xy(u, t));
+    for (let u = qStart; u < qMid && !at(...xy(u, t)); u++) out.push(xy(u, t));
+    return out; };
+  const digBand = (GF, w, t, banded) => { const { keep, set, W } = GF;
+    for (const [x, y] of bandCells(GF, w, t)) { set(x, y, 1); if (banded) { keep.add(y * W + x); banded.add(y * W + x); } } };
+  // a way slid along the side its two boxes share to where their floors, cut to their forms, come nearest across the rock (of two
+  // places as near, the one nearer where it was drawn), so no way runs on as a long leg into a box past its form's edge; a passage
+  // stays through its chamber's middle
+  const settleWay = (GF, w) => { if (w.kind === 'passage') return; const f = facing(GF.rooms[w.a], GF.rooms[w.b]), width = w.hi - w.lo + 1;
+    const dug = (lo) => { let n = 0; for (let t = lo; t < lo + width; t++) n += bandCells(GF, { ...w, lo, hi: lo + width - 1 }, t).length; return n; };
+    let best = w.lo, least = dug(w.lo);
+    for (let lo = f.lo + WAY_MARGIN; lo + width <= f.hi - WAY_MARGIN; lo++) { const n = dug(lo); if (n < least || (n === least && Math.abs(lo - w.lo) < Math.abs(best - w.lo))) { best = lo; least = n; } }
+    w.lo = best; w.hi = best + width - 1; };
   // a mouth: an oval across the seam of its two boxes, as long as the way along it and MOUTH_REACH cells into each box past the rock
   // between (never past either's middle), its middle rows dug on to the floor; the halls' forms and the smoothing round it off
   const digMouth = (GF, w) => { const { set } = GF, { xy, pEnd, qStart, pMid, qMid } = wayEnds(GF, w), mid = (w.lo + w.hi + 1) / 2, half = (w.hi - w.lo + 1) / 2;
@@ -192,6 +217,15 @@
       const room = []; for (let u = from; u <= to; u++) room.push(solid(u, far));
       if (room.every(Boolean)) { for (let u = from; u <= to; u++) dig(u, far); for (let u = from + 1; u < to; u++) fill(u, near); } }
     for (let n = span(ri, rag.widen); n > 0; n--) dig(ri(from, to), R() < 0.5 ? w.lo - 1 : w.hi + 1); };
+  // a way's leg inside a box, from the box's side in to its form's floor, opens out as a funnel: its cavern's `flare.each` cells wider either side
+  // with each cell in, `flare.most` at most (never onto the box's own edge rows), so the hall narrows to its way as a bay and the way is no long bar; the way
+  // itself, across the rock between the boxes, keeps its width
+  const flareWay = (GF, w, flare) => { const { at, set } = GF, { hor, P, Q, xy, pEnd, qStart, pMid, qMid } = wayEnds(GF, w);
+    const legs = [{ box: P, first: pEnd - 1, step: -1, stop: pMid }, { box: Q, first: qStart, step: 1, stop: qMid }];
+    for (const { box, first, step, stop } of legs) { const lo = (hor ? box.y : box.x) + 1, hi = (hor ? box.y + box.h : box.x + box.w) - 2;
+      const rock = (u) => { for (let t = w.lo; t <= w.hi; t++) if (!at(...xy(u, t))) return true; return false; };
+      for (let u = first, deep = 1; u !== stop && rock(u); u += step, deep++) { const wider = Math.min(flare.most, Math.round(deep * flare.each));
+        for (let t = Math.max(lo, w.lo - wider); t <= Math.min(hi, w.hi + wider); t++) set(...xy(u, t), 1); } } };
   // a neck's, a gate's and a passage's band keeps its width through the smoothing (ragged when its cavern has a `rag`); a mouth is the
   // halls' to round off
   const digWay = (GF, w, banded, rag) => { if (w.kind === 'mouth') { digMouth(GF, w); return; } const { at, W } = GF, { xy, pEnd, qStart } = wayEnds(GF, w), dug = new Set();
@@ -227,7 +261,8 @@
   DGX.cavernLinks = (GF) => {
     const { H, W, cells, rooms, cavern: C, cavernWays } = GF, rock = DGX.rockTools(GF), banded = new Set();
     const rag = C.rag && { ...C.rag, rng: DGX.mul32(GF.seed ^ WAY_RAG_SEED) };
-    for (const w of cavernWays) digWay(GF, w, banded, rag);
+    for (const w of cavernWays) settleWay(GF, w);
+    for (const w of cavernWays) { flareWay(GF, w, C.flare); digWay(GF, w, banded, rag); }
     openThinWalls(GF, banded);
     rock.smooth(C.smooth); rock.dropUnreached(); fillIslets(GF, C.islet); rock.tidy();
     const P = DGX.roughPlan(rooms, cells, W, H); rock.breakRuns(P.skip, C.rough, P.dig);

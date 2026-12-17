@@ -121,8 +121,10 @@
   // hubJitter of its size, the rest of hall's cut to one of forms,
   // each set beside one laid before, gap cells of rock between their boxes, open to it by a mouth `mouth` cells wide; halls not joined
   // keep gulf cells of dark between their boxes at least, and two set a gap apart side by side are opened to each other as well;
-  // along: a hall a mouth joins and a chamber are tried first on an end of their anchor's long axis, lying its way, so the floor opened
-  // to each other runs on as galleries; rag (none: its ways run straight): the necks, gates, passages and loops past the cells a door takes at each end, the `bend`
+  // along: the chance a hall a mouth joins (chamber.along: a chamber) is tried first on an end of its anchor's long axis, lying its way,
+  // so the floor opened to each other runs on as a gallery; the rest are set beside any side, stepped off the row;
+  // huddle (chamber.huddle): of this many places drawn with room for a box it takes the one nearest the middle hall (1: the first drawn), so the floor gathers
+  // round that hall and does not trail off in rows; rag (none: its ways run straight): the necks, gates, passages and loops past the cells a door takes at each end, the `bend`
   // share of them stepping a cell aside and back, `widen` [fewest, most] cells of each a cell wider; loop: n, [fewest, most] necks w wide laid between halls already joined through others, `gap` cells of rock apart face to face,
   // so the floor's ways run round a block of dark and the stairs have a second way;
   // neck: n, [fewest, most] of the joins laid as necks, w wide over gap cells of rock to a hall of its `hall` box (the boss's hall
@@ -130,7 +132,8 @@
   // most] small rooms of its `box` cut to one of its forms, each off a hall: `shut` [fewest, most] of them off it by a passage a door
   // wide over `passage` cells of rock (a door may shut it), the rest set against it and open by a mouth `mouth` cells wide, `gulf`
   // cells off the other boxes. A form (hubForms, forms, chamber.forms) is a look's hall record with a kind and its kind's knobs
-  // (dungeon_forms.js): box, its own box over its join's, turn, that box may stand either way. smooth: the passes that round the rock;
+  // (dungeon_forms.js): box, its own box over its join's, turn, that box may stand either way. flare: the cells a way's leg inside a box,
+  // from the box's side in to its form's floor, opens out either side with each cell in (`each`; 0: the leg runs straight), `most` cells at most; smooth: the passes that round the rock;
   // islet: rock inside the floor under this many cells is dug out; rough: the passes that break its long straight walls; trim: the
   // passes that square off the edge's one-cell teeth; chamber.gap: the rock between an open chamber's box and its hall's; pop and
   // chest: the halls' monsters and chests over the layout's. shape: what its floors measure, the self-check's bounds (sim_checks_caverns.js): halls, the floor's share
@@ -152,27 +155,27 @@
   const REDBRICK_HALL_FORMS = [
     { id: 'cave_oval', kind: 'oval', p: 3, ...FORM_EDGE },
     { id: 'cave_lobes', kind: 'lobes', p: 2, n: [2, 3], main: [[0.65, 0.85], [0.75, 0.95]], lobe: [[0.35, 0.5], [0.4, 0.6]], ...FORM_EDGE },
-    { id: 'cave_gallery', kind: 'gallery', p: 3, box: [[22, 28], [9, 11]], turn: 1, n: [2, 3], bend: [0.6, 1], blob: [[0.75, 0.9], [0.85, 1]], ...FORM_EDGE },
+    { id: 'cave_gallery', kind: 'gallery', p: 3, box: [[22, 28], [10, 13]], turn: 1, n: [2, 3], bend: [0.6, 1], blob: [[0.75, 0.9], [0.65, 0.85]], ...FORM_EDGE },
     { id: 'cave_tongue', kind: 'tongue', p: 1, box: [[20, 26], [10, 12]], turn: 1, len: [4, 6], width: [3, 4], front: 0.6, ...FORM_EDGE }];
   const REDBRICK_CHAMBER_FORMS = [{ id: 'nook_oval', kind: 'oval', p: 2, turn: 1, ...FORM_EDGE },
     { id: 'nook_lobes', kind: 'lobes', p: 1, turn: 1, n: [2, 2], main: [[0.65, 0.85], [0.7, 0.9]], lobe: [[0.4, 0.5], [0.45, 0.6]], ...FORM_EDGE }];
   // (the halls of both looks stand apart as the concepts' rooms do, each behind its own ribbon of wall with the dark past it, and open
   // to each other by passages two or three cells wide: the author's decision of 17.12.2026 over the caves' wide mouths)
-  const REDBRICK_CAVERN = { size: [76, 56], halls: [5, 7], hub: [[26, 30], [12, 14]], hubJitter: 0.12, hall: [[18, 24], [10, 13]], gap: [4, 5], gulf: 5, mouth: [2, 3], along: true,
-    neck: { n: [1, 1], w: [2, 3], gap: [5, 7], hall: [[18, 22], [10, 12]] }, gate: { n: [0, 1], gap: [4, 5] }, loop: { n: [3, 4], w: [2, 3], gap: [4, 14] }, rag: null,
-    chamber: { n: [4, 5], along: true, box: [[11, 15], [8, 9]], shut: [1, 2], mouth: [2, 3], gap: [4, 5], passage: [4, 5], gulf: 4, forms: REDBRICK_CHAMBER_FORMS },
-    hubForms: REDBRICK_HUB_FORMS, forms: REDBRICK_HALL_FORMS, smooth: 0, islet: 30, rough: 0, trim: 4, pop: 1.6, chest: 0.5,
-    shape: { halls: 0.4, width: 7, corridors: 0.15, straight: [0.4, 0.7], rooms: 7, biggest: 0.22, forms: 3, spread: 1.7, doors: 0.25, rings: 0.3, choice: 0.4, aspect: 1.4, teeth: 6 } };
+  const REDBRICK_CAVERN = { size: [76, 56], halls: [5, 7], hub: [[26, 30], [12, 14]], hubJitter: 0.12, hall: [[18, 25], [10, 12]], gap: [3, 3], gulf: 4, mouth: [2, 3], along: 0.5, huddle: 10,
+    neck: { n: [1, 1], w: [2, 3], gap: [3, 4], hall: [[18, 22], [10, 12]] }, gate: { n: [0, 1], gap: [3, 4] }, loop: { n: [5, 7], w: [2, 3], gap: [3, 6] }, rag: null,
+    chamber: { n: [4, 5], along: 0.4, huddle: 10, box: [[12, 16], [9, 10]], shut: [1, 2], mouth: [2, 3], gap: [3, 3], passage: [3, 3], gulf: 3, forms: REDBRICK_CHAMBER_FORMS },
+    hubForms: REDBRICK_HUB_FORMS, forms: REDBRICK_HALL_FORMS, flare: { each: 1, most: 3 }, smooth: 0, islet: 30, rough: 0, trim: 4, pop: 1.6, chest: 0.5,
+    shape: { halls: 0.4, width: 7, corridors: 0.1, straight: [0.25, 0.5], rooms: 7, biggest: 0.22, forms: 3, spread: 1.7, doors: 0.25, rings: 0.3, choice: 0.4, aspect: 1.4, teeth: 6 } };
   const GLACIER_HUB_FORMS = [{ ...REDBRICK_HUB_FORMS[0], id: 'ice_hub', p: 3, main: [[0.6, 0.8], [0.8, 1]] }, { id: 'ice_ring', kind: 'pillar', p: 2, column: [[2.5, 3.5], [2, 2.5]], ...FORM_EDGE }];
   const GLACIER_HALL_FORMS = [
     { id: 'ice_oval', kind: 'oval', p: 3, ...FORM_EDGE },
     { id: 'ice_lobes', kind: 'lobes', p: 2, n: [2, 3], main: [[0.7, 0.9], [0.85, 1]], lobe: [[0.4, 0.55], [0.45, 0.65]], ...FORM_EDGE },
-    { id: 'ice_gallery', kind: 'gallery', p: 3, box: [[15, 18], [8, 9]], turn: 1, n: [2, 2], bend: [0.6, 1], blob: [[0.75, 0.9], [0.85, 1]], ...FORM_EDGE }];
+    { id: 'ice_gallery', kind: 'gallery', p: 3, box: [[16, 22], [10, 12]], turn: 1, n: [2, 3], bend: [0.6, 1], blob: [[0.75, 0.9], [0.65, 0.85]], ...FORM_EDGE }];
   // (the glacier's concept is drawn larger than the brick's, its hero 82 px against 60: read at its own cell its rooms are 11–13 by
   // 7–10 cells round a middle hall some 20 by 10)
-  const GLACIER_CAVERN = { ...REDBRICK_CAVERN, size: [68, 52], hub: [[20, 24], [10, 12]], hall: [[12, 16], [8, 10]], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], gap: [5, 7], hall: [[12, 16], [8, 10]] },
-    chamber: { ...REDBRICK_CAVERN.chamber, box: [[10, 13], [8, 8]] }, hubForms: GLACIER_HUB_FORMS, forms: GLACIER_HALL_FORMS,
-    shape: { halls: 0.2, width: 6, corridors: 0.15, straight: [0.4, 0.7], rooms: 7, biggest: 0.22, forms: 3, spread: 1.8, doors: 0.15, rings: 0.4, choice: 0.4, aspect: 1.2, teeth: 6 } };
+  const GLACIER_CAVERN = { ...REDBRICK_CAVERN, size: [68, 52], hub: [[20, 24], [10, 12]], hall: [[14, 22], [9, 12]], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], hall: [[14, 22], [9, 12]] },
+    chamber: { ...REDBRICK_CAVERN.chamber, box: [[10, 13], [9, 10]] }, hubForms: GLACIER_HUB_FORMS, forms: GLACIER_HALL_FORMS,
+    shape: { halls: 0.3, width: 6, corridors: 0.1, straight: [0.25, 0.5], rooms: 7, biggest: 0.22, forms: 3, spread: 1.8, doors: 0.15, rings: 0.4, choice: 0.4, aspect: 1.2, teeth: 6 } };
   // a breakable prop: hp, the blows it takes; loot, the pot whose drops it pays (sim_world.js POT_DROPS); kind, the break it sounds as;
   // debris, what it leaves on the floor [material, pieces, spread] (scene_actors.js DEBRIS_LOOK). The lamps on crates stay whole: their
   // light is the hall's
@@ -523,7 +526,7 @@
   // look's halls' records (each kind's own knobs are its shaper's to check, dungeon_forms.js), a form's own box a pair of ranges
   const CAVERN_RANGES = [['halls'], ['hub', 0], ['hub', 1], ['hall', 0], ['hall', 1], ['gap'], ['mouth'], ['neck', 'n'], ['neck', 'w'], ['neck', 'gap'], ['neck', 'hall', 0],
     ['neck', 'hall', 1], ['gate', 'n'], ['gate', 'gap'], ['chamber', 'n'], ['chamber', 'box', 0], ['chamber', 'box', 1], ['chamber', 'shut'], ['chamber', 'mouth'], ['chamber', 'gap'], ['chamber', 'passage'], ['loop', 'n'], ['loop', 'w'], ['loop', 'gap'], ['shape', 'straight']];
-  const CAVERN_NUMBERS = [['gulf'], ['smooth'], ['islet'], ['rough'], ['trim'], ['pop'], ['chest'], ['chamber', 'gulf'], ['hubJitter']];
+  const CAVERN_NUMBERS = [['flare', 'each'], ['flare', 'most'], ['along'], ['chamber', 'along'], ['huddle'], ['chamber', 'huddle'], ['gulf'], ['smooth'], ['islet'], ['rough'], ['trim'], ['pop'], ['chest'], ['chamber', 'gulf'], ['hubJitter']];
   const CAVERN_FORM_LISTS = [['hubForms'], ['forms'], ['chamber', 'forms']];
   const fieldAt = (o, path) => path.reduce((v, k) => (v === null || v === undefined ? v : v[k]), o);
   const cavernIssues = (C) => { const out = [];

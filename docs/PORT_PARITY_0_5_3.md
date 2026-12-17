@@ -1915,6 +1915,20 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] косая граница для тел, снарядов и линии взгляда
 - [ ] клетка под телом на срезе для полей путей и тумана
 
+## 108. Этажи обликов гроздью: короткие ходы, воронки у устьев, петли через камеры (2448; решение автора 18.12.2026)
+
+**Что делает JS.** Залы и камеры стоят в 3 клетках камня друг от друга (было 4–7). Коробка ложится в торец соседа с вероятностью `along`, иначе уступом; из `huddle` мест, где она помещается, берётся ближайшее к среднему залу. Ход сдвигается вдоль общей стороны туда, где полы двух комнат ближе всего, а его участок внутри коробки раскрывается воронкой (`flare`), так что зал сужается к устью в 2–3 клетки. Петли соединяют ещё и открытые камеры (не сверху и не камеры за дверью). Центральный зал не задаётся, раскладка случайная.
+
+**Где.** `live/data_looks.js` (`REDBRICK_CAVERN`, `GLACIER_CAVERN`: `gap`, `gulf`, `along`, `huddle`, `flare`, `loop`, коробки залов, камер и галерей, `shape`), `live/dungeon_caverns.js` (`layOne`, `hallAt`, `chamberAt`, `joinFacing`, `settleWay`, `flareWay`, `bandCells`).
+
+**Проверка JS.** `cavernShapeCheck` (`shape.corridors` ≤ 0,1, `shape.straight` 0,25–0,5, `rings`, `choice`), `cavernIssues` (новые поля пещеры); мерки `tools/measure/floors_geometry/silhouette.py`, `mapaxis.py`, `tools/measure/floors_fidelity/remnants.py`, `shape.py`.
+
+**Учесть.** Карты обликов при тех же сидах другие (кампания и город байт в байт прежние). Перегородка тоньше 3 клеток между залами в порту тоже не должна оставаться: она сливает залы широким проёмом.
+
+- [ ] зазоры 3 клетки, `along` вероятностью, `huddle`
+- [ ] ход в месте наименьшего камня и воронка у устья
+- [ ] петли через открытые камеры
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -2010,4 +2024,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 47. Пол обликов мостовой, декали у стен | `data_looks.js` `decals.near`, `decals.open`; `dungeon_dress.js` `byWall`; листы `floor_*_tex` | `dressCheck` (`decalsBySide`), `mapstats.cjs` | копировать данные + переписать |
 | 48. Залы заострённым овалом с рябью, боковые стены косят | `data_looks.js` `FORM_EDGE`, `WALL_BAND.slant`; `dungeon_forms.js` `blobOf` | `cavernFormsCheck`, `cavernShapeCheck`, `silhouette.py`, `slants.cjs`, `mapaxis.py` | копировать данные + переписать |
 | 49. Столкновения вдоль косой стены | `sim_slants.js`; `dungeon_slants.js` `slantFloorSide`, `slantCutCells`; `sim_core.js` `solidAt`, `losClear`; `sim_enemies.js` `projWall` | `slantWalkCheck` | переписать |
+| 50. Этажи гроздью, воронки у устьев, петли через камеры | `data_looks.js` `along`, `huddle`, `flare`, `loop`; `dungeon_caverns.js` `layOne`, `settleWay`, `flareWay`, `joinFacing` | `cavernShapeCheck`, `silhouette.py`, `mapaxis.py`, `remnants.py` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |
