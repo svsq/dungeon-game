@@ -40,11 +40,24 @@
   // wallBand: its walls drawn as the concept's ribbon one stone thick, the wall top laid only `reach` cells of rock out from the floor
   // and the faces, the abyss past it cut along the cells' edges (none: the old mass of tops, broken off into the abyss block by block)
   const ROOM_SIDES = ['u', 'd', 'l', 'r'];
-  // cap: the px of wall top drawn over a face, the low rim then drawn as the same caps, a side wall's turned to run along it; slant: its
-  // walls run obliquely where the floor's edge steps (dungeon_slants.js wallSlants reads these knobs): a level stretch of `run`
-  // columns between two steps, and a step of `rise` rows, the staircase a side wall goes down in, as the concepts' side walls slant
+  // cap: the px of wall top drawn over a face, the low rim then drawn as the same caps; course: how those caps are laid, as the
+  // concepts' separate blocks (view px): blocks `block` wide along the wall, `gap` apart, each a top over a darker `front`, its top
+  // corners rounded by `round`, standing up to `lift` over the line, its tone within `tone`; a front rim hangs `hang` px of its wall's
+  // face into the abyss under its blocks; a side wall is a column of blocks `side.block` tall, `side.width` wide (their outer edges
+  // `side.jag` apart) over an inner face `side.inner` wide; `bare` (and `side.bare` down a side wall) the share of blocks whose top
+  // is the front sheet's stone; shade: the brightness the front, the top's lit lip, the hung face (its top, its foot) and the inner
+  // face take against the top, the dark over the lower third of the top (its round falling away) and over the joint above the hung
+  // face, and the brightness of a bare top. slant: its walls run obliquely where the floor's edge steps (dungeon_slants.js
+  // wallSlants reads these knobs): a level stretch of `run` columns between two steps, and a step of `rise` rows, the staircase a
+  // side wall goes down in, as the concepts' side walls slant
   const SLANT_WALLS = ['back', 'front'];
-  const WALL_BAND = { reach: 1, cap: 16, slant: { rise: 3, run: 3, deep: { back: 4, front: 3 } } };
+  const CAP_COURSE = { front: 10, block: [20, 28], gap: 2, round: 5, lift: [0, 4], tone: [0.8, 1.15], hang: [8, 16],
+    side: { block: [14, 20], front: 6, width: 20, jag: 4, inner: 6, bare: 0 }, bare: 0, shade: { front: 0.45, lip: 1.4, under: 0.3, joint: 0.75, hang: [0.8, 0.3], inner: 0.4, bare: 1 } };
+  const WALL_BAND = { reach: 1, cap: 24, course: CAP_COURSE, slant: { rise: 3, run: 3, deep: { back: 4, front: 3 } } };
+  // the glacier's caps are its big blocks carrying their snow in mounds, rounder and standing higher; as in the concept some along a
+  // wall are bare stone, their tops the front sheet's stone lit, and their fronts are lit slate under the snow, not a dark band
+  const SNOW_BAND = { ...WALL_BAND, course: { ...CAP_COURSE, block: [30, 42], round: 7, lift: [1, 6], bare: 0.3, side: { ...CAP_COURSE.side, block: [20, 28] },
+    shade: { ...CAP_COURSE.shade, front: 1.5, under: 0.6, bare: 1.6 } } };
   // the old mass of wall tops: laid out to this many cells of rock; a band is never thicker
   const WALL_MASS_REACH = 3;
   const PLAIN_SECRET_COVERS = ['banner', 'banner', 'shelf', 'shelf', 'statue', 'statue', 'lever', 'lever'];
@@ -369,7 +382,7 @@
       wd_icicles_gl_g: ICICLES_LONG, wd_icicles_gl_h: ICICLES_LONG, wd_frost_gl_a: { w: 14, lift: [4, 20], p: 1.5 }, wd_frost_gl_b: { w: 14, lift: [4, 26], p: 1.5 }, wd_frost_gl_c: { w: 16, lift: [4, 32], p: 1.5 },
       wd_ring_gl_a: { w: 15, lift: [18, 26], p: 1 }, wd_ring_gl_b: { w: 15, lift: [18, 26], p: 1 }, wd_post_gl_a: { w: 12, lift: [0, 2], p: 0.5 }, wd_post_gl_b: { w: 12, lift: [0, 2], p: 0.5 },
       wd_cloth_gl: { w: 14, lift: [14, 22], p: 0.5 }, wd_hole_gl_a: { w: 31, lift: [8, 36], p: 1 }, wd_hole_gl_b: { w: 31, lift: [8, 36], p: 1 } } },
-    rimHang: { per8: 4, kinds: { wd_icicles_gl_a: RIM_ICICLES, wd_icicles_gl_b: RIM_ICICLES, wd_icicles_gl_c: RIM_ICICLES } },
+    rimHang: { per8: 2, kinds: { wd_icicles_gl_d: RIM_ICICLES, wd_icicles_gl_e: RIM_ICICLES, wd_icicles_gl_f: RIM_ICICLES } },
     edges: { outerL: ['edge_outer_gl_a'], outerR: ['edge_outer_gl_b'], innerL: ['edge_inner_gl_b'], innerR: ['edge_inner_gl_a'], endL: ['edge_end_gl_b'], endR: ['edge_end_gl_a'] },
     pay: { n: 1, tier: 2 },
     flat: ['grate_gl_a', 'grate_gl_b', 'hatch_gl_a', 'hatch_gl_b', 'stairs_small_gl', 'web_nest_gl', 'ritual_circle_gl'],
@@ -439,13 +452,14 @@
   const REDBRICK_TRAP = { ...PLAIN_TRAP, ...HEWN_TRAP_RULE };
   // the glacier's plate is a slab of its own frosted stone, its spikes ice teeth; the slab is drawn darker and harder than painted, as at
   // its painted value it lay paler than the floor round it and its holes faded into the rime
-  // the glacier's wall face is drawn a third brighter than painted: at its painted value the face in the dark between the fires read
-  // 0.43 of the floor's luma (the concept 0.53), and a hall's outline sank into the shadow; a quarter brighter, 0.50 of the floor lit
-  // to the concept's
-  const GLACIER_WALL_GRADE = [1, 1.35, 0, 1];
-  // the red brick's wall face is drawn a little duller and darker than painted, its floor a little duller: under the ambient that lights
-  // the floor to the concept's the face read 0.6 of the floor's luma (the concept 0.51), both redder than the concept's
-  const REDBRICK_WALL_GRADE = [0.85, 0.88, 0, 1], REDBRICK_FLOOR_GRADE = [0.9, 1, 0, 1];
+  // the glacier's wall face is drawn a fifth darker than painted: its blocks are painted light with rime on the ledges, and at their painted
+  // value the face lay at L 25 against the concept's 20 and its luma over 0.55 of the floor's
+  const GLACIER_WALL_GRADE = [1, 0.8, 0, 1];
+  // the red brick's wall face is drawn a little duller than painted, its floor a little duller: the concept's bricks are dark bordeaux, and
+  // painted that dark the face reads 0.48 of the floor's luma (the concept 0.51) without darkening it in the grade
+  const REDBRICK_WALL_GRADE = [0.85, 1, 0, 1], REDBRICK_FLOOR_GRADE = [0.9, 1, 0, 1];
+  // its cap stones duller and lighter than painted: the concept's rim reads C 12 with tops a step over its brick face
+  const REDBRICK_TOP_GRADE = [0.7, 1.45, 0, 1];
   // a look's brightness in play against its concept frame, each read [the concept's, how far play may stray below and above it]:
   // tools/measure/floors_frame/reffloor.py measures the concept, tools/floorcheck.mjs play's frames (tools/lib/lookbright.mjs names the
   // reads: the floor's and the back wall face's median luma, the face's over the floor's, the fires' pools' over the floor's, the
@@ -465,8 +479,8 @@
   Object.assign(FLOOR_LOOKS, {
     redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, cavern: REDBRICK_CAVERN, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE, breaks: REDBRICK_BREAKS,
       doorArt: { frame: 'door_frame_rb', side: 'door_side_rb', sideOpening: [0.264, 0.168, 0.712, 0.961], stone: [0.8, 0.82, 0, 1], leaf: [0.8, 0.85] },
-      sheets: { floor: 'floor_rb_tex', floorPath: 'floorpath_rb_tex', wall: 'wall_rb_tex', top: 'walltop_rb_tex', rim: 'rim_rb_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: REDBRICK_FLOOR_GRADE, wallGrade: REDBRICK_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, bright: REDBRICK_BRIGHT, water: REDBRICK_WATER, waters: REDBRICK_WATERS, chasm: REDBRICK_CHASM, pitDrop: true, trap: REDBRICK_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, wallBand: WALL_BAND, raggedFog: true, webAnchor: WEB_ANCHOR,
+      sheets: { floor: 'floor_rb_tex', floorPath: 'floorpath_rb_tex', wall: 'wall_rb_tex', top: 'walltop_rb_tex', rim: 'rim_rb_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 256, rim: 256 },
+      skin: { floorGrade: REDBRICK_FLOOR_GRADE, wallGrade: REDBRICK_WALL_GRADE, topGrade: REDBRICK_TOP_GRADE, topTint: [1, 1, 1, 0] }, bright: REDBRICK_BRIGHT, water: REDBRICK_WATER, waters: REDBRICK_WATERS, chasm: REDBRICK_CHASM, pitDrop: true, trap: REDBRICK_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, wallBand: WALL_BAND, raggedFog: true, webAnchor: WEB_ANCHOR,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, guardroom: 3, winecellar: 3, dininghall: 3, cells: 2, dais: 1 },
       halls: [{ id: 'square', p: 4, round: [2.8, 3.6], rag: 0.5, edge: [-0.2, 0.7] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
@@ -476,8 +490,8 @@
     // (the glacier's floor sheet is painted at a saturation of 0.42 where the concept's floor reads 0.30: its floor grade takes a quarter off)
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, cavern: GLACIER_CAVERN, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE, breaks: GLACIER_BREAKS,
       doorArt: { frame: 'door_frame_gl', side: 'door_side_gl', sideOpening: [0.252, 0.246, 0.706, 0.961], stone: [0.9, 0.95, 0, 1], leaf: [0.55, 0.8] },
-      sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
-      skin: { floorGrade: [0.75, 1, 0, 1], wallGrade: GLACIER_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, bright: GLACIER_BRIGHT, water: GLACIER_WATER, waters: GLACIER_WATERS, chasm: GLACIER_CHASM, pitDrop: true, trap: GLACIER_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, topScatter: true, wallBand: WALL_BAND, raggedFog: true, webAnchor: WEB_ANCHOR,
+      sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', capFront: 'capfront_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 256, capFront: 256, rim: 256 },
+      skin: { floorGrade: [0.75, 1, 0, 1], wallGrade: GLACIER_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, bright: GLACIER_BRIGHT, water: GLACIER_WATER, waters: GLACIER_WATERS, chasm: GLACIER_CHASM, pitDrop: true, trap: GLACIER_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, topScatter: true, wallBand: SNOW_BAND, raggedFog: true, webAnchor: WEB_ANCHOR,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
       webs: ['dc_web_gl_a', 'dc_web_gl_b'], spun: { dc_web_gl_a: 1, dc_web_gl_b: 1, web_nest_gl: 1 }, banner: 0, biomeProps: false, dress: GLACIER_DRESS, light: hallsLit(GLACIER_LIGHT, GLACIER_BOSS_HALLS), bossHalls: GLACIER_BOSS_HALLS,
       // (lantern_crate_gl_b, a wide crate under snow with its lantern on its side, reads as a chest: no light is painted as it)
@@ -618,6 +632,14 @@
     return Object.entries(B.concept).flatMap(([k, v]) => { const t = B.tolerance[k];
       return [typeof v === 'number' && Number.isFinite(v) ? null : `reads ${k} as no number`,
         Array.isArray(t) && t.length === 2 && t.every(isSide) && t.some((q) => q !== null) ? null : `holds ${k} to no [below, above] tolerance`].filter(Boolean); }); };
+  // a wall band's course (CAP_COURSE): every span a [least, most] of px from 0, its front and gaps inside its blocks, its shades shares
+  const isSpan = (v) => Array.isArray(v) && v.length === 2 && v.every((q) => typeof q === 'number' && q >= 0) && v[0] <= v[1];
+  const courseIssues = (band) => { const C = band.course, S = C.side || {}, H = C.shade || {};
+    return [['block', 'lift', 'tone', 'hang'].every((k) => isSpan(C[k])) && isSpan(S.block) ? null : 'has a block, lift, tone or hang that is no [least, most] span',
+      C.front > 0 && C.front < band.cap ? null : `has a front that is no part of its ${band.cap} px cap`,
+      C.gap >= 0 && C.gap < C.block[0] && C.round >= 0 && C.round * 2 <= C.block[0] - C.gap ? null : 'has gaps or rounded corners that eat its narrowest block',
+      S.front > 0 && S.front < S.block[0] && S.width > 0 && S.inner >= 0 && S.jag >= 0 && S.width + S.inner + S.jag <= TILE ? null : `has a side column that is no part of a ${TILE} px cell`,
+      H.front > 0 && isShare(H.inner) && isShare(H.joint) && isShare(H.under) && H.lip > 0 && H.bare > 0 && isShare(C.bare) && isShare(S.bare) && Array.isArray(H.hang) && H.hang.length === 2 && H.hang.every(isShare) ? null : 'has no shares for its shades'].filter(Boolean); };
   const looksIssues = (looks, runs) => { const out = [];
     for (const [id, L] of Object.entries(looks)) {
       if (L.id !== id) out.push(`look ${id}: its id reads «${L.id}»`);
@@ -656,6 +678,7 @@
       if (L.wallBand && !(Number.isInteger(L.wallBand.reach) && L.wallBand.reach >= 1 && L.wallBand.reach <= WALL_MASS_REACH)) out.push(`look ${id}: its wall band reaches no whole 1 to ${WALL_MASS_REACH} cells of rock`);
       if (L.wallBand && !L.sheets.top) out.push(`look ${id}: a wall band with no wall-top sheet of its own`);
       if (L.wallBand && L.wallBand.cap !== undefined && !(L.wallBand.cap > 0 && L.wallBand.cap <= TILE)) out.push(`look ${id}: its wall band's cap is no 1 to ${TILE} px`);
+      if (L.wallBand && L.wallBand.course) courseIssues(L.wallBand).forEach((s) => out.push(`look ${id}: its wall band's course ${s}`));
       const slant = L.wallBand && L.wallBand.slant;
       if (slant && !(slant.rise >= 1 && slant.run >= 1 && slant.deep && SLANT_WALLS.every((wall) => Number.isInteger(slant.deep[wall]) && slant.deep[wall] >= 1))) out.push(`look ${id}: its wall band's slant has no rise, run and rows of rock by wall (${SLANT_WALLS.join(', ')})`); }
     for (const [mode, M] of Object.entries(runs)) { if (!M.looks) continue;

@@ -918,9 +918,14 @@
     const laysWater = (kind) => (LK) => !!(LK.waters && LK.waters.kinds[kind] && LK.waters.kinds[kind].n[1] > 0);
     // the kinds of frame a look has only when its data asks for them
     const LOOK_KIND_WANTED = { pit: (LK) => LK.relief.pit, rift: (LK) => LK.relief.rift, brink: (LK) => LK.relief.brink, bossfire: (LK) => hallFires(LK).length > 0,
-      leak: laysWater('leak'), fountain: laysWater('fountain'), stream: laysWater('stream') };
+      leak: laysWater('leak'), fountain: laysWater('fountain'), stream: laysWater('stream'), capcorner: (LK) => !!(LK.wallBand && LK.wallBand.course) };
     // the camera's centre and the hero's place for each kind of frame, read off a floor: null when the floor has none of it
     const LOOK_FOCUS = {
+      // a corner where a side wall's column of cap blocks runs up into a back wall's row of them
+      capcorner: (R) => { const m = R.map, W = m.W, caps = SCX.capCourses(m);
+        for (const [k, q] of caps) if (q.kind === 'side' && (caps.get(k - W) || {}).kind === 'back') { const x = (k % W + 0.5) * TILE, y = (Math.floor(k / W) + DECK_LEAD) * TILE;
+          return focusAt(m, x, y, floorNear(m, x, y, shownFloor(m))); }
+        return null; },
       pit: (R) => { const r = R.map.rooms.find((q) => q.shape === 'pit'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
       // a brink on the way: the pit in its hall, the hero on the floor beside its edge
       brink: (R) => { const pit = (R.map.brinks || [])[0]; if (!pit) return null; const [x, y] = meanOf(R.map, pit); return focusAt(R.map, x, y); },

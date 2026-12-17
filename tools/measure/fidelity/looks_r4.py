@@ -4,7 +4,8 @@ import os; ROOTP=(os.environ.get('ROOT') or os.path.abspath(__file__+'/../../../
 import sys,json,numpy as np
 from PIL import Image
 sys.path.insert(0,__file__.rsplit('/',1)[0]); from labc import *
-REF=ROOTP+'study/refs/'; SH=ROOTP+'frames/fidelity_r4/shots/'; OUT=ROOTP+'frames/fidelity_r4/boxes/'
+REF=ROOTP+'study/refs/'; SH=os.environ.get('SHOTS',ROOTP+'frames/fidelity_r4/shots/').rstrip('/')+'/'; OUT=os.environ.get('BOXES_OUT',ROOTP+'frames/fidelity_r4/boxes/')
+# GAME_BOXES=<json file>: the game's frames and boxes in place of the ones below (the r4 frames' boxes, which a later floor plan moves)
 BOXES={
  'redbrick':{'ref':(REF+'ref_floor_redbrick.png',{
     'floor':[(100,640,250,700),(1090,545,1240,590),(530,470,690,525),(1200,520,1300,555)],
@@ -22,6 +23,8 @@ BOXES={
     'floor':[(600,560,760,640),(1350,610,1600,650),(250,480,400,540),(800,620,940,700)],
     'wall':[(830,310,960,350),(1240,850,1400,880),(470,370,600,410),(1580,420,1720,445)],
     'rim':[(600,725,900,740),(1060,660,1460,672),(210,620,330,640),(1040,890,1200,905)]}}}}
+if os.environ.get('GAME_BOXES'):
+  for look,g in json.load(open(os.environ['GAME_BOXES'])).items(): BOXES[look]['game']={n:{k:[tuple(b) for b in v] for k,v in bx.items()} for n,bx in g.items()}
 def stats(a):
   L,C,H=LCH(a); A=lab(a); p=lambda v:[round(float(x),1) for x in np.percentile(v,[10,50,90])]
   g=np.abs(np.diff(L.reshape(-1)))  # crude

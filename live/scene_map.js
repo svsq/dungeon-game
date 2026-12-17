@@ -71,28 +71,80 @@
   // foot, the floor cells under a slanted back wall; spill, the cells past the band a slanted column's drawing reaches into;
   // lowCaps, the wall tops drawn only the band's `cap` px tall over a face; past, by cell, the test (X, Y) of the world px of it that
   // lie past the band's drawing, in the abyss
-  const BACK_STACK = 3, NO_SLANTS = { columns: [], stack: new Map(), foot: new Map(), spill: new Set(), lowCaps: new Set(), past: new Map() };
+  const BACK_STACK = 3, NO_SLANTS = { columns: [], stack: new Map(), foot: new Map(), spill: new Set(), lowCaps: new Set(), past: new Map(), caps: new Map() };
+  // ---------------- a wall band's caps laid as the concepts' separate blocks (data_looks.js CAP_COURSE) ----------------
+  // a line of blocks: along a row of rock for the caps on it, down a column of rock for a side wall's, laid from its own seed and the
+  // floor's. A block { a, b, lift, tone, hang, jag, u, v, bare } runs from a to b px along its line, its last `gap` px the joint to the next
+  const COURSE_LINES = new WeakMap(), COURSE_SALT = 997, COURSE_ALONG = { row: 0, column: 5003 };
+  const onArtGrid = (v) => Math.round(v / ART_PX) * ART_PX, inSpan = ([lo, hi], u) => lo + (hi - lo) * u;
+  const courseLine = (m, C, along, n) => { let lines = COURSE_LINES.get(C); if (!lines) COURSE_LINES.set(C, lines = new Map());
+    const salt = m.seed % COURSE_SALT, key = `${salt}/${along}/${n}`;
+    if (!lines.has(key)) lines.set(key, { blocks: [], seed: [n + COURSE_ALONG[along], salt], ...(along === 'row' ? { widths: C.block, bare: C.bare } : { widths: C.side.block, bare: C.side.bare }) });
+    return lines.get(key); };
+  const blockAt = (C, line, pos) => { const B = line.blocks, [s, t] = line.seed, r = (i, k) => rnd(s * 1.31 + i * 7.13 + k * 0.57, t * 0.71 + k * 3.3);
+    while (!B.length || B[B.length - 1].b <= pos) { const i = B.length, a = i ? B[i - 1].b : -onArtGrid(inSpan(line.widths, r(0, 9)));
+      B.push({ a, b: a + onArtGrid(inSpan(line.widths, r(i, 0))), lift: onArtGrid(inSpan(C.lift, r(i, 1))), tone: inSpan(C.tone, r(i, 2)), hang: onArtGrid(inSpan(C.hang, r(i, 3))),
+        jag: onArtGrid(C.side.jag * r(i, 4)), u: r(i, 5), v: r(i, 6), bare: r(i, 7) < line.bare }); }
+    let lo = 0, hi = B.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (B[mid].b <= pos) lo = mid + 1; else hi = mid; } return B[lo]; };
+  // how far a block's edge falls back at `pos` along its line, toward its rounded corners (0 on its flat), null in its joint
+  const edgeFall = (C, q, pos) => { const end = q.b - C.gap; if (pos >= end) return null; const d = Math.min(pos - q.a, end - pos), r = C.round;
+    return d >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - d) ** 2)); };
+  // the abyss past a course, as `past` tests (X, Y) of a cell: over a cap's blocks (notched as deep as their corners round at their
+  // joints), under a front rim's hung face, out past a side wall's blocks; `base(X)` the line the course stands on
+  const capPast = {
+    back: (m, C, cap, row, base) => { const line = courseLine(m, C, 'row', row);
+      return (X, Y) => { const q = blockAt(C, line, X), fall = edgeFall(C, q, X); return Y < base(X) - cap + (fall === null ? C.round : fall - q.lift); }; },
+    hang: (m, C, cap, row, base) => { const line = courseLine(m, C, 'row', row); return (X, Y) => Y >= base(X) + cap + blockAt(C, line, X).hang; },
+    side: (m, C, x, side) => { const line = courseLine(m, C, 'column', x), S = C.side, X0 = x * TILE;
+      return (X, Y) => { const q = blockAt(C, line, Y), fall = edgeFall(C, q, Y), inward = (fall === null ? C.round : fall) - q.jag;
+        return side > 0 ? X < X0 + TILE - S.inner - S.width - inward : X >= X0 + S.inner + S.width + inward; }; } };
+  // which course a cell of a band's wall top is drawn as: `back` on a back wall's face (or beside one, the corner going on along its
+  // row), `front` under the floor (or round its corner), `side` beside the floor or a face, its blocks running down the column with
+  // the floor `side` of it; none for a cell of the mass beyond
+  const capKindOf = (open, face, lowCap, x, y) => { const by = (i) => open(x + i, y) || face(x + i, y);
+    if (open(x, y - 1)) return { kind: 'front' };
+    if (lowCap(x, y)) return { kind: 'back' };
+    if (by(1) || by(-1)) return { kind: 'side', side: by(1) ? 1 : -1 };
+    if (lowCap(x - 1, y) || lowCap(x + 1, y)) return { kind: 'back' };
+    if (open(x - 1, y - 1) || open(x + 1, y - 1)) return { kind: 'front' };
+    if (open(x - 1, y + 1) || open(x + 1, y + 1)) return { kind: 'side', side: open(x + 1, y + 1) ? 1 : -1 };
+    return null; };
   const SLANTS = new WeakMap();
   const slantsOf = (m) => { const LK = SCX.drawnLook(m), spec = LK.wallBand && LK.wallBand.slant; if (!spec) return NO_SLANTS;
     const key = mapKey(m), kept = SLANTS.get(m); if (kept && kept.key === key) return kept.slants;
     const hid = SIM.Q.secretMask(m), W = m.W, cell = (x, y) => (x < 0 || y < 0 || x >= W || y >= m.H ? 0 : m.cells[y * W + x]);
     const open = (x, y) => { const v = cell(x, y); return v !== 0 && v !== 4 && !hid.has(y * W + x); };
-    const slants = { columns: [], stack: new Map(), foot: new Map(), spill: new Set(), lowCaps: new Set(), past: new Map() }, cap = LK.wallBand.cap || TILE;
+    const slants = { columns: [], stack: new Map(), foot: new Map(), spill: new Set(), lowCaps: new Set(), past: new Map(), caps: new Map() }, cap = LK.wallBand.cap || TILE, C = LK.wallBand.course;
     // (the columns are the ones the sim's bodies meet, sim_slants.js: a door's frame is drawn upright where it stands, so the wall it
     // stands in keeps its whole cells; a sconce rides its slant, torchY)
     for (const q of SIM.Q.wallSlants(m).columns) { const back = q.back;
       const column = { ...q, oL: q.from * TILE, oR: q.to * TILE }; slants.columns.push(column);
       const shiftAt = (X) => slantShift(column, (X - q.x * TILE) / TILE), top = (q.row - BACK_STACK + 1) * TILE - cap, foot = (q.row + 1) * TILE;
-      const past = back ? (X, Y) => Y < top + shiftAt(X) : (X, Y) => Y >= foot + shiftAt(X);
+      const capRow = back ? q.row - BACK_STACK : q.row, base = back ? (X) => (capRow + 1) * TILE + shiftAt(X) : (X) => capRow * TILE + shiftAt(X);
+      const past = C ? capPast[back ? 'back' : 'hang'](m, C, cap, capRow, base) : back ? (X, Y) => Y < top + shiftAt(X) : (X, Y) => Y >= foot + shiftAt(X);
+      const reach = q.cut;
       for (let n = 0; n < (back ? BACK_STACK : q.cut); n++) slants.stack.set((back ? q.row - 1 - n : q.row + n) * W + q.x, column);
-      for (let n = 0; n < q.cut; n++) slants.spill.add((back ? q.row - 1 - BACK_STACK - n : q.row + 1 + n) * W + q.x);
-      for (let n = 0; n <= q.cut; n++) slants.past.set((back ? q.row - BACK_STACK - n : q.row + n) * W + q.x, past);
+      for (let n = 0; n < reach; n++) slants.spill.add((back ? q.row - 1 - BACK_STACK - n : q.row + 1 + n) * W + q.x);
+      for (let n = 0; n <= reach; n++) slants.past.set((back ? q.row - BACK_STACK - n : q.row + n) * W + q.x, past);
       if (back) slants.foot.set(q.row * W + q.x, column); }
     const byFloor = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (open(x + i, y + j)) return true; return false; };
     if (cap < TILE) for (let y = 0; y < m.H; y++) for (let x = 0; x < W; x++) { const k = y * W + x;
       if (open(x, y) || open(x, y + 1) || open(x, y + 2) || !open(x, y + 3) || byFloor(x, y) || slants.stack.has(k)) continue;
       slants.lowCaps.add(k); slants.past.set(k, (X, Y) => Y < (y + 1) * TILE - cap); }
+    if (C) courseCaps(m, LK, C, cap, open, slants);
     SLANTS.set(m, { key, slants }); return slants; };
+  // a band's wall top cells by course (slants.caps), the abyss cut past each, and the rock under a front rim its face hangs into
+  function courseCaps(m, LK, C, cap, open, slants) { const W = m.W, RD = rockDist(m), reach = topReach(LK), at = (x, y) => y * W + x;
+    const face = (x, y) => !open(x, y) && (open(x, y + 1) || open(x, y + 2)), lowCap = (x, y) => slants.lowCaps.has(at(x, y));
+    const taken = (k) => slants.stack.has(k) || slants.spill.has(k);
+    for (let y = 0; y < m.H; y++) for (let x = 0; x < W; x++) { const k = at(x, y);
+      if (open(x, y) || face(x, y) || taken(k) || !(RD[k] > 0 && RD[k] <= reach)) continue;
+      const kind = capKindOf(open, face, lowCap, x, y); if (kind) slants.caps.set(k, kind); }
+    for (const [k, q] of slants.caps) { const x = k % W, y = Math.floor(k / W);
+      if (q.kind === 'back') slants.past.set(k, capPast.back(m, C, cap, y, () => (y + 1) * TILE));
+      else if (q.kind === 'side') slants.past.set(k, capPast.side(m, C, x, q.side));
+      else { const under = at(x, y + 1); if (y + 1 >= m.H || open(x, y + 1) || taken(under) || slants.caps.has(under) || slants.past.has(under) || RD[under] <= reach) continue;
+        slants.spill.add(under); slants.past.set(under, capPast.hang(m, C, cap, y, () => y * TILE)); } } }
   // how far a slanted wall lifts what hangs on its face at world px (x, y), in px (0 on a wall that is not slanted)
   const slantLift = (m, x, y) => { const column = slantsOf(m).stack.get(Math.floor(y / TILE) * m.W + Math.floor(x / TILE)); return column && column.back ? slantShift(column, (x - column.x * TILE) / TILE) : 0; };
   // a wall's grade and tint, for its sheets and for the stone set into it (a door's frame and piers)
@@ -105,6 +157,47 @@
   const ART_PX = 2, slantShift = (column, along) => Math.round(root.DUNGEON.slantRowsAt(column, along) * TILE / ART_PX) * ART_PX;
   // the strips a slanted column's flat marks (its shadows and lines) are laid in, each shifted with the slant: px wide
   const SLANT_STRIP = 4;
+  // where a piece `len` px long starts in a sheet `ts` px across, in shares: at `pos` on the world's grid where it fits whole, else
+  // as far in as it does
+  const sheetStart = (pos, len, ts) => { const s = ((pos % ts) + ts) % ts; return Math.min(s, ts - len) / ts; };
+  // the drawing of a band's caps as blocks (CAP_COURSE): runs of them along a row standing on a line base(X) (sheared by `slope` px a
+  // px across on a slanted column), a side wall's column of them; each block's top from the look's top sheet and its front from its
+  // front sheet, each from its own place there and in its own tone, a front rim's face hung under them from the wall sheet
+  function courseKit(m, B, LK, dark) {
+    const C = LK.wallBand.course, cap = LK.wallBand.cap, S = C.side, H = C.shade, TST = LK.tile.top, TSW = LK.tile.wall;
+    const frontTex = LK.sheets.capFront || B.top, TSF = LK.sheets.capFront ? LK.tile.capFront : TST, topU = topUniforms(B), wallU = wallUniforms(B);
+    const lit = (u, k) => ({ ...u, grade: [u.grade[0], u.grade[1] * k, u.grade[2], u.grade[3]] });
+    const piece = (tex, ts, x, y, w, h, slope, u, su, sv) => { const u0 = Math.floor(su * (ts - w) / ART_PX) * ART_PX / ts, v0 = Math.floor(sv * (ts - h) / ART_PX) * ART_PX / ts;
+      L.sprite(tex, 0, 0, { m: [1, slope, 0, 1, x, y], w, h, src: [u0, v0, u0 + w / ts, v0 + h / ts], u }); };
+    const wallPiece = (x, y, w, h, slope, u) => { const u0 = sheetStart(x, w, TSW), v0 = sheetStart(y, h, TSW); L.sprite(B.wall, 0, 0, { m: [1, slope, 0, 1, x, y], w, h, src: [u0, v0, u0 + w / TSW, v0 + h / TSW], u }); };
+    // the dark laid over a sheared strip from y(X) down h px, strip by strip along the slant
+    const shade = (x0, x1, y, h, a) => { for (let x = x0; x < x1; x += SLANT_STRIP) { const w = Math.min(SLANT_STRIP, x1 - x); dark(x, y(x + w / 2), w, h, a); } };
+    // the blocks of a row's line over [x0, x1): each piece of a block inside it drawn by `draw(q, x, w)`
+    const alongRow = (row, x0, x1, draw) => { const line = courseLine(m, C, 'row', row);
+      for (let x = x0; x < x1;) { const q = blockAt(C, line, x), end = Math.min(x1, q.b); if (x < q.b - C.gap) draw(q, x, Math.min(end, q.b - C.gap) - x, Math.min(end, q.b) - x); x = end; } };
+    // a cap block's top and front standing on y(X): its top `lift` px higher than the line's cap, its lip lit, its foot's joint dark
+    const topOf = (q) => (q.bare ? [frontTex, TSF, q.tone * H.bare] : [B.top, TST, q.tone]);
+    const block = (q, x, w, foot, slope) => { const y = foot - cap - q.lift, deep = cap - C.front + q.lift, [tex, ts, k] = topOf(q);
+      piece(tex, ts, x, y, w, deep, slope, lit(topU, k), q.u, q.v);
+      piece(tex, ts, x, y, w, ART_PX, slope, lit(topU, k * H.lip), q.u, q.v);
+      const fall = onArtGrid(deep / 3); shade(x, x + w, (P) => foot - C.front - fall + slope * (P - x), fall, H.under);
+      piece(frontTex, TSF, x, foot - C.front, w, C.front, slope, lit(topU, q.tone * H.front), q.v, q.u); };
+    const backRun = (x, row, base, slope) => alongRow(row, x * TILE, (x + 1) * TILE, (q, X, w) => block(q, X, w, base(X), slope));
+    // a front rim: its blocks with the floor's edge on their top, its face hung under them, darkening down into the abyss
+    const frontRun = (x, row, base, slope) => alongRow(row, x * TILE, (x + 1) * TILE, (q, X, w, span) => { const foot = base(X) + cap;
+      wallPiece(X, foot, span, q.hang, slope, lit(wallU, H.hang[0]));
+      const steps = q.hang / ART_PX; for (let k = 0; k < steps; k++) shade(X, X + span, (P) => base(P) + cap + k * ART_PX, ART_PX, 1 - inSpan(H.hang, (k + 1) / steps) / H.hang[0]);
+      shade(X, X + span, (P) => base(P) + cap, ART_PX, H.joint);
+      block(q, X, w, foot, slope); });
+    // a side wall's column: its blocks down the cell beside an inner face on the floor's side, each block's top over its front
+    const side = (x, y, { side: way }) => { const line = courseLine(m, C, 'column', x), X0 = x * TILE, inner = way > 0 ? X0 + TILE - S.inner : X0;
+      const x0 = way > 0 ? X0 + TILE - S.inner - S.width - S.jag : X0 + S.inner, w = S.width + S.jag;
+      wallPiece(inner, y * TILE, S.inner, TILE, 0, lit(wallU, H.inner));
+      for (let Y = y * TILE; Y < (y + 1) * TILE;) { const q = blockAt(C, line, Y), end = Math.min((y + 1) * TILE, q.b), body = q.b - C.gap - S.front;
+        if (Y < body) { const [tex, ts, k] = topOf(q); piece(tex, ts, x0, Y, w, Math.min(end, body) - Y, 0, lit(topU, k), q.u, q.v); }
+        if (Y < q.b - C.gap && end > body) { const y0 = Math.max(Y, body); piece(frontTex, TSF, x0, y0, w, Math.min(end, q.b - C.gap) - y0, 0, lit(topU, q.tone * H.front), q.v, q.u); }
+        Y = end; } };
+    return { back: (x, y) => backRun(x, y, () => (y + 1) * TILE, 0), front: (x, y) => frontRun(x, y, () => y * TILE, 0), side, backRun, frontRun }; }
   function bake(m) {
     const key = mapKey(m); if (BAKE.key === key) return; BAKE.key = key;
     const MW = m.W * TILE, MH = m.H * TILE, B = SCX.drawnBiome(m), LK = SCX.drawnLook(m), changed = cellsChanged(m, BAKE), kept = !!BAKE.tg && BAKE.tg.w === MW && BAKE.tg.h === MH;
@@ -140,8 +233,11 @@
     const QUARTER = Math.PI / 2, topAt = (x, y) => (LK.topScatter ? topBlockAt(x, y) : (X, Y) => [(X % TST) / TST, (Y % TST) / TST]);
     const topSprite = (x, y, o) => { const [u0, v0] = topAt(x, y)(x * TILE, y * TILE); return L.sprite(B.top, x * TILE, y * TILE, { w: TILE, h: TILE, src: [u0, v0, u0 + TILE / TST, v0 + TILE / TST], u: topUniforms(B), ...o }); };
     const lowCap = (x, y) => { const [u0, v0] = topAt(x, y)(x * TILE, y * TILE); L.sprite(B.top, x * TILE, (y + 1) * TILE - BAND.cap, { w: TILE, h: BAND.cap, src: [u0, v0, u0 + TILE / TST, v0 + TILE / TST], u: topUniforms(B) }); };
+    const COURSE = BAND && BAND.course ? courseKit(m, B, LK, dark) : null;
     function capCell(x, y) {
       if (!CAPPED) { tile(B.top, x, y, topUniforms(B), TST, LK.topScatter ? topBlockAt(x, y) : undefined); return; }
+      const course = COURSE && SLANT.caps.get(y * m.W + x);
+      if (course) { COURSE[course.kind](x, y, course); return; }
       if (SLANT.lowCaps.has(y * m.W + x)) { lowCap(x, y); return; }
       const side = openCell(x, y - 1) ? 0 : openCell(x + 1, y) ? 1 : openCell(x - 1, y) ? -1 : 0;
       topSprite(x, y, side ? { rot: side * QUARTER, pivot: [TILE / 2, TILE / 2] } : {}); }
@@ -149,10 +245,11 @@
     const slantSprite = (tex, column, y, u, ts, at, h = TILE) => { const X = column.x * TILE, [u0, v0] = at(X, y * TILE);
       L.sprite(tex, 0, 0, { m: [1, (column.oR - column.oL) / TILE, 0, 1, X, y * TILE + column.oL + TILE - h], w: TILE, h, src: [u0, v0, u0 + TILE / ts, v0 + TILE / ts], u }); };
     const wallAt = (X, Y) => [(X % TSW) / TSW, (Y % TSW) / TSW];
-    function slantColumn(column) { const { x, row } = column;
-      if (!column.back) { slantSprite(B.top, column, row, topUniforms(B), TST, topAt(x, row)); return; }
+    function slantColumn(column) { const { x, row } = column, slope = (column.oR - column.oL) / TILE, onSlant = (y) => (X) => y * TILE + column.oL + slope * (X - x * TILE);
+      if (!column.back) { if (COURSE) COURSE.frontRun(x, row, onSlant(row), slope); else slantSprite(B.top, column, row, topUniforms(B), TST, topAt(x, row)); return; }
       for (let n = 1; n < BACK_STACK; n++) slantSprite(B.wall, column, row - n, wallU(), TSW, wallAt);
-      slantSprite(B.top, column, row - BACK_STACK, topUniforms(B), TST, topAt(x, row - BACK_STACK), BAND.cap); }
+      if (COURSE) COURSE.backRun(x, row - BACK_STACK, onSlant(row - BACK_STACK + 1), slope);
+      else slantSprite(B.top, column, row - BACK_STACK, topUniforms(B), TST, topAt(x, row - BACK_STACK), BAND.cap); }
     // a slanted back wall's marks, strip by strip along its slant: the lip over its face, the dark at its foot and its shadow on the floor
     function slantMarks(column) { const X = column.x * TILE, foot = column.row * TILE;
       for (let sx = 0; sx < TILE; sx += SLANT_STRIP) { const Y = foot + slantShift(column, (sx + SLANT_STRIP / 2) / TILE);
@@ -524,5 +621,6 @@
 
   Object.assign(SCX, {
     ARCH, archNear, archWalk, TOP_LIFT, topTint, topUniforms, TOWN_LIGHT, TOWN_FACE, railPts, bake, lavaUnder, lavaTex, surgeTex, surgeBox, lavaGlowTex, swimTex, fallU, cliffTex, lavaNearTex,
-    crustTex, topTex, veinTex, waterTex, deepTex, bankTex, dropCells, SRC_KIND, SRC_DIR, openTex, voidTex, voidGrid, slantLift, torchY, wallUniforms, seenTex, spellFloor });
+    crustTex, topTex, veinTex, waterTex, deepTex, bankTex, dropCells, SRC_KIND, SRC_DIR, openTex, voidTex, voidGrid, slantLift, torchY, wallUniforms, seenTex, spellFloor,
+    capCourses: (m) => slantsOf(m).caps });
 })(typeof window !== 'undefined' ? window : globalThis);

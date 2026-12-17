@@ -28,6 +28,7 @@
     "floorpath_gl_tex": [512, 512],
     "wall_gl_tex": [512, 512],
     "walltop_gl_tex": [256, 256],
+    "capfront_gl_tex": [256, 256],
     "rim_gl_tex": [512, 512]
    },
    "groups": {
