@@ -1,6 +1,7 @@
 // live/dungeon_slants.js — the slanted stretches of a floor's walls: where the edge of the floor steps along a wall that runs across
 // the screen, the rock that sticks out is cut on a slant from step to step, so the wall runs obliquely instead of in a staircase of
-// whole cells. A pure reading of the cells (the walk and the blows keep the whole cells); the scene draws the wall along it.
+// whole cells. A pure reading of the cells: the sim walks its bodies and flies its shots along it (sim_slants.js), the scene draws the
+// wall along it.
 (function (root) {
   const DGX = root.DGX;
   // a wall across the screen by the side of the floor it stands on: `back` over the floor (its face seen), `front` under it (its top
@@ -49,5 +50,13 @@
       for (let n = 0; n < s.cut + spec.deep[s.wall]; n++) if (open(s.x, way > 0 ? s.row - 1 - n : s.row + n)) { out.push(`${where} is cut where there is no rock ${n} rows in`); break; } }
     return out; };
 
-  Object.assign(DGX, { wallSlants, slantIssues, SLANT_WALLS: Object.keys(WALLS) });
+  // a slant as its floor reads it: how far its line is moved at the share `along` of its column's width, in rows; the cells of rock
+  // it gives to the floor and the floor cell they open onto, [x, y] each; whether a point (x, y in cells) lies on the floor's side
+  // of its line
+  const slantRowsAt = (slant, along) => slant.from + (slant.to - slant.from) * along;
+  const slantCutCells = (slant) => { const way = WALLS[slant.wall].out; return Array.from({ length: slant.cut }, (_, n) => [slant.x, way > 0 ? slant.row - 1 - n : slant.row + n]); };
+  const slantFloorCell = (slant) => [slant.x, WALLS[slant.wall].out > 0 ? slant.row : slant.row - 1];
+  const slantFloorSide = (slant, x, y) => { const line = slant.row + slantRowsAt(slant, x - slant.x); return WALLS[slant.wall].out > 0 ? y >= line : y < line; };
+
+  Object.assign(DGX, { wallSlants, slantIssues, slantRowsAt, slantCutCells, slantFloorCell, slantFloorSide, SLANT_WALLS: Object.keys(WALLS) });
 })(typeof window !== 'undefined' ? window : globalThis);

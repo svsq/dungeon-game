@@ -186,7 +186,7 @@
   }
   // a thrown-away item lands on a free neighbouring cell and stays put until the hero has walked away from it and comes back
   function throwAway(R, h, it) {
-    const m = R.map, tx = Math.floor(h.x / TILE), ty = Math.floor(h.y / TILE), taken = (x, y) => R.drops.some((p) => Math.floor(p.x / TILE) === x && Math.floor(p.y / TILE) === y);
+    const m = R.map, [tx, ty] = SIMX.footCell(m, h.x, h.y), taken = (x, y) => R.drops.some((p) => Math.floor(p.x / TILE) === x && Math.floor(p.y / TILE) === y);
     let best = null;
     for (let r = 1; r <= 3 && !best; r++) for (let j = -r; j <= r && !best; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
       const x = tx + i, y = ty + j; if (cell(m, x, y) === 1 && !taken(x, y) && !SIMX.solids(R).some((o) => Math.hypot(o.x - (x * TILE + 16), o.y - (y * TILE + 18)) < o.r + 8)) { best = [x, y]; break; } }
@@ -303,7 +303,7 @@
     { const g = gooAt(m, h); if (g && h.gooIn !== g.id) ev(S, { k: 'goo', x: h.x, y: h.y }); h.gooIn = g ? g.id : -1; }
     m.goo = (m.goo || []).filter((g) => t < g.t0 + g.T); for (const g of m.goo) g.rNow = g.r * Math.min(1, (g.t0 + g.T - t) / GOO.dry);
     const moved = Math.hypot(h.x - ox, h.y - oy);
-    { const k = Math.floor(h.y / TILE) * m.W + Math.floor(h.x / TILE); if (m.cells[k] === 1) h.safe = [h.x, h.y]; }   // (firm ground to climb back onto, TASKS 476)
+    { const k = SIMX.footKey(m, h.x, h.y); if (m.cells[k] === 1) h.safe = [h.x, h.y]; }   // (firm ground to climb back onto, TASKS 476)
     if (moved > 0.02 && dashing) SIMX.hitProps(S, R, h.x, h.y, K.R, undefined, undefined, true);
     if (moved > 0.02) {
       const hits = R.propHit || (R.propHit = {});

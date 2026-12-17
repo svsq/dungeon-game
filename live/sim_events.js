@@ -114,7 +114,7 @@
         E.hurtT = S.t; E.hits--; ev(S, { k: 'captive', x: o.x, y: o.y - 40, hurt: 1 });
         if (E.hits <= 0) { E.st = 'done'; E.lost = 1; E.t1 = S.t; R.msg = { s: TXT('EVENTS.captive.lost'), t: S.t, d: 4 }; ev(S, { k: 'captive', x: o.x, y: o.y, gone: 1 }); S.saveN++; return; } }
       const home = captiveGoalReached(R, o.x, o.y); if (home) { E.goal = home; eventDone(S, R, E); return; }
-      const dx = h.x - o.x, dy = h.y - o.y, d = Math.hypot(dx, dy), F = SIMX.flow(m, Math.floor(h.x / TILE), Math.floor(h.y / TILE)), here = F[Math.floor(o.y / TILE) * m.W + Math.floor(o.x / TILE)];
+      const dx = h.x - o.x, dy = h.y - o.y, d = Math.hypot(dx, dy), F = SIMX.flow(m, ...SIMX.footCell(m, h.x, h.y)), here = F[SIMX.footKey(m, o.x, o.y)];
       const go = !foes.length && d > P.gap && here >= 0 ? 1 : 0;
       SIMX.steer(o, P, m, F, go, dx, dy, 1e9); if (!go) { const k = Math.exp(-14 * SIMX.DT); o.vx *= k; o.vy *= k; }
       SIMX.move(m, o, o.vx * SIMX.DT, o.vy * SIMX.DT, P.r, true); SIMX.shove(m, o, P.r, true, SIMX.solids(R));

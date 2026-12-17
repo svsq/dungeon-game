@@ -1,7 +1,7 @@
 // live/sim_core.js — the sim's base: constants, rng, the event bus S.ev and the run's log, run and stage lookups, map queries (cells, collisions, water, lava, webs, flow fields, sight) and the camera clamp.
 // One of the sim's files (ARCHITECTURE.md §4.2): names from earlier files come from SIMX at load, calls into later ones go through SIMX.
 (function (root) {
-  const SIMX = (root.SIMX = root.SIMX || {}), { rev, waterSet } = SIMX;
+  const SIMX = (root.SIMX = root.SIMX || {}), { rev, waterSet, slantFloorAt, footCell } = SIMX;
   const D = root.DATA || require('./data.js'), DG = root.DUNGEON || require('./dungeon.js');
   const { TILE, ENEMIES, BAL, ELITE, eliteK, windOf, under, ELITE_MODS, BASES, CONSUMABLES, RARITY, AFFIXES, ABILITIES, META, UI } = D;
   const DT = 1 / 120;
@@ -120,7 +120,7 @@
         for (let u = u0; u <= u1; u++) for (const v of [v0 - 1, v0 + 2]) { const q = (hor ? v : u) * m.W + (hor ? u : v); if (m.cells[q] === 3) r.add(q); } } }
     return r.has(k); };
   const solidAt = (m, x, y, mon, lavaOk) => { const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE), c = cell(m, tx, ty);
-    if (c === 3) { const k = ty * m.W + tx; if (railed(m, k)) return true; if (!mon && sealedOut(m, tx, ty)) return true; if (crustAt(m, k)) return !!mon && !lavaOk; return !lavaOk && !(!mon && m.arenaLava && m.arenaLava.includes(k)); } if (lavaOk === 2 && (c === 0 ? chasm(m, tx, ty) : c === 6 && pitAt(m, tx, ty))) return false; return c !== 1; };
+    if (c === 3) { const k = ty * m.W + tx; if (railed(m, k)) return true; if (!mon && sealedOut(m, tx, ty)) return true; if (crustAt(m, k)) return !!mon && !lavaOk; return !lavaOk && !(!mon && m.arenaLava && m.arenaLava.includes(k)); } if (lavaOk === 2 && (c === 0 ? chasm(m, tx, ty) : c === 6 && pitAt(m, tx, ty))) return false; return c !== 1 && !(c === 0 && slantFloorAt(m, x, y)); };
   // the brink (TASKS 476, data.js BRINK): a cell a monster sinks or falls in; whether one can be pushed off at all; the drop cell
   // within `near` of it, if any (nearest first); whether a blow from (sx, sy) drives it at a drop
   const dropCell = (m, tx, ty) => (cell(m, tx, ty) === 3 && !crustAt(m, ty * m.W + tx)) || fallsAt(m, tx, ty);
@@ -261,7 +261,7 @@
   // where along the segment (0..1) it comes closest to the point, and how close
   const nearOnSegment = (px, py, x0, y0, x1, y1) => { const dx = x1 - x0, dy = y1 - y0, len2 = dx * dx + dy * dy, u = len2 ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / len2)) : 0;
     return { u, dist: Math.hypot(x0 + dx * u - px, y0 + dy * u - py) }; };
-  const losClear = (m, x0, y0, x1, y1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 10), wall = (x, y) => solidC(m, Math.floor(x / TILE), Math.floor(y / TILE));
+  const losClear = (m, x0, y0, x1, y1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 10), wall = (x, y) => solidC(m, Math.floor(x / TILE), Math.floor(y / TILE)) && !slantFloorAt(m, x, y);
     let cx = Math.floor(x0 / TILE), cy = Math.floor(y0 / TILE);
     for (let i = 1; i <= n; i++) { const u = i / n, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, nx = Math.floor(x / TILE), ny = Math.floor(y / TILE);
       if (pinch(m, cx, cy, nx, ny)) return false; cx = nx; cy = ny; if (i < n && wall(x, y - 8) && wall(x, y)) return false; } return true; };
@@ -332,7 +332,7 @@
   const REV = { arr: null, k: '' };
   const CHOICE = new WeakMap();
   function reveal(R, arrive) {
-    const m = R.map, h = R.hero, W = m.W, tx = Math.floor(h.x / TILE), ty = Math.floor(h.y / TILE), ri2 = DG.roomAt(m, h.x, h.y);
+    const m = R.map, h = R.hero, W = m.W, [tx, ty] = footCell(m, h.x, h.y), ri2 = DG.roomAt(m, h.x, h.y);
     const k = tx + ':' + ty + ':' + rev(m);
     if (REV.arr === R.seen && REV.k === k) return ri2;
     REV.arr = R.seen; REV.k = k;
