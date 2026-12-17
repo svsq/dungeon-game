@@ -484,7 +484,7 @@
     const WAX = { grade: [0.8, 0.55, 0, 1] }, WAX_T = { grade: [0.9, 0.8, 0, 1] };
     // candles standing on a table are one painted piece with it (table_candles): the pair drawn apart never sat right
     const onTable = (c) => m.decor.find((t) => t.n === 'table' && Math.abs(t.x - c.x) <= 6 && c.y - t.y === 1);
-    const BROKEN_AS = { wreck_cv: D.WRECK.rest };
+    const BROKEN_AS = { wreck_cv: D.WRECK.rest }, LOOK = D.floorLookOf(m), standsBroken = (d) => !!BROKEN_AS[d.n] || !!D.leftStanding(LOOK, d);
     const lit = new Set(m.decor.filter((c) => c.n === 'candles' && c.lift).map(onTable).filter(Boolean));
     // a chain fence on the plateau's edge (TASKS 405): iron posts with a cap, two chains of links sagging between them, on the art grid
     // (struck or brushed, TASKS 466, its chains swing: the sag beats and dies away)
@@ -508,7 +508,7 @@
     // what a prop is drawn as: its broken or its look's painting, the old one while the look's has no art yet; a look's own piece with
     // no art yet is left out until its batch comes in
     const paintOf = (d) => [(d.broken && BROKEN_AS[d.n]) || d.alt, d.n].find((n) => n && window.ASSETS[n]);
-    m.decor.forEach((d, i) => { if ((!d.wall || d.n === 'shop_sign') && d.secret === undefined && d.n !== 'bones' && !(d.broken && !BROKEN_AS[d.n]) && d.openT === undefined && !d.steps && d.n !== 'fence_mg' && !(d.n === 'candles' && d.lift && onTable(d)) && vis(d.x, d.y) && !hid(d) && paintOf(d)) Y.push([d.y, () => drawProp(lit.has(d) ? 'table_candles' : paintOf(d), sx(d.x), sy(d.y) - (d.lift || 0), { dy: d.rail ? -12 : 4, k: GLOW[d.n] || d.role === 'edge' || m.town ? d.s || 1 : 1, flip: (d.role === 'edge' && !!d.f) || !!d.mir, j: jig('d' + i), warm: m.cliff && SCX.warmsBy(d.alt || d.n) ? HERO.lavaWarm(d.x, d.y) : 0, u: lit.has(d) ? WAX_T : d.n === 'candles' ? WAX : /^shroom_[ab]$/.test(d.n) ? { grade: [0.9, 0.72, 0, 1] } : m.town ? TOWN_TONE[d.n] : LOOK_TONE[d.alt || d.n], lit: m.town && d.role === 'tree' ? fireSide(d) : null })]); });   // lift: candles standing on a table
+    m.decor.forEach((d, i) => { if ((!d.wall || d.n === 'shop_sign') && d.secret === undefined && d.n !== 'bones' && !(d.broken && !standsBroken(d)) && d.openT === undefined && !d.steps && d.n !== 'fence_mg' && !(d.n === 'candles' && d.lift && onTable(d)) && vis(d.x, d.y) && !hid(d) && paintOf(d)) Y.push([d.y, () => drawProp(lit.has(d) ? 'table_candles' : paintOf(d), sx(d.x), sy(d.y) - (d.lift || 0), { dy: d.rail ? -12 : 4, k: GLOW[d.n] || d.role === 'edge' || m.town ? d.s || 1 : 1, flip: (d.role === 'edge' && !!d.f) || !!d.mir, j: jig('d' + i), warm: m.cliff && SCX.warmsBy(d.alt || d.n) ? HERO.lavaWarm(d.x, d.y) : 0, u: lit.has(d) ? WAX_T : d.n === 'candles' ? WAX : /^shroom_[ab]$/.test(d.n) ? { grade: [0.9, 0.72, 0, 1] } : m.town ? TOWN_TONE[d.n] : LOOK_TONE[d.alt || d.n], lit: m.town && d.role === 'tree' ? fireSide(d) : null })]); });   // lift: candles standing on a table
     // the Altar of Souls' candle flames are the altar's own, sorted right after it (TASKS 2009: in the fx pass they burnt over a hero
     // behind it or in front of it alike, flickering holes in him)
     if (m.town && vis(m.town.svc.altar.x, m.town.svc.altar.y)) { const A = m.town.svc.altar; Y.push([A.y, () => { G.blend('emit'); [-21, -12, 16, 26].forEach((dx, i) => flameAt(sx(A.x) + dx, sy(A.y) - 53, 7, 13, [1, 0.72, 0.3], i * 7 + 3, Math.sin(t * 2.3 + i), t)); G.blend(); }]); }

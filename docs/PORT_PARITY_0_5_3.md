@@ -2055,6 +2055,18 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] предел куч и костей в одетом зале (`fill`)
 - [ ] нормы обоих обликов и тусклее пятна стоячих фонарей
 
+## 120. Ящик под фонарём ледника бьётся, фонарь остаётся стоять (2384)
+
+**Что делает JS.** Запись разбиваемой вещи облика может иметь `leaves` — вещь облика, которая остаётся стоять на месте разбитой. У ледника ящик и бочонок под фонарём (`lantern_crate_gl_a`, `lantern_keg_gl`, а также `torch_stand` и `candelabra`, нарисованные ими) бьются с одного удара как ящик (`CRATE`: доски, звук, плата горшка), а на полу остаётся отдельный фонарь `lantern_gl` (22×36 px) со своим огнём и тем же пятном света: разбитая вещь получает `alt = leaves`, свет и пламя берутся по её новой картинке (`light.stand`, `light.flame`). Запись `breaks` может стоять и на имени, которое облик рисует своей вещью (`alt`). Кирпич без изменений. Новый QA-кадр `glacier_lampleft`.
+
+**Где.** `live/data_looks.js` (`LAMP_CRATE_GL`, `GLACIER_BREAKS`, `leftStanding`, `breakIssues`, `lantern_gl` в размерах и свете), `live/sim_world.js` (`breakDecor`), `live/scene_world.js` (разбитая вещь с `leaves` рисуется), `live/scene_qa.js` (`lampleft`), `live/sizes.js`, арт `lantern_gl`, `art/texture_budget.json` (пропсов ледника 54 → 55).
+
+**Проверка JS.** `floorLooksBreaksCheck` (`leftStandingIssues`: разбитая вещь не мешает проходу, нарисована как `leaves`, свет и пламя у неё есть), `floorLooksPropSizeCheck`, `breakableCheck`, `floorcheck.mjs` (`glacier_lampleft`).
+
+- [ ] поле `leaves` у записи разбиваемой вещи
+- [ ] ящик и бочонок под фонарём ледника бьются, фонарь стоит и светит
+- [ ] картинка `lantern_gl`
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.

@@ -917,7 +917,10 @@
     // whether a look's small waters (data_looks.js `waters`) lay the kind on some floors
     const laysWater = (kind) => (LK) => !!(LK.waters && LK.waters.kinds[kind] && LK.waters.kinds[kind].n[1] > 0);
     // the kinds of frame a look has only when its data asks for them
-    const LOOK_KIND_WANTED = { pit: (LK) => LK.relief.pit, rift: (LK) => LK.relief.rift, brink: (LK) => LK.relief.brink, bossfire: (LK) => hallFires(LK).length > 0,
+    const brokenLongAgo = (R, LK, which) => { const d = R.map.decor.find((o) => o.solid && !o.wall && LK.breaks[o.n] && which(o)); if (!d) return null;
+      Object.assign(d, { broken: 1, brokeT: LONG_AGO, solid: 0 }, D.leftStanding(LK, d) ? { alt: D.leftStanding(LK, d) } : {});
+      return focusAt(R.map, d.x, d.y, floorNear(R.map, d.x, d.y + DECK_LEAD * TILE)); };
+    const LOOK_KIND_WANTED = { lampleft: (LK) => Object.values(LK.breaks).some((B) => B.leaves), pit: (LK) => LK.relief.pit, rift: (LK) => LK.relief.rift, brink: (LK) => LK.relief.brink, bossfire: (LK) => hallFires(LK).length > 0,
       leak: laysWater('leak'), fountain: laysWater('fountain'), stream: laysWater('stream'), capcorner: (LK) => !!(LK.wallBand && LK.wallBand.course) };
     // the camera's centre and the hero's place for each kind of frame, read off a floor: null when the floor has none of it
     const LOOK_FOCUS = {
@@ -955,8 +958,9 @@
       wall: (R, LK) => { const hung = R.map.decor.filter((d) => d.wall && LK.dress.wall && LK.dress.wall.kinds[d.n]); if (!hung.length) return null;
         const best = hung.map((d) => [hung.filter((o) => inView(d, o)).length, d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x, best.y + DECK_LEAD * TILE)); },
       // a breakable of the look broken long ago (data_looks.js `breaks`): no prop left, its planks lying where they fell
-      broken: (R, LK) => { const d = R.map.decor.find((o) => o.solid && !o.wall && LK.breaks[o.n]); if (!d) return null; Object.assign(d, { broken: 1, brokeT: LONG_AGO, solid: 0 });
-        return focusAt(R.map, d.x, d.y, floorNear(R.map, d.x, d.y + DECK_LEAD * TILE)); },
+      broken: (R, LK) => brokenLongAgo(R, LK, (d) => !D.leftStanding(LK, d)),
+      // a lamp on a crate broken long ago (a `breaks` record that `leaves` a piece): its lamp standing in the planks, still lit
+      lampleft: (R, LK) => brokenLongAgo(R, LK, (d) => !!D.leftStanding(LK, d)),
       // the standing lights painted as the look's own (a lantern on a crate), their flames where the painting holds them, as many as one frame takes
       lamp: (R, LK) => { const lit = R.map.decor.filter((d) => !d.wall && (LK.light.flame || {})[d.alt || d.n]); if (!lit.length) return null;
         const best = lit.map((d) => [lit.filter((o) => inView(d, o)).length, d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x, best.y + DECK_LEAD * TILE)); },

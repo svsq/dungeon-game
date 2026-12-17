@@ -97,6 +97,19 @@
   // a look's breakable props (data_looks.js `breaks`): every one standing on its floors breaks, takes its blows and no fewer, lets its cells go,
   // pays only as its pot does (coins or a potion) and keeps the floor's books; a look without the field (the caves, the magma) breaks none of its props
   const BREAK_SEEDS = [1, 2, 3], BREAK_GAP = 1, OWN_BREAKABLES = ['wreck_cv', 'bookshelf'], POTIONS = ['hp_potion', 'mp_potion'];
+  // a breakable that leaves a piece standing (a lamp on a crate): broken, it stands no more in the way, is painted as that piece and,
+  // a light before, is lit and burns as it (data_looks.js light.stand, light.flame)
+  function leftStandingIssues(out) {
+    for (const [mode, f] of D.LOOK_FLOORS) { let found = false, L = null;
+      for (const sd of BREAK_SEEDS) { const S = spawn(0, {}); S.run = newRun(S, mode, sd); if (f > 1) SIMX.enterFloor(S, S.run, f); S.screen = 'play'; const R = S.run, m = R.map;
+        L = D.floorLookOf(m); if (!Object.values(L.breaks).some((B) => B.leaves)) break;
+        for (const d of m.decor.filter((o) => SIMX.breakable(m, o) && D.leftStanding(L, o))) { found = true; const was = d.alt || d.n, left = D.leftStanding(L, d), tag = `breaks: ${mode} ${sd}/${f} ${was}`;
+          for (let i = 0; i < L.breaks[d.n].hp; i++) { S.t += BREAK_GAP; SIMX.BREAKABLE[d.n].hit(S, R, d); }
+          if (!d.broken || d.solid) out.push(`${tag}: still stands in the way after its blows`);
+          if (d.alt !== left) out.push(`${tag}: broken, it is painted as ${d.alt || d.n}, not the ${left} it leaves`);
+          for (const k of ['stand', 'flame']) if ((L.light[k] || {})[was] && !(L.light[k] || {})[left]) out.push(`${tag}: its light's ${k} goes out with the crate, the ${left} it leaves has none`); } }
+      if (!found && L && Object.values(L.breaks).some((B) => B.leaves)) out.push(`breaks: ${mode} floor ${f} lays no prop that leaves a piece standing on ${BREAK_SEEDS.length} seeds`); }
+  }
   function breaksCheck(out) {
     const named = {};
     for (const sd of BREAK_SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const S = spawn(0, {}); S.run = newRun(S, mode, sd); if (f > 1) SIMX.enterFloor(S, S.run, f); S.screen = 'play';
@@ -113,6 +126,7 @@
       for (const o of R.drops.slice(drops0)) if (!(o.kind === 'gold' || (o.kind === 'item' && POTIONS.includes(o.item.b)))) out.push(`${tag}: ${d.n} pays ${o.kind} ${o.item ? o.item.b : ''}, more than a pot`);
       if (SIMX.lootAudit(R).off) out.push(`${tag}: breaking ${d.n} puts the floor's books off by ${SIMX.lootAudit(R).off}`); }
     for (const id of Object.keys(D.FLOOR_LOOKS)) if (Object.keys(D.FLOOR_LOOKS[id].breaks).length && named[id] === 0) out.push(`breaks: no breakable prop of ${id} on ${BREAK_SEEDS.length} seeds`);
+    leftStandingIssues(out);
     for (const mode of ['cave', 'magma']) for (const sd of BREAK_SEEDS) { const S = spawn(0, {}), R = newRun(S, mode, sd), m = R.map;
       const odd = m.decor.filter((o) => SIMX.breakable(m, o) && !OWN_BREAKABLES.includes(o.n)); if (odd.length) out.push(`breaks: ${mode} ${sd} breaks ${odd.map((o) => o.n).join(', ')}`); }
     const bad = { ...D.FLOOR_LOOKS, bad_breaks: { ...D.FLOOR_LOOKS.redbrick, id: 'bad_breaks', breaks: { statue: { hp: 0, loot: 'pot', kind: 'crate', debris: ['wood', 1, 1] } } } };

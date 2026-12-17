@@ -187,7 +187,8 @@
     d.openT = S.t; ev(S, { k: 'summon', x: d.x, y: d.y - 14 }); R.msg = { s: TXT('sim_world.coffin.msg'), t: S.t, d: 2 }; }
   // a prop broken where it stands: drawn no more (or as its wreckage), the cells it held let go, the break heard
   const spanKeys = (m, d) => { const s = d.span || 0, row = Math.floor(d.y / TILE) * m.W; return Array.from({ length: 2 * s + 1 }, (_, i) => row + Math.floor((d.x + (i - s) * TILE) / TILE)); };
-  function breakDecor(S, R, d, kind) { d.broken = 1; d.brokeT = S.t; d.solid = 0; mapw.blockLift(R.map, ...spanKeys(R.map, d)); ev(S, { k: 'break', x: d.x, y: d.y, kind }); }
+  // a prop that leaves a piece of itself standing is painted and lit as that piece from now on (D.leftStanding)
+  function breakDecor(S, R, d, kind) { const left = D.leftStanding(D.floorLookOf(R.map), d); if (left) d.alt = left; d.broken = 1; d.brokeT = S.t; d.solid = 0; mapw.blockLift(R.map, ...spanKeys(R.map, d)); ev(S, { k: 'break', x: d.x, y: d.y, kind }); }
   // a wreck gives way to its third blow (TASKS 1361): what was left aboard, or who was
   function hitWreck(S, R, d) { const m = R.map, W0 = D.WRECK; d.hits = (d.hits || 0) + 1; if (d.hits < W0.hp) return;
     breakDecor(S, R, d, 'crate'); R.trauma = Math.min(1, R.trauma + 0.3);

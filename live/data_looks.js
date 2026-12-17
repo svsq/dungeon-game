@@ -190,13 +190,13 @@
     chamber: { ...REDBRICK_CAVERN.chamber, box: [[10, 13], [9, 10]] }, hubForms: GLACIER_HUB_FORMS, forms: GLACIER_HALL_FORMS,
     shape: { halls: 0.3, width: 6, corridors: 0.1, straight: [0.25, 0.5], rooms: 7, biggest: 0.22, forms: 3, spread: 1.8, doors: 0.15, rings: 0.4, choice: 0.4, aspect: 1.2, teeth: 6 } };
   // a breakable prop: hp, the blows it takes; loot, the pot whose drops it pays (sim_world.js POT_DROPS); kind, the break it sounds as;
-  // debris, what it leaves on the floor [material, pieces, spread] (scene_actors.js DEBRIS_LOOK). The lamps on crates stay whole: their
-  // light is the hall's
+  // debris, what it leaves on the floor [material, pieces, spread] (scene_actors.js DEBRIS_LOOK); leaves, the piece of the look left standing
+  // where it broke, painted and lit as itself (a lamp on a crate leaves its lamp: its light is the hall's)
   const CASK = { hp: 2, loot: 'pot', kind: 'barrel', debris: ['wood', 10, 1.3] }, CRATE = { hp: 1, loot: 'pot', kind: 'crate', debris: ['wood', 8, 1] },
-    SMALL = { hp: 1, loot: 'pot', kind: 'crate', debris: ['wood', 5, 0.8] };
+    SMALL = { hp: 1, loot: 'pot', kind: 'crate', debris: ['wood', 5, 0.8] }, LAMP_CRATE_GL = { ...CRATE, leaves: 'lantern_gl' };
   const REDBRICK_BREAKS = { barrel_cradle_rb_a: CASK, barrel_cradle_rb_b: CASK, bottle_crate_rb_a: CRATE, bottle_crate_rb_b: CRATE, arrows_crate_rb: CRATE, bucket_rb: SMALL, wicker_flask_rb: SMALL };
   const GLACIER_BREAKS = { barrel_cradle_gl_a: CASK, barrel_cradle_gl_b: CASK, barrel_open_gl: CASK, keg_gl_a: CRATE, keg_gl_b: CRATE, frost_crate_gl: CRATE, arrows_crate_gl: CRATE,
-    sacks_gl_a: SMALL, sacks_gl_b: SMALL };
+    sacks_gl_a: SMALL, sacks_gl_b: SMALL, lantern_crate_gl_a: LAMP_CRATE_GL, lantern_keg_gl: LAMP_CRATE_GL, torch_stand: LAMP_CRATE_GL, candelabra: LAMP_CRATE_GL };
   const REDBRICK_PROP_SIZE = {
       rack_sword_rb_a: [109, 64, 'wood'], rack_sword_rb_b: [84, 64, 'wood'], rack_spear_rb: [82, 64, 'wood'], stove_rb: [40, 64, 'metal'],
       shields_rb: [72, 64, 'metal'], barrel_cradle_rb_a: [73, 64, 'wood'], barrel_cradle_rb_b: [40, 60, 'wood'], wine_rack_rb_a: [67, 64, 'wood'],
@@ -365,7 +365,7 @@
       rack_sword_gl_a: [96, 47, 'wood'], rack_spear_gl: [68, 49, 'wood'], grindstone_gl: [56, 64, 'stone'], shields_gl: [104, 50, 'metal'],
       barrel_cradle_gl_a: [88, 63, 'wood'], wine_rack_gl_a: [73, 64, 'wood'], ice_pile_gl: [92, 64, 'crystal'], cauldron_gl: [60, 54, 'metal'],
       long_table_gl_a: [144, 59, 'wood'], brazier_gl: [52, 64, 'metal'], dummy_gl: [48, 64, 'wood'], stairs_gl: [96, 59, 'stone'],
-      rack_sword_gl_b: [79, 64, 'wood'], rack_axe_gl: [70, 51, 'wood'], lantern_crate_gl_a: [41, 64, 'wood'], lantern_crate_gl_b: [66, 46, 'wood'], lantern_keg_gl: [27, 64, 'wood'],
+      rack_sword_gl_b: [79, 64, 'wood'], rack_axe_gl: [70, 51, 'wood'], lantern_crate_gl_a: [41, 64, 'wood'], lantern_crate_gl_b: [66, 46, 'wood'], lantern_keg_gl: [27, 64, 'wood'], lantern_gl: [22, 36, 'metal'],
       trough_gl: [64, 28, 'wood'], arrows_crate_gl: [67, 64, 'wood'], frost_crate_gl: [54, 56, 'wood'], ice_block_gl: [52, 50, 'crystal'],
       hoop_gl: [48, 19, 'metal'], rope_gl_a: [34, 30, 'cloth'], rope_gl_b: [40, 23, 'cloth'], campring_gl: [89, 40, 'stone'],
       barrel_cradle_gl_b: [79, 60, 'wood'], keg_gl_a: [33, 46, 'wood'], keg_gl_b: [39, 44, 'wood'], barrel_open_gl: [42, 56, 'wood'],
@@ -439,8 +439,8 @@
       ice_pile_gl: { reach: 2, up: 30, r: 90, amt: 0.45, col: ICE_GLOW },
     },
     // (at 1.5 the lanterns' pools stood 1.66 over the floor against the concept's 1.32)
-    stand: { lantern_crate_gl_a: [220, 1.28, LANTERN_GL], lantern_crate_gl_b: [200, 1.19, LANTERN_GL], lantern_keg_gl: [220, 1.28, LANTERN_GL] },
-    flame: { lantern_crate_gl_a: [[0, 36, 6, 10]], lantern_crate_gl_b: [[26, 14, 5, 9]], lantern_keg_gl: [[0, 38, 6, 10]] },
+    stand: { lantern_crate_gl_a: [220, 1.28, LANTERN_GL], lantern_crate_gl_b: [200, 1.19, LANTERN_GL], lantern_keg_gl: [220, 1.28, LANTERN_GL], lantern_gl: [200, 1.19, LANTERN_GL] },
+    flame: { lantern_crate_gl_a: [[0, 36, 6, 10]], lantern_crate_gl_b: [[26, 14, 5, 9]], lantern_keg_gl: [[0, 38, 6, 10]], lantern_gl: [[0, 9, 6, 10]] },
     lows: { r: 210, amt: 0.4, col: ICE_GLOW, step: 5 },
     tone: { ice_column_gl: [0.68, 0.74, 0.82], ice_altar_gl: [0.8, 0.84, 0.9] },
     scene: { amb: [0.16, 0.165, 0.18], ambK: 0.9, ambLvl: 2.1, torch: [1, 0.76, 0.5], torchR: 0.7, candle: [1, 0.78, 0.54], candleP: 1, rock: [0.018, 0.026, 0.045], litSat: 1 },
@@ -547,6 +547,8 @@
   // (a biome with no look of its own, the town's, is drawn as a plain look of it)
   const PLAIN_LOOKS = new Map(), plainLook = (biome) => { if (!PLAIN_LOOKS.has(biome)) PLAIN_LOOKS.set(biome, define(biome, { biome })); return PLAIN_LOOKS.get(biome); };
   const floorLookOf = (st) => FLOOR_LOOKS[st.look || st.biome] || plainLook(st.biome);
+  // what a look's prop leaves standing once broken (its `breaks` record's `leaves`), nothing for most
+  const leftStanding = (L, d) => (L.breaks[d.n] || {}).leaves;
   const waterFeetOf = (st) => floorLookOf(st).water || WATER_FEET;
   // a floor's biome as the scene draws it: the biome's record with the look's sheets, skin and light over it (the same object while the look is the same)
   // the look as the scene can draw it, `has` telling a painting it holds: a sheet with no art yet gives way to the biome's sheet and its repeat
@@ -657,8 +659,9 @@
     if (leak && !(leak.landing >= 0)) out.push('land a leak\'s pour nowhere under its wall');
     if (leak && !(leak.puddle && leak.puddle[0] >= 1)) out.push('leave a leak no puddle');
     return out; };
-  // a breakable prop (CASK): one of the look's own, with its blows, its pot, its break and its debris
-  const breakIssues = (L, n, B) => [(L.propSize || {})[n] ? null : 'is no prop of the look', Number.isInteger(B.hp) && B.hp >= 1 ? null : 'takes no whole number of blows',
+  // a breakable prop (CASK): one of the look's own or a piece the look paints as its own (`alt`), with its blows, its pot, its break and
+  // its debris; what it leaves standing is a prop of the look
+  const breakIssues = (L, n, B) => [(L.propSize || {})[n] || (L.alt || {})[n] ? null : 'is no prop of the look', B.leaves === undefined || (L.propSize || {})[B.leaves] ? null : 'leaves a piece that is no prop of the look', Number.isInteger(B.hp) && B.hp >= 1 ? null : 'takes no whole number of blows',
     typeof B.loot === 'string' && typeof B.kind === 'string' ? null : 'pays no pot or breaks as nothing',
     Array.isArray(B.debris) && B.debris.length === 3 && typeof B.debris[0] === 'string' && Number.isInteger(B.debris[1]) && B.debris[1] > 0 && B.debris[2] > 0 ? null : 'leaves no [material, pieces, spread]'].filter(Boolean);
   const isShare = (v) => typeof v === 'number' && v >= 0 && v <= 1;
@@ -735,5 +738,5 @@
     return new Set([...L.decals, ...L.webs, ...Object.values(DR.pools || {}).flat(), ...flat, ...planNames]); };
   // the hall a look gives the boss of a floor (none: the floor's boss waits in a plain hall of the look)
   const bossHallOf = (look, boss) => (boss && look.bossHalls[boss]) || null;
-  Object.assign(D, { FLOOR_LOOKS, floorLookOf, waterFeetOf, bossHallOf, drawnLook, lookOwns, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, WALL_MASS_REACH, LIGHT_RULE, lightRuleOf, WATER_KIND_RANGES });
+  Object.assign(D, { FLOOR_LOOKS, floorLookOf, leftStanding, waterFeetOf, bossHallOf, drawnLook, lookOwns, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, WALL_MASS_REACH, LIGHT_RULE, lightRuleOf, WATER_KIND_RANGES });
 })(typeof window !== 'undefined' ? window : globalThis);
