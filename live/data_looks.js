@@ -41,9 +41,10 @@
   // and the faces, the abyss past it cut along the cells' edges (none: the old mass of tops, broken off into the abyss block by block)
   const ROOM_SIDES = ['u', 'd', 'l', 'r'];
   // cap: the px of wall top drawn over a face, the low rim then drawn as the same caps, a side wall's turned to run along it; slant: its
-  // walls across the screen run obliquely where the floor's edge steps (dungeon_slants.js wallSlants reads these knobs)
+  // walls run obliquely where the floor's edge steps (dungeon_slants.js wallSlants reads these knobs): a level stretch of `run`
+  // columns between two steps, and a step of `rise` rows, the staircase a side wall goes down in, as the concepts' side walls slant
   const SLANT_WALLS = ['back', 'front'];
-  const WALL_BAND = { reach: 1, cap: 16, slant: { rise: 2, run: 2, deep: { back: 4, front: 3 } } };
+  const WALL_BAND = { reach: 1, cap: 16, slant: { rise: 3, run: 3, deep: { back: 4, front: 3 } } };
   // the old mass of wall tops: laid out to this many cells of rock; a band is never thicker
   const WALL_MASS_REACH = 3;
   const PLAIN_SECRET_COVERS = ['banner', 'banner', 'shelf', 'shelf', 'statue', 'statue', 'lever', 'lever'];
@@ -143,30 +144,30 @@
   // way to the stairs (the first's middle shut) no longer than SECOND_WAY times the first, at least; aspect, the median of its stretches
   // seven cells wide's long side over the short, at least; teeth, the one-cell knobs and niches in a floor's edge, at most.
   const CAVERN_SHAPE_FIELDS = ['halls', 'width', 'corridors', 'rooms', 'biggest', 'forms', 'spread', 'doors', 'rings', 'choice', 'aspect', 'teeth'];
-  // a hall of the concepts' is a box whose corners are cut on a slant (a form's `facet`, dungeon_forms.js): slopes, the slants a corner
-  // draws from; cut, the share of the box's short side a cut runs down
-  const HALL_FACET = { slopes: ['diagonal', 'diagonal', 'shallow'], cut: [0.3, 0.6] }, CHAMBER_FACET = { slopes: ['diagonal'], cut: [0.25, 0.4] };
-  const FORM_EDGE = { round: [2, 2], rag: 0, edge: [0, 0] };
-  const REDBRICK_HUB_FORMS = [{ id: 'cave_hub', kind: 'lobes', p: 1, n: [3, 4], main: [[0.6, 0.8], [0.7, 0.9]], lobe: [[0.35, 0.5], [0.4, 0.6]], ...FORM_EDGE, facet: HALL_FACET }];
+  // a hall of the concepts' is a pointed oval, not a box: its sides run obliquely from a short level back wall down to its ends
+  // (`round` under 2), the box cuts it level where it reaches past (`reach`, across and down), and its edge steps in and out every
+  // few cells (`ripple`, dungeon_forms.js), so the wall band's slants (WALL_BAND) draw it as short oblique stretches
+  const FORM_EDGE = { round: [1.35, 1.7], rag: 0.2, edge: [0, 0], reach: [1.2, 1.3], ripple: { order: [6, 9], cells: [0.5, 1] } };
+  const REDBRICK_HUB_FORMS = [{ id: 'cave_hub', kind: 'lobes', p: 1, n: [3, 4], main: [[0.6, 0.8], [0.7, 0.9]], lobe: [[0.35, 0.5], [0.4, 0.6]], ...FORM_EDGE }];
   const REDBRICK_HALL_FORMS = [
-    { id: 'cave_oval', kind: 'oval', p: 3, ...FORM_EDGE, facet: HALL_FACET },
-    { id: 'cave_lobes', kind: 'lobes', p: 2, n: [2, 3], main: [[0.65, 0.85], [0.75, 0.95]], lobe: [[0.35, 0.5], [0.4, 0.6]], ...FORM_EDGE, facet: HALL_FACET },
-    { id: 'cave_gallery', kind: 'gallery', p: 3, box: [[22, 28], [9, 11]], turn: 1, n: [2, 3], bend: [0.6, 1], blob: [[0.85, 1], [0.85, 1]], ...FORM_EDGE, facet: HALL_FACET },
-    { id: 'cave_tongue', kind: 'tongue', p: 1, box: [[20, 26], [10, 12]], turn: 1, len: [4, 6], width: [3, 4], front: 0.6, ...FORM_EDGE, facet: HALL_FACET }];
-  const REDBRICK_CHAMBER_FORMS = [{ id: 'nook_oval', kind: 'oval', p: 2, turn: 1, ...FORM_EDGE, facet: CHAMBER_FACET },
-    { id: 'nook_lobes', kind: 'lobes', p: 1, turn: 1, n: [2, 2], main: [[0.65, 0.85], [0.7, 0.9]], lobe: [[0.4, 0.5], [0.45, 0.6]], ...FORM_EDGE, facet: CHAMBER_FACET }];
+    { id: 'cave_oval', kind: 'oval', p: 3, ...FORM_EDGE },
+    { id: 'cave_lobes', kind: 'lobes', p: 2, n: [2, 3], main: [[0.65, 0.85], [0.75, 0.95]], lobe: [[0.35, 0.5], [0.4, 0.6]], ...FORM_EDGE },
+    { id: 'cave_gallery', kind: 'gallery', p: 3, box: [[22, 28], [9, 11]], turn: 1, n: [2, 3], bend: [0.6, 1], blob: [[0.75, 0.9], [0.85, 1]], ...FORM_EDGE },
+    { id: 'cave_tongue', kind: 'tongue', p: 1, box: [[20, 26], [10, 12]], turn: 1, len: [4, 6], width: [3, 4], front: 0.6, ...FORM_EDGE }];
+  const REDBRICK_CHAMBER_FORMS = [{ id: 'nook_oval', kind: 'oval', p: 2, turn: 1, ...FORM_EDGE },
+    { id: 'nook_lobes', kind: 'lobes', p: 1, turn: 1, n: [2, 2], main: [[0.65, 0.85], [0.7, 0.9]], lobe: [[0.4, 0.5], [0.45, 0.6]], ...FORM_EDGE }];
   // (the halls of both looks stand apart as the concepts' rooms do, each behind its own ribbon of wall with the dark past it, and open
   // to each other by passages two or three cells wide: the author's decision of 17.12.2026 over the caves' wide mouths)
   const REDBRICK_CAVERN = { size: [76, 56], halls: [5, 7], hub: [[26, 30], [12, 14]], hubJitter: 0.12, hall: [[18, 24], [10, 13]], gap: [4, 5], gulf: 5, mouth: [2, 3], along: true,
     neck: { n: [1, 1], w: [2, 3], gap: [5, 7], hall: [[18, 22], [10, 12]] }, gate: { n: [0, 1], gap: [4, 5] }, loop: { n: [3, 4], w: [2, 3], gap: [4, 14] }, rag: null,
     chamber: { n: [4, 5], along: true, box: [[11, 15], [8, 9]], shut: [1, 2], mouth: [2, 3], gap: [4, 5], passage: [4, 5], gulf: 4, forms: REDBRICK_CHAMBER_FORMS },
     hubForms: REDBRICK_HUB_FORMS, forms: REDBRICK_HALL_FORMS, smooth: 0, islet: 30, rough: 0, trim: 4, pop: 1.6, chest: 0.5,
-    shape: { halls: 0.4, width: 7, corridors: 0.15, straight: [0.4, 0.7], rooms: 7, biggest: 0.22, forms: 3, spread: 1.8, doors: 0.25, rings: 0.3, choice: 0.4, aspect: 1.4, teeth: 6 } };
-  const GLACIER_HUB_FORMS = [{ ...REDBRICK_HUB_FORMS[0], id: 'ice_hub', p: 3, main: [[0.6, 0.8], [0.8, 1]] }, { id: 'ice_ring', kind: 'pillar', p: 2, column: [[2.5, 3.5], [2, 2.5]], ...FORM_EDGE, facet: HALL_FACET }];
+    shape: { halls: 0.4, width: 7, corridors: 0.15, straight: [0.4, 0.7], rooms: 7, biggest: 0.22, forms: 3, spread: 1.7, doors: 0.25, rings: 0.3, choice: 0.4, aspect: 1.4, teeth: 6 } };
+  const GLACIER_HUB_FORMS = [{ ...REDBRICK_HUB_FORMS[0], id: 'ice_hub', p: 3, main: [[0.6, 0.8], [0.8, 1]] }, { id: 'ice_ring', kind: 'pillar', p: 2, column: [[2.5, 3.5], [2, 2.5]], ...FORM_EDGE }];
   const GLACIER_HALL_FORMS = [
-    { id: 'ice_oval', kind: 'oval', p: 3, ...FORM_EDGE, facet: HALL_FACET },
-    { id: 'ice_lobes', kind: 'lobes', p: 2, n: [2, 3], main: [[0.7, 0.9], [0.85, 1]], lobe: [[0.4, 0.55], [0.45, 0.65]], ...FORM_EDGE, facet: HALL_FACET },
-    { id: 'ice_gallery', kind: 'gallery', p: 3, box: [[15, 18], [8, 9]], turn: 1, n: [2, 2], bend: [0.6, 1], blob: [[0.85, 1], [0.85, 1]], ...FORM_EDGE, facet: HALL_FACET }];
+    { id: 'ice_oval', kind: 'oval', p: 3, ...FORM_EDGE },
+    { id: 'ice_lobes', kind: 'lobes', p: 2, n: [2, 3], main: [[0.7, 0.9], [0.85, 1]], lobe: [[0.4, 0.55], [0.45, 0.65]], ...FORM_EDGE },
+    { id: 'ice_gallery', kind: 'gallery', p: 3, box: [[15, 18], [8, 9]], turn: 1, n: [2, 2], bend: [0.6, 1], blob: [[0.75, 0.9], [0.85, 1]], ...FORM_EDGE }];
   // (the glacier's concept is drawn larger than the brick's, its hero 82 px against 60: read at its own cell its rooms are 11–13 by
   // 7–10 cells round a middle hall some 20 by 10)
   const GLACIER_CAVERN = { ...REDBRICK_CAVERN, size: [68, 52], hub: [[20, 24], [10, 12]], hall: [[12, 16], [8, 10]], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], gap: [5, 7], hall: [[12, 16], [8, 10]] },

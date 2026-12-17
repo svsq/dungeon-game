@@ -4,12 +4,14 @@
 // own fog, the biggest hall and the first chamber with the fog lifted).
 // The `wide` and `ref` frames are drawn without the HUD (the pixel measures of silhouette.py read them), the `play` frames with it.
 // node tools/measure/frame/shot.mjs tools/measure/floors_geometry/shots.js frames/geometry_r1/shots
+// SHOT_ARGS='{"seeds":1,"floors":[1]}' takes only the first seeds of each run and the floors named
 (() => {
   const TILE = 32, VIEW_W = 1920, VIEW_H = 1080, WIDE_ZOOM = 0.5, PLAY_ZOOM = 1, ARRIVAL_STEPS = 60;
   // the zoom at which the game's hero (SIZES.hero) is as tall on screen as the concept's hero (61 px on the red brick, 82 on the glacier)
   const REF_ZOOM = { looks_redbrick: 0.75, looks_glacier: 1 };
   // the first seed of a run is the author's saved run of 17.12.2026 (tests/crypt-run-2026-12-17_00-34.json and _00-43.json)
-  const RUN_SEEDS = { looks_redbrick: [7349273, 1, 3, 5], looks_glacier: [8064031, 1, 3, 5] }, FLOORS = [1, 2];
+  const ARGS = window.__ARGS || {}, ALL_SEEDS = { looks_redbrick: [7349273, 1, 3, 5], looks_glacier: [8064031, 1, 3, 5] }, FLOORS = ARGS.floors || [1, 2];
+  const RUN_SEEDS = Object.fromEntries(Object.entries(ALL_SEEDS).map(([mode, seeds]) => [mode, seeds.slice(0, ARGS.seeds || seeds.length)]));
   const shots = [], info = [];
   const drawHud = HUD.draw; HUD.draw = (state, ...rest) => (state.hudOff ? undefined : drawHud(state, ...rest));
   const hudOff = (S) => { S.hudOff = true; return S; };

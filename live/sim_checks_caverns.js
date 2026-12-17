@@ -187,7 +187,7 @@
 
   // every form a look cuts its rooms to (its cavern's, its halls', its boss halls') is one its kind's shaper reads, and the shapers
   // tell a form of no kind and one short of its kind's knobs
-  const BROKEN_FORMS = [{ id: 'no_kind', kind: 'none' }, { id: 'no_knobs', kind: 'lobes' }];
+  const BROKEN_FORMS = [{ id: 'no_kind', kind: 'none' }, { id: 'no_knobs', kind: 'lobes' }, { id: 'no_reach', kind: 'oval', reach: [1, 0] }, { id: 'broken_ripple', kind: 'oval', ripple: { order: [1.5, 2], cells: [1, 1] } }];
   function cavernFormsCheck(out) {
     for (const [id, L] of Object.entries(D.FLOOR_LOOKS)) { const C = L.cavern || {};
       const forms = [...(C.hubForms || []), ...(C.forms || []), ...((C.chamber || {}).forms || []), ...(L.halls || []), ...Object.values(L.bossHalls || {}).map((h) => h.form).filter(Boolean)];
