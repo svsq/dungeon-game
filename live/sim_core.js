@@ -171,9 +171,11 @@
     }
     return false;
   }
+  // a body's box over its feet: its radius wide either side, these shares of it up and down the screen
+  const BODY = { top: 0.6, bottom: 0.4 };
   // Include the middles of the front and back edges so a body wider than a two-cell wall cannot straddle it.
   function boxHit(m, x, y, r, mon, lavaOk) {
-    const left = x - r, right = x + r, top = y - r * 0.6, bottom = y + r * 0.4;
+    const left = x - r, right = x + r, top = y - r * BODY.top, bottom = y + r * BODY.bottom;
     return solidAt(m, left, top, mon, lavaOk) || solidAt(m, right, top, mon, lavaOk) ||
       solidAt(m, left, bottom, mon, lavaOk) || solidAt(m, right, bottom, mon, lavaOk) ||
       solidAt(m, x, top, mon, lavaOk) || solidAt(m, x, bottom, mon, lavaOk) ||
@@ -427,6 +429,6 @@
     D, DG, TILE, ENEMIES, BAL, eliteK, windOf, under, ELITE_MODS, BASES, CONSUMABLES, RARITY, AFFIXES, ABILITIES, META, UI, DT, VIEW, VIEW_H, viewFor, setView, uiDy,
     zoomOf, WIN, toPx, K, EEL_MOUTH, rnd, ri, pick, ev, queueMsg, msgChain, showQueuedMsg, FROM, sealOf, RUN, STAGE, dep, lastFloor, exitKind, campaignDone, dif, who, statsOf, initStats, tally, deathOf, hardcore,
     logFloor, add, potCount, angDiff, cell, inRoom1, inStart, CRUST, thinSet, crustSet, crustAt, chasm, pitAt, fallsAt, hasDrops, solidAt, dropCell, pushable, gripK, slip,
-    brinkOf, atBrink, onLava, wadeK, inWater, onPlate, WEB, webAt, GOO, ORB, soaked, gooAt, boxHit, move, shove, inSolid, nearestSpot, WALL_ESCAPE, trappedInProps, propEscape, propSeams, solidC, pinch,
+    brinkOf, atBrink, onLava, wadeK, inWater, onPlate, WEB, webAt, GOO, ORB, soaked, gooAt, BODY, boxHit, move, shove, inSolid, nearestSpot, WALL_ESCAPE, trappedInProps, propEscape, propSeams, solidC, pinch,
     losClear, nearOnSegment, overLava, doorLock, doorTwin, flow, homeFlow, wallPropCells, reveal, fogRuns, FOG_RUN, SIGHT_CELLS, clampCam, snapCam, camAimY, camEdges, CAM_FEET, CAM_LOOK });
 })(typeof window !== 'undefined' ? window : globalThis);

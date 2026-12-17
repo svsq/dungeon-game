@@ -35,7 +35,7 @@
   function walkAt(m, column) { const way = floorWay(column), [cx, cy] = DG.slantFloorCell(column), body = { x: (cx + 0.5) * TILE, y: (cy + 0.5) * TILE };
     if (SIMX.boxHit(m, body.x, body.y, K.R)) return null;
     for (let step = 0; step < WALK_CELLS * TILE / WALK_STEP; step++) SIMX.move(m, body, 0, -way * WALK_STEP, K.R, false, false);
-    const edge = column.back ? body.y - K.R * 0.6 : body.y + K.R * 0.4, cellLine = column.row * TILE;
+    const edge = column.back ? body.y - K.R * SIMX.BODY.top : body.y + K.R * SIMX.BODY.bottom, cellLine = column.row * TILE;
     return { body, onCut: column.back ? edge < cellLine : edge >= cellLine, inRock: SIMX.boxHit(m, body.x, body.y, K.R) }; }
 
   // a shot flown from the column's floor cell straight at its wall stops at the line, not at the cell's edge before it

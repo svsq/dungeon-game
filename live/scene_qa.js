@@ -974,6 +974,11 @@
     // a sconce hung on a top wall's slanted face, which it rides with its flame and light
     const slantSconce = (R) => { const m = R.map, tc = m.torches.find((q) => q.kind === 'wall' && !q.side && SCX.torchY(m, q) !== q.y);
       return tc ? focusAt(m, tc.x, tc.y, floorNear(m, tc.x + DECK_LEAD * TILE, tc.y + 2 * TILE)) : null; };
+    // the hero walked up a side wall's steep slant as far as its line lets him, his feet on the rock the slant cuts off
+    const STEEP_ROWS = 1, slantStand = (R) => { const m = R.map, r = SIM.K.R, column = SIM.Q.wallSlants(m).columns.find((q) => q.back && Math.abs(q.from - q.to) > STEEP_ROWS && !m.block.includes(q.row * m.W + q.x));
+      if (!column) return null; const x = (column.x + 0.5) * TILE, lineAt = (X) => (column.row + DUNGEON.slantRowsAt(column, Math.max(0, Math.min(1, X / TILE - column.x)))) * TILE;
+      const y = Math.ceil(Math.max(lineAt(x - r), lineAt(x), lineAt(x + r)) + r * SIM.Q.bodyBox.top) + 1;
+      return focusAt(m, x, y, [x, y]); };
     const lookNames = {};
     const lookScene = (name, entry, find, seeds = LOOK_SEEDS) => { lookNames[entry.look].push(name); if (!keep(name, 'states')) return;
       let found = false; const LK = D.FLOOR_LOOKS[entry.look];
@@ -1000,6 +1005,7 @@
       for (const kind of Object.keys(LOOK_FOCUS).filter((k) => !LOOK_KIND_WANTED[k] || LOOK_KIND_WANTED[k](LK))) lookScene(id + '_' + kind, entry, LOOK_FOCUS[kind]);
       for (const dir of LK.doorSides) { lookScene(id + '_door_' + dir, entry, doorFocus(dir)); lookScene(id + '_door_' + dir + '_shut', entry, doorFocus(dir, 0)); }
       if (D.lightRuleOf(LK).sconceAs === 'torch') lookScene(id + '_sconce_slant', entry, slantSconce);
+      if (LK.wallBand && LK.wallBand.slant) lookScene(id + '_slant_stand', entry, slantStand);
       if (keep(id + '_arrival', 'states')) states.push([id + '_arrival', play((S) => { lookRun(S, entry); for (let i = 0; i < ARRIVAL_STEPS; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); })]);
       for (const kind of Object.keys(PLAY_SPOTS)) lookPlay(entry, kind); }
     // a hero a charge set down in the seam between two rows of a dining hall's props (a table over a bench), a few steps later: standing clear of both
