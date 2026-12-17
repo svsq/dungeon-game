@@ -623,19 +623,22 @@ uniform sampler2D u_mask, u_deep, u_bank, u_open; uniform vec4 u_box; uniform ve
 uniform vec3 u_shallow, u_deepc, u_lip, u_brink, u_streak, u_snow; uniform float u_see, u_bankK, u_shine, u_flow, u_frozen, u_own, u_emit, u_lipGlow, u_rag, u_drips, u_lipW, u_lipTop, u_wet;
 const float SNOW_W = 2.0, SNOW_GROW = 10.0, SNOW_PATCH = 0.6, WET_REACH = 1.5, SNOW_A = 0.85, DRIP_RATE = 0.55, DRIP_R = 11.0, DRIP_SQUASH = 1.9;
 const vec2 DRIP_CELL = vec2(40.0, 24.0);
-float wetAt(vec2 p){ return texture(u_mask, p / u_map).r + (vnoise(p / 6.0) - 0.5) * u_rag; }
+// a mask read at its base level: past the early returns the GPU's own pick of a mip level is undefined, and on a diagonal bank it
+// read a blurred level on one camera step and not the next, so the lip flickered along it as the hero walked
+vec4 maskAt(sampler2D s, vec2 p){ return textureLod(s, p / u_map, 0.0); }
+float wetAt(vec2 p){ return maskAt(u_mask, p).r + (vnoise(p / 6.0) - 0.5) * u_rag; }
 void main(){ vec2 w = floor((u_box.xy + v_uv * u_box.zw) / 2.0) * 2.0 + 1.0;
-  if (texture(u_open, w / u_map).r < 0.5) discard;
+  if (maskAt(u_open, w).r < 0.5) discard;
   float d = (wetAt(w) - 0.5) * 32.0;
   if (d < 0.0) {
     if (u_frozen > 0.5 && u_emit < 0.5 && d > -(SNOW_W + SNOW_GROW * vnoise(w / 5.0 + 3.0)) && vnoise(w / 7.0 + 11.0) > SNOW_PATCH) { o = vec4(u_snow * SNOW_A, SNOW_A); return; }
     if (u_emit > 0.5) discard;
-    float bk = texture(u_bank, w / u_map).r + (vnoise(w / 7.0) - 0.5) * 0.2, wetEdge = u_wet * step(-u_lipW * WET_REACH, d);
+    float bk = maskAt(u_bank, w).r + (vnoise(w / 7.0) - 0.5) * 0.2, wetEdge = u_wet * step(-u_lipW * WET_REACH, d);
     float a = max(u_bankK * step(0.5, bk) * (d > -4.0 ? 1.0 : 0.65), wetEdge); if (a <= 0.0) discard; o = vec4(0.0, 0.0, 0.0, a); return; }
   float T = u_t * (1.0 - u_frozen);
-  vec2 fl = texture(u_mask, w / u_map).gb * 2.0 - 1.0; float run = u_flow * smoothstep(0.1, 0.5, length(fl)); vec2 flow = length(fl) > 0.01 ? normalize(fl) : vec2(0.0, 1.0);
+  vec2 fl = maskAt(u_mask, w).gb * 2.0 - 1.0; float run = u_flow * smoothstep(0.1, 0.5, length(fl)); vec2 flow = length(fl) > 0.01 ? normalize(fl) : vec2(0.0, 1.0);
   vec2 p = w - flow * T * 26.0, q = vec2(dot(p, vec2(-flow.y, flow.x)), dot(p, flow));
-  float dv = texture(u_deep, w / u_map).r + (vnoise(w / 11.0) - 0.5) * 0.2, dp = step(0.5, dv), into = (dv - 0.5) * 32.0;
+  float dv = maskAt(u_deep, w).r + (vnoise(w / 11.0) - 0.5) * 0.2, dp = step(0.5, dv), into = (dv - 0.5) * 32.0;
   float topBank = 1.0 - step(0.5, wetAt(w - vec2(0.0, u_lipW + 2.0)));
   float lip = step(d, u_lipW) * mix(1.0, topBank, u_lipTop), brink = dp * step(into, 3.0) * (1.0 - lip);
   // in the view's 3/4 the bank over the water shades it: a band under each top bank, deeper over the deep water
