@@ -357,17 +357,22 @@
   // the rift may take, cells each side, `ledge` of it at least; `decks`: the axes its deck may run along ('x' across the screen, 'y'
   // down it; both when not given); `posts: false` lays its bridge without posts; `openAbove`: no cell of it under rock (a wall's face); `halls`: it may
   // cross a fighting hall's box (the back wall's rows kept), no other room's; `bypass`: every room is walked to with its deck shut,
-  // the stairs within that many times the walk over it
+  // the stairs within that many times the walk over it; `pay`: its bridge leads somewhere, the shorter way to the stairs or floor only it
+  // reaches, that many cells and more, where a chest is laid
   const RIFT = { run: 6, off: 2, span: [3, 4], reach: [2, 4], apart: 12 };
   // a hewn floor's terrain details by kind (a floor look's relief, data_looks.js, names the kinds it takes and may set their knobs
   // over these). pit: `n` [fewest, most] halls of at least `size` cells round a chasm (a pit room); rift: `n` [fewest, most] rifts
   // into the dark across its ways, its knobs RIFT's, and islet: rock it leaves enclosed under this many cells goes into it. A hewn
   // floor's rift stops at the wall's line: it takes only the way's own floor beside the deck, never the rock, and its deck runs down
   // the screen, so no cell of the dark lies under a wall's face (laid across the screen, its far side did). A hewn
+  // brink: on the share `p` of the floors one pit of `size` ([width range], [height range]) across the walk from the spawn to the
+  // stairs inside a fighting hall (dungeon_brinks.js), `ring` cells of floor kept all round it, `ends` cells of the walk left clear at
+  // each end, `tries` places tried: the short way runs along its edge, a way a cell off it is no longer than `bypass` times that.
   // floor's water is no relief of it: its look's small waters (data_looks.js `waters`)
   const RELIEF = {
     pit: { n: [1, 1], size: [10, 8] },
-    rift: { ...RIFT, n: [1, 1], run: 6, span: [2, 2], off: 0, cut: 4, ledge: 1, reach: [0, 0], decks: ['y'], posts: false, openAbove: true, halls: true, bypass: 1.5, islet: 30 },
+    brink: { p: 0.5, size: [[3, 5], [2, 3]], ring: 2, ends: 6, tries: 60, bypass: 1.3 },
+    rift: { ...RIFT, n: [1, 1], run: 6, span: [2, 2], off: 0, cut: 4, ledge: 1, reach: [0, 0], decks: ['y'], posts: false, openAbove: true, halls: true, bypass: 1.5, pay: 6, islet: 30 },
   };
   const SET_ROOMY = 75;
   // the most of a stretch's dry floor its solid pieces and standing lights take: a set lays no solid piece past it, so a small or

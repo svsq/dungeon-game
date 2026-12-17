@@ -102,11 +102,18 @@
     if (d0[ex] < 0) return false; const shut = []; for (let k = ex; d0[k] > 0; k = [1, -1, W, -W].map((o) => k + o).find((n) => d0[n] === d0[k] - 1)) if (d0[k] > SECOND_WAY_ENDS && d0[k] < d0[ex] - SECOND_WAY_ENDS) shut.push(k);
     const d1 = walkFrom(m, s0, shut); return d1[ex] >= 0 && d1[ex] <= SECOND_WAY * d0[ex]; };
   // a rift's bridge lands at both ends on the floor walked to, and the stairs and every room are walked to with its deck shut
-  const riftIssues = (m) => { const W = m.W, s0 = Math.floor(m.spawn.y / TILE) * W + Math.floor(m.spawn.x / TILE), out = [];
+  // a bridge leads on when the stairs are nearer over it than round it, or a chest stands on floor walked to only over it
+  const leadsOn = (m, from, round) => { const W = m.W, over = walkFrom(m, from, []), ex = m.exit.ty * W + m.exit.tx, around = (k) => [1, -1, W, -W].map((o) => k + o);
+    const onlyOver = (k) => around(k).some((n) => over[n] >= 0) && !around(k).some((n) => round[n] >= 0);
+    return round[ex] > over[ex] || m.chests.some((c) => onlyOver(Math.floor(c.y / TILE) * W + Math.floor(c.x / TILE))); };
+  // (a room's middle may stand under a set piece: the room is walked into when any cell of its box is)
+  const walkedInto = (walked, W, r) => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (walked[y * W + x] >= 0) return true; return false; };
+  const riftIssues = (m, pay) => { const W = m.W, s0 = Math.floor(m.spawn.y / TILE) * W + Math.floor(m.spawn.x / TILE), out = [];
     for (const c of m.crossings.filter((q) => q.rift)) { const where = `the rift's bridge at ${c.cells[0] % W},${Math.floor(c.cells[0] / W)}`, round = walkFrom(m, s0, c.cells);
       if (!DG.chasmBridgeLands(m, c)) out.push(`${where} lands nowhere at an end`);
-      const lost = [['the stairs', m.exit.ty * W + m.exit.tx], ...m.rooms.filter((r) => r.type !== 'secret').map((r) => [`the ${r.type} room ${r.id}`, r.cy * W + r.cx])].find(([, k]) => [0, 1, -1, W, -W].every((o) => round[k + o] < 0));
-      if (lost) out.push(`${where}: ${lost[0]} is cut off without it`); }
+      const ex = m.exit.ty * W + m.exit.tx, lost = [0, 1, -1, W, -W].every((o) => round[ex + o] < 0) ? 'the stairs' : m.rooms.filter((r) => r.type !== 'secret' && !walkedInto(round, W, r)).map((r) => `the ${r.type} room ${r.id}`)[0];
+      if (lost) out.push(`${where}: ${lost} is cut off without it`);
+      if (pay && !leadsOn(m, s0, round)) out.push(`${where} leads nowhere: no chest past it and no shorter way to the stairs over it`); }
     return out; };
 
   // a body two cells wide walks from the spawn to the stairs and into every room but a secret one (the caverns' ways are two cells
@@ -146,7 +153,7 @@
       if (C.size && (m.W !== C.size[0] || m.H !== C.size[1])) out.push(`${tag}: laid on ${m.W}×${m.H}, not its cavern's ${C.size.join('×')}`);
       const halls = hallsOf(m), shape = { ...caveShape(m), bigHalls: halls.length, forms: halls.map((r) => r.form), spread: spreadOf(halls) };
       shape.rings = shape.islets.filter((n) => n >= C.islet).length; shape.choice = secondWay(m) ? 1 : 0;
-      for (const issue of riftIssues(m)) out.push(`${tag}: ${issue}`);
+      for (const issue of riftIssues(m, (D.reliefOf(look, 'rift') || {}).pay)) out.push(`${tag}: ${issue}`);
       const islets = shape.islets.filter((n) => n < C.islet); if (islets.length) out.push(`${tag}: rock enclosed in the floor, ${islets.join(', ')} cells`);
       const narrow = narrowIssue(m); if (narrow) out.push(`${tag}: ${narrow}`);
       for (const issue of doorIssues(m, look)) out.push(`${tag}: ${issue}`);
@@ -169,6 +176,9 @@
       if (at('rings') < S.rings) out.push(`${tag}: ${at('rings').toFixed(2)} blocks of rock a floor its ways run round, under ${S.rings}`);
       if (at('choice') < S.choice) out.push(`${tag}: a second way to the stairs on ${at('choice').toFixed(2)} of its floors, under ${S.choice}`); }
     if (!laid.length) { out.push('cavern: no floor of the looks run is laid as caves'); return; }
+    // (a bridge with no chest past it and the stairs no nearer over it than round it: seen)
+    const spawnCell = Math.floor(laid[0].spawn.y / TILE) * laid[0].W + Math.floor(laid[0].spawn.x / TILE);
+    if (leadsOn({ ...laid[0], chests: [] }, spawnCell, walkFrom(laid[0], spawnCell, []))) out.push('cavern: a rift\'s bridge that leads nowhere is not caught');
     const m = laid[0], W = m.W;
     // (a door in a bottom wall its look keeps doors out of, its opening in the open floor: both are seen)
     const look = D.FLOOR_LOOKS[m.look], open = m.cells.findIndex((c, k) => c === 1 && [k - 1, k + 1, k + 2].every((n) => m.cells[n] === 1)), loose = { dir: 'd', cells: [[open % W, Math.floor(open / W)], [open % W + 1, Math.floor(open / W)]] };
@@ -213,8 +223,27 @@
         for (const issue of DGX.slantIssues(floorOpen, m.W, m.H, spec, laid)) out.push(`${tag}: ${issue}`); } }
   }
 
+  // a look whose relief lays a brink (data_world.js RELIEF.brink): over the floors checked some floor has one; each lies on open
+  // floor, the short walk to the stairs runs along its edge and a walk a cell off it is no longer than the relief's `bypass` times
+  // that (both walked between the middles of the spawn's room and the stairs', as the generator lays it); a pit that fills its way from wall to wall is told to have no way round
+  const BLOCKED_WAY = ['         ', ' ....... ', ' ....... ', ' ....... ', '         '], BLOCKING_PIT = [[4, 1], [4, 2], [4, 3]];
+  function brinkCheck(out) {
+    const gridW = BLOCKED_WAY[0].length, gridCells = Uint8Array.from(BLOCKED_WAY.join(''), (c) => (c === '.' ? 1 : 0)); for (const [x, y] of BLOCKING_PIT) gridCells[y * gridW + x] = DGX.DEEP_CELL;
+    if (DGX.brinkWalks(gridCells, gridW, gridW + 1, 2 * gridW - 2, BLOCKING_PIT).safe >= 0) out.push('brink: a pit across the whole way is not told to have no way round');
+    const coreOf = (m, types) => { const r = m.rooms.find((q) => types.includes(q.type)); return r.cy * m.W + r.cx; };
+    for (const mode of D.LOOK_RUN_IDS) { const laid = SEEDS.flatMap((sd) => D.LOOK_FLOORS.filter(([m]) => m === mode).map(([, f]) => [sd, f, layFloor(mode, sd, f)]));
+      const spec = laid.length ? D.reliefOf(D.FLOOR_LOOKS[laid[0][2].look], 'brink') : null; if (!spec) continue;
+      if (!laid.some(([, , m]) => m.brinks)) out.push(`brink ${mode}: no floor of the ${laid.length} checked has a brink on its way`);
+      for (const [sd, f, m] of laid) for (const keys of m.brinks || []) { const W = m.W, pit = keys.map((k) => [k % W, Math.floor(k / W)]), tag = `brink ${mode} ${sd}/${f}`;
+        const walks = DGX.brinkWalks(m.cells, W, coreOf(m, ['start']), coreOf(m, ['exit', 'boss']), pit);
+        if (keys.some((k) => m.cells[k] !== DGX.DEEP_CELL)) out.push(`${tag}: its pit is not all a drop`);
+        if (!walks.along) out.push(`${tag}: the short way to the stairs does not run along its edge`);
+        if (walks.safe < 0 || walks.safe > spec.bypass * walks.short) out.push(`${tag}: the way off its edge is ${walks.safe} steps against ${walks.short} along it`); } }
+  }
+
   SIMX.checks.kit.caveShape = caveShape;
   SIMX.checks.add('cavernShapeCheck', cavernShapeCheck, { slow: true });
   SIMX.checks.add('cavernFormsCheck', cavernFormsCheck);
+  SIMX.checks.add('brinkCheck', brinkCheck, { slow: true });
   SIMX.checks.add('wallSlantCheck', wallSlantCheck, { slow: true });
 })(typeof window !== 'undefined' ? window : globalThis);

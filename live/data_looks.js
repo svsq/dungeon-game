@@ -173,7 +173,7 @@
     { id: 'ice_gallery', kind: 'gallery', p: 3, box: [[16, 22], [10, 12]], turn: 1, n: [2, 3], bend: [0.6, 1], blob: [[0.75, 0.9], [0.65, 0.85]], ...FORM_EDGE }];
   // (the glacier's concept is drawn larger than the brick's, its hero 82 px against 60: read at its own cell its rooms are 11–13 by
   // 7–10 cells round a middle hall some 20 by 10)
-  const GLACIER_CAVERN = { ...REDBRICK_CAVERN, size: [68, 52], hub: [[20, 24], [10, 12]], hall: [[14, 22], [9, 12]], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], hall: [[14, 22], [9, 12]] },
+  const GLACIER_CAVERN = { ...REDBRICK_CAVERN, size: [68, 52], hub: [[20, 24], [10, 12]], hall: [[14, 24], [9, 11]], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], hall: [[14, 24], [9, 11]] },
     chamber: { ...REDBRICK_CAVERN.chamber, box: [[10, 13], [9, 10]] }, hubForms: GLACIER_HUB_FORMS, forms: GLACIER_HALL_FORMS,
     shape: { halls: 0.3, width: 6, corridors: 0.1, straight: [0.25, 0.5], rooms: 7, biggest: 0.22, forms: 3, spread: 1.8, doors: 0.15, rings: 0.4, choice: 0.4, aspect: 1.2, teeth: 6 } };
   // a breakable prop: hp, the blows it takes; loot, the pot whose drops it pays (sim_world.js POT_DROPS); kind, the break it sounds as;
@@ -470,7 +470,7 @@
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, guardroom: 3, winecellar: 3, dininghall: 3, cells: 2, dais: 1 },
       halls: [{ id: 'square', p: 4, round: [2.8, 3.6], rag: 0.5, edge: [-0.2, 0.7] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
-      relief: { pit: { n: [1, 1] } }, cacheNooks: [1, 2],
+      relief: { pit: { n: [1, 1] }, brink: {} }, cacheNooks: [1, 2],
       webs: ['dc_web_rb_a', 'dc_web_rb_b'], spun: { dc_web_rb_a: -1, dc_web_rb_b: -1 }, banner: 0, biomeProps: false, dress: REDBRICK_DRESS, light: hallsLit(REDBRICK_LIGHT, REDBRICK_BOSS_HALLS), bossHalls: REDBRICK_BOSS_HALLS,
       alt: { torch_stand: ['lantern_rb_a', 'lantern_rb_b'], candlestick: ['lantern_rb_b'], candelabra: ['lantern_rb_a', 'lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
     // (the glacier's floor sheet is painted at a saturation of 0.42 where the concept's floor reads 0.30: its floor grade takes a quarter off)
@@ -485,7 +485,7 @@
       alt: { torch_stand: GLACIER_LANTERNS, candlestick: GLACIER_LANTERNS, candelabra: GLACIER_LANTERNS, table: ['stool_gl_a'], shop_shelf: ['wine_rack_gl_a', 'wine_rack_gl_b'], pillar: ['ice_column_gl'] },
       halls: [{ id: 'block', p: 3, round: [2.8, 3.8], rag: 0.6, edge: [-0.2, 0.8] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.8, edge: [0, 1] },
         { id: 'grotto', p: 3, round: [1.8, 2.2], rag: 1.1, edge: [0.2, 1.3] }],
-      relief: { rift: { run: 5 } }, cacheNooks: [1, 2] }),
+      relief: { rift: { run: 4 }, brink: { p: 0.65, size: [[3, 4], [2, 2]] } }, cacheNooks: [1, 2] }),
   });
   // a look's relief kind with its knobs over the defaults
   const reliefOf = (look, kind) => (look.relief[kind] ? { ...D.RELIEF[kind], ...look.relief[kind] } : null);

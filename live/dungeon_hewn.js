@@ -39,9 +39,10 @@
     const cand = rooms.filter((r) => r.shape === 'rect' && !r.pocket && !(boss && r.id === 0) && r.w >= spec.size[0] && r.h >= spec.size[1]);
     for (let i = 0; i < n && cand.length; i++) cand.splice(Math.floor(rng() * cand.length), 1)[0].shape = 'pit'; };
   // the boxes a cut room keeps open: the middle of its back wall, where a merchant's counter and shelves stand whatever his room's
-  // form, and its middle square (a pit room's middle is its chasm, a rifted hall's may be its rift)
+  // form, and its middle square (a pit room's middle is its chasm, a rifted hall's may be its rift, a hall with a brink on the way
+  // through it may hold that pit there)
   const keptBoxes = (r) => { const half = Math.min(BACK_HALF, (r.w >> 1) - 1), cw = Math.min(CLEAR, r.w - 2), ch = Math.min(CLEAR, r.h - 2), back = [r.cx - half, r.y, 2 * half + 1, Math.min(BACK_ROWS, r.h)];
-    return r.shape === 'pit' || r.rifted ? [back] : [back, [r.cx - (cw >> 1), r.cy - (ch >> 1), cw, ch]]; };
+    return r.shape === 'pit' || r.rifted || r.brink ? [back] : [back, [r.cx - (cw >> 1), r.cy - (ch >> 1), cw, ch]]; };
   // a pit room's chasm (the terrain stage digs it): the cells of its box PIT_RING cells off its sides and PIT_BACK rows under its top,
   // where the back wall's things stand; a room cut to a form takes only the floor PIT_RING cells off its rock all round, so the chasm
   // follows the form's edge

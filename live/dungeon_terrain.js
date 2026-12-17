@@ -8,6 +8,8 @@
   const LANDING_REACH = 4;
   // the stream a hewn cache's nooks are drawn from, apart from the floor's own so the caches and all after them lie as before
   const CACHE_NOOK_SEED = 0x2417;
+  // the stream a hewn floor's brink is drawn from
+  const BRINK_SEED = 0x62b1;
   const walkCell = (c) => c === 1 || c === 4 || c === 5;
   // an end of a bridge lands when either of its two lanes meets floor or another crossing past it, over lava only, within LANDING_REACH
   function bridgeEndLands(cells, W, c, end, dir, others) { const [, , v0] = c.span, hor = c.axis === 'x';
@@ -290,7 +292,7 @@
     // standing in it as islands. Kept off the wall, the merchant's back wall and two cells round a secret (lava hugging it would give
     // it away); the start's core keeps it two cells off the fire. Rock one cell thick between lava and anything open, or meeting it at
     // a cell's corner, goes to lava too, or (rock kept) the lava by it goes back to rock. Its own random stream, so the rest of the floor is laid out as without it ----
-    const stepHold = new Set(), thin = [], cliff = plat ? new Array(W).fill(0) : null, crust = [], lavaUnder = [], chasmUnder = new Set(), lavaFeatures = [], lavaBodies = [], dryPay = [];
+    const stepHold = new Set(), thin = [], cliff = plat ? new Array(W).fill(0) : null, crust = [], lavaUnder = [], chasmUnder = new Set(), lavaFeatures = [], lavaBodies = [], paySpots = [];
     // ---- the plateaus' lava as the reference has it (TASKS 401): it comes from a source — a fall down the top wall, a breach at its
     // foot, a vent in the open — runs in rivers 2–4 cells wide between the plateaus and gathers in lakes with basalt islands; a river
     // that cuts a ridge is crossed where it does (a stone arch, basalt slabs, a chain bridge: crossCuts, shared with the cave's water).
@@ -881,17 +883,30 @@
         const deckCells = []; for (let u = u0; u <= u1; u++) for (const dv of [0, 1]) { const [x, y] = c(u, v + dv); deckCells.push(y * W + x); }
         const walkFrom = (from, shut) => { const d = new Int32Array(W * H).fill(-1), q = [from]; d[from] = 0;
           for (let i = 0; i < q.length; i++) for (const o of [1, -1, W, -W]) { const n = q[i] + o; if (d[n] < 0 && cells[n] === 1 && !shut.has(n)) { d[n] = d[q[i]] + 1; q.push(n); } } return d; };
-        const bypassed = () => { const s0 = start.cy * W + start.cx, e0 = exitR.cy * W + exitR.cx, over = walkFrom(s0, new Set()), round = walkFrom(s0, new Set(deckCells));
-          return cores.every((k) => round[k] >= 0) && round[e0] <= T.bypass * over[e0]; };
+        const spawnCore = start.cy * W + start.cx, stairsCore = exitR.cy * W + exitR.cx, over = walkFrom(spawnCore, new Set()), round = walkFrom(spawnCore, new Set(deckCells)), onDeck = new Set(deckCells);
+        const bypassed = () => cores.every((k) => round[k] >= 0) && round[stairsCore] <= T.bypass * over[stairsCore];
+        // (a relief's rift with a `pay` leads somewhere: its bridge is the shorter way to the stairs, or the floor only it reaches,
+        // `pay` cells and more, holds a chest, laid as far past the deck as the floor goes)
+        const past = T.pay ? over.reduce((list, d, k) => (d >= 0 && round[k] < 0 && !onDeck.has(k) ? [...list, k] : list), []).sort((p, q) => over[q] - over[p]) : [];
+        const leads = () => round[stairsCore] > over[stairsCore] || past.length >= T.pay;
         const thinBy = ([x0, y0]) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (at(x0 + i, y0 + j) === 0 && at(x0 + i, y0 + j - 1) && at(x0 + i, y0 + j + 1)) return true; return false; };
-        if (before && (rift.some(thinBy) || walkedTo() > lostBefore || (T.bypass && !bypassed()))) { before.forEach((was, k) => { cells[k] = was; }); continue; }
+        if (before && (rift.some(thinBy) || walkedTo() > lostBefore || (T.bypass && !bypassed()) || (T.pay && !leads()))) { before.forEach((was, k) => { cells[k] = was; }); continue; }
         for (const [x, y] of rift) T.body.lay(x, y, hor);
+        if (past.length >= (T.pay || Infinity)) paySpots.push({ cells: past, rule: 'offWays' });
         for (const q of rooms) if (crossesHall(q) && rift.some(([x, y]) => inRm(q, x, y))) q.rifted = 1;
         const deck = deckCells; for (const k of deck) deckUsed.push([k % W, Math.floor(k / W)]);
         T.body.under(deck); const cr = { kind: 'bridge', cells: deck, axis: hor ? 'x' : 'y', clean: 1, ...T.body.crossing, span: [u0, u1, v], posts: [], rift: 1 };
         const lit = R() < 0.5 ? [] : [R() < 0.5 ? 0 : 1];
         cr.posts = T.posts === false ? [] : bridgePosts(hor, u0, u1, v, lit);
         crossings.push(cr); took.push([hor, u0, v]); } }
+    // a brink on the way (dungeon_brinks.js): on the relief's share `p` of a hewn look's floors, drawn on a stream of its own so the
+    // rest of the floor is laid as without it
+    const brinks = [], brinkOf = hewn && LY ? D.reliefOf(hewn, 'brink') : null;
+    if (brinkOf) { const rng = mul32(seed ^ BRINK_SEED), cores = rooms.filter((r) => r.type !== 'secret').map((r) => r.cy * W + r.cx), spawnCore = start.cy * W + start.cx;
+      const lost = () => narrowTo(cells, W, H, spawnCore, cores).length, lostBefore = lost();
+      const laid = rng() < brinkOf.p ? DGX.layBrink({ cells, W, from: spawnCore, to: exitR.cy * W + exitR.cx, spec: brinkOf, rng, whole: () => lost() <= lostBefore,
+        halls: rooms.filter((q) => q.type === 'combat' && q.form && q.shape !== 'pit' && !q.rifted), keepsOff: (k) => wet.has(k) || crossed.has(k) || keptOpen.has(k) }) : null;
+      if (laid) { laid.hall.brink = 1; for (const [x, y] of laid.pit) pits.push(y * W + x); brinks.push(laid.pit.map(([x, y]) => y * W + x)); } }
     const secrets = [], onWater = new Set([...wet, ...crossings.flatMap((c) => c.cells)]);
     const secretsWanted = boss && R() < 0.06 ? 0 : Math.min(10, Math.max(1, Math.round((1 + Math.floor(Math.pow(R(), 1.8) * 10)) * (ST.secretK || 1))));
     { const want = secretsWanted, DIRS = [[0, -1, 'u'], [0, 1, 'd'], [-1, 0, 'l'], [1, 0, 'r']];
@@ -1091,7 +1106,7 @@
           // (and longer than the way over by `more`: no longer, the walk left the lava for it on 13 floors of 30)
           const nB = reach(s0, ban)[e0]; if (straight || n < len0 || nB < 0 || nB < n + Dr.more) { for (let k = 0; k < W * H; k++) cells[k] = c0[k]; return 0; }
           // (a way round `pay` cells longer and more pays a chest half way along it, TASKS 1922: the gate's own pays nothing, decision 1723)
-          if (nB - n >= Dr.pay) { const mid = bulge.filter(([, k]) => cells[k] === 1).sort((p, q) => Math.abs(p[0] - path.length / 2) - Math.abs(q[0] - path.length / 2))[0]; if (mid) dryPay.push(mid[1]); }
+          if (nB - n >= Dr.pay) { const mid = bulge.filter(([, k]) => cells[k] === 1).sort((p, q) => Math.abs(p[0] - path.length / 2) - Math.abs(q[0] - path.length / 2))[0]; if (mid) paySpots.push({ cells: [mid[1]], rule: 'asLaid' }); }
           return 1; };
           for (let rad = 0; rad <= Dr.ring * 3; rad += Dr.ring) if (tryRing(rad)) { dug++; break; } } } }
     // (the way again over the lava's crossings: a lake's slabs and a river's fords bring its islands on to it)
@@ -1207,8 +1222,8 @@
       for (const r of cand) { if (n <= 0 || !kinds.length) break; const pk = kinds.filter(([k]) => !took.has(k) && !(HL.kinds[k].pay.bless && Math.max(Math.abs(r.cx - exitR.cx), Math.abs(r.cy - exitR.cy)) < HL.blessOff)); if (!pk.length) continue;
         let roll = Hr() * pk.reduce((a, [, K]) => a + K.w, 0), pick = pk[0][0]; for (const [k, K] of pk) if ((roll -= K.w) < 0) { pick = k; break; } r.hall = pick; took.add(pick); n--; } }
     Object.assign(GF, {
-      HL, chasmUnder, circles, cliff, crossings, crust, deadEnd, deckUsed, doors, dryPay, exitR, floodCells, flow, lakeWay, lava, lavaBodies,
-      lavaFeatures, lavaUnder, ledges, locks, merchant, pathMin, pits, riverWay, roomOf, secrets, secretsWanted, serpentPools, shopR,
+      HL, brinks, chasmUnder, circles, cliff, crossings, crust, deadEnd, deckUsed, doors, exitR, floodCells, flow, lakeWay, lava, lavaBodies,
+      lavaFeatures, lavaUnder, ledges, locks, merchant, pathMin, paySpots, pits, riverWay, roomOf, secrets, secretsWanted, serpentPools, shopR,
       start, stepHold, streams, thin, tierDecor, wander, water, waterBridges, waterFeatures, waterFlow, way, wet });
   };
 })(typeof window !== 'undefined' ? window : globalThis);

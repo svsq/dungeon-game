@@ -46,7 +46,9 @@ function audit(seed, f) {
   if (bridge.size) {
     const dShut = bfs(m, s0, (k) => walk(k) && !bridge.has(k)), past = [];
     for (let k = 0; k < d0.length; k++) if (d0[k] >= 0 && dShut[k] < 0 && !bridge.has(k)) past.push(k);
-    const pastSet = new Set(past), count = (list) => list.filter((o) => pastSet.has(cellOf(m, o))).length;
+    // (a chest stands on a cell it blocks: it lies past the bridge when the floor round it is walked to only over the deck)
+    const pastSet = new Set(past), around = (k) => [1, -1, W, -W].map((d) => k + d), isPast = (k) => pastSet.has(k) || (around(k).some((n) => pastSet.has(n)) && !around(k).some((n) => dShut[n] >= 0));
+    const count = (list) => list.filter((o) => isPast(cellOf(m, o))).length;
     out.pastBridge = { cells: past.length, chests: count(m.chests), foes: count(m.enemies), water: past.filter((k) => wet.has(k)).length };
   }
   return out;

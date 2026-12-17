@@ -29,9 +29,9 @@
   Object.assign(DGX, { CELL_FOOT, standsIn });
   DGX.fill = (GF) => {
     const {
-      AR, FM, H, HL, LY, MIX, MX, R, ST, TY, W, arch, at, biome, boss, bossType, cave, cells, chasmUnder, circles, cliff, crossings, crust,
-      deadEnd, deckUsed, depth, doors, dryPay, edges, exitR, fig, figAt, fin, floodCells, floor, flow, ftype, ftype2, hewn, lakeWay, lastTry, lava,
-      lavaBodies, lavaFeatures, lavaUnder, lc, ledges, lines, locks, look, merchant, opts, pathMin, pick, pits, plat, ri, ridgeLen, riverB,
+      AR, FM, H, HL, LY, MIX, MX, R, ST, TY, W, arch, at, biome, boss, bossType, brinks, cave, cells, chasmUnder, circles, cliff, crossings, crust,
+      deadEnd, deckUsed, depth, doors, edges, exitR, fig, figAt, fin, floodCells, floor, flow, ftype, ftype2, hewn, lakeWay, lastTry, lava,
+      lavaBodies, lavaFeatures, lavaUnder, lc, ledges, lines, locks, look, merchant, opts, pathMin, paySpots, pick, pits, plat, ri, ridgeLen, riverB,
       riverWay, riverY, roomOf, rooms, floorInRun, runFloor, secrets, secretsWanted, seed, serpentPools, shareOf, shopR, start, stepHold, streams,
       strict, terr, thin, tierDecor, wander, water, waterBridges, waterFeatures, waterFlow, way, wet } = GF;
     // ---- contents ----
@@ -1164,7 +1164,15 @@
       const roomy8 = (k) => [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1].filter((o) => cells[k + o] === 1).length >= 6;   // (never across a ridge's narrow)
       const all = way.flatMap((k) => [0, 1, -1, W, -W, 2, -2, 2 * W, -2 * W].map((o) => k + o)), mid = cand.find((k) => ok(k, 1)) ?? cand.find((k) => ok(k, 0) && roomy8(k)) ?? all.find((k) => ok(k, 0) && roomy8(k));   // (TASKS 1161: props in its middle third cost a lake its chest)
       if (mid !== undefined) { const x = mid % W, y = Math.floor(mid / W); claim(x, y, 'chest'); chests.push({ x: wx(x), y: wy(y), tier: 2, open: 0, round: 1 }); } }
-    for (const k of dryPay) { const x = k % W, y = Math.floor(k / W); if (cells[k] === 1 && !used.has(key(x, y))) { claim(x, y, 'chest'); chests.push({ x: wx(x), y: wy(y), tier: 2, open: 0, round: 1 }); } }
+    // (the terrain's pay spots, a way round the lava's or the floor past a rift's bridge: a chest on the first cell of each its rule
+    // takes; a spot a chest stands on already is paid. `asLaid`: the cell as the terrain named it, if still free; `offWays`: a cell
+    // with free floor all round it, else any free one, never on a way in, and a floor that has none for it is laid again)
+    const payRoomy = (c) => free(c % W, Math.floor(c / W), 1), payOpen = (c) => cells[c] === 1 && !used.has(key(c % W, Math.floor(c / W))), offWay = (c) => { const x = c % W, y = Math.floor(c / W); return !doorway(x, y) && ways.fits('chest', wx(x), wy(y), [[x, y]], true); };
+    const PAY_RULES = { asLaid: { takes: [payOpen], owed: false }, offWays: { takes: [(c) => payRoomy(c) && offWay(c), (c) => payOpen(c) && offWay(c)], owed: true } };
+    for (const spot of paySpots) { if (chests.some((c) => spot.cells.includes(Math.floor(c.y / TILE) * W + Math.floor(c.x / TILE)))) continue;
+      const rule = PAY_RULES[spot.rule], k = rule.takes.map((takes) => spot.cells.find(takes)).find((c) => c !== undefined);
+      if (k === undefined) { if (rule.owed) return null; continue; }
+      const x = k % W, y = Math.floor(k / W); claim(x, y, 'chest'); chests.push({ x: wx(x), y: wy(y), tier: 2, open: 0, round: 1 }); }
     const hazards = [];
     if (plat) { const Z = mul32(seed ^ 0x406a), HZ = D.HAZ, keepOff = [[wx(start.cx), wy(start.cy)], [spawn.x, spawn.y], [exit.x, exit.y], ...chests.map((c) => [c.x, c.y]), ...enemies.map((e) => [e.x, e.y]), ...shrines.map((q) => [q.x, q.y]), ...circles.map((q) => [q.x, q.y])];
       const clear = (x, y) => keepOff.every(([px, py]) => Math.hypot(px - wx(x), py - wy(y)) >= (HZ.clear + 0.5) * TILE) && !(Math.abs(x - shopR.cx) <= 6 && y >= shopR.y - 2 && y <= shopR.y + 7);
@@ -1348,7 +1356,7 @@
     if (runFloor >= D.CHEST_TRAP.from) { const Tc = mul32(seed ^ 0x1357), T = D.CHEST_TRAP; let n = 0; for (const c of chests) { const v = Tc(); if (n < T.max && !c.boss && !c.lair && c.key === undefined && v < T.p) { c.trap = 1; n++; } } }
     if (runFloor >= D.MIMIC.from) { const Mc = mul32(seed ^ 0x367), st = rooms.find((r) => r.type === 'start'), inSt = (c) => st && c.x >= st.x * TILE && c.x < (st.x + st.w) * TILE && c.y >= st.y * TILE && c.y < (st.y + st.h) * TILE; for (const c of chests) { const v = Mc(); if (v < D.MIMIC.p && !c.boss && !c.lair && !c.trap && !c.hall && c.sec === undefined && c.key === undefined && !inSt(c)) { c.mimic = 1; break; } } }
     const map = { seed, floor: floorInRun, biome, ...(ST.look ? { look: ST.look } : {}), mod: ST.mod, arch: arch || 'rooms', cliff, ...(stub.length ? { stub } : {}), ridges: plat ? lines.map((q) => Math.round(ridgeLen(q))) : undefined, W, H, cells, rooms, block, decals, edges: edges.map((e) => [e[0], e[1]]), start: start.id, exitRoom: exitR.id, exit, spawn, sanct,
-      ftype, ftype2, shareOf, ...(riverGuard ? { riverGuard: [...riverGuard], riverFire: [...riverFire] } : {}), ...(thin.length ? { thin } : {}), ...(circles.length ? { circles } : {}), ...(stepHold.size ? { steps: [...stepHold] } : {}), ...(hewn ? { rim: DGX.rimCells(cells, W, H) } : {}), ...(trim.length ? { trim } : {}), ...(shafts.length ? { shafts } : {}), ...(riverWay ? { riverWay, riverBand: riverB.map(([a, b]) => [Math.round(a * 10) / 10, Math.round(b * 10) / 10]) } : {}), ...(lakeWay ? { lakeWay, lakeAt: figAt.map((v) => Math.round(v * 10) / 10) } : {}), bossType, walk, down, up, pits, ledges, lay: LY ? ST.lay || 'rooms' : undefined, way: null, wander: wander ? 1 : 0, enemies, chests, pots, traps, torches, decor, shrines, rugs, shop, secrets, secretsWanted, ...(plat ? { hazards } : {}), lava: lava.length, lavaFlow: flow, crust, lavaUnder, chasmUnder: [...chasmUnder], lavaFeatures, lavaBodies, streams, water, waterFlow, waterFeatures, waterBridges, deep: cells.filter((c) => c === 6).length, crossings, doors, locks, webs, ambush, drips, flora, serpentPools, floodCells };
+      ftype, ftype2, shareOf, ...(riverGuard ? { riverGuard: [...riverGuard], riverFire: [...riverFire] } : {}), ...(thin.length ? { thin } : {}), ...(brinks.length ? { brinks } : {}), ...(circles.length ? { circles } : {}), ...(stepHold.size ? { steps: [...stepHold] } : {}), ...(hewn ? { rim: DGX.rimCells(cells, W, H) } : {}), ...(trim.length ? { trim } : {}), ...(shafts.length ? { shafts } : {}), ...(riverWay ? { riverWay, riverBand: riverB.map(([a, b]) => [Math.round(a * 10) / 10, Math.round(b * 10) / 10]) } : {}), ...(lakeWay ? { lakeWay, lakeAt: figAt.map((v) => Math.round(v * 10) / 10) } : {}), bossType, walk, down, up, pits, ledges, lay: LY ? ST.lay || 'rooms' : undefined, way: null, wander: wander ? 1 : 0, enemies, chests, pots, traps, torches, decor, shrines, rugs, shop, secrets, secretsWanted, ...(plat ? { hazards } : {}), lava: lava.length, lavaFlow: flow, crust, lavaUnder, chasmUnder: [...chasmUnder], lavaFeatures, lavaBodies, streams, water, waterFlow, waterFeatures, waterBridges, deep: cells.filter((c) => c === 6).length, crossings, doors, locks, webs, ambush, drips, flora, serpentPools, floodCells };
     // (a magma floor keeps two thirds of its rewards and more off the way and a reward at the end of every dead end off it, TASKS 433;
     // the rare floor that misses is laid again)
     if (plat && !boss && strict) { const q = rewardsOf(map); if (q.onWay * 3 > q.list.length || q.bare.length) return null; }

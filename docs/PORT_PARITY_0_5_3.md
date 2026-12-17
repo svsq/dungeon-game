@@ -1929,6 +1929,32 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] ход в месте наименьшего камня и воронка у устья
 - [ ] петли через открытые камеры
 
+## 109. Награда за мостом через разлом (2450)
+
+**Что делает JS.** Разлом ледника ставится, только если его мост куда-то ведёт: по нему к лестнице ближе, чем в обход, или за ним лежит пол от `pay` клеток, достижимый только по настилу. Во втором случае за мостом кладётся сундук 2-го уровня: на клетке со свободным полом вокруг, как можно дальше от настила, не на входе в зал. Если там уже стоит сундук зала, второй не кладётся. Места под награду, которые называет рельеф (обход лавы, пол за разломом), идут одним списком с правилом на запись.
+
+**Где.** `live/data_world.js` (`RELIEF.rift.pay`), `live/data_looks.js` (`relief.rift.run` ледника), `live/dungeon_terrain.js` (`leads`, `paySpots`), `live/dungeon_fill.js` (`PAY_RULES`).
+
+**Проверка JS.** `cavernShapeCheck` (`riftIssues`, `leadsOn`); мерка `tools/measure/floors_game/hazards.cjs`.
+
+**Учесть.** Карты кампании и города прежние; у ледника при тех же сидах другие.
+
+- [ ] разлом только там, где мост ведёт к награде или короче к лестнице
+- [ ] сундук за мостом, список мест под награду с правилами
+
+## 110. Провал на пути с обходом (2449; решение автора 18.12.2026)
+
+**Что делает JS.** На части этажей обликов (доля `p`) в боевом зале на пути от входа к лестнице лежит один овальный провал с кольцом пола вокруг. Короткий путь идёт по его кромке (врага можно сбросить, героя кромка держит как стена), путь в клетке от кромки не длиннее `bypass` (1,3) короткого. Зал с таким провалом не обязан держать свободную середину. Карта несёт список `brinks` (клетки каждого провала).
+
+**Где.** `live/dungeon_brinks.js` (новый, в `modules.js` перед `dungeon_terrain.js`: `layBrink`, `brinkWalks`), `live/data_world.js` (`RELIEF.brink`), `live/data_looks.js` (`relief.brink` обликов), `live/dungeon_terrain.js` (вызов, свой поток случайных чисел), `live/dungeon_hewn.js` (`keptBoxes`), `live/dungeon_fill.js` (`brinks` в карте), `live/scene_qa.js` (`LOOK_FOCUS.brink`).
+
+**Проверка JS.** `brinkCheck` (`live/sim_checks_caverns.js`); QA-состояния `<облик>_brink`; мерка `hazards.cjs` («way beside a brink»).
+
+**Учесть.** Провал — те же клетки обрыва, что у комнаты с провалом и разлома: падение врагов и кромка работают без изменений.
+
+- [ ] провал на пути: размеры, кольцо, условие обхода
+- [ ] поле `brinks` карты
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -2025,4 +2051,6 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 48. Залы заострённым овалом с рябью, боковые стены косят | `data_looks.js` `FORM_EDGE`, `WALL_BAND.slant`; `dungeon_forms.js` `blobOf` | `cavernFormsCheck`, `cavernShapeCheck`, `silhouette.py`, `slants.cjs`, `mapaxis.py` | копировать данные + переписать |
 | 49. Столкновения вдоль косой стены | `sim_slants.js`; `dungeon_slants.js` `slantFloorSide`, `slantCutCells`; `sim_core.js` `solidAt`, `losClear`; `sim_enemies.js` `projWall` | `slantWalkCheck` | переписать |
 | 50. Этажи гроздью, воронки у устьев, петли через камеры | `data_looks.js` `along`, `huddle`, `flare`, `loop`; `dungeon_caverns.js` `layOne`, `settleWay`, `flareWay`, `joinFacing` | `cavernShapeCheck`, `silhouette.py`, `mapaxis.py`, `remnants.py` | копировать данные + переписать |
+| 51. Награда за мостом через разлом | `data_world.js` `RELIEF.rift.pay`; `dungeon_terrain.js` `leads`, `paySpots`; `dungeon_fill.js` `PAY_RULES` | `cavernShapeCheck`, `hazards.cjs` | копировать данные + переписать |
+| 52. Провал на пути с обходом | `dungeon_brinks.js`; `data_world.js` `RELIEF.brink`; `dungeon_hewn.js` `keptBoxes` | `brinkCheck`, `hazards.cjs` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

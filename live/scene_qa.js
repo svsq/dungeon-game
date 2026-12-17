@@ -917,11 +917,13 @@
     // whether a look's small waters (data_looks.js `waters`) lay the kind on some floors
     const laysWater = (kind) => (LK) => !!(LK.waters && LK.waters.kinds[kind] && LK.waters.kinds[kind].n[1] > 0);
     // the kinds of frame a look has only when its data asks for them
-    const LOOK_KIND_WANTED = { pit: (LK) => LK.relief.pit, rift: (LK) => LK.relief.rift, bossfire: (LK) => hallFires(LK).length > 0,
+    const LOOK_KIND_WANTED = { pit: (LK) => LK.relief.pit, rift: (LK) => LK.relief.rift, brink: (LK) => LK.relief.brink, bossfire: (LK) => hallFires(LK).length > 0,
       leak: laysWater('leak'), fountain: laysWater('fountain'), stream: laysWater('stream') };
     // the camera's centre and the hero's place for each kind of frame, read off a floor: null when the floor has none of it
     const LOOK_FOCUS = {
       pit: (R) => { const r = R.map.rooms.find((q) => q.shape === 'pit'); return r && focusAt(R.map, (r.x + r.w / 2) * TILE, (r.y + r.h / 2) * TILE); },
+      // a brink on the way: the pit in its hall, the hero on the floor beside its edge
+      brink: (R) => { const pit = (R.map.brinks || [])[0]; if (!pit) return null; const [x, y] = meanOf(R.map, pit); return focusAt(R.map, x, y); },
       rift: (R) => { const c = R.map.crossings.find((q) => q.rift); if (!c) return null; const [x, y] = meanOf(R.map, c.cells); return focusAt(R.map, x, y, [x, y]); },
       // a fountain: its mask on a top wall pouring into its basin, the hero beside it
       fountain: (R) => { const q = R.map.waterFeatures.find((f) => f.kind === 'fountain'); if (!q) return null; const top = R.map.rooms[q.room].y * TILE;
