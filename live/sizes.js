@@ -21,6 +21,7 @@
     basalt_a: 72, basalt_b: 44, slab_mg_a: 32, slab_mg_b: 32, slab_mg_c: 28, slab_mg_d: 28, bridge_post_mg: 54, arch_mg: 172, boulder_mg_a: 44, boulder_mg_b: 32, obsidian_mg: 84, skel_mg: 44, banner_mg: 96, vent_mg: 22,
     edge_outer_rb_a: 64, edge_outer_rb_b: 64, edge_inner_rb_a: 64, edge_inner_rb_b: 64, edge_end_rb_a: 50, edge_end_rb_b: 50, rack_sword_rb_a: 64, rack_spear_rb: 64,
     stove_rb: 64, shields_rb: 64, barrel_cradle_rb_a: 64, wine_rack_rb_a: 64, long_table_rb_a: 64, hearth_ring_rb: 64, cauldron_rb: 56, cage_fence_rb_a: 54,
+    door_frame_rb: 94, door_frame_gl: 102, door_side_rb: 128, door_side_gl: 128,
     cage_door_rb: 64, dais_rb: 64, rack_sword_rb_b: 64, arrows_crate_rb: 64, desk_rb_a: 64, desk_rb_b: 64, round_table_rb: 64, stool_rb: 32,
     side_table_rb: 40, barrel_cradle_rb_b: 60, bucket_rb: 32, wine_rack_rb_b: 64, bottle_crate_rb_a: 64, bottle_crate_rb_b: 36, lantern_rb_a: 58, lantern_rb_b: 52,
     wicker_flask_rb: 44, grate_big_rb: 64, long_table_rb_b: 47, long_table_rb_c: 64, bench_rb_a: 28, bench_rb_b: 30, woodpile_rb: 50, hatch_rb_a: 50,

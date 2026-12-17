@@ -571,6 +571,16 @@
     // edge-on along the corridor's left side; a bottom wall's the same without the arch. A side wall's stands edge-on in the gap
     // (the wall's own flat top is its jambs) and opens face-on, in shadow, against the corridor's back wall. A top wall's leaf and a
     // side wall's turn on the hinge as one picture (TASKS 1683: two views cross-fading read as a dissolve); a bottom wall's cross-fades
+    // a look's door stone (data_looks.js doorArt, sized in sizes.js): the back wall's frame face-on round the leaf, as wide as the old
+    // arch; a side wall's frame in the leaf's own oblique view, its opening (doorArt.sideOpening) fitted round the shut leaf
+    // an edge-on piece drawn in horizontal strips, each sorted by the foot of its own rows clamped to its far and near feet: its far end
+    // goes behind whoever stands beside the door, its near end in front of them
+    const PLAIN_GRADE = [1, 1, 0, 1], DOOR_STRIPS = 4, rowsByFoot = (topW, h, farW, nearW, draw) => { for (let j = 0; j < DOOR_STRIPS; j++) { const r0 = h * j / DOOR_STRIPS, r1 = h * (j + 1) / DOOR_STRIPS, key = Math.max(farW, Math.min(nearW, topW + r1));
+      Y.push([key, () => draw(j, r0, r1, key)]); } };
+    const doorArt = SCX.drawnLook(m).doorArt, stoneU = () => ({ ...SCX.wallUniforms(B), grade: doorArt.stone });
+    // a leaf's grade in a look's tone (doorArt.leaf: saturation and brightness over the grade the leaf is drawn with)
+    const leafGrade = (g = PLAIN_GRADE) => { if (!doorArt) return g; const [sat, lum, haze, con] = g; return [sat * doorArt.leaf[0], lum * doorArt.leaf[1], haze, con]; };
+    const frameOf = () => { if (!doorArt) return { n: 'door_frame', w: DOOR.fw, h: DOOR.fh }; const [w, h] = SZ(doorArt.frame); return { n: doorArt.frame, w, h }; };
     for (const d of m.doors || []) { if (!vis(d.x, d.y) || (d.open && SIM.Q.doorTwin(m, d))) continue; const i = m.doors.indexOf(d), lock = SIM.Q.doorLock(m, d);
       const a = d.open ? GT - (d.openT ?? -9) : -1, p = d.open ? 1 - Math.pow(1 - Math.min(1, a / (d.kick ? 0.16 : 0.32)), 3) : 0;
       const bump = ST.ev.find((e) => e.k === 'locked' && e.i === i && GT - e.t >= 0 && GT - e.t < 0.3), jit = bump ? Math.sin((GT - bump.t) * 90) * 2 * (1 - (GT - bump.t) / 0.3) : 0;
@@ -589,36 +599,40 @@
         if (un) { const q = GT - un.t; L.sprite('padlock', cx - w / 2 + 30 * q, cy - hh / 2 - 60 * q + 260 * q * q, { w, h: hh, rot: 4 * q, pivot: [w / 2, hh / 2], u: { alpha: 1 - SS(0.5, 0.7, q) } }); } };
       // an edge-on leaf drawn in horizontal strips, each sorted by the foot of its own rows: the far end goes behind whoever stands
       // beside the door, the near end in front of them
-      const edge = (n, left, topW, al, lk) => { const farW = topW + E.far * k, nearW = topW + E.near * k, H0 = ASSETS[n].h;
-        for (let j = 0; j < 4; j++) { const r0 = H0 * j / 4, r1 = H0 * (j + 1) / 4, key = Math.max(farW, Math.min(nearW, topW + r1 * k));
-          Y.push([key, () => { L.sprite(n, left, sy(topW) + r0 * k, { w: ew, h: (r1 - r0) * k, src: [0, r0 / H0, 1, r1 / H0], u: { alpha: al * (lk ? 1 : thin(left, left + ew, key)) } });
-            if (lk && j === 2) { const a0 = n === 'door_edge_a' ? E.band : -E.band, cx = left + (n === 'door_edge_a' ? E.lock[0] : ASSETS[n].w - E.lock[0]) * k; locks(cx, sy(topW) + E.lock[1] * k, a0, ew * 0.95, al); } }]); } };
+      const edge = (n, left, topW, al, lk) => { const h = ASSETS[n].h * k;
+        rowsByFoot(topW, h, topW + E.far * k, topW + E.near * k, (j, r0, r1, key) => { L.sprite(n, left, sy(topW) + r0, { w: ew, h: r1 - r0, src: [0, r0 / h, 1, r1 / h], u: { alpha: al * (lk ? 1 : thin(left, left + ew, key)), grade: leafGrade() } });
+          if (lk && j === 2) { const a0 = n === 'door_edge_a' ? E.band : -E.band, cx = left + (n === 'door_edge_a' ? E.lock[0] : ASSETS[n].w - E.lock[0]) * k; locks(cx, sy(topW) + E.lock[1] * k, a0, ew * 0.95, al); } }); };
+      // a side wall's frame of the look's stone, its opening round the shut leaf (painted for a right wall, mirrored for a left one)
+      const sideFrame = (left, topW) => { const [x0, y0, x1, y1] = doorArt.sideOpening, w = ew / (x1 - x0), h = eh / (y1 - y0), flip = s < 0;
+        const fx = left - (flip ? 1 - x1 : x0) * w, fyW = topW - y0 * h;
+        rowsByFoot(fyW, h, topW + E.far * k, topW + E.near * k, (j, r0, r1) => L.sprite(doorArt.side, fx, sy(fyW) + r0, { w, h: r1 - r0, src: [0, r0 / h, 1, r1 / h], flip, u: stoneU() })); };
       if (side) {
         const nearW = d.y + TILE, topW = nearW - E.near * k, n = s > 0 ? 'door_edge_a' : 'door_edge_b';
         // shut, it stands edge-on in the gap; turning, the painted edge gives way to the face within the first few degrees, where the
         // two are one thin line, and the face swings on to ~60°, hinged at the gap's far end, its free edge nearer the camera.
         // Open it is a shade darker than a shut leaf, no more (TASKS 1683: at 0.7 it read as another door's wood, not this one's in shadow)
         const ef = 1 - SS(0.03, 0.2, p), lf = SS(0.02, 0.16, p);
+        if (doorArt) sideFrame(X - ew / 2 + s * ew * 0.45, topW);
         if (ef > 0) edge(n, X - ew / 2 + s * ew * 0.45, topW, ef, true);   // in the door's own cells: the room's fog never dims it
         const fy = sy(d.y - TILE) + 4, ph = 1.05 * p, ux = s * Math.sin(ph) * DOOR.w, uy = Math.cos(ph) * DOOR.w; leafJ(X, fy, ux, uy);
         if (lf > 0) { const gl = 1 - 0.18 * p;
           // in strips along its length, each sorted by its own foot: the hinge end goes behind whoever stands beside it
           for (let j = 0; j < 4; j++) { const keyW = d.y - TILE + 4 + uy * (j + 1) / 4, x0 = X + ux * j / 4, x1 = X + ux * (j + 1) / 4, src = s > 0 ? [j / 4, 0, (j + 1) / 4, 1] : [1 - (j + 1) / 4, 0, 1 - j / 4, 1];
             Y.push([keyW, () => { L.shadow(X + ux * (j + 0.5) / 4, fy + uy * (j + 0.5) / 4 + 2, DOOR.w / 7, 4, 0.5 * p);
-              L.sprite('door_leaf', 0, 0, { m: [ux / DOOR.w, uy / DOOR.w, 0, 1, x0, fy + uy * j / 4 - DOOR.h], w: DOOR.w / 4, h: DOOR.h, src, flip: s < 0, u: { alpha: lf * thin(Math.min(x0, x1), Math.max(x0, x1), keyW), grade: [0.8, gl, 0, 1] } }); }]); } }
+              L.sprite('door_leaf', 0, 0, { m: [ux / DOOR.w, uy / DOOR.w, 0, 1, x0, fy + uy * j / 4 - DOOR.h], w: DOOR.w / 4, h: DOOR.h, src, flip: s < 0, u: { alpha: lf * thin(Math.min(x0, x1), Math.max(x0, x1), keyW), grade: leafGrade([0.8, gl, 0, 1]) } }); }]); } }
         continue; }
       const foot = sy(d.y) + (d.dir === 'd' ? TILE : 0), footW = d.y + (d.dir === 'd' ? TILE : 0);
       // a top wall's leaf turns away on its left hinge, through the arch and into the corridor: narrower and higher at its free
       // edge as it goes, turned from the light, and still a door's face when open, not a sliver of its edge (TASKS 1683)
       if (d.dir === 'u') { const th = 1.25 * p, ux = DOOR.w * Math.cos(th), uy = -DOOR.w * Math.sin(th) * 0.5; leafJ(X - DOOR.w / 2, foot, ux, uy);
-        Y.push([footW, () => { L.sprite('door_leaf', 0, 0, { m: [ux / DOOR.w, uy / DOOR.w, 0, 1, X - DOOR.w / 2, foot - DOOR.h], w: DOOR.w, h: DOOR.h, u: { grade: [1, 1 - 0.25 * Math.sin(th), 0, 1] } });
+        Y.push([footW, () => { L.sprite('door_leaf', 0, 0, { m: [ux / DOOR.w, uy / DOOR.w, 0, 1, X - DOOR.w / 2, foot - DOOR.h], w: DOOR.w, h: DOOR.h, u: { grade: leafGrade([1, 1 - 0.25 * Math.sin(th), 0, 1]) } });
           if (p < 1) locks(X - DOOR.w * 0.04, foot - DOOR.h * 0.36, 0, DOOR.fw * 0.78, 1 - SS(0, 0.3, p)); }]); }
       else { if (p < 1) Y.push([footW, () => { L.shadow(X, foot + 1, DOOR.w / 2 + 2, 4, 0.5 * (1 - p));
-          L.sprite('door_leaf', X - DOOR.w / 2, foot - DOOR.h, { w: DOOR.w, h: DOOR.h, u: { alpha: fa * thin(X - DOOR.w / 2, X + DOOR.w / 2, footW), grade: [0.8, 0.9, 0, 1] } });
+          L.sprite('door_leaf', X - DOOR.w / 2, foot - DOOR.h, { w: DOOR.w, h: DOOR.h, u: { alpha: fa * thin(X - DOOR.w / 2, X + DOOR.w / 2, footW), grade: leafGrade([0.8, 0.9, 0, 1]) } });
           locks(X - DOOR.w * 0.04, foot - DOOR.h * 0.36, 0, DOOR.w + 6, fa); }]);
         // open: hinged at the left jamb, the leaf runs down the corridor from the bottom wall, seen from the left, its far end at the hinge
         if (p > 0) edge('door_edge_a', X - DOOR.w / 2 - E.farX * k, d.y + 4 - E.far * k, ea); }
-      if (d.dir === 'u' && !B.cave) Y.push([d.y + 0.5, () => L.sprite('door_frame', X - DOOR.fw / 2, foot - DOOR.fh + 3, { w: DOOR.fw, h: DOOR.fh })]); }
+      if (d.dir === 'u' && !B.cave) { const F = frameOf(); Y.push([d.y + 0.5, () => L.sprite(F.n, X - F.w / 2, foot - F.h + DOOR.sink, { w: F.w, h: F.h, u: doorArt ? stoneU() : undefined })]); } }
     // a cache's own levers (a single one, or a puzzle's three with their tally scratched under them) and a candle puzzle's tally on the floor
     const leverSprite = (x, y, down) => { const n = down ? 'lever_down' : 'lever_up', [ax, ay] = down ? [101, 92] : [189, 164], k = 30 / 190, A0 = ASSETS[n]; Y.push([y - 20, () => L.sprite(n, sx(x) - ax * k, sy(y) - ay * k, { w: A0.w * k, h: A0.h * k })]); };
     const tally = (x, y, n) => Y.push([y - 18, () => { for (let j = 0; j < n; j++) { const X0 = sx(x) + (j - (n - 1) / 2) * 7 - 1; L.solid(X0 + 1, sy(y) + 1, 3, 11, [0.02, 0.015, 0.02], 0.12, 0, 0, 0.9); L.solid(X0, sy(y), 3, 11, [0.92, 0.84, 0.66], 0.12, 0, 0, 0.95); } }]);

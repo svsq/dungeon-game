@@ -969,7 +969,7 @@
         return focusAt(m, x, y, floorNear(m, x, y + DECK_LEAD * TILE, shownFloor(m))); },
     };
     // an open door in a wall of the side given, its leaf swung back against its wall
-    const doorFocus = (dir) => (R) => { const m = R.map, d = m.doors.find((q) => q.dir === dir); if (!d) return null; Object.assign(d, { open: 1, openT: LONG_AGO });
+    const doorFocus = (dir, open = 1) => (R) => { const m = R.map, d = m.doors.find((q) => q.dir === dir); if (!d) return null; Object.assign(d, { open, openT: open ? LONG_AGO : undefined });
       return focusAt(m, d.x, d.y, floorNear(m, d.x + DECK_LEAD * TILE, d.y + TILE)); };
     const lookNames = {};
     const lookScene = (name, entry, find, seeds = LOOK_SEEDS) => { lookNames[entry.look].push(name); if (!keep(name, 'states')) return;
@@ -995,7 +995,7 @@
         // (a cave's hall is cut ragged, so the floor nearest its box's corner may be a neighbour's: the hero stands inside the box)
         return rm && { x: (rm.x + rm.w / 2) * TILE, y: (rm.y + rm.h / 2) * TILE, hero: floorNear(R.map, (rm.x + 0.5) * TILE, (rm.y + rm.h - 0.5) * TILE, inRoomBox(R.map, rm)) }; });
       for (const kind of Object.keys(LOOK_FOCUS).filter((k) => !LOOK_KIND_WANTED[k] || LOOK_KIND_WANTED[k](LK))) lookScene(id + '_' + kind, entry, LOOK_FOCUS[kind]);
-      for (const dir of LK.doorSides) lookScene(id + '_door_' + dir, entry, doorFocus(dir));
+      for (const dir of LK.doorSides) { lookScene(id + '_door_' + dir, entry, doorFocus(dir)); lookScene(id + '_door_' + dir + '_shut', entry, doorFocus(dir, 0)); }
       if (keep(id + '_arrival', 'states')) states.push([id + '_arrival', play((S) => { lookRun(S, entry); for (let i = 0; i < ARRIVAL_STEPS; i++) SIM.step(S, { px: 960, py: 540, keys: [] }); })]);
       for (const kind of Object.keys(PLAY_SPOTS)) lookPlay(entry, kind); }
     // a hero a charge set down in the seam between two rows of a dining hall's props (a table over a bench), a few steps later: standing clear of both

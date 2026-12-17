@@ -1863,6 +1863,20 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] `decals.near`, `decals.open`
 - [ ] наборы ледника без `dc_snowprints_gl_*`
 
+## 104. Двери обликов: рама и косяки в камне стен (2443; замечание автора 17.12.2026)
+
+**Что делает JS.** У облика своё поле `doorArt: { frame, side, sideOpening }` (`data_looks.js`): кирпич — `door_frame_rb`, `door_side_rb`, ледник — `door_frame_gl`, `door_side_gl`; у кампании, пещер и магмы `doorArt: null`, там прежняя арка `door_frame`. Дверь задней стены стоит в прямоугольной раме (косяки и перемычка из кирпича облика или из синих блоков со снегом и сосульками), ширина как у старой арки (`DOOR.fw`), высота из `sizes.js`; верх рамы на линии верха стены. Дверь боковой стены (`l`, `r`) стоит в своей раме, нарисованной в том же косом ракурсе, что и полотно ребром: дальний косяк, ближний косяк с видимой глубиной, перемычка вдоль стены; проём рамы (`sideOpening`, доли картинки, замер `tools/measure/door_opening.py`) подогнан под закрытое полотно. Рама нарисована для правой стены и зеркалится для левой; рисуется полосами, отсортированными по ногам, как полотно (`rowsByFoot`), так что ближний косяк встаёт перед героем в проёме. Рамы берут тон стены (`wallUniforms`) и свой грейд облика `doorArt.stone` (картинки написаны в среднем тоне, грейд стены их пересвечивал). Полотно двери прежнее, но в облике берёт его насыщенность и яркость `doorArt.leaf` (`leafGrade`): ярко-оранжевое дерево выбивалось из тёмного кирпича и синего камня.
+
+**Где.** `art/prompts/door_frame_*.txt`, `door_side_*.txt`, `art/gen/`, `live/assets/`, `live/sizes.js`, `art/texture_budget.json` (группа `edge_and_wall_detail`); `live/data_looks.js` (`doorArt`, `DOOR_ART_PIECES`), `live/scene_world.js` (`frameOf`, `sideFrame`, `rowsByFoot`), `live/scene_core.js` (`DOOR.sink`), `live/scene_map.js` (`wallUniforms`); QA-состояния `<облик>_door_<u|l|r>_shut` (`scene_qa.js`).
+
+**Проверка JS.** `looksIssues`: облик с `doorArt` без боковой рамы и с вывернутым проёмом ловится (`sim_checks_floorlooks.js`). Кадры `frames/d_doors/`.
+
+**Учесть.** Порт берёт четыре картинки и поле `doorArt` как данные; рама боковой двери подгоняется под полотно по `sideOpening`, порядок отрисовки — свой.
+
+- [ ] картинки `door_frame_*`, `door_side_*`
+- [ ] `doorArt` в записи облика (`stone`, `leaf`, `sideOpening`)
+- [ ] рама задней двери и косая рама боковой
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.

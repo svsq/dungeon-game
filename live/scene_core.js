@@ -1042,8 +1042,9 @@ void main(){ vec2 q = v_uv * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
   // (and a candle's pool is the biome's candleR of a torch's: the crypt's side rooms are lit by candles, not by a torch's flood, TASKS 1788)
   const sconceK = (m, tc) => { const Z = torchZ(m, tc); if (!Z.candle || (tc.kind && tc.kind !== 'wall')) return 1; return torchCol(m, tc) === Z.torch ? Z.sconce || 0.6 : Z.candleR || 1; };
 
-  // a door's leaf fills its two-cell opening; the arch is squashed to the wall's height, its opening as wide as the leaf
-  const DOOR = { w: 62, h: 80, fw: 118, fh: 100 };
+  // a door's leaf fills its two-cell opening; the arch is squashed to the wall's height, its opening as wide as the leaf; sink, the px its
+  // frame's foot goes under the floor line
+  const DOOR = { w: 62, h: 80, fw: 118, fh: 100, sink: 3 };
   // the fires of the standing lights and of the looks' paintings of them (data_world.js STAND_FLAME, data_looks.js light.flame)
   const STAND = Object.assign({}, D.STAND_FLAME, ...Object.values(D.FLOOR_LOOKS).map((look) => look.light.flame || {})), CANDLE = [1, 0.7, 0.35];
   // a standing light painted otherwise on a look (dungeon_dress.js `alt`) burns where its painting holds the flame

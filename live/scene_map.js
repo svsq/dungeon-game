@@ -98,6 +98,8 @@
     SLANTS.set(m, { key, slants }); return slants; };
   // how far a slanted wall lifts what hangs on its face at world px (x, y), in px (0 on a wall that is not slanted)
   const slantLift = (m, x, y) => { const column = slantsOf(m).stack.get(Math.floor(y / TILE) * m.W + Math.floor(x / TILE)); return column && column.back ? slantShift(column, (x - column.x * TILE) / TILE) : 0; };
+  // a wall's grade and tint, for its sheets and for the stone set into it (a door's frame and piers)
+  const WALL_GRADE = [0.9, 1.05, 0, 1.05], wallUniforms = (B) => ({ grade: B.wallGrade || WALL_GRADE, tint: [B.tint[0], B.tint[1], B.tint[2], 1] });
   // a slant's shift in px at the share `along` of its column's width, on the art's 2 px grid
   // (the abyss past a capped band is cut along its drawing on the art's grid, past a plain band and the old mass along the cells)
   const voidGrid = (LK) => (LK.wallBand && LK.wallBand.cap ? ART_PX : TILE);
@@ -132,7 +134,7 @@
     const TOP_BLOCKS = TST / TILE, topBlockAt = (x, y) => () => [Math.floor(rnd(x * 13 + 5, y * 7 + 3) * TOP_BLOCKS) / TOP_BLOCKS, Math.floor(rnd(x * 5 + 11, y * 17 + 1) * TOP_BLOCKS) / TOP_BLOCKS];
     const dark = (x, y, w, h, a) => L.solid(x, y, w, h, [0.01, 0.01, 0.015], 0, 0, 0, a);
     const BAND = LK.wallBand, CAPPED = !!(BAND && BAND.cap), SLANT = slantsOf(m), openCell = (x, y) => { const v = c(x, y); return v !== 0 && v !== undefined; };
-    const wallU = () => ({ grade: B.wallGrade || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] });
+    const wallU = () => wallUniforms(B);
     const floorCell = (x, y) => { const z = zoneAt(m, x, y), own = z === m.biome, Z = own ? B : D.BIOMES[z], path = own && LK.sheets.floorPath && !roomCell(x, y);
       tile(path ? LK.sheets.floorPath : Z.floor, x, y, { grade: own ? Z.floorGrade || [1, 0.96, 0, 1] : [0.25, 0.96 * 0.55 * (Z.dim || 1), 0, 1], tint: [...Z.tint, own ? 1 : 0.35] }, path ? TSP : TS); };
     // a wall top's cell: plain; or, in a capped band, a cap `cap` px tall over a face, and a side wall's caps turned to run along it
@@ -163,7 +165,7 @@
     function rimStrip(x, y) { let x0 = x; while (RIM.has(y * m.W + x0 - 1)) x0--;
       const strips = LK.tile.rim / TILE, u0 = (x * TILE % TSR) / TSR, v0 = Math.floor(rnd(x0 * 7 + 3, y * 5 + 1) * strips) / strips;
       L.sprite(LK.sheets.rim, x * TILE, y * TILE, { w: TILE, h: TILE, src: [u0, v0, u0 + TILE / TSR, v0 + 1 / strips], u: rimU }); }
-    const rimU = { grade: B.wallGrade || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] };
+    const rimU = wallUniforms(B);
     // the rim's bends (m.trim): a kit piece over each corner and free end, its foot on the rim's foot, its side on the bend's outer edge
     function rimTrims() { for (const t of m.trim || []) { if (!window.ASSETS[t.n] || SIM.Q.hidden(m, t)) continue; const [w, h] = SZ(t.n); L.sprite(t.n, t.ax ? t.x - w : t.x, t.y - h, { w, h, u: rimU }); } }
     // the cells of the rooms' boxes: the floor outside them, in the corridors, is the look's path sheet
@@ -523,5 +525,5 @@
 
   Object.assign(SCX, {
     ARCH, archNear, archWalk, TOP_LIFT, topTint, topUniforms, TOWN_LIGHT, TOWN_FACE, railPts, bake, lavaUnder, lavaTex, surgeTex, surgeBox, lavaGlowTex, swimTex, fallU, cliffTex, lavaNearTex,
-    crustTex, topTex, veinTex, waterTex, deepTex, bankTex, dropCells, SRC_KIND, SRC_DIR, openTex, voidTex, voidGrid, slantLift, seenTex, spellFloor });
+    crustTex, topTex, veinTex, waterTex, deepTex, bankTex, dropCells, SRC_KIND, SRC_DIR, openTex, voidTex, voidGrid, slantLift, wallUniforms, seenTex, spellFloor });
 })(typeof window !== 'undefined' ? window : globalThis);

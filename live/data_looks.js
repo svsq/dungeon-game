@@ -32,6 +32,11 @@
   // a cell-sized block at a time, each cell drawing one of the sheet's blocks at random (a sheet of separate lumps, the glacier's snow
   // caps, repeated along a long wall at its period read as a stamped row); secretCovers: what may hide
   // a cache dug from a top wall, drawn at random (a banner, a bookshelf, a statue in front of it, or a lever: a mechanism near it);
+  // doorArt: its doors' stone in the tone of its walls, frame the back wall's doorway (jambs and lintel, drawn face-on round the leaf), side
+  // a side wall's doorway in the edge-on leaf's oblique view and sideOpening its opening as shares of that painting [x0, y0, x1, y1]
+  // (tools/measure/door_opening.py), the leaf fitted in it; stone the grade of both paintings (painted mid-tone, not as dark as the wall
+  // sheets their walls' own grade brightens), leaf the saturation and brightness the leaf takes in the look (none: the old arch, and a
+  // side wall's own top for its jambs)
   // wallBand: its walls drawn as the concept's ribbon one stone thick, the wall top laid only `reach` cells of rock out from the floor
   // and the faces, the abyss past it cut along the cells' edges (none: the old mass of tops, broken off into the abyss block by block)
   const ROOM_SIDES = ['u', 'd', 'l', 'r'];
@@ -47,7 +52,7 @@
   const TRAP_PATTERNS = ['scatter', 'checker', 'diagonal'];
   const PLAIN_TRAP = { plate: 'trap_plate', spikes: ['trap_spike', 'trap_spike_s'], holes: { x: [0.29, 0.70], y: [0.255, 0.655] }, grade: [1, 1, 0, 1], patterns: TRAP_PATTERNS, perRoom: null, aligned: true };
   const LOOK_DEFAULTS = { trap: PLAIN_TRAP, web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {},
-    webs: ['dc_web'], spun: {}, cacheNooks: [0, 0], banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, waters: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false, secretCovers: PLAIN_SECRET_COVERS, topScatter: false, bright: null, chasm: null, pitDrop: false, wallBand: null, raggedFog: false, webAnchor: 0 };
+    webs: ['dc_web'], spun: {}, cacheNooks: [0, 0], banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, waters: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false, secretCovers: PLAIN_SECRET_COVERS, topScatter: false, bright: null, chasm: null, pitDrop: false, wallBand: null, raggedFog: false, webAnchor: 0, doorArt: null };
   // webAnchor: the most cells off the rock a web trap of a spiders' room hangs (0: anywhere on its floor)
   // raggedFog: the fog of war opens as the magma caves' does, in a ragged oval round the hero and past a room's own floor only a ragged
   // reach of cells (sim_core.js reveal), for a look whose halls run open into each other (the sight's box and a room's box cut its fog
@@ -455,6 +460,7 @@
     return { ...light, glow: Object.assign({}, light.glow, ...own('glow')), stand: Object.assign({}, light.stand, ...own('stand')), flame: Object.assign({}, light.flame, ...own('flame')) }; };
   Object.assign(FLOOR_LOOKS, {
     redbrick: fromBiome('redbrick', { biome: 'dungeon', lay: HEWN_LAY, cavern: REDBRICK_CAVERN, decals: REDBRICK_DECALS, props: Object.keys(REDBRICK_PROP_SIZE), propSize: REDBRICK_PROP_SIZE, breaks: REDBRICK_BREAKS,
+      doorArt: { frame: 'door_frame_rb', side: 'door_side_rb', sideOpening: [0.264, 0.168, 0.712, 0.961], stone: [0.8, 0.82, 0, 1], leaf: [0.8, 0.85] },
       sheets: { floor: 'floor_rb_tex', floorPath: 'floorpath_rb_tex', wall: 'wall_rb_tex', top: 'walltop_rb_tex', rim: 'rim_rb_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
       skin: { floorGrade: REDBRICK_FLOOR_GRADE, wallGrade: REDBRICK_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, bright: REDBRICK_BRIGHT, water: REDBRICK_WATER, waters: REDBRICK_WATERS, chasm: REDBRICK_CHASM, pitDrop: true, trap: REDBRICK_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, wallBand: WALL_BAND, raggedFog: true, webAnchor: WEB_ANCHOR,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, guardroom: 3, winecellar: 3, dininghall: 3, cells: 2, dais: 1 },
@@ -465,6 +471,7 @@
       alt: { torch_stand: ['lantern_rb_a', 'lantern_rb_b'], candlestick: ['lantern_rb_b'], candelabra: ['lantern_rb_a', 'lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
     // (the glacier's floor sheet is painted at a saturation of 0.42 where the concept's floor reads 0.30: its floor grade takes a quarter off)
     glacier: fromBiome('glacier', { biome: 'crypt', lay: HEWN_LAY, cavern: GLACIER_CAVERN, decals: GLACIER_DECALS, props: Object.keys(GLACIER_PROP_SIZE), propSize: GLACIER_PROP_SIZE, breaks: GLACIER_BREAKS,
+      doorArt: { frame: 'door_frame_gl', side: 'door_side_gl', sideOpening: [0.252, 0.246, 0.706, 0.961], stone: [0.9, 0.95, 0, 1], leaf: [0.55, 0.8] },
       sheets: { floor: 'floor_gl_tex', floorPath: 'floorpath_gl_tex', wall: 'wall_gl_tex', top: 'walltop_gl_tex', rim: 'rim_gl_tex' }, tile: { floor: 512, floorPath: 256, wall: 256, top: 128, rim: 256 },
       skin: { floorGrade: [0.75, 1, 0, 1], wallGrade: GLACIER_WALL_GRADE, topGrade: [1, 1, 0, 1], topTint: [1, 1, 1, 0] }, bright: GLACIER_BRIGHT, water: GLACIER_WATER, waters: GLACIER_WATERS, chasm: GLACIER_CHASM, pitDrop: true, trap: GLACIER_TRAP, doorSides: RIM_DOOR_SIDES, faceJoints: false, wholeOnFace: true, secretCovers: MECHANISM_COVERS, topScatter: true, wallBand: WALL_BAND, raggedFog: true, webAnchor: WEB_ANCHOR,
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, icearmory: 3, garrison: 3, icestore: 2, kitchen: 3, brewery: 2, icecellar: 3, nest: 1 },
@@ -504,8 +511,9 @@
   const looksBiome = (list) => (f) => FLOOR_LOOKS[floorLookAt(list, f)].biome;
 
   // what a registry or a map of floors to looks gets wrong, as lines for a check: unknown names, a look without its biome, a floor with none or two
+  const DOOR_ART_PIECES = ['frame', 'side'];
   const LOOK_FIELDS = { trap: 'object', biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object',
-    webs: 'array', spun: 'object', cacheNooks: 'array', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', waters: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean', secretCovers: 'array', topScatter: 'boolean', bright: 'object', chasm: 'object', pitDrop: 'boolean', wallBand: 'object', raggedFog: 'boolean', webAnchor: 'number' };
+    webs: 'array', spun: 'object', cacheNooks: 'array', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', waters: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean', secretCovers: 'array', topScatter: 'boolean', bright: 'object', chasm: 'object', pitDrop: 'boolean', wallBand: 'object', raggedFog: 'boolean', webAnchor: 'number', doorArt: 'object' };
   const kindOf = (v) => (Array.isArray(v) ? 'array' : typeof v);
   const isRange = (a, low) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === 'number' && v >= low) && a[0] <= a[1];
   const hallIssues = (h) => [typeof h.id === 'string' && h.id ? null : 'has no id', h.p > 0 ? null : 'has no weight', isRange(h.round, 1) ? null : 'has no corner range from 1',
@@ -621,6 +629,9 @@
         for (const [knob, v] of Object.entries(knobs)) if (kindOf(v) !== kindOf(D.RELIEF[k][knob])) out.push(`look ${id}: the relief «${k}» sets «${knob}», which RELIEF's has not as ${kindOf(v)}`); }
       for (const k of new Set(['floor', 'wall', 'top', ...Object.keys(L.sheets || {})])) if (!Number.isInteger((L.tile || {})[k]) || L.tile[k] < 1) out.push(`look ${id}: the ${k} repeat period is not a whole number of cells`);
       for (const [k, name] of Object.entries(L.sheets || {})) if (typeof name !== 'string' || !name) out.push(`look ${id}: the ${k} sheet has no texture name`);
+      if (L.doorArt) { for (const k of DOOR_ART_PIECES) if (typeof L.doorArt[k] !== 'string' || !L.doorArt[k]) out.push(`look ${id}: its doors have no ${k} painting`);
+        if (!(Array.isArray(L.doorArt.stone) && L.doorArt.stone.length === 4 && Array.isArray(L.doorArt.leaf) && L.doorArt.leaf.length === 2 && [...L.doorArt.stone, ...L.doorArt.leaf].every((v) => typeof v === 'number' && v >= 0))) out.push(`look ${id}: its door stone or leaf has no grade`);
+        const o = L.doorArt.sideOpening; if (!(Array.isArray(o) && o.length === 4 && o.every((v) => v >= 0 && v <= 1) && o[0] < o[2] && o[1] < o[3])) out.push(`look ${id}: its side doors' opening is no box of shares`); }
       for (const [n, v] of Object.entries(L.propSize || {})) if (!(Array.isArray(v) && v.length === 3 && Number.isInteger(v[0]) && Number.isInteger(v[1]) && v[0] > 0 && v[1] > 0 && typeof v[2] === 'string')) out.push(`look ${id}: the prop ${n} has no [width, height, material]`);
       for (const [n, B] of Object.entries(L.breaks || {})) breakIssues(L, n, B).forEach((s) => out.push(`look ${id}: the breakable ${n} ${s}`));
       for (const n of L.props || []) if (!D.PROP_W[n] && !BIOMES[L.biome].props.includes(n)) out.push(`look ${id}: the prop ${n} has no width`);
