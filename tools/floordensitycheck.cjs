@@ -17,14 +17,18 @@ const FILE = 'tools/golden/floordensity.json', TOLERANCE = 0.1, MEAN_DIGITS = 3;
 const LIT_CORE = [0.2, 0.35];
 // propsOnWayShare: the floor critics' bar (study/critique/floors_game_r1.md, defect 5) for the props on the lines between a hall's ways in
 const WAY_SHARE = 0.05;
+// decals: the author's norm of 18.12.2026, the concept's at most 60 a screen at play zoom (its frames lay 25–40); the band to 100 cells
+// of floor is the dressing's own `floor` (data_looks.js), that norm read through the looks' screens. The small things a screen follow
+// it: the decals' 40–60 with the small props by them
+const DECALS_SCREEN = [40, 60], SMALL_THINGS_SCREEN = [70, null], decalsPer100 = (look) => require('../live/data.js').FLOOR_LOOKS[look].dress.decals.floor;
 const TARGETS = {
   redbrick: {
-    propsPerScreen: [45, 50], propsPerRoom: [6, 8], propKindsPerScreen: [20, null], sameNeighbourShare: [null, 0.1], propsOnWayShare: [null, WAY_SHARE], decalsPer100Tiles: [22, 26], smallThingsPerScreen: [120, null],
+    propsPerScreen: [45, 50], propsPerRoom: [6, 8], propKindsPerScreen: [20, null], sameNeighbourShare: [null, 0.1], propsOnWayShare: [null, WAY_SHARE], decalsPer100Tiles: decalsPer100('redbrick'), decalsPerScreen: DECALS_SCREEN, smallThingsPerScreen: SMALL_THINGS_SCREEN,
     smallThingKinds: [20, null], wallDetailKinds: [7, null], wallDetailsPer8Face: [5, null], lightsPerScreen: [8, 12], litCoreShare: LIT_CORE, straightWallShare: [0.25, 0.45],
     cornersPer100Edges: [37.5, 62.5], terrainFeatures: [4, null], setHalls: [2, null],
   },
   glacier: {
-    propsPerScreen: [45, 50], propsPerRoom: [6, 8], propKindsPerScreen: [22, null], sameNeighbourShare: [null, 0.1], propsOnWayShare: [null, WAY_SHARE], decalsPer100Tiles: [22, 26], smallThingsPerScreen: [120, null],
+    propsPerScreen: [45, 50], propsPerRoom: [6, 8], propKindsPerScreen: [22, null], sameNeighbourShare: [null, 0.1], propsOnWayShare: [null, WAY_SHARE], decalsPer100Tiles: decalsPer100('glacier'), decalsPerScreen: DECALS_SCREEN, smallThingsPerScreen: SMALL_THINGS_SCREEN,
     smallThingKinds: [20, null], wallDetailKinds: [7, null], wallDetailsPer8Face: [5, null], lightsPerScreen: [8, 15], litCoreShare: LIT_CORE, straightWallShare: [0.2, 0.4],
     cornersPer100Edges: [41.25, 68.75], terrainFeatures: [4, null], setHalls: [2, null],
   },

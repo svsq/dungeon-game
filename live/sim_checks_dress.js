@@ -8,10 +8,11 @@
   const SEEDS = [1, 77, 4242, 5];
   // a top corner's web hangs over the top wall (a web laid on the floor is a set piece's): its room's first row lies this many rows under the web's middle
   const WEB_ROWS_OVER = 2;
-  // over the floors checked: the decals a floor's 100 cells of floor against the dressing's per100 [least, most], the wall details per
-  // 8 cells of top-wall face against its per8 at least, the wall details' kinds at least, the set-piece halls a floor at least
-  // OPEN_MOST: the open floor's decals against the dressing's `per100`, where its marks keep near the walls
-  const DECALS_SPAN = [0.6, 1.6], OPEN_MOST = 0.3, WALL_SHARE = 0.3, WALL_KINDS = 7, SET_HALLS = 1, STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  // over the floors checked: the decals a floor's 100 cells of floor within the dressing's `floor` band, the wall details per 8 cells
+  // of top-wall face against its per8 at least, the wall details' kinds at least, the set-piece halls a floor at least
+  // OPEN_MOST: the open floor's decals to 100 of its cells against those by the walls, where its marks keep near the walls
+  // ROW_COVER_LEAST: the share of the top and bottom walls' feet a dressing's long foot pieces lie along at the least, by their runs
+  const ROW_COVER_LEAST = 0.3, OPEN_MOST = 0.3, WALL_SHARE = 0.3, WALL_KINDS = 7, SET_HALLS = 1, STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const layFloor = (mode, runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode, runSeed, from: 1, town: 0 });
   const cellAt = (m, x, y) => Math.floor(y / TILE) * m.W + Math.floor(x / TILE);
   const footCell = (m, d) => cellAt(m, d.x, d.y - 1);
@@ -61,6 +62,7 @@
   const rimHangsOf = (m, DR) => { const rim = new Set(m.rim || []), kinds = (DR.rimHang || {}).kinds || {}; return m.decor.filter((d) => d.wall && kinds[d.n] && rim.has(cellAt(m, d.x, d.y))); };
   const rimUnderFloor = (m) => (m.rim || []).filter((k) => m.cells[k - m.W] === 1).length;
 
+  const rowFootCells = (m) => { let n = 0; for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) if (m.cells[y * m.W + x] === 1 && (rockAt(m, x, y - 1) || rockAt(m, x, y + 1))) n++; return n; };
   const faceCells = (m) => { let n = 0; for (let y = 2; y < m.H; y++) for (let x = 0; x < m.W; x++) if (m.cells[y * m.W + x] === 1 && rockAt(m, x, y - 1) && rockAt(m, x, y - 2)) n++; return n; };
   // a floor's cells and decals by the rock (within `near` steps of it) and in the open farther in
   const decalsBySide = (m, near) => { const steps = new Int16Array(m.W * m.H).fill(-1), queue = [];
@@ -76,9 +78,12 @@
     const decals = mean(floors.map((m) => m.decals.length * 100 / floorCells(m))), wall = mean(floors.map((m) => onFace(m).length * 8 / Math.max(1, faceCells(m))));
     const kinds = new Set(floors.flatMap((m) => m.decor.filter((d) => d.wall && DR.wall.kinds[d.n]).map((d) => d.n))), halls = mean(floors.map((m) => m.rooms.filter((r) => r.set).length));
     const near = DR.decals.near, sides = near === undefined ? null : floors.map((m) => decalsBySide(m, near)), per100 = (side) => mean(sides.map((s) => s[side].decals * 100 / Math.max(1, s[side].cells)));
-    const laid = sides ? per100('wall') : decals;
-    if (laid < DECALS_SPAN[0] * DR.decals.per100 || laid > DECALS_SPAN[1] * DR.decals.per100) out.push(`dress: ${laid.toFixed(1)} decals to 100 cells of floor against ${DR.decals.per100}`);
-    if (sides && per100('open') > OPEN_MOST * DR.decals.per100) out.push(`dress: ${per100('open').toFixed(1)} decals to 100 cells of the open floor, the floor by the walls takes ${DR.decals.per100}`);
+    const [fewest, densest] = DR.decals.floor;
+    if (decals < fewest || decals > densest) out.push(`dress: ${decals.toFixed(1)} decals to 100 cells of floor against ${fewest}–${densest}`);
+    if (sides && per100('open') > OPEN_MOST * per100('wall')) out.push(`dress: ${per100('open').toFixed(1)} decals to 100 cells of the open floor against ${per100('wall').toFixed(1)} by the walls`);
+    const row = DR.decals.row;
+    if (row) { const covered = mean(floors.map((m) => m.decals.reduce((a, d) => a + (row.runs[d.n] || 0), 0) / Math.max(1, rowFootCells(m))));
+      if (covered < ROW_COVER_LEAST) out.push(`dress: its long foot pieces lie along ${covered.toFixed(2)} of the top and bottom walls' feet against ${ROW_COVER_LEAST}`); }
     if (wall < WALL_SHARE * DR.wall.per8) out.push(`dress: ${wall.toFixed(2)} wall details to 8 cells of face against ${DR.wall.per8}`);
     if (kinds.size < WALL_KINDS) out.push(`dress: ${kinds.size} kinds of wall detail`);
     if (halls < SET_HALLS) out.push(`dress: ${halls.toFixed(1)} set-piece halls a floor`);

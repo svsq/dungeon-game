@@ -43,7 +43,7 @@
     wd_icicles_gl_g: 40, wd_icicles_gl_h: 40, wd_frost_gl_a: 36, wd_frost_gl_b: 30, wd_frost_gl_c: 24,
     wd_vein_gl: 96, wd_ring_gl_a: 18, wd_ring_gl_b: 18, wd_post_gl_a: 38, wd_post_gl_b: 38,
     wd_cloth_gl: 28, wd_hole_gl_a: 25, wd_hole_gl_b: 25, edge_plank_gl_a: 16, edge_plank_gl_b: 12,
-    edge_post_gl_a: 54, edge_rift_gl_a: 64, edge_rift_gl_b: 64, stairs_small_gl: 23, hatch_gl_a: 36, hatch_gl_b: 44, grate_gl_a: 36, grate_gl_b: 36, trap_plate_gl: 64,
+    edge_post_gl_a: 54, edge_rift_gl_a: 64, edge_rift_gl_b: 64, stairs_small_gl: 23, hatch_gl_a: 36, hatch_gl_b: 44, grate_gl_a: 36, grate_gl_b: 36, trap_plate_gl: 64, trap_plate_rb: 64,
     cocoon_rb_a: 56, cocoon_rb_b: 32, egg_clutch_rb: 40, wd_web_rb_a: 48, wd_web_rb_b: 36,
     ice_altar_gl: 56, sarcophagus_gl_a: 64, sarcophagus_gl_b: 37, lectern_gl: 56, ice_column_gl: 80, wd_runes_gl: 32,
   };
@@ -62,6 +62,7 @@
     dc_rubble_rb_c: 20, dc_coins_rb: 30, dc_strawspill_rb_a: 25, dc_strawspill_rb_b: 22, dc_strawbed_rb_a: 75, dc_strawbed_rb_b: 70,
     dc_bones_rb_a: 24, dc_bones_rb_b: 17, dc_pebbles_rb: 24, dc_moss_rb: 16, dc_embers_rb: 24, dc_wax_rb: 12,
     dc_shavings_rb: 28, dc_crumbs_rb: 20, dc_glass_rb: 22, dc_nails_rb: 16, carpet_rb: 64, web_nest_rb: 192,
+    dc_footrubble_rb_a: 96, dc_footrubble_rb_b: 76, dc_footrubble_rb_c: 56, dc_footrubble_rb_d: 60, dc_footrubble_rb_e: 50,
     // the flat pieces a dressed floor lays into the floor as decals: their drawn width
     grate_small_rb_a: 53, grate_small_rb_b: 67, grate_big_rb: 104, hatch_rb_a: 76, hatch_rb_b: 92,
     dc_icecrack_gl_a: 100, dc_icecrack_gl_b: 70, dc_icecrack_gl_c: 50, dc_icecrack_gl_d: 34,

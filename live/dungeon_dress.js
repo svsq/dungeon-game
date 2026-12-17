@@ -6,7 +6,8 @@
 // scene leaves out what the manifest lacks, and a new batch shows up where the map put it.
 (function (root) {
   const DGX = root.DGX, D = root.DATA, { TILE, mul32, mix32, shuffleBy } = D;
-  const DRESS_SEED = 0x5d7e55, DECAL_SEED = 0x5d7e5d;
+  // (the flat litter's marks are thinned on their own stream once laid, so the pieces the dressing lays stay where they were)
+  const DRESS_SEED = 0x5d7e55, DECAL_SEED = 0x5d7e5d, LITTER_FLAT_SEED = 0x5d7e1f;
   const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   // a piece against the top wall stands this far down its first row (view px), as the plans' back rows do
   const BACK_FOOT = 22;
@@ -198,10 +199,11 @@
       for (let s = spanOf(d.n); s > 0; s--) { const side = spanCells(x, y, s).filter(([cx]) => cx !== x);
         if (side.every(([cx, cy]) => inBox(r, cx, cy) && at(cx, cy) === 1 && !hard.has(cy * W + cx) && !doorway(cx, cy) && !wet.has(cy * W + cx) && !ways.lane.has(cy * W + cx)) && keepsRoom(r, side)) {
           for (const [cx, cy] of side) { used.add(key(cx, cy)); bulk.add(key(cx, cy)); harden(cx, cy); } d.span = s; break; } } } };
+    const litterMarks = new Set();
     const litter = (r, P, ownPiece) => { const own = (P.litter || []).filter(ownPiece); if (!own.length) return; const L = DR.litter;
       for (const d of decor.filter((q) => q.r === r.id && q.solid && !q.wall)) { if (Dz() >= L.p) continue; const drawn = pick(own), ax = Math.floor(d.x / TILE), ay = Math.floor((d.y - 1) / TILE);
         const e = { open: 1 }, cs = shuffled(cellsOf(r, (x, y) => Math.abs(x - ax) <= L.reach + (d.span || 0) && Math.abs(y - ay) <= L.reach));
-        for (const [x, y] of cs) { const n = sameNear(drawn, x, y) ? own.find((q) => !sameNear(q, x, y)) || drawn : drawn; if (put(r, e, 'by', n, x, y, d, [])) break; } } };
+        for (const [x, y] of cs) { const n = sameNear(drawn, x, y) ? own.find((q) => !sameNear(q, x, y)) || drawn : drawn, o = put(r, e, 'by', n, x, y, d, []); if (o) { if (isDecal(n)) litterMarks.add(o); break; } } } };
     // a pile's pots take the dressing's pile kinds so none stands by its own kind: each one after the first takes the kind after its
     // nearest laid neighbour's
     const unpile = () => { const PK = DR.pile, piles = new Map();
@@ -283,6 +285,21 @@
       const material = PL.wear.filter((n) => DR.material.includes(n)), lamps = [...torches.filter((t) => t.kind !== 'wall'), ...decor.filter((d) => DGX.LIGHT_R[d.n])];
       const lay = (x, y, n, lean) => fitDecal({ x: (x + 0.5 + (lean ? lean[0] : (Dd() - 0.5) * DECAL_JITTER)) * TILE, y: (y + 0.5 + (lean ? lean[1] : (Dd() - 0.5) * DECAL_JITTER)) * TILE, n, f: Dd() < 0.5 ? 1 : 0, s: DECAL_SCALE[0] + DECAL_SCALE[1] * Dd() });
       const clearAt = (r, x, y) => inMiddle(r, x, y) || zone.has(y * W + x);
+      // (a look's long foot pieces `row` lie along a top or bottom wall, each on a straight run of dry foot cells as long as its `runs`
+      // with the rock on the same side, `depth` of a cell deep against the wall: laid at a side wall's foot or round a corner they
+      // crossed the rock. They cover about `cover` of a room's foot cells that take one, ahead of its other decals: the concept's walls
+      // stand in a band of rubble)
+      const ROW = PL.row && DC.row, longest = ROW ? Math.max(...Object.values(ROW.runs)) : 0;
+      const runOf = (x, len) => Array.from({ length: len }, (_, i) => x + i);
+      const alongWall = (r, x, y, dy, len) => runOf(x, len).every((X) => at(X, y) === 1 && !wet.has(y * W + X) && !clearAt(r, X, y) && rock(X, y + dy));
+      const layRows = (r, foot) => { const runs = [], under = new Set(), meanRun = PL.row.reduce((a, n) => a + ROW.runs[n], 0) / PL.row.length;
+        for (const [x, y] of foot) for (const dy of [-1, 1]) for (let len = longest; len > 0; len--) if (PL.row.some((n) => ROW.runs[n] <= len) && alongWall(r, x, y, dy, len)) {
+          runs.push([x, y, dy, len]); runOf(x, len).forEach((X) => under.add(y * W + X)); break; }
+        const taken = new Set(), want = Math.round(under.size * ROW.cover / meanRun);
+        for (let i = 0, laid = 0; laid < want && i < under.size; i++) { const [x, y, dy, len] = dpick(runs), n = dpick(PL.row.filter((q) => ROW.runs[q] <= len)), run = ROW.runs[n];
+          const span = runOf(x, run).map((X) => y * W + X); if (span.some((k) => taken.has(k))) continue; span.forEach((k) => taken.add(k)); laid++;
+          fitDecal({ x: (x + run / 2) * TILE, y: (y + 0.5 + dy * (1 - ROW.depth) / 2) * TILE, n, f: Dd() < 0.5 ? 1 : 0, s: DECAL_SCALE[0] + DECAL_SCALE[1] * Dd() },
+            [run * TILE / 2, ROW.depth * TILE / 2]); } };
       // (a look whose decals keep `near` the walls: its marks lie within that many cells of the rock, and the open floor farther in
       // takes `open` of the floor's own wear for every 100 of its cells)
       const byWall = (x, y) => { for (let j = -DC.near; j <= DC.near; j++) for (let i = -DC.near; i <= DC.near; i++) if (Math.abs(i) + Math.abs(j) <= DC.near && rock(x + i, y + j)) return true; return false; };
@@ -291,6 +308,7 @@
         const n = Math.round(cells.length * DC.per100 / 100), fight = r.type === 'combat' || r.type === 'exit' || r.type === 'boss';
         const foot = cells.filter(([x, y]) => N4.some(([dx, dy]) => rock(x + dx, y + dy)) && !clearAt(r, x, y)), byLamp = cells.filter(([x, y]) => !clearAt(r, x, y) && lamps.some((o) => Math.hypot(o.x - wx(x), o.y - wy(y)) < 2 * TILE));
         const nFoot = Math.round(n * DC.foot), nLight = byLamp.length ? Math.round(n * DC.light) : 0, nFight = fight ? Math.round(n * DC.fight) : 0;
+        if (ROW) layRows(r, foot);
         for (let i = 0; i < nFoot && foot.length; i++) { const [x, y] = dpick(foot), d = N4.find(([dx, dy]) => rock(x + dx, y + dy)); lay(x, y, dpick(PL.foot), [d[0] * FOOT_LEAN, d[1] * FOOT_LEAN]); }
         for (let i = 0; i < nLight; i++) { const [x, y] = dpick(byLamp); lay(x, y, dpick(PL.light)); }
         const loose = cells.filter(([x, y]) => !clearAt(r, x, y));
@@ -298,7 +316,8 @@
         for (let i = nFoot + nLight + nFight; i < n && cells.length; i++) { const [x, y] = dpick(cells); lay(x, y, dpick(clearAt(r, x, y) ? material : PL.wear)); }
         for (let i = Math.round(inner.length * (DC.open || 0) / 100); i > 0; i--) { const [x, y] = dpick(inner); lay(x, y, dpick(material)); } }
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === 1 && !wet.has(y * W + x) && !rooms.some((q) => inBox(q, x, y)) && !zone.has(y * W + x) && Dd() < DC.path) lay(x, y, dpick(PL.path));
-      for (const s of stains) fitDecal(s); };
+      const keepFlat = mul32(seed ^ LITTER_FLAT_SEED);
+      for (const s of stains) if (!litterMarks.has(s) || keepFlat() < DR.litter.flat) fitDecal(s); };
 
     return { halls, decals, yieldLights };
   };

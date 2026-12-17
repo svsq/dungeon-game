@@ -236,19 +236,35 @@
   // width (a way up seen behind it), for a piece drawn `least` view px wide or wider; aloof: the pieces `n` that stand no nearer
   // than `reach` cells to an opening (a bench by one read as a bar across it); ford: a stream's ford and this many cells of floor
   // off each of its banks take nothing solid
+  // a dressing's long foot pieces (its `row` pool, the names of its `runs`): each lies along a top or bottom wall on a run of its
+  // `runs` foot cells (its drawn width over a cell's, rounded up), `depth` of its cell deep against the wall, over about `cover` of the
+  // foot cells that take one
+  const FOOT_ROW = { depth: 0.8, cover: 0.6 };
+  // the decals a dressed floor lays to 100 cells of its floor [least, most]: the concept's norm of at most 60 a screen at play zoom
+  // (tools/measure/floorrich.cjs reads 8.2 to 8.7 decals a screen for each one to 100 cells)
+  const DECALS_FLOOR = [5.5, 7.5];
+  // the share of a piece's flat litter (a stain, a scatter of rubble by it) laid: its small things stay, its marks come under the
+  // floor's decal norm
+  const LITTER_FLAT = 0.25;
+  const REDBRICK_FOOT_ROW = { ...FOOT_ROW, runs: { dc_footrubble_rb_a: 3, dc_footrubble_rb_b: 3, dc_footrubble_rb_c: 2, dc_footrubble_rb_d: 2, dc_footrubble_rb_e: 2 } };
+  const GLACIER_FOOT_ROW = { ...FOOT_ROW, runs: { dc_snowbank_gl_b: 3, dc_snowbank_gl_c: 2, dc_snowdrift_gl_a: 2, dc_snowdrift_gl_b: 2, dc_strawspill_gl_a: 2, dc_rubble_gl_a: 2 } };
   const WAYS = { throat: 3, mouth: 2, front: 2, pad: 4, wall: 48, near: 1, ford: 2, skip: ['shop', 'secret'], plug: { least: 40, run: 3, wide: 3, cover: 0.4, edge: 4, rows: 4, share: 0.5 }, aloof: { n: [], reach: 0 } };
   const REDBRICK_DRESS = {
-    decals: { per100: 30, foot: 0.4, fight: 0.3, light: 0.12, path: 0.14, most: 0.12, near: 2, open: 3 },
+    // (at most 60 decals a screen, as the concept lays: the foot of the walls takes its rubble, the hall's floor its blood and dirt;
+    // the half of them in the walls' band of a few long pieces, so one piece may take a sixth of the floor's decals)
+    decals: { per100: 2.5, foot: 0.25, row: REDBRICK_FOOT_ROW, floor: DECALS_FLOOR, fight: 0.25, light: 0.1, path: 0.02, most: 0.16, near: 2, open: 0.8 },
     pools: {
-      wear: ['dc_drag_rb', 'dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_pebbles_rb', 'dc_crumbs_rb', 'dc_nails_rb', 'dc_grease_rb', 'dc_shavings_rb', 'dc_glass_rb'],
-      foot: ['dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_rubble_rb_c', 'dc_pebbles_rb', 'dc_moss_rb', 'dc_strawspill_rb_a'],
+      wear: ['dc_drag_rb', 'dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_grease_rb',
+        'dc_bloodsplat_rb_a', 'dc_bloodsplat_rb_b', 'dc_blooddrops_rb_a', 'dc_blooddrops_rb_b'],
+      foot: ['dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_pebbles_rb', 'dc_glass_rb', 'dc_nails_rb', 'dc_shavings_rb', 'dc_moss_rb', 'dc_strawspill_rb_a'],
+      row: Object.keys(REDBRICK_FOOT_ROW.runs),
       fight: ['dc_bloodsplat_rb_a', 'dc_bloodsplat_rb_b', 'dc_bloodsplat_rb_c', 'dc_blooddrops_rb_a', 'dc_blooddrops_rb_b', 'dc_bones_rb_a', 'dc_bones_rb_b', 'dc_coins_rb', 'dc_cloth_rb_a', 'dc_cloth_rb_b'],
       light: ['dc_wax_rb', 'dc_embers_rb', 'dc_coins_rb', 'dc_grease_rb'],
       path: ['dc_drag_rb', 'dc_crack_rb_c', 'dc_pebbles_rb', 'dc_rubble_rb_c', 'dc_blooddrops_rb_b', 'dc_strawspill_rb_b'],
     },
     material: ['dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_drag_rb'],
     clear: { middle: 8, margin: 3, hero: 1 },
-    litter: { p: 1, reach: 2 },
+    litter: { p: 1, flat: LITTER_FLAT, reach: 2 },
     apart: 3, pile: ['barrel', 'crate'],
     wall: { per8: 14, kinds: {
       wd_ring_rb_a: { w: 15, lift: [18, 26], p: 3 }, wd_ring_rb_b: { w: 15, lift: [18, 26], p: 2 }, wd_chain_rb_a: { w: 10, lift: [24, 30], p: 2 }, wd_chain_rb_b: { w: 10, lift: [24, 30], p: 1 },
@@ -337,7 +353,7 @@
       light: { glow: { egg_clutch_rb: { reach: 2, up: 12, r: 120, amt: 0.6, col: [0.6, 0.85, 0.35], core: [34, 0.9] } } } },
   };
   const REDBRICK_DECALS = ['dc_webfloor_rb', 'dc_bonepile_rb', 'dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_bloodsplat_rb_a', 'dc_bloodsplat_rb_b', 'dc_bloodsplat_rb_c', 'dc_blooddrops_rb_a', 'dc_blooddrops_rb_b', 'dc_pebbles_rb', 'dc_bones_rb_a', 'dc_bones_rb_b', 'dc_strawspill_rb_a', 'dc_strawspill_rb_b', 'dc_cloth_rb_a', 'dc_cloth_rb_b', 'dc_crumbs_rb', 'dc_moss_rb', 'dc_wax_rb', 'dc_shavings_rb',
-    'dc_bloodpuddle_rb_a', 'dc_bloodpuddle_rb_b', 'dc_strawbed_rb_a', 'dc_strawbed_rb_b', 'dc_embers_rb'];
+    'dc_bloodpuddle_rb_a', 'dc_bloodpuddle_rb_b', 'dc_strawbed_rb_a', 'dc_strawbed_rb_b', 'dc_embers_rb', 'dc_footrubble_rb_a', 'dc_footrubble_rb_b', 'dc_footrubble_rb_c', 'dc_footrubble_rb_d', 'dc_footrubble_rb_e'];
   const GLACIER_PROP_SIZE = {
       rack_sword_gl_a: [96, 47, 'wood'], rack_spear_gl: [68, 49, 'wood'], grindstone_gl: [56, 64, 'stone'], shields_gl: [104, 50, 'metal'],
       barrel_cradle_gl_a: [88, 63, 'wood'], wine_rack_gl_a: [73, 64, 'wood'], ice_pile_gl: [92, 64, 'crystal'], cauldron_gl: [60, 54, 'metal'],
@@ -366,19 +382,19 @@
   const ICICLES_SMALL = { w: 24, lift: [46, 48], p: 3 }, ICICLES_MID = { w: 28, lift: [36, 38], p: 2 }, ICICLES_LONG = { w: 26, lift: [22, 24], p: 1 };
   const RIM_ICICLES = { w: 24, lift: [3, 5], p: 1 };
   const GLACIER_DRESS = {
-    decals: { per100: 30, foot: 0.45, fight: 0.25, light: 0.12, path: 0.16, most: 0.06, near: 2, open: 1.5 },
+    decals: { per100: 1.5, foot: 0.25, row: GLACIER_FOOT_ROW, floor: DECALS_FLOOR, fight: 0.25, light: 0.1, path: 0.02, most: 0.16, near: 2, open: 0.8 },
     pools: {
-      wear: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c', 'dc_icepuddle_gl_a', 'dc_icepuddle_gl_b', 'dc_grit_gl', 'dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_clods_gl', 'dc_splinters_gl'],
+      wear: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c', 'dc_icepuddle_gl_a', 'dc_icepuddle_gl_b'],
       // (the small drifts twice over were the floor's most common decals, 51 a floor, read as grey clouds in the dark: the banks and frost take their turns)
-      foot: ['dc_snowdrift_gl_a', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowbank_gl_a', 'dc_snowbank_gl_b', 'dc_snowbank_gl_c', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c',
-        'dc_rubble_gl_a', 'dc_rubble_gl_b', 'dc_rubble_gl_c', 'dc_strawspill_gl_a', 'dc_strawspill_gl_b'],
+      foot: ['dc_snowdrift_gl_c', 'dc_rubble_gl_b', 'dc_rubble_gl_c', 'dc_strawspill_gl_b', 'dc_grit_gl', 'dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_clods_gl', 'dc_splinters_gl'],
+      row: Object.keys(GLACIER_FOOT_ROW.runs),
       fight: ['dc_bloodsplat_gl', 'dc_bloodsplat_gl', 'dc_bones_gl_a', 'dc_bones_gl_b', 'dc_bonepile_gl_b', 'dc_coins_gl', 'dc_pelt_gl', 'dc_iceshard_gl_a', 'dc_iceshard_gl_b'],
       light: ['dc_ash_gl_a', 'dc_ash_gl_b', 'dc_melt_gl', 'dc_coins_gl', 'dc_crumbs_gl'],
       path: ['dc_icecrack_gl_c', 'dc_iceshard_gl_b', 'dc_rubble_gl_c', 'dc_grit_gl', 'dc_strawspill_gl_b'],
     },
-    material: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_grit_gl'],
+    material: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a'],
     clear: { middle: 8, margin: 3, hero: 1 },
-    litter: { p: 1, reach: 2 },
+    litter: { p: 1, flat: LITTER_FLAT, reach: 2 },
     apart: 3, pile: ['barrel', 'crate'],
     wall: { per8: 6.5, kinds: {
       wd_icicles_gl_a: ICICLES_SMALL, wd_icicles_gl_b: ICICLES_SMALL, wd_icicles_gl_c: ICICLES_SMALL, wd_icicles_gl_d: ICICLES_MID, wd_icicles_gl_e: ICICLES_MID, wd_icicles_gl_f: ICICLES_MID,
@@ -452,15 +468,20 @@
   // a hewn look's trapped rooms lay their plates scattered or in a staircase, never in the checker's grid: a hall of a dozen plates
   // in rows read as a laid-out board of dark squares (floors_frame_r2)
   const HEWN_TRAP_RULE = { patterns: ['scatter', 'diagonal'], perRoom: 4, aligned: false };
-  const REDBRICK_TRAP = { ...PLAIN_TRAP, ...HEWN_TRAP_RULE };
   // the glacier's plate is a slab of its own frosted stone, its spikes ice teeth; the slab is drawn darker and harder than painted, as at
   // its painted value it lay paler than the floor round it and its holes faded into the rime
   // the glacier's wall face is drawn a fifth darker than painted: its blocks are painted light with rime on the ledges, and at their painted
   // value the face lay at L 25 against the concept's 20 and its luma over 0.55 of the floor's
   const GLACIER_WALL_GRADE = [1, 0.8, 0, 1];
-  // the red brick's wall face is drawn a little duller than painted, its floor a little duller: the concept's bricks are dark bordeaux, and
-  // painted that dark the face reads 0.48 of the floor's luma (the concept 0.51) without darkening it in the grade
-  const REDBRICK_WALL_GRADE = [0.85, 1, 0, 1], REDBRICK_FLOOR_GRADE = [0.9, 1, 0, 1];
+  // the red brick's wall face is drawn a little duller than painted: the concept's bricks are dark bordeaux, and painted that dark the
+  // face reads 0.48 of the floor's luma (the concept 0.51) without darkening it in the grade. Its floor a little lighter than painted, so its
+  // grey-brown slabs read the concept's L 28 C 23 in play (tools/measure/floors_frame/slabfair.py)
+  const REDBRICK_WALL_GRADE = [0.85, 1, 0, 1], REDBRICK_FLOOR_GRADE = [1, 1.06, 0, 1];
+  // the red brick's plate is a slab of its own floor stone in a frame of brick, its spikes the plain steel ones; two at most to a room
+  // (three grey steel squares to a hall read as a pattern laid over the floor). Its brick frame painted clean and red stands out of the
+  // worn floor as a marker, so it is drawn duller than the floor
+  const REDBRICK_PLATE_GRADE = [0.85, 1, 0, 1];
+  const REDBRICK_TRAP = { ...PLAIN_TRAP, ...HEWN_TRAP_RULE, plate: 'trap_plate_rb', holes: { x: [0.31, 0.69], y: [0.26, 0.63] }, grade: REDBRICK_PLATE_GRADE, perRoom: 2 };
   // its cap stones duller and lighter than painted: the concept's rim reads C 12 with tops a step over its brick face
   const REDBRICK_TOP_GRADE = [0.7, 1.45, 0, 1];
   // a look's brightness in play against its concept frame, each read [the concept's, how far play may stray below and above it]:
@@ -564,6 +585,10 @@
     for (const [k, list] of Object.entries(DR.pools || {})) if (!Array.isArray(list) || !list.length) out.push(`pool ${k} is empty`);
     for (const n of DR.material || []) if (!(DR.pools.wear || []).includes(n)) out.push(`takes ${n} into the clear middles, which is not of its wear`);
     if (!(DR.decals && DR.decals.most > 0 && DR.decals.most <= 1)) out.push('lets one decal take no share of the floor\'s');
+    if (!(DR.decals && Array.isArray(DR.decals.floor) && DR.decals.floor[0] <= DR.decals.floor[1])) out.push('lays its decals to no band a floor');
+    const row = (DR.decals || {}).row;
+    if (!row !== !(DR.pools || {}).row) out.push('has a pool of long foot pieces without their runs, or runs without the pool');
+    if (row && !(row.depth > 0 && row.depth <= 1 && row.cover > 0 && row.cover <= 1 && DR.pools.row.every((n) => Number.isInteger(row.runs[n]) && row.runs[n] > 0))) out.push('lays its long foot pieces on no run of whole cells, no depth within a cell or no share of the wall\'s foot');
     out.push(...hangIssues(DR.wall), ...hangIssues(DR.rimHang));
     if (DR.rimHang && !(DR.rimHang.per8 > 0)) out.push('hangs nothing under its rim');
     if (DR.furnish !== undefined && !(DR.furnish > 0)) out.push('furnishes its rooms by no count of cells');

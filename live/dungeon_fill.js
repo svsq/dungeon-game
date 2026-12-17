@@ -1075,8 +1075,9 @@
     // flat floor decals (baked into the floor map): wear everywhere, a biome flavour per room, gore and coins where fights happen
     // a decal is drawn up to 40·s px across (scene.js bake, over the walls already painted): it shrinks until that square lies on
     // open floor, so no stone, rubbish or stain climbs a wall or spills onto the rock; one that would have to shrink past half is left out
-    const decals = [], onFloor = (px, py, h) => { for (let y = Math.floor((py - h) / TILE); y <= Math.floor((py + h - 0.01) / TILE); y++) for (let x = Math.floor((px - h) / TILE); x <= Math.floor((px + h - 0.01) / TILE); x++) if (at(x, y) !== 1) return false; return true; };
-    const fitDecal = (d) => { if (inCircle(d.x, d.y)) return; for (let s = d.s; s >= 0.5; s -= 0.05) if (onFloor(d.x, d.y, 20 * s)) { d.s = s; decals.push(d); return; } };
+    // a long decal names its own half-box [across, down] at scale 1 (a strip of rubble along a wall's foot is far wider than tall)
+    const decals = [], onFloor = (px, py, hw, hh = hw) => { for (let y = Math.floor((py - hh) / TILE); y <= Math.floor((py + hh - 0.01) / TILE); y++) for (let x = Math.floor((px - hw) / TILE); x <= Math.floor((px + hw - 0.01) / TILE); x++) if (at(x, y) !== 1) return false; return true; };
+    const DECAL_HALF = [20, 20], fitDecal = (d, box = DECAL_HALF) => { if (inCircle(d.x, d.y)) return; const [hw, hh] = box; for (let s = d.s; s >= 0.5; s -= 0.05) if (onFloor(d.x, d.y, hw * s, hh * s)) { d.s = s; decals.push(d); return; } };
     // a dressed floor (dungeon_dress.js) lays its set pieces, wall details and rim pieces now that the hero's ways in are known, then its own decals
     const dress = hewn && look.dress.decals ? DGX.dresser({ look, seed, W, H, at, cells, rooms, wet, used, bulk, wide, key, free, claim, doorway, half, decor, pots, chests, torches, shrines, traps, doors,
       spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies, partsOf, ways }) : null;
