@@ -273,6 +273,19 @@
   }
 
   // a look's web traps hang within its webAnchor of the rock, never spun over its open floor
+  // an unfound secret is rock up to its last cell: every open cell the mask leaves is one the hero walks to from the start, so no nook
+  // behind a secret stands drawn alone in the rock
+  function unfoundCheck(out) {
+    for (const [mode, M] of runsWithLooks()) for (const runSeed of SEEDS) for (let f = 1; f <= M.floors; f++) {
+      const m = layFloor(mode, runSeed, f), W = m.W, hid = SIMX.secretMask(m), start = m.rooms[m.start], seen = new Uint8Array(W * m.H), queue = [];
+      const open = (x, y) => x >= 0 && y >= 0 && x < W && y < m.H && m.cells[y * W + x] !== 0 && m.cells[y * W + x] !== 4 && !hid.has(y * W + x);
+      const visit = (x, y) => { if (open(x, y) && !seen[y * W + x]) { seen[y * W + x] = 1; queue.push(y * W + x); } };
+      for (let y = start.y; y < start.y + start.h; y++) for (let x = start.x; x < start.x + start.w; x++) visit(x, y);
+      for (let i = 0; i < queue.length; i++) { const x = queue[i] % W, y = Math.floor(queue[i] / W); visit(x + 1, y); visit(x - 1, y); visit(x, y + 1); visit(x, y - 1); }
+      let alone = 0; for (let k = 0; k < W * m.H; k++) if (open(k % W, Math.floor(k / W)) && !seen[k]) alone++;
+      if (alone) out.push(`floor looks: ${mode} ${runSeed}/${f}: ${alone} open cells stand cut off from the start outside the unfound secrets`); }
+  }
+
   function webAnchorCheck(out) {
     let webs = 0;
     for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const m = layFloor(mode, sd, f), reach = D.floorLookOf(m).webAnchor; if (!reach) continue;
@@ -288,6 +301,7 @@
   SIMX.checks.add('floorLooksFogEdgeCheck', fogEdgeCheck, { slow: true });
   SIMX.checks.add('floorLooksBreaksCheck', breaksCheck, { slow: true });
   SIMX.checks.add('floorLooksFloorsCheck', floorsCheck, { slow: true });
+  SIMX.checks.add('floorLooksUnfoundCheck', unfoundCheck, { slow: true });
   SIMX.checks.add('floorLooksMappingCheck', mappingCheck);
   SIMX.checks.add('floorLooksWadeCheck', wadeCheck, { slow: true });
   SIMX.checks.add('floorLooksSlideCheck', slideCheck, { slow: true });

@@ -409,12 +409,27 @@
   const relinkSconces = (m) => (m.secrets || []).forEach((q, i) => relinkSconce(m, q, i));
   function migrateSecrets(R) { const m = R && R.map; if (!m) return; for (const q of m.secrets || []) { delete q.hp; if (typeof q.slide === 'number') q.slide = { s: Math.sign(q.slide), n: Math.round(Math.abs(q.slide) / D.TILE) }; if (q.kind === 'shelf') shelfLoad(R, q); if (q.kind && q.kind !== 'crack') continue; const [x, y] = q.front[1]; q.kind = 'lever'; q.trig = { k: 'plate', x: (x + 0.5) * D.TILE, y: (y + 0.5) * D.TILE, cx: x, cy: y }; } relinkSconces(m); }
   const migrateKept = (R, where) => { try { migrateSecrets(R); } catch (err) { console.error(`${where}: a run keeps a secret it cannot link`, err); } };
+  // a shut secret's cells, its room and its way, and the open nooks only its cells lead to: unfound, all of it is rock
   function secretMask(m) { const key = rev(m);
     if (MASK.rev === key) return MASK.set; const set = new Set();
     for (const q of m.secrets || []) { if (q.open) continue; const r = m.rooms[q.room];
       for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) set.add(y * m.W + x);
       for (const k of q.hide) set.add(k); }
+    for (const k of nooksBehind(m, set)) set.add(k);
     MASK.rev = key; MASK.set = set; return set; }
+  const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  // the cells `open` reaches from `seeds` over its sides, each marked in `reached` (the seeds by the caller)
+  const spread = (W, seeds, open, reached) => { for (let i = 0; i < seeds.length; i++) { const x = seeds[i] % W, y = Math.floor(seeds[i] / W);
+    for (const [dx, dy] of NEIGHBOURS) { const n = (y + dy) * W + x + dx; if (open(x + dx, y + dy) && !reached[n]) { reached[n] = 1; seeds.push(n); } } } return seeds; };
+  // the open cells cut off from the floor's start by `shut` that touch it
+  function nooksBehind(m, shut) { const W = m.W, start = m.rooms && m.rooms[m.start]; if (!shut.size || !start) return [];
+    const open = (x, y) => x >= 0 && y >= 0 && x < W && y < m.H && m.cells[y * W + x] !== 0 && m.cells[y * W + x] !== 4 && !shut.has(y * W + x);
+    const reached = new Uint8Array(W * m.H), from = [];
+    for (let y = start.y; y < start.y + start.h; y++) for (let x = start.x; x < start.x + start.w; x++) if (open(x, y)) { reached[y * W + x] = 1; from.push(y * W + x); }
+    spread(W, from, open, reached); const nooks = [];
+    for (const k of shut) for (const [dx, dy] of NEIGHBOURS) { const x = k % W + dx, y = Math.floor(k / W) + dy, n = y * W + x;
+      if (open(x, y) && !reached[n]) { reached[n] = 1; nooks.push(...spread(W, [n], open, reached)); } }
+    return nooks; }
   // the minimap's sheet: the floor's open cells and a wall round them, so it holds no band of blank rock (TASKS 1759); an unfound
   // secret room is rock here too, or the cut's edge would give it away. Only the cells seen so far count (review of PR 57): a sheet
   // cut to the whole floor told its size before a step was taken. It grows by whole blocks of cells from a smallest size round the
