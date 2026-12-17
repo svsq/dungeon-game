@@ -335,7 +335,17 @@
     if (!rows) out.push('backed rows: no floor of a look laid a backed row piece to try');
   }
 
+  // a look that sweeps for its caches lays at least CACHES_LEAST a floor over the seeds (its halls stand a few cells apart, and the
+  // random tries alone found room for fewer)
+  const CACHES_LEAST = 2.3, CACHE_SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
+  function cacheSweepCheck(out) {
+    for (const entry of D.LOOK_ENTRIES.filter((e) => D.FLOOR_LOOKS[e.look].cacheSweep)) { let caches = 0, floors = 0;
+      for (const sd of CACHE_SEEDS) for (const [mode, f] of D.LOOK_FLOORS.filter(([mode]) => mode === entry.run)) { caches += layFloor(mode, sd, f).secrets.length; floors++; }
+      if (!floors || caches / floors < CACHES_LEAST) out.push(`caches: ${entry.look} lays ${floors ? (caches / floors).toFixed(2) : 'no floor'} a floor, under ${CACHES_LEAST}`); }
+  }
+
   SIMX.checks.add('floorLooksRegistryCheck', registryCheck);
+  SIMX.checks.add('floorLooksCacheSweepCheck', cacheSweepCheck, { slow: true });
   SIMX.checks.add('floorLooksBackedRowCheck', backedRowCheck, { slow: true });
   SIMX.checks.add('floorLooksFlatClearCheck', flatClearCheck, { slow: true });
   SIMX.checks.add('floorLooksWebAnchorCheck', webAnchorCheck, { slow: true });

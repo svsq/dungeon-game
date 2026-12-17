@@ -15,7 +15,8 @@
   // propSize: name → [width, height, material] of the props only this look has, read into PROP_W, PROP_H and PROP_MAT; halls: the forms a hewn floor cuts its plain rooms to (none: the floor
   // keeps the old straight-walled rooms); cavern: a hewn floor laid as caves (REDBRICK_CAVERN; none: as rooms and corridors);
   // relief: a hewn floor's terrain details; cacheNooks: [fewest, most] cells a hewn floor's cache is dug out past its long side, so it
-  // reads as a pocket of the cave, not a slot cut in the rock; light: its lights (REDBRICK_LIGHT); bossHalls: its bosses' halls (REDBRICK_BOSS_HALLS);
+  // reads as a pocket of the cave, not a slot cut in the rock; cacheSweep: whether a floor whose random tries laid fewer caches than it wanted
+  // tries every host cell and side left (halls a few cells apart leave caches room only in the pockets between them and round the cluster); light: its lights (REDBRICK_LIGHT); bossHalls: its bosses' halls (REDBRICK_BOSS_HALLS);
   // webs: the cobweb decals its rooms' top corners take; spun: the top corner a web or a nest of its is drawn spun into (-1 left, 1 right;
   // unset: left), so a web hung in the other corner, or laid in a hall's corner on that side, is mirrored; banner: the chance a stretch of top wall hangs a banner; biomeProps: whether
   // its rooms draw on the biome's props as well as its own; alt: prop name → the paintings this look draws it as (the prop keeps its
@@ -66,7 +67,7 @@
   const TRAP_PATTERNS = ['scatter', 'checker', 'diagonal'];
   const PLAIN_TRAP = { plate: 'trap_plate', spikes: ['trap_spike', 'trap_spike_s'], holes: { x: [0.29, 0.70], y: [0.255, 0.655] }, grade: [1, 1, 0, 1], patterns: TRAP_PATTERNS, perRoom: null, aligned: true };
   const LOOK_DEFAULTS = { trap: PLAIN_TRAP, web: 0.3, decals: [], props: [], lay: { rooms: 1 }, zones: [], planWeight: {}, sheets: {}, skin: {}, propSize: {}, tile: { floor: 288, wall: 224, top: 96 }, halls: [], relief: {}, light: {}, bossHalls: {},
-    webs: ['dc_web'], spun: {}, cacheNooks: [0, 0], banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, waters: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false, secretCovers: PLAIN_SECRET_COVERS, topScatter: false, bright: null, chasm: null, pitDrop: false, wallBand: null, raggedFog: false, webAnchor: 0, doorArt: null };
+    webs: ['dc_web'], spun: {}, cacheNooks: [0, 0], cacheSweep: false, banner: 0.5, biomeProps: true, alt: {}, dress: {}, cavern: null, breaks: {}, water: null, waters: null, doorSides: ROOM_SIDES, faceJoints: true, wholeOnFace: false, secretCovers: PLAIN_SECRET_COVERS, topScatter: false, bright: null, chasm: null, pitDrop: false, wallBand: null, raggedFog: false, webAnchor: 0, doorArt: null };
   // webAnchor: the most cells off the rock a web trap of a spiders' room hangs (0: anywhere on its floor)
   // raggedFog: the fog of war opens as the magma caves' does, in a ragged oval round the hero and past a room's own floor only a ragged
   // reach of cells (sim_core.js reveal), for a look whose halls run open into each other (the sight's box and a room's box cut its fog
@@ -521,7 +522,7 @@
       planWeight: { armory: 0, library: 0, prison: 0, hall: 0, gallery: 0, crypt: 0, sanctum: 0, store: 2, guardroom: 3, winecellar: 3, dininghall: 3, cells: 2, dais: 1 },
       halls: [{ id: 'square', p: 4, round: [2.8, 3.6], rag: 0.5, edge: [-0.2, 0.7] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] },
         { id: 'cellar', p: 2, round: [1.8, 2.2], rag: 1, edge: [0.2, 1.2] }],
-      relief: { pit: { n: [1, 1] }, brink: {} }, cacheNooks: [1, 2],
+      relief: { pit: { n: [1, 1] }, brink: {} }, cacheNooks: [1, 2], cacheSweep: true,
       webs: ['dc_web_rb_a', 'dc_web_rb_b'], spun: { dc_web_rb_a: -1, dc_web_rb_b: -1 }, banner: 0, biomeProps: false, dress: REDBRICK_DRESS, light: hallsLit(REDBRICK_LIGHT, REDBRICK_BOSS_HALLS), bossHalls: REDBRICK_BOSS_HALLS,
       alt: { torch_stand: ['lantern_rb_a', 'lantern_rb_b'], candlestick: ['lantern_rb_b'], candelabra: ['lantern_rb_a', 'lantern_rb_b'], shop_shelf: ['wine_rack_rb_a', 'wine_rack_rb_b'], shop_crate: ['bottle_crate_rb_b'], table: ['side_table_rb'] } }),
     // (the glacier's floor sheet is painted at a saturation of 0.42 where the concept's floor reads 0.30: its floor grade takes a quarter off)
@@ -536,7 +537,7 @@
       alt: { torch_stand: GLACIER_LANTERNS, candlestick: GLACIER_LANTERNS, candelabra: GLACIER_LANTERNS, table: ['stool_gl_a'], shop_shelf: ['wine_rack_gl_a', 'wine_rack_gl_b'], pillar: ['ice_column_gl'] },
       halls: [{ id: 'block', p: 3, round: [2.8, 3.8], rag: 0.6, edge: [-0.2, 0.8] }, { id: 'vault', p: 4, round: [2.2, 2.8], rag: 0.8, edge: [0, 1] },
         { id: 'grotto', p: 3, round: [1.8, 2.2], rag: 1.1, edge: [0.2, 1.3] }],
-      relief: { rift: { run: 4 }, brink: { p: 0.65, size: [[3, 4], [2, 2]] } }, cacheNooks: [1, 2] }),
+      relief: { rift: { run: 4 }, brink: { p: 0.65, size: [[3, 4], [2, 2]] } }, cacheNooks: [1, 2], cacheSweep: true }),
   });
   // a look's relief kind with its knobs over the defaults
   const reliefOf = (look, kind) => (look.relief[kind] ? { ...D.RELIEF[kind], ...look.relief[kind] } : null);
@@ -570,7 +571,7 @@
   // what a registry or a map of floors to looks gets wrong, as lines for a check: unknown names, a look without its biome, a floor with none or two
   const DOOR_ART_PIECES = ['frame', 'side'];
   const LOOK_FIELDS = { trap: 'object', biome: 'string', web: 'number', decals: 'array', props: 'array', lay: 'object', zones: 'array', planWeight: 'object', tile: 'object', sheets: 'object', skin: 'object', propSize: 'object', halls: 'array', relief: 'object', light: 'object', bossHalls: 'object',
-    webs: 'array', spun: 'object', cacheNooks: 'array', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', waters: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean', secretCovers: 'array', topScatter: 'boolean', bright: 'object', chasm: 'object', pitDrop: 'boolean', wallBand: 'object', raggedFog: 'boolean', webAnchor: 'number', doorArt: 'object' };
+    webs: 'array', spun: 'object', cacheNooks: 'array', cacheSweep: 'boolean', banner: 'number', biomeProps: 'boolean', alt: 'object', dress: 'object', cavern: 'object', breaks: 'object', water: 'object', waters: 'object', doorSides: 'array', faceJoints: 'boolean', wholeOnFace: 'boolean', secretCovers: 'array', topScatter: 'boolean', bright: 'object', chasm: 'object', pitDrop: 'boolean', wallBand: 'object', raggedFog: 'boolean', webAnchor: 'number', doorArt: 'object' };
   const kindOf = (v) => (Array.isArray(v) ? 'array' : typeof v);
   const isRange = (a, low) => Array.isArray(a) && a.length === 2 && a.every((v) => typeof v === 'number' && v >= low) && a[0] <= a[1];
   const hallIssues = (h) => [typeof h.id === 'string' && h.id ? null : 'has no id', h.p > 0 ? null : 'has no weight', isRange(h.round, 1) ? null : 'has no corner range from 1',

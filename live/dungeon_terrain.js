@@ -8,6 +8,11 @@
   const LANDING_REACH = 4;
   // the stream a hewn cache's nooks are drawn from, apart from the floor's own so the caches and all after them lie as before
   const CACHE_NOOK_SEED = 0x2417;
+  // the random tries a floor's caches are sought with
+  const CACHE_TRIES = 8000;
+  // the stream a look's sweep for caches (data_looks.js cacheSweep) draws its order and sizes from, and the cache it falls back to: no
+  // passage, [deep, wide]
+  const CACHE_SWEEP_SEED = 0x2456, CACHE_LEAST = [3, 3], CACHE_PASSAGE = [0, 2], CACHE_DEEP = [3, 5], CACHE_WIDE = [3, 6];
   // the stream a hewn floor's brink is drawn from
   const BRINK_SEED = 0x62b1;
   const walkCell = (c) => c === 1 || c === 4 || c === 5;
@@ -922,18 +927,20 @@
         for (let n = n0 + Math.floor(Nk() * (n1 - n0 + 1)); n > 0; n--) { const [sx, sy] = sides[Math.floor(Nk() * sides.length)], u = 1 + Math.floor(Nk() * ((along ? r.w : r.h) - 2));
           const x = along ? r.x + u : sx < 0 ? r.x - 1 : r.x + r.w, y = along ? (sy < 0 ? r.y - 1 : r.y + r.h) : r.y + u;
           if (rockAt(x, y) && rockAt(x + sx, y + sy) && rockAt(x + 2 * sx, y + 2 * sy) && rockAt(x + sy, y + sx) && rockAt(x - sy, y - sx)) set(x, y, 1); } };
-      for (let k = 0; k < 8000 && secrets.length < want; k++) {
-        // (a plateau's caches are sought only along the wall's foot, the rows a host floor under it can stand on)
-        const hx = ri(2, W - 3), hy = pl ? ri(AR.cacheRows + 5, AR.cliff) : ri(3, H - 3), [dx, dy, dir] = DIRS[pl ? 0 : ((v) => (!cave && v < 0.55 ? 0 : Math.min(3, Math.floor((cave ? v : (v - 0.55) / 0.45) * 4))))(R())], px = dy ? 1 : 0, py = dx ? 1 : 0;
-        // (depth, lateral) → cell: depth runs from the host floor (0) into the rock, lateral 0–1 is the two-cell-wide opening
-        const C = (d, l) => [hx + dx * d + px * l, hy + dy * d + py * l];
-        const all = (d0, d1, l0, l1, f) => { for (let d = d0; d <= d1; d++) for (let l = l0; l <= l1; l++) if (!f(...C(d, l))) return false; return true; };
-        // a straight stretch of wall with open floor in front of it, clear of the shop; a side passage keeps two cells of rock above and
-        // below its fake wall, or, broken, it leaves a one-cell strip of wall hanging over the next floor (TASKS 178)
-        // (a cave's walls bend every few cells: there the floor has to be open only before the two-cell opening itself)
-        if (!all(-1, 0, cave ? 0 : -1, cave ? 1 : 2, (x, y) => at(x, y) === 1 && !inShop(x, y) && !onWater.has(y * W + x) && !(cave && rooms.some((q) => q.type === 'secret' && x >= q.x - 1 && x <= q.x + q.w && y >= q.y - 1 && y <= q.y + q.h)) && !(boss && x >= exitR.x && x < exitR.x + exitR.w && y >= exitR.y && y < exitR.y + exitR.h)) || !all(-1, 0, -1, 2, (x, y) => !inShop(x, y)) || !all(1, 2, dx ? -2 : -1, dx ? 3 : 2, rockAt)) continue;   // the whole front (below) off the shop: a cave checks only the opening's floor
-        const plen = ri(0, 2), dl = ri(3, 5), S = ri(3, 6), l0 = -ri(0, S - 2), d0 = 3 + plen, d1 = d0 + dl - 1;
-        if (plen && !all(3, 2 + plen, -2, 3, rockAt)) continue;
+      // the cells off a host floor cell (hx, hy) going (dx, dy): (depth, lateral) → cell, depth from the host floor (0) into the rock,
+      // lateral 0–1 the two-cell-wide opening; `all` whether every cell of a block of them passes f
+      const offHost = (hx, hy, dx, dy) => { const px = dy ? 1 : 0, py = dx ? 1 : 0, C = (d, l) => [hx + dx * d + px * l, hy + dy * d + py * l];
+        return { C, all: (d0, d1, l0, l1, f) => { for (let d = d0; d <= d1; d++) for (let l = l0; l <= l1; l++) if (!f(...C(d, l))) return false; return true; } }; };
+      // a straight stretch of wall with open floor in front of it, clear of the shop; a side passage keeps two cells of rock above and
+      // below its fake wall, or, broken, it leaves a one-cell strip of wall hanging over the next floor (TASKS 178)
+      // (a cave's walls bend every few cells: there the floor has to be open only before the two-cell opening itself)
+      const fronts = (hx, hy, [dx, dy]) => { const { all } = offHost(hx, hy, dx, dy);
+        return !(!all(-1, 0, cave ? 0 : -1, cave ? 1 : 2, (x, y) => at(x, y) === 1 && !inShop(x, y) && !onWater.has(y * W + x) && !(cave && rooms.some((q) => q.type === 'secret' && x >= q.x - 1 && x <= q.x + q.w && y >= q.y - 1 && y <= q.y + q.h)) && !(boss && x >= exitR.x && x < exitR.x + exitR.w && y >= exitR.y && y < exitR.y + exitR.h)) || !all(-1, 0, -1, 2, (x, y) => !inShop(x, y)) || !all(1, 2, dx ? -2 : -1, dx ? 3 : 2, rockAt)); };
+      // a cache dug off (hx, hy) in the direction D, `plen` cells of passage, `dl` deep, `S` wide, its first column `l0` along; `late`
+      // past the first half of the tries: false when the rock there does not take it
+      const dig = (hx, hy, [dx, dy, dir], plen, dl, S, l0, late) => { const { C, all } = offHost(hx, hy, dx, dy);
+        const d0 = 3 + plen, d1 = d0 + dl - 1;
+        if (plen && !all(3, 2 + plen, -2, 3, rockAt)) return false;
         const [ax, ay] = C(d0, l0), [bx, by] = C(d1, l0 + S - 1), rx = Math.min(ax, bx), ry = Math.min(ay, by), rw = Math.abs(bx - ax) + 1, rh = Math.abs(by - ay) + 1;
         let ok = true; for (let y = ry - 3; y <= ry + rh + 1 && ok; y++) for (let x = rx - 2; x <= rx + rw + 1; x++) if (!rockAt(x, y)) { ok = false; break; }
         // a plateau arena's box is mostly rock round its blob: a cache dug beside it would read as a way into it and take a door
@@ -952,8 +959,8 @@
           for (let x = x0 - 1; x <= x1 + 1 && ok; x++) { let y = 1; while (y <= AR.cliff && at(x, y) === 0) y++; if (y > AR.cliff) ok = false; } }
         // (the magma caves' caches are rewards off the way, TASKS 433: the first half of the tries look off it only, and past them one
         // is dug from a plateau the walk crosses, a second only with four off it)
-        if (plat && way.has((roomOf(hx, hy) || {}).id)) { const on = secrets.filter((q) => way.has(q.host)).length; if (k < 4000 || (on && 3 * (on + 1) > secrets.length + 1)) ok = false; }
-        if (!ok) continue;
+        if (plat && way.has((roomOf(hx, hy) || {}).id)) { const on = secrets.filter((q) => way.has(q.host)).length; if (!late || (on && 3 * (on + 1) > secrets.length + 1)) ok = false; }
+        if (!ok) return false;
         const sr = { x: rx, y: ry, w: rw, h: rh, cx: rx + (rw >> 1), cy: ry + (rh >> 1), type: 'secret', id: rooms.length };
         rooms.push(sr); for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) set(x, y, 1);
         if (hewn) digNooks(sr, [-dx, -dy]);
@@ -965,7 +972,16 @@
         // how it is hidden: a banner, a bookshelf or a statue in front of it (top walls only, the ones the camera faces),
         // or a mechanism somewhere near (a loose flagstone, a sconce or a lever that pulls down) that sinks it
         const kind = pick(dir === 'u' && !cave ? look.secretCovers : ['lever']);
-        secrets.push({ room: sr.id, dir, dx, dy, x: ex, y: ey, wall, hide, front, open: 0, kind, host: (roomOf(hx, hy) || {}).id }); }
+        secrets.push({ room: sr.id, dir, dx, dy, x: ex, y: ey, wall, hide, front, open: 0, kind, host: (roomOf(hx, hy) || {}).id }); return true; };
+      for (let k = 0; k < CACHE_TRIES && secrets.length < want; k++) {
+        // (a plateau's caches are sought only along the wall's foot, the rows a host floor under it can stand on)
+        const hx = ri(2, W - 3), hy = pl ? ri(AR.cacheRows + 5, AR.cliff) : ri(3, H - 3), Dk = DIRS[pl ? 0 : ((v) => (!cave && v < 0.55 ? 0 : Math.min(3, Math.floor((cave ? v : (v - 0.55) / 0.45) * 4))))(R())];
+        if (!fronts(hx, hy, Dk)) continue;
+        const plen = ri(...CACHE_PASSAGE), dl = ri(...CACHE_DEEP), S = ri(...CACHE_WIDE); dig(hx, hy, Dk, plen, dl, S, -ri(0, S - 2), k >= CACHE_TRIES / 2); }
+      if (look.cacheSweep && secrets.length < want) { const Sw = mul32(seed ^ CACHE_SWEEP_SEED), si = ([lo, hi]) => lo + Math.floor(Sw() * (hi - lo + 1)), hosts = [];
+        for (let hy = 3; hy <= H - 3; hy++) for (let hx = 2; hx <= W - 3; hx++) for (const Dk of DIRS) if (fronts(hx, hy, Dk)) hosts.push([hx, hy, Dk]);
+        for (const [hx, hy, Dk] of shuffleBy(hosts, Sw)) { if (secrets.length >= want) break; if (!fronts(hx, hy, Dk)) continue; const S = si(CACHE_WIDE);
+          if (!dig(hx, hy, Dk, si(CACHE_PASSAGE), si(CACHE_DEEP), S, -si([0, S - 2]), true)) dig(hx, hy, Dk, 0, ...CACHE_LEAST, 0, true); } }
       // a cache inside a cache (TASKS 1692): rarely a second one dug on from the far wall of a first, deep enough that it stands free of the front rows
       const Nr = mul32(seed ^ 0x1671); if (!cave && !pl && Nr() < 0.14) for (const q0 of secrets.slice()) { const r0 = rooms[q0.room], [dx, dy, dir] = [q0.dx, q0.dy, q0.dir], px = dy ? 1 : 0, py = dx ? 1 : 0, dep0 = dy ? r0.h : r0.w, wid0 = dy ? r0.w : r0.h; if (dep0 < 4 || wid0 < 5) continue;
         const far = dx < 0 ? r0.x : dx > 0 ? r0.x + r0.w - 1 : dy < 0 ? r0.y : r0.y + r0.h - 1, u0 = dy ? r0.x : r0.y, fit = [];
