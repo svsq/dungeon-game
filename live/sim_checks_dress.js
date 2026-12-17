@@ -48,6 +48,10 @@
         if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h && inMid(x, y) && !DR.material.includes(d.n) && !mid.has(d.n)) out.push(`${tag}: ${d.n} lies in the clear middle of room ${r.id}`); }
       for (const d of m.decor) { const k = footCell(m, d), x = k % m.W, y = Math.floor(k / m.W);
         if (d.r === r.id && d.solid && setNames(P).has(d.n) && !mid.has(d.n) && inMid(x, y)) out.push(`${tag}: ${d.n} stands in the clear middle of room ${r.id}`); } }
+    for (const [n, rule] of Object.entries(DR.litter.by || {})) for (const r of m.rooms) { const mine = m.decor.filter((d) => d.r === r.id && d.n === n && !d.wall);
+      if (mine.length > rule.most) out.push(`${tag}: room ${r.id} lays ${mine.length} of ${n}, more than ${rule.most}`);
+      const reach = (d) => (DR.litter.reach + (d.span || 0) + 1) * TILE;
+      for (const q of mine) if (!m.decor.some((d) => d.r === r.id && rule.of.includes(d.alt || d.n) && Math.hypot(d.x - q.x, d.y - q.y) <= reach(d))) out.push(`${tag}: ${n} at ${q.x},${q.y} lies by none of ${rule.of.join(', ')}`); }
     for (const t of m.trim || []) if (!rim.has(t.k)) out.push(`${tag}: the rim piece ${t.n} lies off the rim`);
     for (const d of m.decor) if (d.alt && !(D.floorLookOf(m).alt[d.n] || []).includes(d.alt)) out.push(`${tag}: ${d.n} is painted as ${d.alt}, not one of its look's`);
     const L = D.floorLookOf(m), foreign = (n) => !D.lookOwns(L, n) && Object.values(D.FLOOR_LOOKS).some((Q) => Q !== L && D.lookOwns(Q, n));

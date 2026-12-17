@@ -200,8 +200,10 @@
         if (side.every(([cx, cy]) => inBox(r, cx, cy) && at(cx, cy) === 1 && !hard.has(cy * W + cx) && !doorway(cx, cy) && !wet.has(cy * W + cx) && !ways.lane.has(cy * W + cx)) && keepsRoom(r, side)) {
           for (const [cx, cy] of side) { used.add(key(cx, cy)); bulk.add(key(cx, cy)); harden(cx, cy); } d.span = s; break; } } } };
     const litterMarks = new Set();
-    const litter = (r, P, ownPiece) => { const own = (P.litter || []).filter(ownPiece); if (!own.length) return; const L = DR.litter;
-      for (const d of decor.filter((q) => q.r === r.id && q.solid && !q.wall)) { if (Dz() >= L.p) continue; const drawn = pick(own), ax = Math.floor(d.x / TILE), ay = Math.floor((d.y - 1) / TILE);
+    const litterFits = (r, n, d) => { const rule = (DR.litter.by || {})[n]; return !rule || (rule.of.includes(d.alt || d.n) && placedIn(r, [n]).length < rule.most); };
+    const litter = (r, P, ownPiece) => { const all = (P.litter || []).filter(ownPiece); if (!all.length) return; const L = DR.litter;
+      for (const d of decor.filter((q) => q.r === r.id && q.solid && !q.wall)) { const own = all.filter((n) => litterFits(r, n, d)); if (Dz() >= L.p || !own.length) continue;
+        const drawn = pick(own), ax = Math.floor(d.x / TILE), ay = Math.floor((d.y - 1) / TILE);
         const e = { open: 1 }, cs = shuffled(cellsOf(r, (x, y) => Math.abs(x - ax) <= L.reach + (d.span || 0) && Math.abs(y - ay) <= L.reach));
         for (const [x, y] of cs) { const n = sameNear(drawn, x, y) ? own.find((q) => !sameNear(q, x, y)) || drawn : drawn, o = put(r, e, 'by', n, x, y, d, []); if (o) { if (isDecal(n)) litterMarks.add(o); break; } } } };
     // a pile's pots take the dressing's pile kinds so none stands by its own kind: each one after the first takes the kind after its

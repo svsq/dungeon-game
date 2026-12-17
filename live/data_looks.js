@@ -221,7 +221,8 @@
   // pools: the decals of each kind of place; material: the floor's own wear, the only marks a hall's clear middle takes
   // clear: a hall's middle square `middle` cells a side keeps nothing but the material (never more than the room less `margin` cells
   // each side), and nothing stands within `hero` cells of the spawn, the stairs, a door's cells, a trap's plate or the start's fire
-  // litter: the chance each piece of a hall takes a small thing within `reach` cells of it (its plan's litter)
+  // litter: the chance each piece of a hall takes a small thing within `reach` cells of it (its plan's litter); `by`: the small things
+  // laid only by a piece of their `of`, `most` of them to a room
   // apart: a piece or a small thing is laid by one of its own kind only when no cell `apart` cells off one takes it; pile: the pot
   // kinds a pile of them takes in turn, so no pot stands by its own kind
   // wall: wall details on the faces of the top walls, `per8` for every 8 cells of face, each kind's width (view px), the height its
@@ -361,7 +362,7 @@
       rack_sword_gl_b: [79, 64, 'wood'], rack_axe_gl: [70, 51, 'wood'], lantern_crate_gl_a: [41, 64, 'wood'], lantern_crate_gl_b: [66, 46, 'wood'], lantern_keg_gl: [27, 64, 'wood'],
       trough_gl: [64, 28, 'wood'], arrows_crate_gl: [67, 64, 'wood'], frost_crate_gl: [54, 56, 'wood'], ice_block_gl: [52, 50, 'crystal'],
       hoop_gl: [48, 19, 'metal'], rope_gl_a: [34, 30, 'cloth'], rope_gl_b: [40, 23, 'cloth'], campring_gl: [89, 40, 'stone'],
-      barrel_cradle_gl_b: [66, 60, 'wood'], keg_gl_a: [33, 46, 'wood'], keg_gl_b: [39, 44, 'wood'], barrel_open_gl: [42, 56, 'wood'],
+      barrel_cradle_gl_b: [79, 60, 'wood'], keg_gl_a: [33, 46, 'wood'], keg_gl_b: [39, 44, 'wood'], barrel_open_gl: [42, 56, 'wood'],
       barrel_broken_gl: [84, 60, 'wood'], sacks_gl_a: [60, 44, 'cloth'], sacks_gl_b: [57, 47, 'cloth'], wine_rack_gl_b: [80, 64, 'wood'],
       bowl_stone_gl: [50, 37, 'stone'], bench_gl_a: [63, 22, 'wood'], bench_gl_b: [64, 22, 'wood'], long_table_gl_b: [160, 63, 'wood'],
       long_table_gl_c: [128, 59, 'wood'], stool_gl_a: [40, 40, 'wood'], stool_gl_b: [38, 36, 'wood'], desk_gl_a: [120, 64, 'wood'],
@@ -369,6 +370,7 @@
       hatch_gl_a: [72, 36, 'wood'], hatch_gl_b: [80, 44, 'wood'], grate_gl_a: [54, 36, 'metal'], grate_gl_b: [58, 36, 'metal'],
       ice_altar_gl: [96, 56, 'crystal'], sarcophagus_gl_a: [46, 64, 'crystal'], sarcophagus_gl_b: [87, 37, 'crystal'], lectern_gl: [38, 56, 'wood'], ice_column_gl: [44, 80, 'crystal'],
   };
+  const GLACIER_CASKS = ['barrel_cradle_gl_a', 'barrel_cradle_gl_b', 'barrel_open_gl', 'barrel_broken_gl', 'keg_gl_a', 'keg_gl_b'];
   const GLACIER_DECALS = ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a', 'dc_frostslab_gl_b', 'dc_frostslab_gl_c',
     'dc_snowdrift_gl_a', 'dc_snowdrift_gl_b', 'dc_snowdrift_gl_c', 'dc_snowbank_gl_a', 'dc_snowbank_gl_b', 'dc_snowbank_gl_c',
     'dc_iceshard_gl_a', 'dc_iceshard_gl_b', 'dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_icepuddle_gl_a', 'dc_icepuddle_gl_b', 'dc_melt_gl', 'dc_grit_gl', 'dc_coins_gl', 'dc_bottle_gl',
@@ -394,7 +396,8 @@
     },
     material: ['dc_icecrack_gl_a', 'dc_icecrack_gl_b', 'dc_icecrack_gl_c', 'dc_icecrack_gl_d', 'dc_frostslab_gl_a'],
     clear: { middle: 8, margin: 3, hero: 1 },
-    litter: { p: 1, flat: LITTER_FLAT, reach: 2 },
+    // (an iron hoop off a cask lay as a flat oval two or three to a room, away from any cask, and read as a stamp: one a room, by a cask)
+    litter: { p: 1, flat: LITTER_FLAT, reach: 2, by: { hoop_gl: { of: GLACIER_CASKS, most: 1 } } },
     apart: 3, pile: ['barrel', 'crate'],
     wall: { per8: 6.5, kinds: {
       wd_icicles_gl_a: ICICLES_SMALL, wd_icicles_gl_b: ICICLES_SMALL, wd_icicles_gl_c: ICICLES_SMALL, wd_icicles_gl_d: ICICLES_MID, wd_icicles_gl_e: ICICLES_MID, wd_icicles_gl_f: ICICLES_MID,
@@ -445,12 +448,14 @@
     leak: { ...REDBRICK_WATERS.kinds.leak, holes: ['wd_hole_gl_a', 'wd_hole_gl_b'], lift: [10, 20] },
     fountain: REDBRICK_WATERS.kinds.fountain, stream: REDBRICK_WATERS.kinds.stream } };
   // the necromancer's hall in the ice, read as REDBRICK_BOSS_HALLS: a ritual circle ringed with candles at its middle, an altar of ice
-  // between two braziers and the dead sealed in ice at its back, lecterns with their books, bones, and ice columns the fight shelters behind
+  // between two braziers and the dead sealed in ice at its back, lecterns with their books, bones, and stacks of ice blocks the fight
+  // shelters behind (the concept keeps its ice in tied stacks of blocks: columns of it stood out as no piece of the concept, and a
+  // single tied block read as a chest)
   const GLACIER_BOSS_HALLS = {
     boss_necro: { box: [18, 16], form: { id: 'crypt', p: 1, round: [2.2, 2.8], rag: 0.7, edge: [0, 0.9] }, clear: 2,
       set: [{ n: ['ritual_circle_gl'], at: 'mid', mid: 1, k: [1, 1] }, { n: ['ice_altar_gl'], at: ['back', 'row'], k: [1, 1] },
         { n: ['brazier_gl'], at: 'by', of: ['ice_altar_gl'], side: 'beside', k: [2, 2] }, { n: ['sarcophagus_gl_a', 'sarcophagus_gl_b'], at: ['back', 'wall'], k: [1, 2] },
-        { n: ['pillar'], at: 'ring', ring: [4, 6.5], mid: 1, cover: 1, k: [2, 3] }, { n: ['candles'], at: 'ring', ring: [2, 3.2], mid: 1, open: 1, k: [2, 3] },
+        { n: ['ice_pile_gl'], at: 'ring', ring: [4, 6.5], mid: 1, cover: 1, k: [2, 3] }, { n: ['candles'], at: 'ring', ring: [2, 3.2], mid: 1, open: 1, k: [2, 3] },
         { n: ['lectern_gl'], at: 'wall', k: [1, 1] }, { n: ['dc_pages_gl'], at: 'by', of: ['lectern_gl'], side: 'below', k: [1, 1] },
         { n: ['dc_bonepile_gl_a', 'dc_bonepile_gl_b', 'dc_bones_gl_a', 'dc_bones_gl_b'], at: 'wall', k: [3, 5] }, { n: ['ice_block_gl'], at: 'corner', k: [0, 1] }],
       litter: ['dc_bones_gl_a', 'dc_iceshard_gl_c', 'dc_pages_gl'],
