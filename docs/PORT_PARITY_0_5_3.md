@@ -1889,6 +1889,32 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 
 - [ ] бра и его свет со сдвигом косой стены
 
+## 106. Залы обликов заострённым овалом с рябью, боковые стены косят (2440, геометрическая часть; решение автора 18.12.2026)
+
+**Что делает JS.** Залы и камеры кирпича и ледника режутся не коробкой со срезанными углами, а заострённым овалом: суперэллипс с показателем 1,35–1,7, который выходит за коробку (`reach` поперёк и вниз, коробка срезает его ровно), и короткая волна по краю (`ripple`: сколько волн по кругу и на сколько клеток каждая входит в пол). Гранёная форма (`facet`) убрана. Косой срез стены берёт ступень до 3 рядов на столбец (`rise` 3) и пологий участок до 3 столбцов (`run` 3): боковая стена, которая уходит вниз лестницей, рисуется крутым косым столбцом, как в рефах. Длинный отвесный бок остаётся у ходов и у торцов залов.
+
+**Где.** `live/data_looks.js` (`FORM_EDGE`, `WALL_BAND.slant`, формы `REDBRICK_*_FORMS`, `GLACIER_*_FORMS`, `shape.spread`), `live/dungeon_forms.js` (`blobOf`: `reach`, `ripple`; `formIssues`), `live/dungeon_slants.js` (`wallSlants` без изменений, читает новые `rise` и `run`).
+
+**Проверка JS.** `cavernFormsCheck` (форма без `reach` или со сломанной `ripple` ловится), `cavernShapeCheck`, `wallSlantCheck`; мерки `tools/measure/floors_geometry/silhouette.py`, `slants.cjs`, `mapaxis.py`.
+
+**Учесть.** Карты обликов при тех же сидах другие (кампания и город байт в байт прежние). Форму зала в порту задавать теми же ручками, а не списком срезов.
+
+- [ ] формы залов: показатель, `reach`, `ripple`
+- [ ] срез стены до 3 рядов на столбец и до 3 столбцов
+
+## 107. Столкновения вдоль косой стены (2437)
+
+**Что делает JS.** Камень, который косой столбец отдаёт рисунку пола, проходим до линии среза. Герой, монстры и толчки упираются в линию (`solidAt`), снаряды летят до линии (`projWall`), взгляд и удар идут над срезом (`losClear`). Всё, что хранится по клеткам (поля путей, туман, безопасная точка героя, проверка добычи), берёт для тела на срезе клетку пола, на которую срез выходит (`footCell`). Столбцы одни для сима и сцены: стена у двери стоит отвесно, срез над водой или провалом не делается, ненайденный тайник — камень.
+
+**Где.** `live/sim_slants.js` (`wallSlantsOf`, `slantFloorAt`, `footCell`, `footKey`), `live/dungeon_slants.js` (`slantRowsAt`, `slantCutCells`, `slantFloorCell`, `slantFloorSide`), `live/sim_core.js` (`solidAt`, `losClear`, `reveal`), `live/sim_enemies.js` (`projWall`, поля путей), `live/sim_bosses.js`, `live/sim_events.js`, `live/sim_hero.js`, `live/sim_world.js`, `live/scene_map.js` (`slantsOf` берёт столбцы из `SIM.Q.wallSlants`).
+
+**Проверка JS.** `slantWalkCheck` (`live/sim_checks_slants.js`): задние, передние и боковые срезы; QA-состояния `<облик>_slant_stand`.
+
+**Учесть.** В порту граница столкновений строится из тех же столбцов среза, что и рисунок стены; монстра по-прежнему ведёт поле путей по клеткам.
+
+- [ ] косая граница для тел, снарядов и линии взгляда
+- [ ] клетка под телом на срезе для полей путей и тумана
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1982,4 +2008,6 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 45. Залы порознь, проёмы 2–3 клетки, гранёный край | `data_looks.js` `REDBRICK_CAVERN`, `GLACIER_CAVERN`, `HALL_FACET`; `dungeon_forms.js` `facetOf`; `dungeon_caverns.js` `squareTeeth` | `cavernShapeCheck`, `cavernFormsCheck`, `floors_geometry/mapstats.cjs` | копировать данные + переписать |
 | 46. Стены обликов косой лентой | `dungeon_slants.js` `wallSlants`; `scene_map.js` `slantsOf`, `slantColumn`, `voidGrid`; `data_looks.js` `WALL_BAND` | `wallSlantCheck`, `floorcheck.mjs` | копировать данные + переписать |
 | 47. Пол обликов мостовой, декали у стен | `data_looks.js` `decals.near`, `decals.open`; `dungeon_dress.js` `byWall`; листы `floor_*_tex` | `dressCheck` (`decalsBySide`), `mapstats.cjs` | копировать данные + переписать |
+| 48. Залы заострённым овалом с рябью, боковые стены косят | `data_looks.js` `FORM_EDGE`, `WALL_BAND.slant`; `dungeon_forms.js` `blobOf` | `cavernFormsCheck`, `cavernShapeCheck`, `silhouette.py`, `slants.cjs`, `mapaxis.py` | копировать данные + переписать |
+| 49. Столкновения вдоль косой стены | `sim_slants.js`; `dungeon_slants.js` `slantFloorSide`, `slantCutCells`; `sim_core.js` `solidAt`, `losClear`; `sim_enemies.js` `projWall` | `slantWalkCheck` | переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |
