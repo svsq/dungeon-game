@@ -62,7 +62,7 @@
     // a cold fire carries a halo of its own over everything (a warm sconce's is painted on the wall behind it, `halo`); a brazier's
     // leaves the actors out (LT.occ, TASKS 1790): over them it washed a hero standing before it white-blue
     m.torches.forEach((tc, i) => { const col = torchCol(m, tc); if (hid(tc) || !vis(tc.x, tc.y) || !known(tc.x, tc.y) || col[2] <= col[0]) return;
-      const X = sx(tc.x) - (tc.side || 0) * 9, Y0 = sy(tc.y) - 14, r = 34;
+      const X = sx(tc.x) - (tc.side || 0) * 9, Y0 = sy(SCX.torchY(m, tc)) - 14, r = 34;
       if (tc.kind === 'wall') L.glow(X, Y0, r, col, 0.75 * flick(i), 3.2);
       else { G.blend('add'); G.draw(L.P.occglow, { u_col: col, u_k: 3.2, u_amt: 0.75 * flick(i), u_occ: SCX.LT.occ, u_fxpx: L.FXPX, u_fxq: [X - r, Y0 - r, 2 * r, 2 * r] }, G.xf(X - r, Y0 - r, 2 * r, 2 * r)); G.blend(); } });
     for (const s of R.shrines) if (!s.used && vis(s.x, s.y) && known(s.x, s.y)) { L.glow(sx(s.x), sy(s.y) - 34, 30, altarCol, 0.5 + 0.2 * Math.sin(t * 3)); }
@@ -94,7 +94,7 @@
       L.solid(Math.round(sx(ex) / PIX) * PIX, Math.round(sy(ey) / PIX) * PIX, PIX, PIX, q < 0.35 ? col.map((v) => 0.5 + 0.5 * v) : col, 0, 0, 0, 1.8 * Math.pow(1 - q / 0.85, 0.6)); } };
     G.blend('add');
     m.torches.forEach((tc, i) => { if (!vis(tc.x, tc.y) || hid(tc) || !known(tc.x, tc.y)) return; const col = torchCol(m, tc), big = tc.kind === 'fire';
-      if (tc.kind === 'wall') embers(tc.x + (tc.side ? -tc.side * 9 : 3), tc.y - 30, 2, 34, col, i * 13 + 1);
+      if (tc.kind === 'wall') embers(tc.x + (tc.side ? -tc.side * 9 : 3), SCX.torchY(m, tc) - 30, 2, 34, col, i * 13 + 1);
       else embers(tc.x, tc.y - (big ? 44 + 40 : 32 + 26), big ? 5 : 3, big ? 70 : 46, col, i * 13 + 2); });
     for (const d of m.decor) if (standOf(d) === STAND.torch_stand && vis(d.x, d.y) && known(d.x, d.y) && !hid(d)) embers(d.x, d.y + 4 - STAND.torch_stand[0][1] - 20, 3, 40, torchCol(m, d), d.x + d.y);
     // a floor look's fire in a prop drawn cold (a hearth, a stove's slits): its glow at the flame and its sparks

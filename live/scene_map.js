@@ -72,17 +72,16 @@
   // lowCaps, the wall tops drawn only the band's `cap` px tall over a face; past, by cell, the test (X, Y) of the world px of it that
   // lie past the band's drawing, in the abyss
   const BACK_STACK = 3, NO_SLANTS = { columns: [], stack: new Map(), foot: new Map(), spill: new Set(), lowCaps: new Set(), past: new Map() };
-  // the rows over and under a door's cell or a sconce whose walls stay upright
+  // the rows over and under a door's cell whose walls stay upright
   const SLANTS = new WeakMap(), FIXTURE_ROWS = 2;
   const slantsOf = (m) => { const LK = SCX.drawnLook(m), spec = LK.wallBand && LK.wallBand.slant; if (!spec) return NO_SLANTS;
     const key = mapKey(m), kept = SLANTS.get(m); if (kept && kept.key === key) return kept.slants;
     const hid = SIM.Q.secretMask(m), pits = new Set(m.pits || []), W = m.W, cell = (x, y) => (x < 0 || y < 0 || x >= W || y >= m.H ? 0 : m.cells[y * W + x]);
     const open = (x, y) => { const v = cell(x, y); return v !== 0 && v !== 4 && !hid.has(y * W + x); }, plain = (x, y) => cell(x, y) === 1 && !pits.has(y * W + x);
     const slants = { columns: [], stack: new Map(), foot: new Map(), spill: new Set(), lowCaps: new Set(), past: new Map() }, cap = LK.wallBand.cap || TILE;
-    // (a door's frame and a sconce are drawn upright where they stand: the wall they stand in keeps its whole cells)
+    // (a door's frame is drawn upright where it stands: the wall it stands in keeps its whole cells; a sconce rides its slant, torchY)
     const upright = new Set(), keepUpright = (x, y) => { for (let j = -FIXTURE_ROWS; j <= FIXTURE_ROWS; j++) for (let i = -1; i <= 1; i++) upright.add((y + j) * W + x + i); };
     for (const d of m.doors || []) for (const [x, y] of d.cells) keepUpright(x, y);
-    for (const t of m.torches || []) if (t.kind === 'wall') keepUpright(Math.floor(t.x / TILE), Math.floor(t.y / TILE));
     for (const q of root.DUNGEON.wallSlants(open, W, m.H, spec)) { const back = q.wall === 'back'; if (!plain(q.x, back ? q.row : q.row - 1) || upright.has((back ? q.row - 1 : q.row) * W + q.x)) continue;
       const column = { ...q, back, oL: q.from * TILE, oR: q.to * TILE }; slants.columns.push(column);
       const shiftAt = (X) => slantShift(column, (X - q.x * TILE) / TILE), top = (q.row - BACK_STACK + 1) * TILE - cap, foot = (q.row + 1) * TILE;
@@ -100,6 +99,8 @@
   const slantLift = (m, x, y) => { const column = slantsOf(m).stack.get(Math.floor(y / TILE) * m.W + Math.floor(x / TILE)); return column && column.back ? slantShift(column, (x - column.x * TILE) / TILE) : 0; };
   // a wall's grade and tint, for its sheets and for the stone set into it (a door's frame and piers)
   const WALL_GRADE = [0.9, 1.05, 0, 1.05], wallUniforms = (B) => ({ grade: B.wallGrade || WALL_GRADE, tint: [B.tint[0], B.tint[1], B.tint[2], 1] });
+  // where a torch burns in world px: a sconce on a top wall's slanted face rides the slant with its flame and light
+  const torchY = (m, tc) => tc.y + (tc.kind === 'wall' && !tc.side ? slantLift(m, tc.x, tc.y) : 0);
   // a slant's shift in px at the share `along` of its column's width, on the art's 2 px grid
   // (the abyss past a capped band is cut along its drawing on the art's grid, past a plain band and the old mass along the cells)
   const voidGrid = (LK) => (LK.wallBand && LK.wallBand.cap ? ART_PX : TILE);
@@ -525,5 +526,5 @@
 
   Object.assign(SCX, {
     ARCH, archNear, archWalk, TOP_LIFT, topTint, topUniforms, TOWN_LIGHT, TOWN_FACE, railPts, bake, lavaUnder, lavaTex, surgeTex, surgeBox, lavaGlowTex, swimTex, fallU, cliffTex, lavaNearTex,
-    crustTex, topTex, veinTex, waterTex, deepTex, bankTex, dropCells, SRC_KIND, SRC_DIR, openTex, voidTex, voidGrid, slantLift, wallUniforms, seenTex, spellFloor });
+    crustTex, topTex, veinTex, waterTex, deepTex, bankTex, dropCells, SRC_KIND, SRC_DIR, openTex, voidTex, voidGrid, slantLift, torchY, wallUniforms, seenTex, spellFloor });
 })(typeof window !== 'undefined' ? window : globalThis);
