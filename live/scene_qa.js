@@ -920,7 +920,7 @@
     const brokenLongAgo = (R, LK, which) => { const d = R.map.decor.find((o) => o.solid && !o.wall && LK.breaks[o.n] && which(o)); if (!d) return null;
       Object.assign(d, { broken: 1, brokeT: LONG_AGO, solid: 0 }, D.leftStanding(LK, d) ? { alt: D.leftStanding(LK, d) } : {});
       return focusAt(R.map, d.x, d.y, floorNear(R.map, d.x, d.y + DECK_LEAD * TILE)); };
-    const LOOK_KIND_WANTED = { lampleft: (LK) => Object.values(LK.breaks).some((B) => B.leaves), pit: (LK) => LK.relief.pit, rift: (LK) => LK.relief.rift, brink: (LK) => LK.relief.brink, bossfire: (LK) => hallFires(LK).length > 0,
+    const LOOK_KIND_WANTED = { backed: (LK) => [...D.backedRows().keys()].some((n) => D.lookOwns(LK, n)), lampleft: (LK) => Object.values(LK.breaks).some((B) => B.leaves), pit: (LK) => LK.relief.pit, rift: (LK) => LK.relief.rift, brink: (LK) => LK.relief.brink, bossfire: (LK) => hallFires(LK).length > 0,
       leak: laysWater('leak'), fountain: laysWater('fountain'), stream: laysWater('stream'), capcorner: (LK) => !!(LK.wallBand && LK.wallBand.course) };
     // the camera's centre and the hero's place for each kind of frame, read off a floor: null when the floor has none of it
     const LOOK_FOCUS = {
