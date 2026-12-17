@@ -1819,6 +1819,50 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] ступени `SHARE_TIERS`, дрожь последней
 - [ ] самопроверка `dropApartCheck`
 
+## 101. Этажи обликов: залы порознь, проходы в 2–3 клетки, гранёный край (2429, 2436; решение автора 17.12.2026)
+
+**Что делает JS.** Решение автора 17.12.2026 (выше рефа и критиков): проёмы залов на этажах обликов сужаются до 2–3 клеток, залы читаются отдельными комнатами с проходами; правило «как в пещерах» (широкие горла, слитые залы) для этажей обликов больше не действует. Записи `REDBRICK_CAVERN` и `GLACIER_CAVERN` (`data_looks.js`): `mouth` [2, 3], зазоры между залами `gap` 4–5 (перешеек 5–7), `rag: null`, `smooth` и `rough` 0. Край зала больше не ступенька на клетку: форма зала — коробка со срезанными углами (`facet` в `dungeon_forms.js`: наклоны `diagonal` 1:1, `shallow` 2:1, `steep` 1:2; `HALL_FACET`, `CHAMBER_FACET`), после раскладки `squareTeeth` (`dungeon_caverns.js`, число проходов `trim`) убирает зубцы в одну клетку. Ледник уменьшен до масштаба рефа: карта 68×52 (была 88×64), главный зал 20–24 × 10–12, залы 12–16 × 8–10, короткая сторона камеры не меньше 8. Кирпич: карта 76×56, залы 18–24 × 10–13, камеры 11–15 × 8–9. Комнат в 6 клеток и меньше не стало. Трещина ледника короче (`relief.rift.run` 5), иначе в малые залы не ложится. Кампания и город не тронуты: записи пещер и магмы прежние, `samecheck --only gen` сходится байт в байт; `GEN_VERSION` не поднят (отпечаток считает только кампанию, пещеры и магму; подъём сбросил бы сохранённые этажи кампании).
+
+**Где.** `live/data_looks.js` (`REDBRICK_CAVERN`, `GLACIER_CAVERN`, `HALL_FACET`, `CHAMBER_FACET`, `FORM_EDGE`, `CAVERN_SHAPE_FIELDS`), `live/dungeon_forms.js` (`FACET_SLOPES`, `facetOf`), `live/dungeon_caverns.js` (`squareTeeth`), `live/sim_checks_caverns.js` (границы `rooms`, `biggest`, `teeth`), `live/sim_checks_hewn.js` (`STRAIGHT_MAX`).
+
+**Проверка JS.** `tools/measure/floors_geometry/mapstats.cjs --seeds 1-20`: комнат ≤ 6 клеток 60 из 402 и 80 из 431 → 0; доля края в прогонах по одной клетке 0,27 и 0,28 → 0,22 и 0,19; пол ледника 1824 → 1154 клетки. `silhouette.py` по кадрам `shots.js` — числа в заметках 2429. `cavernShapeCheck`, `cavernFormsCheck`.
+
+**Учесть.** Порт берёт записи обликов как данные; срез углов и `squareTeeth` переписываются. Формы `facet` — запись реестра форм, не ветка в раскладке.
+
+- [ ] проёмы 2–3 клетки, залы порознь
+- [ ] гранёные формы `facet`, `squareTeeth`
+- [ ] размеры ледника по рефу
+- [ ] границы `rooms`, `biggest`, `teeth` в самопроверке
+
+## 102. Стены обликов косой лентой с видимым лицом (2429, 2436; решение автора 17.12.2026)
+
+**Что делает JS.** Решение автора 17.12.2026: правило 12.12.2026 «стена только целыми клетками» СНЯТО для этажей обликов; стена может идти косой лентой с видимым лицом. Сделано только рисованием: клетки карты и столкновения остаются целыми клетками. Чистая функция `DGX.wallSlants(open, W, H, spec)` (`dungeon_slants.js`) по сетке пола находит ступени задней и передней стены и отдаёт столбцы среза `{ wall, x, row, from, to, cut }`; `slantIssues` проверяет их. Сцена (`scene_map.js`: `slantsOf`, `slantColumn`, `slantSprite`) рисует стопку стены в таком столбце со сдвигом (аффинная матрица спрайта), под срезанным камнем рисует пол, колпаки за срезом не рисует. Лента с колпаком: `WALL_BAND = { reach: 1, cap: 16, slant: { rise: 2, run: 2, deep: { back: 4, front: 3 } } }` — колпак 16 px над лицом, клетки обода рисуются блоками колпака (боковые стены повёрнуты на ±90°), накладки обода не рисуются, край пустоты (`voidTex`) режется по ленте на сетке арта 2 px (`voidGrid`). Подвесы на косом столбце поднимаются вместе с ним (`slantLift`). У двери и у настенного светильника стена остаётся прямой (`FIXTURE_ROWS`). Кампания и город рисуются как раньше: всё включается только полями `wallBand.cap` и `wallBand.slant` записи облика, у биомов кампании, пещер и магмы их нет.
+
+**Где.** `live/dungeon_slants.js` (новый, в `modules.js` после `dungeon_hewn.js`), `live/dungeon.js` (`DUNGEON.wallSlants`), `live/scene_map.js`, `live/scene_light.js` (`abyssEdge`), `live/data_looks.js` (`WALL_BAND`, `SLANT_WALLS`, проверка в `looksIssues`), `live/sim_checks_caverns.js` (`wallSlantCheck`).
+
+**Проверка JS.** `wallSlantCheck`: лестница из четырёх ступеней даёт четыре столбца среза, ровная стена ни одного, неверный срез ловится, на каждом этаже обликов срезы есть и `slantIssues` пуст. `floorcheck`: 59 состояний.
+
+**Учесть.** Порт переносит `wallSlants` как чистую функцию и рисует срез своим способом (полигон или сдвиг спрайта). Столкновения вдоль среза в JS по клеткам — открытая задача 2437; порт может сразу сделать косую границу.
+
+- [ ] `wallSlants`, `slantIssues`
+- [ ] колпак 16 px, обод блоками колпака
+- [ ] край пустоты по ленте
+- [ ] прямая стена у двери и светильника
+
+## 103. Пол обликов: тёсаная мостовая, декали у стен (2429, 2436, 2430, 2435)
+
+**Что делает JS.** Листы `floor_rb_tex` и `floor_gl_tex` перерисованы: тёсаные плиты с прямыми краями и швом в 1 px (раньше округлые камни с толстым швом читались кладкой стены), у ледника шов едва виден, поверх плит и швов идут волосные трещины льда. Декали комнаты ложатся только у стен: поле `decals.near` (шагов от камня) и `decals.open` (своих следов пола на 100 клеток открытой середины) в `REDBRICK_DRESS` и `GLACIER_DRESS`; без `near` декали лежат по всей комнате, как раньше (пещеры, магма, кампания). Снежные пятна с дырками `dc_snowprints_gl_a–c` убраны из наборов ледника (замечание автора: «дохлый снеговик»), в середине зала ледника остаются только трещины льда и крошка.
+
+**Где.** `art/prompts/floor_rb_tex.txt`, `floor_gl_tex.txt`, `art/gen/`, `live/assets/`; `live/dungeon_dress.js` (`byWall`), `live/data_looks.js` (`decals.near`, `decals.open`, наборы ледника), `live/sim_checks_dress.js` (`decalsBySide`, `OPEN_MOST`).
+
+**Проверка JS.** `mapstats.cjs`: декалей на 100 клеток открытой середины 16,4 и 15,2 → 6,2 и 4,3 (остаток — сет-пьесы, пятна боя и решётки, не посев). `dressCheck`: у стен в пределах `DECALS_SPAN` от `per100`, в середине не больше `OPEN_MOST` × `per100`.
+
+**Учесть.** Порт берёт новые листы и поля `near`, `open` как данные.
+
+- [ ] новые листы пола
+- [ ] `decals.near`, `decals.open`
+- [ ] наборы ледника без `dc_snowprints_gl_*`
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -1909,4 +1953,7 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 42. Толпа у края провала не мешает падению | `sim_enemies.js` `crowd`, `flightOk` | `floorLooksPitDropCheck` | переписать |
 | 43. Награда комнаты за замком всегда есть | `dungeon_fill.js` `layReward` | `dressCheck` (`rewardIssues`) | переписать |
 | 44. Вещи не ложатся одна на другую | `sim_items.js` `settleDrop`, `ITEM_APART`, `SHARE_TIERS` | `dropApartCheck`, `lootvis.mjs` | копировать данные + переписать |
+| 45. Залы порознь, проёмы 2–3 клетки, гранёный край | `data_looks.js` `REDBRICK_CAVERN`, `GLACIER_CAVERN`, `HALL_FACET`; `dungeon_forms.js` `facetOf`; `dungeon_caverns.js` `squareTeeth` | `cavernShapeCheck`, `cavernFormsCheck`, `floors_geometry/mapstats.cjs` | копировать данные + переписать |
+| 46. Стены обликов косой лентой | `dungeon_slants.js` `wallSlants`; `scene_map.js` `slantsOf`, `slantColumn`, `voidGrid`; `data_looks.js` `WALL_BAND` | `wallSlantCheck`, `floorcheck.mjs` | копировать данные + переписать |
+| 47. Пол обликов мостовой, декали у стен | `data_looks.js` `decals.near`, `decals.open`; `dungeon_dress.js` `byWall`; листы `floor_*_tex` | `dressCheck` (`decalsBySide`), `mapstats.cjs` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |
