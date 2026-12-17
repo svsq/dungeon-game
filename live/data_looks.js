@@ -282,20 +282,23 @@
   // edging it (over the water's middle it lit the water up to the floor's own level, and the two read as one); tone: a painting's colour scaled down [r, g, b], for the pale ice
   // that, lit as the floor, stood out brighter than the hero and the boss;
   // scene: the biome's light fields the look sets (scene.js, scene_light.js: ambient, fire colour and reach, the abyss's stone)
+  const REDBRICK_FIRE = [1, 0.6, 0.27], REDBRICK_LAMP = [1, 0.74, 0.36];
   const REDBRICK_LIGHT = {
     rule: { cover: 0.08, reach: 0.45, sconce: [10, 16], sconceP: 0.1, sticks: 0, posts: 0.1, candles: 0.1, arrival: false, cost: { stand: 0 }, lootCost: { stand: 0, candles: 1 }, yields: ['torch_stand'], standGap: LOOK_STAND_GAP },
+    // (its fires burn a yellow-orange, not a deep one: over the warm floor and wood a deep orange light took barrels, crates and the
+    // floor under it to a pure orange, a half of the frame saturated warm against the concept's 0.42, where its wood stays brown)
     glow: {
-      hearth_ring_rb: { reach: 4, lightsHall: true, up: 22, r: 210, amt: 1.25, col: [1, 0.5, 0.16], core: [70, 1.6], fire: [22, 0.8], embers: 5 },
+      hearth_ring_rb: { reach: 4, lightsHall: true, up: 22, r: 210, amt: 1.25, col: REDBRICK_FIRE, core: [70, 1.6], fire: [22, 0.8], embers: 5 },
       stove_rb: { reach: 2, up: 18, r: 110, amt: 0.7, col: [0.87, 0.48, 0.1], fire: [8, 0.6] },
     },
-    stand: { lantern_rb_a: [215, 1.3, [1, 0.66, 0.22]], lantern_rb_b: [185, 1.15, [1, 0.66, 0.22]] },
+    stand: { lantern_rb_a: [215, 1.3, REDBRICK_LAMP], lantern_rb_b: [185, 1.15, REDBRICK_LAMP] },
     flame: { lantern_rb_a: [[0, 40, 6, 10]], lantern_rb_b: [[0, 26, 7, 12]] },
     shaft: { plans: ['winecellar', 'cells'], grid: 4, pane: 24, col: [0.95, 1, 1.06], amt: 3.2, up: 110, reach: 2 },
     // (the brick's water had no light of its own and sank to the void's level, read as a pit: a dull warm sheen off it)
     lows: { r: 170, amt: 0.25, col: [0.72, 0.58, 0.44], step: 6 },
     // (the ambient lights the floor between the pools to the concept's (REDBRICK_BRIGHT): at 0.88 of an orange one its median luma was
     // 30 against 65 and a sixth of it lay in shadow; a near-white one, as an orange one this strong took the floor to S 0.78)
-    scene: { amb: [0.28, 0.26, 0.24], ambK: 0.9, ambLvl: 1.8, torch: [1, 0.56, 0.2], torchR: 0.7, rock: [0.04, 0.026, 0.022] },
+    scene: { amb: [0.28, 0.26, 0.24], ambK: 0.9, ambLvl: 1.8, torch: [1, 0.64, 0.3], torchR: 0.7, rock: [0.04, 0.026, 0.022] },
   };
   // the red brick's water (WATER_COLOURS): murky and warm as the brick round it, the deep water at about 0.7 of the floor's light so it
   // reads as water and not as a pit, the shallows dark olive-brown under a dark wet edge, below the floor's light; a dark wet band of
