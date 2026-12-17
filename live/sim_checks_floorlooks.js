@@ -310,7 +310,21 @@
     if (!webs) out.push('web anchor: no floor of a look with anchored webs laid a web to try');
   }
 
+  // a piece lying flat in the floor (the look's dressing's `flat`) lies at its own size, over no other and under nothing standing
+  function flatClearCheck(out) {
+    const DGX = root.DGX; let flats = 0;
+    for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const m = layFloor(mode, sd, f), flat = new Set(D.floorLookOf(m).dress.flat || []), tag = `flat pieces ${mode} ${sd}/${f}`;
+      const lying = m.decals.filter((d) => flat.has(d.n)), boxes = lying.map((d) => DGX.flatBox(d.n, d.x, d.y));
+      const standing = [...m.decor.filter((d) => !d.wall).map((d) => [d.n, DGX.standBox(d.n, d.x, d.y)]), ...(m.chests || []).map((c) => ['a chest', DGX.standBox('chest', c.x, c.y)])];
+      lying.forEach((d, i) => { flats++;
+        if (d.s !== 1) out.push(`${tag}: ${d.n} at (${d.x}, ${d.y}) shrunk to ${d.s}`);
+        for (let j = i + 1; j < lying.length; j++) if (DGX.boxesMeet(boxes[i], boxes[j])) out.push(`${tag}: ${d.n} at (${d.x}, ${d.y}) lies over ${lying[j].n} at (${lying[j].x}, ${lying[j].y})`);
+        for (const [n, b] of standing) if (DGX.boxesMeet(boxes[i], b)) out.push(`${tag}: ${d.n} at (${d.x}, ${d.y}) lies under ${n}`); }); }
+    if (!flats) out.push('flat pieces: no floor of a look laid a piece flat in the floor to try');
+  }
+
   SIMX.checks.add('floorLooksRegistryCheck', registryCheck);
+  SIMX.checks.add('floorLooksFlatClearCheck', flatClearCheck, { slow: true });
   SIMX.checks.add('floorLooksWebAnchorCheck', webAnchorCheck, { slow: true });
   SIMX.checks.add('floorLooksFogEdgeCheck', fogEdgeCheck, { slow: true });
   SIMX.checks.add('floorLooksBreaksCheck', breaksCheck, { slow: true });

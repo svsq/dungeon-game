@@ -63,6 +63,8 @@
       const inShop = (k) => shopR && inRm(shopR, k % W, Math.floor(k / W));
       for (let k = 0; k < W * H; k++) if (cells[k] === 1 && !seen[k] && !walls.has(k) && !hidden.has(k) && !inShop(k)) return true;
       return false; };
+    // a light the rooms are lit with after the dressing keeps off the pieces it laid flat in the floor (dungeon_dress.js offFlat)
+    let dressed = { offFlat: () => true };
     const free = (x, y, pad = 0) => { for (let j = -pad; j <= pad; j++) for (let i = -pad; i <= pad; i++) if (at(x + i, y + j) !== 1 || used.has(key(x + i, y + j)) || (!secOpen && secOwn.has(key(x + i, y + j)))) return false; return !hewn || !DGX.shutsSpur(at, x, y); };
     // bulky props draw wider than their cell: in the shop (one built piece) no two share an edge or a corner; everywhere else
     // each keeps its drawn width (PROP_W) clear of every other one in its own row and the rows in front and behind
@@ -361,11 +363,11 @@
         const sides = wallsAnywhere ? Array.from({ length: r.w }, (_, i) => [[r.x + i, -1], [r.x + i, 1]]).flat() : [[r.x, -1], [r.x + r.w - 1, 1]];
         if (sconce) for (let y = r.y + 1; y < r.y + r.h; y++) for (const [x, s] of sides) if (!at(x + s, y) && (free(x, y) || shore.has(key(x, y)) || wet.has(y * W + x)) && !doorway(x, y))   // a sconce hangs on the wall: a lava shore or water under it is no matter
           { const q = { x: s < 0 ? x * TILE + 14 : (x + 1) * TILE - 14, y: y * TILE + 4, kind: 'wall', side: s, r: r.id, cell: [x, y] }; if (cave) cand.push([x, y, 4.5, q]); else priced('side', [x, y, q]); }
-        const floorLights = (x, y) => { if (r.type !== 'start' && roomy(x, y, 'brazier')) priced('brazier', [x, y, { x: wx(x), y: wy(y), kind: 'brazier', r: r.id, cell: [x, y], big: 1 }]);
+        const floorLights = (x, y) => { if (!dressed.offFlat('candles', wx(x), wy(y))) return; if (r.type !== 'start' && roomy(x, y, 'brazier') && dressed.offFlat('brazier', wx(x), wy(y))) priced('brazier', [x, y, { x: wx(x), y: wy(y), kind: 'brazier', r: r.id, cell: [x, y], big: 1 }]);
           priced('candles', [x, y, { x: wx(x), y: wy(y), n: 'candles', cell: [x, y] }]); };
         // (a torch post stands with its back to a wall, out of the way, never in a doorway a door shuts)
         if (prices.stand !== undefined && !cave && !wallOnly && r.type !== 'start') for (const [bx, by, bw, bh] of rectsOf(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++)
-          if (free(x, y) && !doorway(x, y) && !doorCells.has(key(x, y)) && N4.some(([dx, dy]) => at(x + dx, y + dy) === 0) && roomy(x, y, 'torch_stand') && !(at(x, y - 1) === 0 && hungAt(wx(x), y, half('torch_stand'))) && !DGX.standingLightNear(look, decor, wx(x), wy(y))) priced('stand', [x, y, { x: wx(x), y: wy(y), n: 'torch_stand', solid: 1, r: r.id, cell: [x, y], big: 1 }]);
+          if (free(x, y) && !doorway(x, y) && !doorCells.has(key(x, y)) && N4.some(([dx, dy]) => at(x + dx, y + dy) === 0) && roomy(x, y, 'torch_stand') && dressed.offFlat('torch_stand', wx(x), wy(y)) && !(at(x, y - 1) === 0 && hungAt(wx(x), y, half('torch_stand'))) && !DGX.standingLightNear(look, decor, wx(x), wy(y))) priced('stand', [x, y, { x: wx(x), y: wy(y), n: 'torch_stand', solid: 1, r: r.id, cell: [x, y], big: 1 }]);
         if (!cave) for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) if (!wallOnly && free(x, y) && !doorway(x, y)) floorLights(x, y);
         if (!cave && !wallOnly) for (const [bx, by, bw, bh] of r.wings || []) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) if (free(x, y) && !doorway(x, y) && N4.every(([dx, dy]) => at(x + dx, y + dy) !== 6)) floorLights(x, y);
         return cand; };
@@ -1081,10 +1083,13 @@
     // open floor, so no stone, rubbish or stain climbs a wall or spills onto the rock; one that would have to shrink past half is left out
     // a long decal names its own half-box [across, down] at scale 1 (a strip of rubble along a wall's foot is far wider than tall)
     const decals = [], onFloor = (px, py, hw, hh = hw) => { for (let y = Math.floor((py - hh) / TILE); y <= Math.floor((py + hh - 0.01) / TILE); y++) for (let x = Math.floor((px - hw) / TILE); x <= Math.floor((px + hw - 0.01) / TILE); x++) if (at(x, y) !== 1) return false; return true; };
-    const DECAL_HALF = [20, 20], fitDecal = (d, box = DECAL_HALF) => { if (inCircle(d.x, d.y)) return; const [hw, hh] = box; for (let s = d.s; s >= 0.5; s -= 0.05) if (onFloor(d.x, d.y, hw * s, hh * s)) { d.s = s; decals.push(d); return; } };
+    // (a piece lying flat in the floor, `whole`, is laid at its own size or not at all: a grate shrunk to fit read as a toy one)
+    const DECAL_HALF = [20, 20], DECAL_LEAST = 0.5, DECAL_SHRINK = 0.05;
+    const fitDecal = (d, box = DECAL_HALF, whole = false) => { if (inCircle(d.x, d.y)) return; const [hw, hh] = box; for (let s = d.s; s >= (whole ? d.s : DECAL_LEAST); s -= DECAL_SHRINK) if (onFloor(d.x, d.y, hw * s, hh * s)) { d.s = s; decals.push(d); return; } };
     // a dressed floor (dungeon_dress.js) lays its set pieces, wall details and rim pieces now that the hero's ways in are known, then its own decals
     const dress = hewn && look.dress.decals ? DGX.dresser({ look, seed, W, H, at, cells, rooms, wet, used, bulk, wide, key, free, claim, doorway, half, decor, pots, chests, torches, shrines, traps, doors,
       spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies, partsOf, litPartsOf, ways }) : null;
+    if (dress) dressed = dress;
     const trim = dress ? dress.halls() : [];
     if (dress) dress.decals(fitDecal);
     else for (const r of rooms) { const decalPool = lookOf(r.zone || biome).decals, n = Math.round(r.w * r.h / (plat ? 4 : 6));

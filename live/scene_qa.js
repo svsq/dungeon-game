@@ -884,7 +884,7 @@
     // one frame of each terrain detail the look takes and of a hall of its boss floor, the top walls' details, an open door in each wall
     // its look stands doors in, and the way in as the fog leaves it. A detail the seeds searched never lay stays out of the list: tools/floorcheck.mjs names which states each look needs
     const lookRun = (S, entry) => { S.run = SIM.newRun(S, entry.run, 3); S.screen = 'play'; if (entry.from > 1) SIM.enterFloor(S, S.run, entry.from); return S.run; };
-    const LOOK_SEEDS = 60, DECK_LEAD = 3, ARRIVAL_STEPS = 90;
+    const LOOK_SEEDS = 60, DECK_LEAD = 3, ARRIVAL_STEPS = 90, FLAT_CROWD = 3;
     // the fewest fires of a boss hall framed by its fires
     const BOSS_FIRES = 2;
     // a web shown by a light within this many cells of it
@@ -967,6 +967,11 @@
       // the pieces lying flat in the floor (the look's dressing's `flat`: hatches, grates), the widest one in the middle
       flat: (R, LK) => { const lying = R.map.decals.filter((d) => (LK.dress.flat || []).includes(d.n)); if (!lying.length) return null;
         const best = lying.sort((a, b) => (D.PROP_W[b.n] || 0) - (D.PROP_W[a.n] || 0))[0]; return focusAt(R.map, best.x, best.y, floorNear(R.map, best.x + DECK_LEAD * TILE, best.y)); },
+      // the piece lying flat in the floor with the most things about it (other flat pieces, set pieces, chests within FLAT_CROWD cells):
+      // where a grate would lie over another or under a crate if one could
+      flatby: (R, LK) => { const m = R.map, flat = new Set(LK.dress.flat || []), lying = m.decals.filter((d) => flat.has(d.n)); if (!lying.length) return null;
+        const near = (d) => [...lying.filter((o) => o !== d), ...m.decor.filter((o) => !o.wall), ...R.chests].filter((o) => Math.hypot(o.x - d.x, o.y - d.y) < FLAT_CROWD * TILE).length;
+        const best = lying.map((d) => [near(d), d]).sort((a, b) => b[0] - a[0])[0][1]; return focusAt(m, best.x, best.y, floorNear(m, best.x + DECK_LEAD * TILE, best.y)); },
       // a web in a top corner, spun into it: one by a light that shows it first, then one by a right wall, where a picture spun the
       // other way showed its fan to the wall
       web: (R, LK, S) => { const m = R.map, lights = [...m.torches, ...m.decor.filter((d) => !d.wall && (LK.light.flame || {})[d.alt || d.n])];

@@ -269,7 +269,7 @@
     apart: 3, pile: ['barrel', 'crate'],
     wall: { per8: 14, kinds: {
       wd_ring_rb_a: { w: 15, lift: [18, 26], p: 3 }, wd_ring_rb_b: { w: 15, lift: [18, 26], p: 2 }, wd_chain_rb_a: { w: 10, lift: [24, 30], p: 2 }, wd_chain_rb_b: { w: 10, lift: [24, 30], p: 1 },
-      wd_cloth_rb: { w: 25, lift: [14, 20], p: 1 }, wd_hole_rb_a: { w: 21, lift: [8, 44], p: 2 }, wd_hole_rb_b: { w: 21, lift: [8, 44], p: 2 }, wd_hole_rb_c: { w: 21, lift: [8, 44], p: 2 },
+      wd_cloth_rb: { w: 25, lift: [14, 20], p: 1 }, wd_hole_rb_a: { w: 21, lift: [8, 44], p: 2 },
       wd_crack_rb_a: { w: 38, lift: [6, 40], p: 2 }, wd_crack_rb_b: { w: 28, lift: [6, 40], p: 2 }, wd_crack_rb_c: { w: 20, lift: [6, 40], p: 2 },
       wd_bracket_rb_a: { w: 12, lift: [26, 34], p: 1 }, wd_bracket_rb_b: { w: 12, lift: [26, 34], p: 1 }, wd_shelf_rb: { w: 72, lift: [0, 0], p: 1 },
       wd_soot_rb_a: { w: 50, lift: [22, 26], p: 1 }, wd_soot_rb_b: { w: 44, lift: [22, 26], p: 1 }, wd_web_rb_a: { w: 40, lift: [20, 34], p: 1 }, wd_web_rb_b: { w: 28, lift: [10, 40], p: 1 } } },
@@ -336,7 +336,7 @@
   // hole's height over its bottom edge, landing `landing` view px under the wall's foot; fountain: a mask on a room's top wall
   // spouting into a basin, stream: a culvert at its foot, each run down the room's box to a drain, `width` [narrowest, widest] cells
   const REDBRICK_WATERS = { share: 0.05, apart: 6, kinds: {
-    leak: { n: [1, 3], puddle: [4, 8], holes: ['wd_hole_rb_a', 'wd_hole_rb_b', 'wd_hole_rb_c'], lift: [16, 28], pour: 0.6, lip: 0.25, landing: 6 },
+    leak: { n: [1, 3], puddle: [4, 8], holes: ['wd_hole_rb_a'], lift: [16, 28], pour: 0.6, lip: 0.25, landing: 6 },
     fountain: { n: [0, 1], width: [1, 2] }, stream: { n: [1, 2], width: [1, 2] } } };
   // a look's boss halls, by the boss that waits in one (bossHalls): the boss's floor cuts its hall to the look's own plan.
   // box: the hall's box in cells [w, h]; form: the form its box is cut to (a `halls` entry); clear: the cells kept open round the boss;
@@ -356,7 +356,7 @@
         { n: ['dc_webfloor_rb', 'dc_web_rb_a', 'dc_web_rb_b'], at: 'floor', mid: 1, k: [5, 8] }, { n: ['dc_bonepile_rb', 'dc_bones_rb_a', 'dc_bones_rb_b'], at: 'wall', k: [3, 5] },
         { n: ['dc_bloodpuddle_rb_a', 'dc_bloodpuddle_rb_b'], at: 'floor', k: [1, 2] }, { n: ['torch_stand'], at: 'wall', k: [1, 1] }],
       litter: ['dc_bones_rb_a', 'dc_cloth_rb_a', 'shackles_rb', 'dc_coins_rb'],
-      wall: { per8: 6, kinds: { wd_web_rb_a: { w: 40, lift: [20, 34], p: 3 }, wd_web_rb_b: { w: 28, lift: [10, 40], p: 3 }, wd_chain_rb_a: { w: 10, lift: [24, 30], p: 1 }, wd_hole_rb_b: { w: 21, lift: [8, 44], p: 1 } } },
+      wall: { per8: 6, kinds: { wd_web_rb_a: { w: 40, lift: [20, 34], p: 3 }, wd_web_rb_b: { w: 28, lift: [10, 40], p: 3 }, wd_chain_rb_a: { w: 10, lift: [24, 30], p: 1 } } },
       light: { glow: { egg_clutch_rb: { reach: 2, up: 12, r: 120, amt: 0.6, col: [0.6, 0.85, 0.35], core: [34, 0.9] } } } },
   };
   const REDBRICK_DECALS = ['dc_webfloor_rb', 'dc_bonepile_rb', 'dc_crack_rb_a', 'dc_crack_rb_b', 'dc_crack_rb_c', 'dc_crack_rb_d', 'dc_rubble_rb_a', 'dc_rubble_rb_b', 'dc_rubble_rb_c', 'dc_damp_rb_a', 'dc_damp_rb_b', 'dc_brickpatch_rb_a', 'dc_brickpatch_rb_b', 'dc_brickpatch_rb_c', 'dc_bloodsplat_rb_a', 'dc_bloodsplat_rb_b', 'dc_bloodsplat_rb_c', 'dc_blooddrops_rb_a', 'dc_blooddrops_rb_b', 'dc_pebbles_rb', 'dc_bones_rb_a', 'dc_bones_rb_b', 'dc_strawspill_rb_a', 'dc_strawspill_rb_b', 'dc_cloth_rb_a', 'dc_cloth_rb_b', 'dc_crumbs_rb', 'dc_moss_rb', 'dc_wax_rb', 'dc_shavings_rb',

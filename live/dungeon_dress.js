@@ -21,8 +21,13 @@
   const FLAT_DEEP_GAP = 1;
   // a piece lying flat in the floor, `n` centred on (px, py): every cell under its drawn box dry floor, no deep water FLAT_DEEP_GAP
   // cells round it (`at` the map's cells, `wet` its water cells)
-  const flatDry = (at, wet, W, n, px, py) => { const hw = (D.PROP_W[n] || TILE) / 2, hh = (D.PROP_H[n] || TILE) / 2;
-    const x0 = Math.floor((px - hw) / TILE), x1 = Math.floor((px + hw - 1) / TILE), y0 = Math.floor((py - hh) / TILE), y1 = Math.floor((py + hh - 1) / TILE);
+  // a piece lying flat, `n` centred on (px, py), and a thing standing with its foot at footY: their drawn boxes (view px)
+  const flatHalf = (n) => [(D.PROP_W[n] || TILE) / 2, (D.PROP_H[n] || TILE) / 2];
+  const flatBox = (n, px, py) => { const [hw, hh] = flatHalf(n); return [px - hw, py - hh, px + hw, py + hh]; };
+  const standBox = (n, px, footY) => { const hw = (D.PROP_W[n] || TILE) / 2; return [px - hw, footY - (D.PROP_H[n] || TILE), px + hw, footY]; };
+  const boxesMeet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const flatDry = (at, wet, W, n, px, py) => { const [bx0, by0, bx1, by1] = flatBox(n, px, py);
+    const x0 = Math.floor(bx0 / TILE), x1 = Math.floor((bx1 - 1) / TILE), y0 = Math.floor(by0 / TILE), y1 = Math.floor((by1 - 1) / TILE);
     for (let j = y0 - FLAT_DEEP_GAP; j <= y1 + FLAT_DEEP_GAP; j++) for (let i = x0 - FLAT_DEEP_GAP; i <= x1 + FLAT_DEEP_GAP; i++) {
       if (at(i, j) === DGX.DEEP_CELL) return false;
       if (i >= x0 && i <= x1 && j >= y0 && j <= y1 && (at(i, j) !== 1 || wet.has(j * W + i))) return false; }
@@ -154,6 +159,12 @@
     };
 
     const stains = [], flatTaken = new Set();
+    // no piece lying flat lies over another or under anything standing, a chest, a pot, a light or a set piece, by their drawn boxes
+    const flatBoxes = [], CHEST = 'chest', SHRINE = 'shrine';
+    const standingBoxes = () => [...decor.filter((d) => !d.wall).map((d) => standBox(d.n, d.x, d.y)), ...chests.map((c) => standBox(CHEST, c.x, c.y)), ...pots.map((p) => standBox(p.kind, p.x, p.y)),
+      ...torches.filter((t) => t.kind !== 'wall').map((t) => standBox(t.kind, t.x, t.y)), ...shrines.map((q) => standBox(SHRINE, q.x, q.y))];
+    const flatClear = (box) => !flatBoxes.some((b) => boxesMeet(b, box)) && !standingBoxes().some((b) => boxesMeet(b, box));
+    const offFlat = (n, px, footY) => !flatBoxes.some((b) => boxesMeet(b, standBox(n, px, footY)));
     // the side of a corner cell its rock stands on (-1 left, 1 right): a web spun into a top corner faces it
     const cornerSide = (x, y) => (rock(x - 1, y) ? -1 : rock(x + 1, y) ? 1 : 0);
     // one piece n of entry e at (x, y), `snug` the pieces it may stand close by: the piece laid, or null when the cell does not take it
@@ -162,9 +173,10 @@
     const put = (r, e, at, n, x, y, by, snug) => {
       const k = y * W + x;
       if (at === 'on') return laid(decor, { x: by.x, y: by.y + 1, n, r: r.id });
-      if (isDecal(n)) { if (flatTaken.has(k) || hard.has(k) || !standable(r, e, x, y) || (flatSet.has(n) && !dryUnder(n, x, y))) return null; flatTaken.add(k); const coin = Dz() < 0.5 ? 1 : 0, side = at === 'corner' && look.spun[n] ? cornerSide(x, y) : 0;
+      if (isDecal(n)) { const flat = flatSet.has(n), box = flat && flatBox(n, wx(x), (y + 0.5) * TILE);
+        if (flatTaken.has(k) || hard.has(k) || !standable(r, e, x, y) || (flat && (!dryUnder(n, x, y) || !flatClear(box)))) return null; flatTaken.add(k); if (flat) flatBoxes.push(box); const coin = Dz() < 0.5 ? 1 : 0, side = at === 'corner' && look.spun[n] ? cornerSide(x, y) : 0;
         return laid(stains, { x: wx(x), y: (y + 0.5) * TILE, n, f: side ? (side === look.spun[n] ? 0 : 1) : coin, s: 1 }); }
-      if (!standable(r, e, x, y) || !free(x, y) || hard.has(k)) return null;
+      if (!standable(r, e, x, y) || !free(x, y) || hard.has(k) || !offFlat(n, wx(x), at === 'back' ? y * TILE + BACK_FOOT : wy(y))) return null;
       if (standsLit(look, { n }) && standingLightNear(look, decor, wx(x), wy(y))) return null;
       if (e.open) { used.add(key(x, y)); return laid(decor, { x: wx(x), y: wy(y), n, r: r.id }); }
       const back = at === 'back', s = spanOf(n), cs = spanCells(x, y, s);
@@ -228,7 +240,7 @@
     const pay = (setRooms) => { let n = DR.pay.n;
       for (const r of shuffled(setRooms)) { if (n <= 0) break; if (chests.some((c) => inBox(r, Math.floor(c.x / TILE), Math.floor((c.y - 1) / TILE)))) continue;
         const piece = decor.find((d) => d.r === r.id && d.solid && !d.wall); if (!piece) continue;
-        const spot = ANCHORS.by(r, { of: [piece.n], reach: BY_REACH + 1 }).find(([x, y]) => standable(r, { mid: 1 }, x, y) && free(x, y) && !hard.has(y * W + x) && roomyFor(x, y, 'chest', []) && ways.fits('chest', wx(x), wy(y), [[x, y]], true) && keepsRoom(r, [[x, y]]));
+        const spot = ANCHORS.by(r, { of: [piece.n], reach: BY_REACH + 1 }).find(([x, y]) => standable(r, { mid: 1 }, x, y) && free(x, y) && !hard.has(y * W + x) && offFlat(CHEST, wx(x), wy(y)) && roomyFor(x, y, CHEST, []) && ways.fits('chest', wx(x), wy(y), [[x, y]], true) && keepsRoom(r, [[x, y]]));
         if (!spot) continue; claim(spot[0], spot[1], 'chest'); harden(spot[0], spot[1]); chests.push({ x: wx(spot[0]), y: wy(spot[1]), tier: DR.pay.tier, open: 0 }); r.paid = 1; n--; } };
 
     // the top walls' faces: details hung by weight, `per8` of them to every 8 cells of face, kept off the sconces, the doors, the
@@ -319,9 +331,9 @@
         for (let i = Math.round(inner.length * (DC.open || 0) / 100); i > 0; i--) { const [x, y] = dpick(inner); lay(x, y, dpick(material)); } }
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === 1 && !wet.has(y * W + x) && !rooms.some((q) => inBox(q, x, y)) && !zone.has(y * W + x) && Dd() < DC.path) lay(x, y, dpick(PL.path));
       const keepFlat = mul32(seed ^ LITTER_FLAT_SEED);
-      for (const s of stains) if (!litterMarks.has(s) || keepFlat() < DR.litter.flat) fitDecal(s); };
+      for (const s of stains) if (!litterMarks.has(s) || keepFlat() < DR.litter.flat) { const flat = flatSet.has(s.n); fitDecal(s, flat ? flatHalf(s.n) : undefined, flat); } };
 
-    return { halls, decals, yieldLights };
+    return { halls, decals, yieldLights, offFlat };
   };
 
   // a prop standing on the floor with a fire of its own: an old standing light, or one painted as a lantern of its look
@@ -331,5 +343,5 @@
     return gap > 0 && decor.some((d) => standsLit(look, d) && Math.hypot(d.x - px, d.y - py) < gap); };
   // the top corner a look's web or nest is drawn spun into (-1 left, 1 right): left unless its look's `spun` says otherwise
   const spunSide = (look, n) => (look.spun && look.spun[n]) || -1;
-  Object.assign(DGX, { dresser, flatFace, flatDry, clearOfDeep, spanOf, paintedAs, spunSide, standsLit, standingLightNear, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, DETAIL_FOOT, BACK_FOOT, BACK_SLACK });
+  Object.assign(DGX, { dresser, flatFace, flatDry, flatBox, standBox, boxesMeet, clearOfDeep, spanOf, paintedAs, spunSide, standsLit, standingLightNear, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, DETAIL_FOOT, BACK_FOOT, BACK_SLACK });
 })(typeof window !== 'undefined' ? window : globalThis);
