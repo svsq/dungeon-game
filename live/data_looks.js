@@ -182,8 +182,11 @@
   const GLACIER_CHAMBER_FORMS = REDBRICK_CHAMBER_FORMS.map((form) => (form.box ? { ...form, box: [[10, 12], [12, 14]] } : form));
   // (the halls of both looks stand apart as the concepts' rooms do, each behind its own ribbon of wall with the dark past it, and open
   // to each other by passages two or three cells wide: the author's decision of 17.12.2026 over the caves' wide mouths)
+  // a second way to the stairs: the first walk's middle shut (all but `ends` cells at each end), the stairs walked to within `ratio`
+  // times its steps, as the game critic's tool walks it (tools/measure/floors_game/terrain3.cjs)
+  const SECOND_WAY = { ratio: 1.5, ends: 3 };
   const REDBRICK_CAVERN = { size: [76, 56], halls: [5, 7], hub: [[26, 30], [12, 14]], hubJitter: 0.12, hall: [[18, 25], [10, 12]], gap: [3, 3], gulf: 4, mouth: [2, 3], along: 0.5, huddle: 10,
-    neck: { n: [1, 1], w: [2, 3], gap: [3, 4], hall: [[18, 22], [10, 12]] }, gate: { n: [0, 1], gap: [3, 4] }, loop: { n: [5, 7], w: [2, 3], gap: [3, 6] }, rag: null,
+    neck: { n: [1, 1], w: [2, 3], gap: [3, 4], hall: [[18, 22], [10, 12]] }, gate: { n: [0, 1], gap: [3, 4] }, loop: { n: [5, 7], w: [2, 3], gap: [3, 6] }, route: SECOND_WAY, rag: null,
     chamber: { n: [4, 5], along: 0.4, huddle: 10, box: [[12, 16], [9, 10]], shut: [1, 2], mouth: [2, 3], gap: [3, 3], passage: [3, 3], gulf: 3, forms: REDBRICK_CHAMBER_FORMS },
     hubForms: REDBRICK_HUB_FORMS, forms: REDBRICK_HALL_FORMS, flare: { each: 1, most: 3 }, smooth: 0, islet: 30, rough: 0, trim: 4, point: { tall: [5, 12], tip: 4, step: 1 }, pop: 1.6, chest: 0.5,
     shape: { halls: 0.4, width: 7, corridors: 0.1, straight: [0.25, 0.5], rooms: 7, biggest: 0.22, forms: 3, spread: 1.7, doors: 0.25, rings: 0.3, choice: 0.4, aspect: 1.4, teeth: 6, blunt: 6 } };
@@ -706,7 +709,7 @@
   // look's halls' records (each kind's own knobs are its shaper's to check, dungeon_forms.js), a form's own box a pair of ranges
   const CAVERN_RANGES = [['halls'], ['hub', 0], ['hub', 1], ['hall', 0], ['hall', 1], ['gap'], ['mouth'], ['neck', 'n'], ['neck', 'w'], ['neck', 'gap'], ['neck', 'hall', 0],
     ['neck', 'hall', 1], ['gate', 'n'], ['gate', 'gap'], ['chamber', 'n'], ['chamber', 'box', 0], ['chamber', 'box', 1], ['chamber', 'shut'], ['chamber', 'mouth'], ['chamber', 'gap'], ['chamber', 'passage'], ['loop', 'n'], ['loop', 'w'], ['loop', 'gap'], ['point', 'tall'], ['shape', 'straight']];
-  const CAVERN_NUMBERS = [['flare', 'each'], ['flare', 'most'], ['along'], ['chamber', 'along'], ['huddle'], ['chamber', 'huddle'], ['gulf'], ['smooth'], ['islet'], ['rough'], ['trim'], ['pop'], ['chest'], ['chamber', 'gulf'], ['hubJitter'], ['point', 'tip'], ['point', 'step']];
+  const CAVERN_NUMBERS = [['flare', 'each'], ['flare', 'most'], ['along'], ['chamber', 'along'], ['huddle'], ['chamber', 'huddle'], ['gulf'], ['smooth'], ['islet'], ['rough'], ['trim'], ['pop'], ['chest'], ['chamber', 'gulf'], ['hubJitter'], ['point', 'tip'], ['point', 'step'], ['route', 'ratio'], ['route', 'ends']];
   const CAVERN_FORM_LISTS = [['hubForms'], ['forms'], ['chamber', 'forms']];
   const fieldAt = (o, path) => path.reduce((v, k) => (v === null || v === undefined ? v : v[k]), o);
   const cavernIssues = (C) => { const out = [];

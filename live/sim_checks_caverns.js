@@ -21,9 +21,6 @@
   const ASPECT_LEAST = 40;
   // a tooth of the edge: a cell with TOOTH_SIDES of its four sides on the other kind, a knob of rock in the floor or a niche of floor in the rock
   const TOOTH_SIDES = 3, SIDES4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  // a second way to the stairs counts when, the first way's middle shut (all but SECOND_WAY_ENDS cells at each end), it is no longer
-  // than SECOND_WAY times the first, as the game critic's tool walks it (tools/measure/floors_game/terrain3.cjs)
-  const SECOND_WAY = 1.5, SECOND_WAY_ENDS = 3;
   const CLOSED = new Set([0, 4]), WALKED = new Set([1, 5]);
   const layFloor = (mode, runSeed, f) => DG.genFloor((runSeed * 31 + f * 1013) >>> 0, f, { mode, runSeed, from: 1, town: 0 });
   const mean = (list) => list.reduce((a, v) => a + v, 0) / Math.max(1, list.length);
@@ -98,13 +95,12 @@
   const spreadOf = (halls) => { const areas = halls.map((r) => r.w * r.h); return Math.max(...areas) / Math.min(...areas); };
 
   // the walk over the floor cells no prop or pot blocks, from `from`, `shut` cells left out
-  const walkFrom = (m, from, shut) => { const blocked = new Set([...m.block, ...m.pots.map((p) => Math.floor(p.y / TILE) * m.W + Math.floor(p.x / TILE)), ...shut]), d = new Int32Array(m.W * m.H).fill(-1), q = [from]; d[from] = 0;
+  const blockedOf = (m) => new Set([...m.block, ...m.pots.map((p) => Math.floor(p.y / TILE) * m.W + Math.floor(p.x / TILE))]);
+  const walkFrom = (m, from, shut) => { const blocked = new Set([...blockedOf(m), ...shut]), d = new Int32Array(m.W * m.H).fill(-1), q = [from]; d[from] = 0;
     for (let i = 0; i < q.length; i++) for (const o of [1, -1, m.W, -m.W]) { const n = q[i] + o; if (n >= 0 && n < d.length && d[n] < 0 && m.cells[n] === 1 && !blocked.has(n)) { d[n] = d[q[i]] + 1; q.push(n); } }
     return d; };
-  // whether the stairs have a second way (SECOND_WAY)
-  const secondWay = (m) => { const W = m.W, s0 = Math.floor(m.spawn.y / TILE) * W + Math.floor(m.spawn.x / TILE), ex = m.exit.ty * W + m.exit.tx, d0 = walkFrom(m, s0, []);
-    if (d0[ex] < 0) return false; const shut = []; for (let k = ex; d0[k] > 0; k = [1, -1, W, -W].map((o) => k + o).find((n) => d0[n] === d0[k] - 1)) if (d0[k] > SECOND_WAY_ENDS && d0[k] < d0[ex] - SECOND_WAY_ENDS) shut.push(k);
-    const d1 = walkFrom(m, s0, shut); return d1[ex] >= 0 && d1[ex] <= SECOND_WAY * d0[ex]; };
+  // whether the stairs have a second way (its cavern's `route`), walked over the floor cells no prop or pot blocks
+  const secondWay = (m, route) => DGX.hasSecondWay(m.cells, m.W, Math.floor(m.spawn.y / TILE) * m.W + Math.floor(m.spawn.x / TILE), m.exit.ty * m.W + m.exit.tx, route, blockedOf(m));
   // a rift's bridge lands at both ends on the floor walked to, and the stairs and every room are walked to with its deck shut
   // a bridge leads on when the stairs are nearer over it than round it, or a chest stands on floor walked to only over it
   const leadsOn = (m, from, round) => { const W = m.W, over = walkFrom(m, from, []), ex = m.exit.ty * W + m.exit.tx, around = (k) => [1, -1, W, -W].map((o) => k + o);
@@ -156,7 +152,7 @@
       if (!C) continue;
       if (C.size && (m.W !== C.size[0] || m.H !== C.size[1])) out.push(`${tag}: laid on ${m.W}×${m.H}, not its cavern's ${C.size.join('×')}`);
       const halls = hallsOf(m), shape = { ...caveShape(m), bigHalls: halls.length, forms: halls.map((r) => r.form), spread: spreadOf(halls) };
-      shape.rings = shape.islets.filter((n) => n >= C.islet).length; shape.choice = secondWay(m) ? 1 : 0; shape.blunt = bluntCells(m, C.point);
+      shape.rings = shape.islets.filter((n) => n >= C.islet).length; shape.choice = secondWay(m, C.route) ? 1 : 0; shape.blunt = bluntCells(m, C.point);
       for (const issue of riftIssues(m, (D.reliefOf(look, 'rift') || {}).pay)) out.push(`${tag}: ${issue}`);
       const islets = shape.islets.filter((n) => n < C.islet); if (islets.length) out.push(`${tag}: rock enclosed in the floor, ${islets.join(', ')} cells`);
       const narrow = narrowIssue(m); if (narrow) out.push(`${tag}: ${narrow}`);

@@ -38,5 +38,11 @@
       if (whole() && walks.along && walks.safe >= 0 && walks.safe <= spec.bypass * walks.short) return { pit, hall };
       for (const [x, y] of pit) cells[y * W + x] = FLOOR; }
     return null; };
-  Object.assign(DGX, { brinkWalks, stepsFrom });
+  // whether the walk from `from` to `to` has a second way: with the first walk's middle shut (all but `ends` cells at each end), `to`
+  // is still walked to within `ratio` times the first walk's steps; `blocked`, the cells no walk takes
+  const hasSecondWay = (cells, W, from, to, { ratio, ends }, blocked = new Set()) => { const steps = stepsFrom(cells, W, from, blocked);
+    if (steps[to] < 0) return false; const shut = new Set(blocked);
+    for (const k of walkBack(steps, W, to)) if (steps[k] > ends && steps[k] < steps[to] - ends) shut.add(k);
+    const round = stepsFrom(cells, W, from, shut)[to]; return round >= 0 && round <= ratio * steps[to]; };
+  Object.assign(DGX, { brinkWalks, stepsFrom, hasSecondWay });
 })(typeof window !== 'undefined' ? window : globalThis);

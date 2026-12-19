@@ -52,13 +52,17 @@
     const narrow = (r) => r.kind === 'ledge' || r.kind === 'ridge' || r.shape === 'closet' || !!r.chamber;
     // (a hewn floor's pit halls keep their chasm: a role that would take one goes to another room, `roomsOf` the rooms a choice takes)
     const pitsAside = (choices, roomsOf) => { if (!hewn) return choices; const kept = choices.filter((c) => roomsOf(c).every((r) => r.shape !== 'pit')); return kept.length ? kept : choices; };
+    // (a cavern's start and stairs go where the walk between them has a second way, when a choice has one: its `route`)
+    const route = GF.cavern && GF.cavern.route, core = (r) => r.cy * W + r.cx;
+    const routeAside = (choices, endsOf) => { if (!route) return choices; const kept = choices.filter((c) => { const [a, b] = endsOf(c); return DGX.hasSecondWay(cells, W, core(a), core(b), route); });
+      return kept.length ? kept : choices; };
     let leaves = pitsAside(rooms.filter((r) => adj[r.id].length === 1 && !(boss && r.id === 0) && !r.pocket && !r.isle && !narrow(r) && !r.court), (r) => [r]);
     // the boss hall is fixed (the biggest room), so the start is among the rooms farthest from it on foot (rim leaves first), or the
     // boss was a room away; the walk is counted on the carved cells, not by room hops: corridors cut through rooms and merge
     if (boss) { const d = new Array(W * H).fill(-1), q = [rooms[0].cy * W + rooms[0].cx], at0 = (r) => d[r.cy * W + r.cx]; d[q[0]] = 0;
       for (let i = 0; i < q.length; i++) { const c = q[i]; for (const n of [c - 1, c + 1, c - W, c + W]) if (cells[n] && d[n] < 0) { d[n] = d[c] + 1; q.push(n); } }
       const farAll = Math.max(...rooms.map(at0)); if (!leaves.some((r) => at0(r) >= farAll * 0.6)) leaves = pitsAside(rooms.slice(1, main).filter((r) => !narrow(r)), (r) => [r]);
-      const far = Math.max(...leaves.map(at0)); leaves = leaves.filter((r) => at0(r) >= far * WALK_FAR); }
+      const far = Math.max(...leaves.map(at0)); leaves = routeAside(leaves.filter((r) => at0(r) >= far * WALK_FAR), (r) => [r, rooms[0]]); }
     // the plateaus (TASKS 400) put their start and stairs as far apart on foot as the floor has them: a pair of plateaus, the start a
     // leaf, drawn from those within a tenth of the longest walk
     // (a terrace floor's start and stairs are the serpentine's two ends: its first row's free end and its last row's)
@@ -104,7 +108,7 @@
         for (const b of main) if (b !== a && d[b.cy * W + b.cx] > 0) pairs.push([a, b, d[b.cy * W + b.cx]]); }
       // (a pair that takes the only room the merchant fits leaves the floor no shop: another pair, if any is far enough)
       if (!pairs.length) return null; const top = Math.max(...pairs.map((p) => p[2])), good = pairs.filter((p) => p[2] >= top * WALK_FAR), shop = (p) => main.some((r) => r !== p[0] && r !== p[1] && shopFits(r));
-      return pick(pitsAside(good.some(shop) ? good.filter(shop) : good, (p) => [p[0], p[1]])); })() : null;
+      return pick(routeAside(pitsAside(good.some(shop) ? good.filter(shop) : good, (p) => [p[0], p[1]]), (p) => [p[0], p[1]])); })() : null;
     const pathMin = pl ? TY.path[floor - 1] * (MIX ? AR.blend.pathKeep : 1) * (strict ? 1 : 0.9) : 0;
     if (far && far[2] < pathMin) return null;
     // (a rooms floor's last room may be a nook, TASKS 376: no start; a cave keeps its pocket start, TASKS 335)
