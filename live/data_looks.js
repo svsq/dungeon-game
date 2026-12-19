@@ -409,8 +409,10 @@
     // a room is furnished to its plan once for every `furnish` cells of its dry floor and lit once for every `lit` (dungeon_fill.js
     // partsOf, litPartsOf): a cave's hall as big as three of the old rooms reads as three of them side by side
     // (lit like it is furnished, every 45 cells, a floor stood 18 standing lanterns against the concept's 13; furnished every 75 cells,
-    // a hall's set stood in the middle of its long stretch, a fifth of its solid pieces off the walls)
-    furnish: 45, lit: 75,
+    // a hall's set stood in the middle of its long stretch, a fifth of its solid pieces off the walls; lit every 75 cells, the floor
+    // stood 14.75 lanterns and 14 lights a screen against 8–12 once the halls' pointed ends held a cache in their tips, every cache
+    // lighting its chest with a lamp of its own: the halls' stretches take the caches' lamps back)
+    furnish: 45, lit: 95,
     // fill: what the old furnishing lays in a dressed hall, `bones` the share of its plan's bones and `stacks` the most piles of barrels
     // and crates a stretch (two piles a stretch beside the plans' own casks stood 8–10 barrels in a frame; the dressing lays its bones as stains)
     fill: { bones: 0.75, stacks: 1 },
