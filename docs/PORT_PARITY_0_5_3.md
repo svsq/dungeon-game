@@ -2137,6 +2137,20 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] ниша тайника не в ящике зала; срез не открывает ложную стену
 - [ ] кампания, город, пещеры, магма без изменений
 
+## 127. Одевание обликов после клиновых торцов: ширина деталей стены, роспись перенесённой лампы, ряд мусора у стены, свет кирпича
+
+**Что делает JS.** Четыре правила расстановки на этажах обликов. (1) Деталь стены, повешенная одеванием, записывается в `hangs` с половиной своей ширины (`[x, строка, w/2]`), и `hungAt` держит от неё стоячий свет, поставленный позже, на её ширину, а не на ширину бра (`HANG.wall`, как и раньше для рычагов и бра). (2) Лампа, которую `lampsOffSets` отодвинула от заготовки, больше не уносит старую роспись: её расписывает `repaint` по новому месту, той же росписью, по которой её проверил хранитель путей (`ways.fits` через `paintOf`); старая могла быть шире и закрыть вход. (3) Длинный мусор у подножия стены (`dress.decals.row`) сначала тянет кусок из всего пула ряда поровну, потом прогон, на который кусок ложится (прогон не короче `runs` куска); раньше из прогона тянулись только влезающие куски, и короткие брали все короткие прогоны. (4) Кирпич светит зал отрезком в 95 клеток сухого пола (`REDBRICK_DRESS.lit`, было 75): клиновые торцы дали место тайникам, каждый тайник светит свой сундук своей лампой, и залы забирают эти лампы назад.
+
+**Где.** `live/dungeon_fill.js` (`hangs`, `hungAt`), `live/dungeon_dress.js` (`hangDetails`, `lampsOffSets`, `layRows` в `decals`), `live/data_looks.js` (`REDBRICK_DRESS.lit`).
+
+**Проверка JS.** `dressCheck`: `detailIssues` (деталь не висит за стоячим предметом), новая проверка в `placeIssues` (расписанный предмет носит роспись своего места), `wayIssues` (ничто не нарисовано поверх входа), `amountIssues` (доля одного декаля не больше `decals.most`); `tools/floordensitycheck.cjs` (`lightsPerScreen` кирпича).
+
+- [ ] деталь стены держит позже поставленный стоячий свет на свою половину ширины
+- [ ] перенесённая лампа расписана по новому месту
+- [ ] кусок ряда тянется до прогона; доля любого декаля не выше `most`
+- [ ] кирпич светит зал каждые 95 клеток
+- [ ] кампания, город, пещеры, магма без изменений
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -2237,4 +2251,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 52. Провал на пути с обходом | `dungeon_brinks.js`; `data_world.js` `RELIEF.brink`; `dungeon_hewn.js` `keptBoxes` | `brinkCheck`, `hazards.cjs` | копировать данные + переписать |
 | 125. Залы обликов из заготовок, люки по норме | `data_looks.js` `dress.sets`, `dress.lids`; `dungeon_dress.js` `composeHall`, `laySetPiece`, `lampsOffSets` | `floorLooksSetPieceCheck`, `count.cjs` | копировать данные + переписать |
 | 126. Торцы залов обликов сходятся клином | `dungeon_caverns.js` `pointEnds`, `bluntEnds`; `dungeon_slants.js` `bayEnds`, `endSlants`; `data_looks.js` `point`, `slant.end`, `nook_tall` | `cavernShapeCheck` (`blunt`), `wallSlantCheck`, `slantWalkCheck`, `silhouette.py` | копировать данные + переписать |
+| 127. Одевание обликов после клиновых торцов | `dungeon_fill.js` `hungAt`; `dungeon_dress.js` `hangDetails`, `lampsOffSets`, `layRows`; `data_looks.js` `REDBRICK_DRESS.lit` | `dressCheck`, `floordensitycheck.cjs` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |
