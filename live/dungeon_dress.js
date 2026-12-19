@@ -297,7 +297,8 @@
           const hw = q.w / 2 + WALL_GAP, foot = y * TILE - DETAIL_FOOT - liftOf(q);
           if (!flatFace(at, px, y, q.w / 2) || detailAt(px, y, q.w) || hungAt(px, y, hw) || doorTop(px, y, hw) || hiddenAt(px, y, hw, foot) || waterFeatures.some((s) => Math.abs(s.x - px) < SOURCE_GAP * TILE && Math.abs(s.y - y * TILE) < SOURCE_GAP * TILE)) continue;
           decor.push({ x: px, y: foot, n, wall: 1 }); details.push([px, y, q.w]); } } };
-    const hangDetails = () => { for (const [px, y] of details) hangs.push([px, y]); };
+    // (a detail keeps what stands against the wall after it off its own width: a web as wide as a lantern hung behind it)
+    const hangDetails = () => { for (const [px, y, w] of details) hangs.push([px, y, w / 2]); };
     // the rim's bends: a piece of the look's kit over each corner and free end of the low rim, none over another
     const rimSet = new Set(DGX.rimCells(ctx.cells, W, H)), trimTaken = new Set();
     const trims = () => { const rim = rimSet, out = [], taken = trimTaken, isRim = (x, y) => rim.has(y * W + x), open = (x, y) => !rock(x, y) && at(x, y) !== 4;

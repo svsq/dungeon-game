@@ -127,7 +127,8 @@
     const WALL_FOOT_CANDLES = 20;
     // a piece against the top wall stands whole on one flat stretch of its face where the look asks it (data_looks.js wholeOnFace)
     const onFace = (x, y, n) => !look.wholeOnFace || DGX.flatFace(at, wx(x), y, D.backPropWidth(n) / 2);
-    const hangs = [], hungAt = (px, ry, hw) => hangs.some(([ax, ay]) => ay === ry && Math.abs(ax - px) < hw + HANG.wall) || torches.some((t) => t.kind === 'wall' && !t.side && Math.abs(t.y - (ry * TILE - 26)) < TILE && Math.abs(t.x - px) < hw + HANG.wall)
+    // (a hang is [x, row, half its drawn width], a lever's or a sconce's width when it gives none)
+    const hangs = [], hungAt = (px, ry, hw) => hangs.some(([ax, ay, aw = HANG.wall]) => ay === ry && Math.abs(ax - px) < hw + aw) || torches.some((t) => t.kind === 'wall' && !t.side && Math.abs(t.y - (ry * TILE - 26)) < TILE && Math.abs(t.x - px) < hw + HANG.wall)
       || decor.some((d) => HANG[d.n] && Math.abs(d.y - ry * TILE) < 2 * TILE && Math.abs(d.x - px) < hw + HANG[d.n]) || doorTop(px, ry, hw)
       || waterFeatures.some((q) => wallRow(q) === ry && Math.abs(q.x - px) < hw + 34);
     // a sconce on the top wall over row ty at column x, or what the look's light rule stands there in its place
