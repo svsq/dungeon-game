@@ -196,7 +196,19 @@
     { const a = D.abRank('cry', 15); if (!(a.t < D.ABILITIES.find((q) => q.id === 'cry').cd * a.cd)) out.push('mastery: the cry at rank 15 outlasts its cooldown'); }
     return out;
   }
+  // every chest of a campaign floor opened at once: no item comes to rest within half a spacing of another, where its icon would stand
+  // over the other's (a cramped locked room with a single cell in view sent two of its chest's items to the same spot)
+  const APART_SEEDS = [1, 2, 3, 4, 5, 6], APART_FLOORS = [1, 3, 5, 7], APART_SETTLE = 150;
+  function dropApartCheck(out) {
+    for (const sd of APART_SEEDS) for (const f of APART_FLOORS) { const S = spawn(0, {}); S.run = newRun(S, 'campaign', sd); if (f > 1) enterFloor(S, S.run, f); S.screen = 'play';
+      const R = S.run, h = R.hero; R.en = []; h.ifr = 1e9; for (const c of R.chests) { if (c.hex !== undefined) c.hexOk = 1; SIMX.openChest(S, R, c); }
+      h.x = h.y = -1e4; for (let i = 0; i < APART_SETTLE; i++) step(S, { keys: [] });
+      const items = R.drops.filter((p) => p.kind === 'item' && !p.got), [ax, ay] = SIMX.ITEM_APART.map((v) => v / 2);
+      const pair = items.flatMap((a, i) => items.slice(i + 1).filter((b) => Math.abs(Math.round(a.x - b.x)) < ax && Math.abs(Math.round(a.y - b.y)) < ay).map((b) => [a, b]))[0];
+      if (pair) out.push(`drops apart campaign ${sd}/${f}: ${pair[0].item.b} and ${pair[1].item.b} rest on one spot near (${Math.round(pair[0].x)}, ${Math.round(pair[0].y)})`); }
+  }
   SIMX.checks.add('lootLevelCheck', lootLevelCheck);
+  SIMX.checks.add('dropApartCheck', dropApartCheck, { slow: true });
   SIMX.checks.add('potionCheck', potionCheck);
   SIMX.checks.add('bagCheck', bagCheck);
   SIMX.checks.add('pouchCheck', pouchCheck);
