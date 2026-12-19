@@ -785,6 +785,19 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] герой, поставленный в шов рывком, натиском или отбрасыванием, после рывка переносится на ближайшую свободную точку вне тел и выемок, видную по прямой
 - [ ] самопроверка: из каждого шва есть выход
 
+## 51. Толпа не выталкивает отброшенного монстра с края пропасти (2426)
+
+**Что делает JS.** Разведение монстров («separation», `sim_enemies.js`) двигает каждого через `crowd`: пока монстра несёт отброс (`kbx`/`kby`), его шаг разведения идёт с тем же правом на пропасть плато магмы, что у отброса (`flightOk`, право 2). Раньше разведение двигало его без этого права: монстр, уже заходящий краем в клетку пропасти, тут же выталкивался назад («started inside a blocked cell: step out») и не падал, если рядом стоял другой. Монстр без отброса разводится как прежде.
+
+**Где.** `live/sim_enemies.js` (`crowd`, `flightOk`), `live/sim_checks_combat.js` (`crowdBrinkCheck`), `live/sim_checks_kit.js` (`dummy`).
+
+**Проверка JS.** `crowdBrinkCheck`: этажи магмы (сиды 1–2, этажи 1–2), каждый четвёртый край пропасти или лавы; скелет, которого удар к краю сбрасывает в одиночку, падает и со вторым в той же точке. Без правки падает на трёх этажах из четырёх.
+
+**Учесть.** Порт даёт разведению толпы то же право на пропасть, что у отброса, пока тело летит.
+
+- [ ] разведение с правом отброса (`crowd`)
+- [ ] самопроверка толпы у края
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -858,4 +871,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 26. Имя по основе, загрузка, HUD, лавка | `data_items.js` `uniqueName`, `UNIQUES.*.names`; `sim_items.js` `itemName`; `index.html` `#boot`; `hud.js` `buffList`, `signed`, `buffs`, лавка; `ui_town.js` `UI.shop` | `powerCheck` (`checkUniques`) | копировать данные + переписать |
 | 27. Журнал, записки, доска, разговор на kit B | `ui_town.js` `JOURNAL_BOOK`, `JOURNAL`, `NOTES_LIST`, `BOARD`, `bookTabs`, `UI.note`, `UI.talk` `paper`; `ui_kit.js` `PORT.frames.talk`, `portIn(art)`; `hud.js` `jBook`, `listRow`, `journal`, `notes`, `note`, `board`, `talk`; `sim_ui.js` `SCREEN.notes` | `kitScreensCheck`, `portCheck`, `labelFitCheck`, `uiCheck` | переписать |
 | 27. Облики героя | `data_hero.js` `LOOK_IDS`, `LOOKS`, `lookOf`, `lookPick`; `sim_floor.js` `newRun`; `scene_hero.js`; `hud.js` `portraitOf`, `lookCells`; `ui_menu.js` `CLS_LOOK`; `sim_ui.js` `setLook`, `stepLook` | `lookCheck` | копировать данные + переписать |
+| 28. Толпа у края пропасти не мешает падению | `sim_enemies.js` `crowd`, `flightOk` | `crowdBrinkCheck` | переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

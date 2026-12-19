@@ -72,5 +72,8 @@
         P[o + x] = (raw[r + x] + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f]) & 255; } }
     const A = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) A[i] = bpp === 4 ? P[i * 4 + 3] : bpp === 2 ? P[i * 2 + 1] : 255;
     return { W, H, bpp, P, A }; })());
-  Object.assign(SIMX.checks.kit, { noWelcome, plainRun, noQuests, swing, fight, stateJson, fontW, fitW, linear, lab, graded, HERO_ZOOM, readPng });
+  // a plain skeleton to hit and move about, standing at (x, y) with `over` on top
+  const DUMMY_HP = 999;
+  const dummy = (R, x, y, over = {}) => Object.assign({ id: R.nextId++, type: 'skeleton', x, y, vx: 0, vy: 0, hp: DUMMY_HP, max: DUMMY_HP, dmg: 0, elite: 0, room: -1, st: 'chase', t0: 0, face: 1, aimA: 0, cdT: 99, hitT: -9, deadT: -1, dist: 0, kbx: 0, kby: 0, burn: 0, burnT: 0, seenT: -9 }, over);
+  Object.assign(SIMX.checks.kit, { noWelcome, plainRun, noQuests, swing, fight, dummy, stateJson, fontW, fitW, linear, lab, graded, HERO_ZOOM, readPng });
 })(typeof window !== 'undefined' ? window : globalThis);
