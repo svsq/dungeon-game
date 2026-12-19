@@ -234,6 +234,16 @@
     if (QM.mp !== N.run.memo[f].mp || Object.keys(QM.gen || {}).some((k) => k.startsWith('legacy'))) out.push(`old generator save: a checkpoint rebuilt on a floor of version ${OLD_GEN} keeps its legacy layout`);
     return out; }
   SIMX.checks.add('oldGenSaveCheck', oldGenSaveCheck);
+  // a run saved in a mode this game no longer has (under «Продолжить» or in another slot) is dropped on load: its next floor could not be laid
+  const RETIRED_MODE = 'retired_mode';
+  function retiredModeSaveCheck() { const out = [], S = spawn(0, {});
+    const retired = () => { const R = newRun(S, 'campaign', 3); R.mode = RETIRED_MODE; return JSON.parse(JSON.stringify(R)); };
+    const P = JSON.parse(JSON.stringify(persist(S))); P.run = retired(); P.saves = [retired(), ...P.saves.slice(1)];
+    const T = spawn(1, P), kept = [T.saved, ...T.saves].filter((R) => R && R.mode === RETIRED_MODE).length;
+    if (kept) out.push(`retired mode save: ${kept} run(s) of a mode the game no longer has come back on load`);
+    if (D.RUNS[RETIRED_MODE]) out.push(`retired mode save: the mode ${RETIRED_MODE} exists, the check proves nothing`);
+    return out; }
+  SIMX.checks.add('retiredModeSaveCheck', retiredModeSaveCheck);
   SIMX.checks.add('floorFailCheck', floorFailCheck);
   SIMX.checks.add('awayCheck', awayCheck);
   SIMX.checks.add('climbCheck', climbCheck, { slow: true });
