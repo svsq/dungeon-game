@@ -213,10 +213,10 @@
   SIMX.checks.add('librarySaveCheck', librarySaveCheck);
   // a floor kept by an older generator is built again as it was laid, by GEN_LEGACY, on a floor the new generator lays otherwise: its open
   // chest and its dead stay, its memo takes the new version. 38: before the room packs and the dead-end bridges' change; 41: before a
-  // narrow locked room always paid (seed 6's second floor has one)
+  // narrow locked room always paid (seed 6's second floor has one), or by a build of 41 that already paid it
   const OLD_GEN_FLOORS = [
     { gv: 38, seed: 12, options: { legacyBridges: true, legacyRosters: true, legacyFreeStandingShelves: true, legacyUnpaidRooms: true } },
-    { gv: 41, seed: 6, options: { legacyUnpaidRooms: true } }];
+    { gv: 41, seed: 6, options: { legacyUnpaidRooms: true } }, { gv: 41, seed: 6, options: {} }];
   function oldGenSaveCheck() { return OLD_GEN_FLOORS.flatMap(oldGenKeptFloor); }
   function oldGenKeptFloor({ gv: OLD_GEN, seed, options }) { const out = [], S = spawn(0, {}), f = 2;
     S.run = newRun(S, 'campaign', seed, { town: 1, allFree: 1 }); S.screen = 'play'; const R = S.run;

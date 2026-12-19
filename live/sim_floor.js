@@ -106,9 +106,9 @@
   // the generator options that lay a floor kept under an older D.GEN_VERSION as it was laid, so its diff still fits; its print (M.mp)
   // tells which. 38: before the dead-end lava bridges went back to lava and the room floors took their own packs, some of its floors
   // laid before the library's shelves kept off the passages too; 39: before the library's shelves stood only against the back wall;
-  // 41: before a narrow locked or secret room always paid
+  // 41: before a narrow locked or secret room always paid, or by a build of 41 that already paid it
   const GEN_LEGACY = { 38: [{ legacyBridges: true, legacyRosters: true, legacyFreeStandingShelves: true, legacyUnpaidRooms: true }, { legacyBridges: true, legacyRosters: true, legacyLibraryPlacement: true, legacyFreeStandingShelves: true, legacyUnpaidRooms: true }],
-    39: [{ legacyFreeStandingShelves: true, legacyUnpaidRooms: true }], 41: [{ legacyUnpaidRooms: true }] };
+    39: [{ legacyFreeStandingShelves: true, legacyUnpaidRooms: true }], 41: [{ legacyUnpaidRooms: true }, {}] };
   // the generator's options with the legacy ones taken off, so a floor is laid by this version
   const LEGACY_KEYS = new Set(Object.values(GEN_LEGACY).flat().flatMap(Object.keys));
   const currentGen = (gen) => (gen ? Object.fromEntries(Object.entries(gen).filter(([k]) => !LEGACY_KEYS.has(k))) : gen);
