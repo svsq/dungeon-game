@@ -267,13 +267,14 @@
     const yieldLights = () => { for (const r of rooms) giveWay(r); };
     // (the rooms were lit before they were dressed, a lantern every few cells down a wall, and a set-piece laid between two read as the
     // old row, lantern, piece, lantern: a light of the rule's laid ones (`yields`) standing `gap` cells off a set-piece's piece
-    // moves to the nearest cell by a wall of its room clear of the set-pieces, so the hall keeps its lights and their count)
+    // moves to the nearest cell by a wall of its room clear of the set-pieces, so the hall keeps its lights and their count; it is
+    // painted anew where it stands (repaint), as the ways fitted it there: its old painting may be wider and cover a way in)
     const lampsOffSets = () => { const nearSet = (d) => setPieceNear(look, decor, Math.floor(d.x / TILE), Math.floor((d.y - 1) / TILE));
       for (const s of decor.filter((d) => LRULE.yields.includes(d.n) && rooms[d.r] && nearSet(d))) { const r = rooms[s.r], [sx, sy] = cellOfThing(s);
         decor.splice(decor.indexOf(s), 1);
         const moved = ANCHORS.wall(r).sort((a, b) => Math.hypot(a[0] - sx, a[1] - sy) - Math.hypot(b[0] - sx, b[1] - sy))
           .filter(([x, y]) => !setPieceNear(look, decor, x, y)).reduce((got, [x, y]) => got || put(r, {}, 'wall', s.n, x, y, null, []), null);
-        if (moved) Object.assign(moved, { alt: s.alt }); else decor.push(s); } };
+        if (!moved) decor.push(s); } };
     const pay = (setRooms) => { let n = DR.pay.n;
       for (const r of shuffled(setRooms)) { if (n <= 0) break; if (chests.some((c) => inBox(r, Math.floor(c.x / TILE), Math.floor((c.y - 1) / TILE)))) continue;
         const piece = decor.find((d) => d.r === r.id && d.solid && !d.wall); if (!piece) continue;

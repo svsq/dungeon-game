@@ -1,7 +1,7 @@
 // live/sim_checks_dress.js — selfCheck's part for a look's dressing (dungeon_dress.js): on the dressed floors of the looks run its
 // set pieces and their small things keep off the doorways, the traps and the squares round where the hero comes in, a hall's clear
 // middle holds only the floor's own wear and the pieces let into it, a wide piece blocks the floor under its width, the rim's pieces
-// lie on the rim and what hangs under the rim's cap has floor over it, nothing of another look's lies there nor any of the biome's old paintings, and over the floors checked the decals, the wall details and the set-piece halls come up to the dressing's numbers, no decal takes more than its share and a room's spike plates keep to the look's trap rule.
+// lie on the rim and what hangs under the rim's cap has floor over it, a painted piece wears the painting its spot picks, nothing of another look's lies there nor any of the biome's old paintings, and over the floors checked the decals, the wall details and the set-piece halls come up to the dressing's numbers, no decal takes more than its share and a room's spike plates keep to the look's trap rule.
 // The campaign's floors carry none of it. Node only, like sim_checks.js.
 (function (root) {
   const SIMX = root.SIMX, { D, DG, TILE } = SIMX, DGX = root.DGX;
@@ -56,6 +56,8 @@
       for (const q of mine) if (!m.decor.some((d) => d.r === r.id && rule.of.includes(d.alt || d.n) && Math.hypot(d.x - q.x, d.y - q.y) <= reach(d))) out.push(`${tag}: ${n} at ${q.x},${q.y} lies by none of ${rule.of.join(', ')}`); }
     for (const t of m.trim || []) if (!rim.has(t.k)) out.push(`${tag}: the rim piece ${t.n} lies off the rim`);
     for (const d of m.decor) if (d.alt && !(D.floorLookOf(m).alt[d.n] || []).includes(d.alt)) out.push(`${tag}: ${d.n} is painted as ${d.alt}, not one of its look's`);
+    // (the ways fit a piece by the painting its spot picks: one moved and still wearing another spot's is drawn wider than fitted)
+    for (const d of m.decor) if (d.alt && d.alt !== DGX.paintedAs(D.floorLookOf(m), d)) out.push(`${tag}: ${d.n} at ${d.x},${d.y} is painted as ${d.alt}, not as its spot picks`);
     const L = D.floorLookOf(m), foreign = (n) => !D.lookOwns(L, n) && Object.values(D.FLOOR_LOOKS).some((Q) => Q !== L && D.lookOwns(Q, n));
     for (const d of [...m.decor.filter((q) => !q.wall), ...m.decals, ...(m.trim || [])]) if (foreign(d.n)) out.push(`${tag}: ${d.n} of another look lies on the floor`);
     const shopRooms = new Set(m.rooms.filter((r) => r.type === 'shop').map((r) => r.id));
