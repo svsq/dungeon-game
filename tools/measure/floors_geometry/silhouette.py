@@ -12,7 +12,8 @@ Silhouette (the map is what is not the void around it):
   fill, solidity     the map's share of its bounding box and of its convex hull
   pockets            void enclosed by the map (PIECE_MIN cells and more): how many, and their share of the hull
   outline            the outline's length by the direction of its normal at two scales: FINE (the wall as it is drawn, block by block) and
-                     COARSE (the way a room's side runs). The share within AXIS_DEG of a row or a column is reported.
+                     COARSE (the way a room's side runs). The share within AXIS_DEG of a row or a column is reported, and at COARSE
+                     its split by side (the map's outer edge, a pocket's inner one) and way (level, upright, slanted).
   axis runs          the straight row and column stretches of the outline, in cells: the share of the outline in stretches of a cell and more
   rooms              the blobs left by opening the map with a disk across each of ROOM_DISKS cells (walls included): how many pieces the
                      map falls into, the pieces' width and height in cells, and how many game screens the widest takes. A map whose
@@ -22,7 +23,8 @@ Picture (inside the map, HUD-less):
   luma               p10, p50, p90, p99 and the pooled-light ratio p99 / p50
   band, interior     the map within BAND_CELLS of the void (mostly wall) and INTERIOR_CELLS and more from it (mostly floor): each one's
                      median hue, saturation and luma, and the hue's spread (p10 to p90) on the floor
-Writes silhouette.json, per picture its mask over it (mask_<name>.png) to check the reading by eye, and per look the concept beside
+Writes silhouette.json, per picture its mask over it (mask_<name>.png) to check the reading by eye and its outline drawn by the
+way it runs at the coarse scale (axes_<name>.png: along a row or a column, or on a slant), and per look the concept beside
 the first game floor at one size of cell (samescale_<look>.png).
 """
 import glob
@@ -48,6 +50,8 @@ ROOM_DISKS = (6, 8, 10)
 ROOM_MIN_CELLS = 30
 BAND_CELLS, INTERIOR_CELLS = 1.2, 2.5
 GREY_SAT, DARK_VAL = 0.18, 0.12
+# the outline sheet (axes_<name>.png): the line's width in working px and its colours
+AXES_LINE, AXES_FLOOR, AXES_VOID, AXES_ALONG, AXES_SLANTED = 5, (70, 70, 70), (10, 10, 20), (255, 60, 40), (60, 230, 90)
 HUES = {'red': (345, 18), 'orange': (18, 32), 'khaki': (32, 70), 'cold': (150, 280)}
 
 
@@ -80,14 +84,44 @@ def to_work(mask, px_per_cell):
     return np.asarray(Image.fromarray((mask * 255).astype(np.uint8)).resize(size, Image.BILINEAR)) > 127
 
 
-def outline_directions(mask, sigma_cells):
-    """Share of the outline whose normal lies along a row or a column, at one smoothing scale."""
+def outline_along_axes(mask, sigma_cells):
+    """The outline's pixels and, for each, whether its normal lies along a row or a column at one smoothing scale."""
     soft = ndi.gaussian_filter(mask.astype(float), sigma_cells * WORK)
     gy, gx = np.gradient(soft)
     edge = mask & ~ndi.binary_erosion(mask)
     angle = np.degrees(np.arctan2(np.abs(gy[edge]), np.abs(gx[edge])))
-    off_axis = np.minimum(angle, 90 - angle)
-    return float((off_axis <= AXIS_DEG).mean())
+    return edge, np.minimum(angle, 90 - angle) <= AXIS_DEG
+
+
+def outline_directions(mask, sigma_cells):
+    """Share of the outline whose normal lies along a row or a column, at one smoothing scale."""
+    return float(outline_along_axes(mask, sigma_cells)[1].mean())
+
+
+def outline_sides(mask, sigma_cells):
+    """The outline's shares by where it runs and how, at one smoothing scale: the map's outer edge or a pocket's (inner), and
+    level (along a row), upright (along a column) or slanted."""
+    soft = ndi.gaussian_filter(mask.astype(float), sigma_cells * WORK)
+    gy, gx = np.gradient(soft)
+    edge = mask & ~ndi.binary_erosion(mask)
+    angle = np.degrees(np.arctan2(np.abs(gy), np.abs(gx)))
+    outer = edge & ~ndi.binary_erosion(ndi.binary_fill_holes(mask))
+    ways = {'level': angle >= 90 - AXIS_DEG, 'upright': angle <= AXIS_DEG}
+    ways['slanted'] = ~ways['level'] & ~ways['upright']
+    return {f'{side}_{way}_share': float((where & along).sum() / edge.sum())
+            for side, where in (('outer', outer), ('inner', edge & ~outer)) for way, along in ways.items()}
+
+
+def save_axes(work_mask, path):
+    """The outline at the working grid, drawn by the way it runs at the coarse scale: along a row or a column, or on a slant."""
+    edge, along = outline_along_axes(work_mask, COARSE)
+    marks = np.zeros(work_mask.shape, dtype=np.uint8)
+    marks[edge] = np.where(along, 1, 2)
+    marks = ndi.maximum_filter(marks, size=AXES_LINE)
+    over = np.where(work_mask[..., None], np.array(AXES_FLOOR), np.array(AXES_VOID)).astype(np.uint8)
+    over[marks == 1] = AXES_ALONG
+    over[marks == 2] = AXES_SLANTED
+    Image.fromarray(over).save(path)
 
 
 def axis_runs(mask):
@@ -137,7 +171,7 @@ def silhouette(mask):
     return {**out,
         'area_cells': float(area), 'box_cells': [float(box[0]), float(box[1])], 'fill': float(area / (box[0] * box[1])), 'solidity': float(area / hull),
         'pockets': len(pockets), 'pocket_share_of_hull': float(sum(pockets) / hull),
-        'axis_share_fine': outline_directions(mask, FINE), 'axis_share_coarse': outline_directions(mask, COARSE),
+        'axis_share_fine': outline_directions(mask, FINE), 'axis_share_coarse': outline_directions(mask, COARSE), **outline_sides(mask, COARSE),
         'axis_run_share_1cell': float(runs[runs >= 1].sum() / runs.sum()), 'axis_run_share_2cells': float(runs[runs >= 2].sum() / runs.sum()),
         'outline_cells_per_100_area': float(100 * runs.sum() / area),
     }
@@ -224,6 +258,7 @@ def main():
         ref_rgb = load(os.path.join(ROOT, ref_path))
         ref_mask = map_mask(ref_rgb, ref_px, 'ref')
         save_mask(ref_rgb, ref_mask, os.path.join(out, f'mask_ref_{look}.png'))
+        save_axes(to_work(ref_mask, ref_px), os.path.join(out, f'axes_ref_{look}.png'))
         ref = {'px_per_cell': ref_px, 'frame_cells': [ref_rgb.shape[1] / ref_px, ref_rgb.shape[0] / ref_px], **silhouette(to_work(ref_mask, ref_px)), **picture(ref_rgb, ref_mask, ref_px)}
         wide_px, game_px = TILE * WIDE_ZOOM, TILE * REF_ZOOM[look]
         sil, pic = [], []
@@ -231,6 +266,7 @@ def main():
             rgb = load(path)
             mask = map_mask(rgb, wide_px, 'game')
             save_mask(rgb, mask, os.path.join(out, 'mask_' + os.path.basename(path)))
+            save_axes(to_work(mask, wide_px), os.path.join(out, 'axes_' + os.path.basename(path)))
             sil.append({'frame': os.path.basename(path), **silhouette(to_work(mask, wide_px))})
             if len(sil) == 1:
                 same_scale(ref_rgb, ref_mask, ref_px, rgb, mask, wide_px, os.path.join(out, f'samescale_{look}.png'))
