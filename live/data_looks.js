@@ -281,7 +281,7 @@
     setPiece('rb_armory_wall', ['guardroom'], 3, [piece('rack_sword_rb_a', 'back'), piece('rack_spear_rb', BACK_ROW, { of: ['rack_sword_rb_a'], side: 'right' }),
       piece('shields_rb', BACK_ROW, { of: ['rack_spear_rb'], side: 'right', k: [0, 1] })], { key: 1, turns: SET_TURNS }),
     setPiece('rb_stove_wall', ['guardroom'], 2, [piece('stove_rb', 'back'), piece('rack_sword_rb_b', BACK_ROW, { of: ['stove_rb'], side: 'left' }),
-      piece('shields_rb', BACK_ROW, { of: ['stove_rb'], side: 'right', k: [0, 1] })], { key: 1, turns: SET_TURNS }),
+      piece('shields_rb', BACK_ROW, { of: ['stove_rb'], side: 'right', k: [0, 1] })], { key: 1, turns: SET_TURNS, floor: 1 }),
     setPiece('rb_dice_table', ['guardroom'], 3, [piece('round_table_rb', 'floor'), piece('stool_rb', 'by', { of: ['round_table_rb'], side: 'beside', snug: 1, k: [1, 2] }),
       lidPiece(RB_GRATES, { at: 'by', of: ['round_table_rb'], side: 'below', reach: 3 })]),
     setPiece('rb_writing_desk', ['guardroom', 'dais'], 2, [piece(RB_DESKS, 'wall'), piece('stool_rb', 'by', { of: RB_DESKS, side: 'right', snug: 1, k: [0, 1] })], { turns: SET_TURNS }),
