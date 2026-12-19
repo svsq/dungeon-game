@@ -151,7 +151,7 @@
   // from the box's side in to its form's floor, opens out either side with each cell in (`each`; 0: the leg runs straight), `most` cells at most; smooth: the passes that round the rock;
   // islet: rock inside the floor under this many cells is dug out; rough: the passes that break its long straight walls; trim: the
   // passes that square off the edge's one-cell teeth; point: a bay's upright end `tall` [least, most] rows is narrowed to `tip` rows,
-  // each column in from it `step` rows taller above and under (dungeon_caverns.js pointEnds), as the concepts' halls end in a point; chamber.gap: the rock between an open chamber's box and its hall's; pop and
+  // each column in from it `step` rows taller above and under (dungeon_caverns.js pointEnds), as the concepts' halls end in a point (the tip is as tall as the wall band's slant cuts to a wedge, and wide enough for a cache's fake wall to stand in); chamber.gap: the rock between an open chamber's box and its hall's; pop and
   // chest: the halls' monsters and chests over the layout's. shape: what its floors measure, the self-check's bounds (sim_checks_caverns.js): halls, the floor's share
   // in stretches nine cells wide and more, at least; width, the floor's median width, at least; corridors, the share in narrow ways
   // off the halls, at most; straight, the edge's share in straight runs [least, most]; rooms, the stretches five cells wide and more a
@@ -185,7 +185,7 @@
   const REDBRICK_CAVERN = { size: [76, 56], halls: [5, 7], hub: [[26, 30], [12, 14]], hubJitter: 0.12, hall: [[18, 25], [10, 12]], gap: [3, 3], gulf: 4, mouth: [2, 3], along: 0.5, huddle: 10,
     neck: { n: [1, 1], w: [2, 3], gap: [3, 4], hall: [[18, 22], [10, 12]] }, gate: { n: [0, 1], gap: [3, 4] }, loop: { n: [5, 7], w: [2, 3], gap: [3, 6] }, rag: null,
     chamber: { n: [4, 5], along: 0.4, huddle: 10, box: [[12, 16], [9, 10]], shut: [1, 2], mouth: [2, 3], gap: [3, 3], passage: [3, 3], gulf: 3, forms: REDBRICK_CHAMBER_FORMS },
-    hubForms: REDBRICK_HUB_FORMS, forms: REDBRICK_HALL_FORMS, flare: { each: 1, most: 3 }, smooth: 0, islet: 30, rough: 0, trim: 4, point: { tall: [4, 12], tip: 2, step: 1 }, pop: 1.6, chest: 0.5,
+    hubForms: REDBRICK_HUB_FORMS, forms: REDBRICK_HALL_FORMS, flare: { each: 1, most: 3 }, smooth: 0, islet: 30, rough: 0, trim: 4, point: { tall: [5, 12], tip: 4, step: 1 }, pop: 1.6, chest: 0.5,
     shape: { halls: 0.4, width: 7, corridors: 0.1, straight: [0.25, 0.5], rooms: 7, biggest: 0.22, forms: 3, spread: 1.7, doors: 0.25, rings: 0.3, choice: 0.4, aspect: 1.4, teeth: 6, blunt: 6 } };
   const GLACIER_HUB_FORMS = [{ ...REDBRICK_HUB_FORMS[0], id: 'ice_hub', p: 3, main: [[0.6, 0.8], [0.8, 1]] }, { id: 'ice_ring', kind: 'pillar', p: 2, column: [[2.5, 3.5], [2, 2.5]], ...FORM_EDGE }];
   const GLACIER_HALL_FORMS = [
