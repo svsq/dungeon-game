@@ -375,8 +375,11 @@
       const layRows = (r, foot) => { const runs = [], under = new Set(), meanRun = PL.row.reduce((a, n) => a + ROW.runs[n], 0) / PL.row.length;
         for (const [x, y] of foot) for (const dy of [-1, 1]) for (let len = longest; len > 0; len--) if (PL.row.some((n) => ROW.runs[n] <= len) && alongWall(r, x, y, dy, len)) {
           runs.push([x, y, dy, len]); runOf(x, len).forEach((X) => under.add(y * W + X)); break; }
-        const taken = new Set(), want = Math.round(under.size * ROW.cover / meanRun);
-        for (let i = 0, laid = 0; laid < want && i < under.size; i++) { const [x, y, dy, len] = dpick(runs), n = dpick(PL.row.filter((q) => ROW.runs[q] <= len)), run = ROW.runs[n];
+        // (the piece is drawn before the run it lies on: drawn from those a run takes, the short pieces took every short run and their
+        // share of the long ones, each a sixth of the floor's decals once the halls' stepped ends lengthened the walls' feet)
+        const taken = new Set(), want = Math.round(under.size * ROW.cover / meanRun), runsFor = new Map(PL.row.map((n) => [n, runs.filter((q) => q[3] >= ROW.runs[n])]));
+        for (let i = 0, laid = 0; laid < want && i < under.size; i++) { const n = dpick(PL.row), fitting = runsFor.get(n); if (!fitting.length) continue;
+          const [x, y, dy] = dpick(fitting), run = ROW.runs[n];
           const span = runOf(x, run).map((X) => y * W + X); if (span.some((k) => taken.has(k))) continue; span.forEach((k) => taken.add(k)); laid++;
           fitDecal({ x: (x + run / 2) * TILE, y: (y + 0.5 + dy * (1 - ROW.depth) / 2) * TILE, n, f: Dd() < 0.5 ? 1 : 0, s: DECAL_SCALE[0] + DECAL_SCALE[1] * Dd() },
             [run * TILE / 2, ROW.depth * TILE / 2]); } };
