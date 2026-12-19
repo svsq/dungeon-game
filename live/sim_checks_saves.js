@@ -179,8 +179,8 @@
     return out;
   }
   const OLD_LIBRARY_GENS = [
-    { gv: 38, seed: 10, options: { legacyLibraryPlacement: true, legacyBridges: true, legacyRosters: true, legacyFreeStandingShelves: true }, kept: 'legacyLibraryPlacement' },
-    { gv: 39, seed: 1, options: { legacyFreeStandingShelves: true }, kept: 'legacyFreeStandingShelves' }];
+    { gv: 38, seed: 10, options: { legacyLibraryPlacement: true, legacyBridges: true, legacyRosters: true, legacyFreeStandingShelves: true, legacyUnpaidRooms: true }, kept: 'legacyLibraryPlacement' },
+    { gv: 39, seed: 1, options: { legacyFreeStandingShelves: true, legacyUnpaidRooms: true }, kept: 'legacyFreeStandingShelves' }];
   function librarySaveCheck() { return OLD_LIBRARY_GENS.flatMap(libraryKeptFloor); }
   function libraryKeptFloor({ gv: OLD_GEN, seed, options, kept }) {
     const out = [], S = spawn(0, {}), f = 2;
@@ -211,20 +211,25 @@
   }
   SIMX.checks.add('oldSaveCheck', oldSaveCheck);
   SIMX.checks.add('librarySaveCheck', librarySaveCheck);
-  // a floor kept by the generator of version 38 (before the room packs and the dead-end bridges' change) is built again as it was laid,
-  // by GEN_LEGACY, on a floor the new generator lays otherwise: its open chest and its dead stay, its memo takes the new version
-  function oldGenSaveCheck() { const out = [], S = spawn(0, {}), f = 2, OLD_GEN = 38;
-    S.run = newRun(S, 'campaign', 12, { town: 1, allFree: 1 }); S.screen = 'play'; const R = S.run;
-    enterFloor(S, R, f, { legacyBridges: true, legacyRosters: true, legacyFreeStandingShelves: true }); const M = R.memo[f]; M.gen = null; M.gv = OLD_GEN;
+  // a floor kept by an older generator is built again as it was laid, by GEN_LEGACY, on a floor the new generator lays otherwise: its open
+  // chest and its dead stay, its memo takes the new version. 38: before the room packs and the dead-end bridges' change; 41: before a
+  // narrow locked room always paid (seed 6's second floor has one)
+  const OLD_GEN_FLOORS = [
+    { gv: 38, seed: 12, options: { legacyBridges: true, legacyRosters: true, legacyFreeStandingShelves: true, legacyUnpaidRooms: true } },
+    { gv: 41, seed: 6, options: { legacyUnpaidRooms: true } }];
+  function oldGenSaveCheck() { return OLD_GEN_FLOORS.flatMap(oldGenKeptFloor); }
+  function oldGenKeptFloor({ gv: OLD_GEN, seed, options }) { const out = [], S = spawn(0, {}), f = 2;
+    S.run = newRun(S, 'campaign', seed, { town: 1, allFree: 1 }); S.screen = 'play'; const R = S.run;
+    enterFloor(S, R, f, options); const M = R.memo[f]; M.gen = null; M.gv = OLD_GEN;
     const { mp } = M, chest = R.chests[0], foe = R.en.find((e) => !D.BOSSES[e.type]);
-    if (!chest || !foe) return ['old generator save: no chest or monster on the floor'];
+    if (!chest || !foe) return [`old generator save v${OLD_GEN}: no chest or monster on the floor`];
     chest.open = 1; foe.hp = 0; foe.deadT = S.t; enterFloor(S, R, 0);
     const T = spawn(1, JSON.parse(JSON.stringify(persist(S)))); loadSlot(T, T.slot); const Q = T.run; enterFloor(T, Q, f);
     const QM = Q.memo[f];
     if (QM.mp !== mp || QM.gv !== D.GEN_VERSION || !Q.chests.some((c) => c.open && c.x === chest.x && c.y === chest.y) || !Q.en.some((e) => e.id === foe.id && e.deadT >= 0))
       out.push(`old generator save: a floor of version ${OLD_GEN} is not kept as it was laid (print ${QM.mp === mp ? 'kept' : 'lost'}, version ${QM.gv})`);
     // a bot's checkpoint rebuilt on its arrival lays that floor by this version, not by the legacy options its memo took on the way in
-    const N = spawn(0, {}); N.run = newRun(N, 'campaign', 12, { town: 1, allFree: 1 }); N.screen = 'play'; enterFloor(N, N.run, f);
+    const N = spawn(0, {}); N.run = newRun(N, 'campaign', seed, { town: 1, allFree: 1 }); N.screen = 'play'; enterFloor(N, N.run, f);
     Q.arrived = Q.arrived || 'down'; SIMX.rebuildArrival(T);
     if (QM.mp !== N.run.memo[f].mp || Object.keys(QM.gen || {}).some((k) => k.startsWith('legacy'))) out.push(`old generator save: a checkpoint rebuilt on a floor of version ${OLD_GEN} keeps its legacy layout`);
     return out; }

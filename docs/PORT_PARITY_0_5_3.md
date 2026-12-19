@@ -798,6 +798,19 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] разведение с правом отброса (`crowd`)
 - [ ] самопроверка толпы у края
 
+## 52. Комната за замком или тайная всегда с наградой (2427)
+
+**Что делает JS.** Раскладка награды комнаты (`dungeon_fill.js`): если в комнате за замком или тайной не встали ни сундук (у стены, `wallSpot`, или на свободной клетке с запасом), ни груда золота, сундук встаёт на любую свободную клетку комнаты (`spot(r, 0)`, ярус 4 у тайной, 3 у запертой). Раньше узкая комната (3 клетки шириной) могла остаться без награды. **Карты меняются намеренно**: `samecheck --only gen` — 14 из 45 ключей (кампания и бесконечный спуск; пещеры и магма байт в байт). Только JS: `GEN_VERSION` 42, `legacyUnpaidRooms` в `GEN_LEGACY` для этажей старых сохранений.
+
+**Где.** `live/dungeon_fill.js` (раскладка награды комнаты), `live/sim_checks_gen.js` (`paidRoomsCheck`).
+
+**Проверка JS.** `paidRoomsCheck`: сиды 1, 77, 4242, 5, этажи 1–8 кампании — в каждой комнате за замком и тайной есть сундук, богатая груда золота или алтарь. Без правки падает (`campaign 77/3`, `4242/2` и ещё три этажа).
+
+**Учесть.** Порт ставит сундук награды на любую свободную клетку, если у стены и с запасом места нет, на всех этажах.
+
+- [ ] запасная клетка сундука награды на всех этажах
+- [ ] самопроверка: награда в каждой запертой и тайной комнате
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -872,4 +885,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 27. Журнал, записки, доска, разговор на kit B | `ui_town.js` `JOURNAL_BOOK`, `JOURNAL`, `NOTES_LIST`, `BOARD`, `bookTabs`, `UI.note`, `UI.talk` `paper`; `ui_kit.js` `PORT.frames.talk`, `portIn(art)`; `hud.js` `jBook`, `listRow`, `journal`, `notes`, `note`, `board`, `talk`; `sim_ui.js` `SCREEN.notes` | `kitScreensCheck`, `portCheck`, `labelFitCheck`, `uiCheck` | переписать |
 | 27. Облики героя | `data_hero.js` `LOOK_IDS`, `LOOKS`, `lookOf`, `lookPick`; `sim_floor.js` `newRun`; `scene_hero.js`; `hud.js` `portraitOf`, `lookCells`; `ui_menu.js` `CLS_LOOK`; `sim_ui.js` `setLook`, `stepLook` | `lookCheck` | копировать данные + переписать |
 | 28. Толпа у края пропасти не мешает падению | `sim_enemies.js` `crowd`, `flightOk` | `crowdBrinkCheck` | переписать |
+| 29. Награда комнаты за замком всегда есть | `dungeon_fill.js` (раскладка награды) | `paidRoomsCheck` | переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |
