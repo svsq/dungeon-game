@@ -346,20 +346,6 @@
       if (o.town) { enterFloor(S, R, f + 1); enterFloor(S, R, f, undefined, 'up'); const B = (R.events || []).find((x) => x.room === E.room); if (!B || B.st !== 'done') out.push(`${tag}: the floor come back to forgets it`);
         const T = spawn(1, JSON.parse(JSON.stringify(SIMX.persist(S)))), b = T.saved && (T.saved.events || []).find((x) => x.room === E.room); if (!b || b.st !== 'done') out.push(`${tag}: a save forgets it`); } }
   }
-  // the cells a dark room puts out, on the plain runs' floors and the looks' (a hewn hall's form leaves rock in its box): every open one
-  // the room's own floor and all of that floor taken, every rock one touching it; on some look floor the room leaves cells of its box out
-  function checkDarkCells(out) { let cut = 0;
-    const floors = [...MODES.map(([mode, o]) => [mode, o, 2]), ...D.LOOK_FLOORS.map(([mode, f]) => [mode, {}, f])];
-    for (const [mode, o, f] of floors) { const tag = `dark cells ${mode} floor ${f}`;
-      const S = spawn(0, {}); S.run = newRun(S, mode, 77, Object.assign({ allFree: 1 }, o)); const R = S.run; enterFloor(S, R, f, { events: ['dark'] });
-      const E = (R.events || []).find((q) => q.id === 'dark'); if (!E) continue;
-      const m = R.map, r = m.rooms[E.room], W = m.W, got = SIMX.darkRoomCells(m, r), own = (x, y) => !DG.isRockCell(m.cells[y * W + x]) && DG.roomAt(m, (x + 0.5) * TILE, (y + 0.5) * TILE) === r.id;
-      for (const k of got) { const x = k % W, y = (k - x) / W;
-        if (DG.isRockCell(m.cells[k]) ? ![-1, 0, 1].some((j) => [-1, 0, 1].some((i) => own(x + i, y + j))) : !own(x, y)) { out.push(`${tag}: cell ${x},${y} put out is neither the room's floor nor rock by it`); break; } }
-      let boxCells = 0; for (const [bx, by, bw, bh] of DG.rectsOf(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) { boxCells++;
-        if (own(x, y) && !got.has(y * W + x)) { out.push(`${tag}: the room's floor at ${x},${y} is left lit`); break; } else if (!own(x, y) && got.has(y * W + x) && !DG.isRockCell(m.cells[y * W + x])) { out.push(`${tag}: a neighbour's floor at ${x},${y} in its box is put out`); break; } }
-      if ([...got].filter((k) => !DG.isRockCell(m.cells[k])).length < boxCells) cut++; }
-    if (!cut) out.push('dark cells: no dark room on a look floor leaves a cell of its box out; the cut form goes unchecked'); }
   // the captive (TASKS 366) in each run: a monster of his room's pack keeps the cage's key and drops it; E with no key asks nothing,
   // «no» keeps the key; «yes» spends it and he walks out. Led along the way to his first way out (the merchant, or with none on the floor
   // the stairs up), he keeps to open floor and comes home at the first of his ways out he passes: one `qevent`, the shop's prices down by `off` or his shards paid. A waking
@@ -370,15 +356,11 @@
       if (!E) { out.push(`${tag}: no floor of 1–4 lays it asked for`); continue; }
       const m = R.map; if (!m.enemies.some((e) => e.key === 'cage' && e.room === E.room)) out.push(`${tag}: no monster of its room keeps the cage's key`);
       if (!SIMX.solids(R).some((b) => Math.abs(b.x - E.x) < 40 && Math.abs(b.y - E.y) < 20)) out.push(`${tag}: the cage does not stand in the way`);
-      // (loot lying behind the cage's bars is moved off it, as off any prop's picture, the cage shut or open)
-      const behindCage = () => SIMX.behindProp(SIMX.propBoxes(R), E.x, E.y);
-      if (!behindCage()) out.push(`${tag}: loot behind the shut cage stays hidden there`);
       R.keys = 0; key('KeyE'); if (S.screen === 'event' || E.st !== 'idle') out.push(`${tag}: E with no key asks, or opens the cage`);
       R.keys = 1; key('KeyE'); if (S.screen !== 'event') out.push(`${tag}: E with a key asks nothing (${S.screen})`); key('Enter');
       if (E.st !== 'idle' || R.keys !== 1) out.push(`${tag}: «no» leaves it ${E.st} with ${R.keys} keys`);
       const prices = R.shop ? R.shop.goods.map((g) => g.price) : [], sh0 = R.shards; ask();
       if (E.st !== 'on' || R.keys !== 0 || E.px === undefined) { out.push(`${tag}: «yes» leaves it ${E.st} with ${R.keys} keys`); continue; }
-      if (!behindCage()) out.push(`${tag}: loot behind the open cage stays hidden there`);
       const goals = SIMX.captiveGoals(R), goal = goals[0]; if (goal.k !== (m.shop ? 'shop' : 'up')) out.push(`${tag}: his first way out is the ${goal.k} on a floor ${m.shop ? 'with' : 'without'} a merchant`);
       key('KeyE'); if (S.screen === 'event') out.push(`${tag}: the open cage asks again`);
       for (const d of m.doors || []) if (!d.open && !SIMX.doorLock(m, d)) SIMX.openDoor(S, R, d, 0);
@@ -512,7 +494,6 @@
   SIMX.checks.add('fountainPlayCheck', checkFountainPlay);
   SIMX.checks.add('dicePlayCheck', checkDicePlay);
   SIMX.checks.add('darkPlayCheck', checkDarkPlay);
-  SIMX.checks.add('darkCellsCheck', checkDarkCells);
   SIMX.checks.add('captivePlayCheck', checkCaptivePlay);
   SIMX.checks.add('libraryPlayCheck', checkLibraryPlay);
   SIMX.checks.add('libraryPassageCheck', libraryPassageCheck);

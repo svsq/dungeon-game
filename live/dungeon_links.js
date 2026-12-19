@@ -2,59 +2,15 @@
 // A stage of tryGen (ARCHITECTURE.md §4.2): it reads the floor's shared values from GF and leaves there what later stages use; null rerolls.
 (function (root) {
   const DGX = root.DGX, {
-    inRm, narrowTo, shuffleBy } = DGX;
-  // a hewn floor's tunnel leaves each room by a straight corridor STUB cells past its box, so a door fits its mouth, and winds only
-  // between the two stubs' ends, WIND_MIN cells apart at least (rooms closer take a plain corridor)
-  const STUB = 5, WIND_MIN = 6;
-  // a cave's walls are smoothed in this many passes
-  const CAVE_SMOOTH = 2;
-  // two rooms' distance for their links: centre to centre, a row counting as much more as the view's rows are taller than its columns
-  const ROW_WEIGHT = 1.2;
-  DGX.roomDist = (a, b) => Math.hypot(a.cx - b.cx, (a.cy - b.cy) * ROW_WEIGHT);
-  // the rock's passes the digging stages share: reach, the floor walked to from the first room's core; dropUnreached, floor no walk
-  // reaches back to rock; tidy, the diagonal squares opened and a wall a cell thick dug out; breakRuns, a long straight wall broken;
-  // smooth, a cave's walls rounded (a spur into the rock filled, a lone knob of rock in the floor dug out)
-  DGX.rockTools = (GF) => {
-    const { H, R, W, at, cells, keep, pl, rooms, set } = GF;
-    const reach = () => { const seen = new Uint8Array(W * H), st = [rooms[0].cy * W + rooms[0].cx]; seen[st[0]] = 1;
-      while (st.length) { const k = st.pop(); for (const d of [1, -1, W, -W]) { const n = k + d; if (cells[n] && !seen[n]) { seen[n] = 1; st.push(n); } } } return seen; };
-    const dropUnreached = () => { const seen = reach(); for (let k = 0; k < W * H; k++) if (cells[k] && !seen[k]) cells[k] = 0; };
-    const smooth = (passes) => { for (let pass = 0; pass < passes; pass++) { const nb = cells.slice();
-      for (let y = 3; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && !at(x + i, y + j)) n++;
-        const k = y * W + x; if (cells[k] && n >= 6 && !keep.has(k)) nb[k] = 0; else if (!cells[k] && n <= 2) nb[k] = 1; }
-      for (let k = 0; k < W * H; k++) cells[k] = nb[k]; } };
-    // two floors meeting only at a cell's corner (a 2×2 of floor and rock on the diagonals) can't be walked but let blows and bolts
-    // through the corner: open the square into a two-cell way, like the corridors
-    // rock one cell thick between floor above and below has room for a wall face but not its top, so it hangs in the floor as a
-    // strip of masonry: it is dug out and the two floors merge; a two-cell wall keeps its top and face
-    const tidy = () => { for (let pass = 0, n = 1; n && pass < 6; pass++) { n = 0;
-      for (let y = 2; y < H - 3; y++) for (let x = 1; x < W - 3; x++) { const a = !at(x, y), b = !at(x + 1, y), c = !at(x, y + 1), d = !at(x + 1, y + 1);
-        if (a === d && b === c && a !== b) { n++; set(x, y, 1); set(x + 1, y, 1); set(x, y + 1, 1); set(x + 1, y + 1, 1); } }
-      for (let y = 3; y < H - 2; y++) for (let x = 2; x < W - 2; x++) if (!at(x, y) && at(x, y - 1) && at(x, y + 1)) { n++; set(x, y, 1); } } };
-    // a straight stretch of cave wall over four cells is broken in its middle, by a niche dug into the rock or a knob of rock left
-    // in the floor (only where two cells of floor stay open past it; never in a plateaus' ridge, where two knobs a cell apart on its
-    // two edges pinched it to one)
-    const breakRuns = (skip, passes = 8, dig = null) => { for (let pass = 0; pass < passes; pass++) { const runs = DGX.straightRuns(cells, W, H, skip); if (!runs.length) break;
-      for (const { x, y, dx, dy, nx, ny, n } of runs) { const mx = x + dx * (n >> 1), my = y + dy * (n >> 1);
-        // (a plateau's top edge takes a knob, not a niche: the rock above stays whole for the merchant's back wall)
-        // (dig: where a niche may go; else a knob, where it fits)
-        const knob = at(mx - nx, my - ny) && at(mx - 2 * nx, my - 2 * ny) && !(pl && keep.has(my * W + mx));
-        if ((R() < 0.5 || (pl && ny < 0)) && knob) set(mx, my, 0); else if (!dig || dig(mx + nx, my + ny)) set(mx + nx, my + ny, 1); else if (knob) set(mx, my, 0); }
-      tidy(); dropUnreached(); } };
-    return { reach, dropUnreached, smooth, tidy, breakRuns };
-  };
+    inRm, narrowTo, straightRuns, shuffleBy } = DGX;
   DGX.links = (GF) => {
-    // a floor of caves (dungeon_caverns.js) digs its own ways
-    if (GF.cavern) return DGX.cavernLinks(GF);
     const {
-      AR, H, LY, R, TY, W, apart, at, blob, boss, cave, cells, figAt, figHit, ftype, hewn, holdHit, keep, main, pl, ri, riverY, rooms, seed, set,
+      AR, H, LY, R, TY, W, apart, at, blob, boss, cave, cells, figAt, figHit, ftype, holdHit, keep, main, pl, ri, riverY, rooms, seed, set,
       side, terr } = GF;
-    const { dropUnreached, smooth, tidy, breakRuns } = DGX.rockTools(GF);
     // ---- connections: Prim MST on centre distance + extra short edges for loops ----
     // (a catacomb's chambers stand evenly on their grid: a jitter per pair, so its tree is no comb of equal links taken in order)
     // (a tomb's rooms join their neighbours only, TASKS 378: any other pair is as good as never)
-    const roomDist = DGX.roomDist;
-    const dist = LY && LY.bsp && !boss ? (a, b) => roomDist(a, b) + (a.nb && a.nb.includes(b.id) ? 2 * (((a.id * 7919 + b.id * 104729 + seed) >>> 0) % 997) / 997 : 1e6) : LY && LY.grid ? (a, b) => roomDist(a, b) + 2 * (((a.id * 7919 + b.id * 104729 + seed) >>> 0) % 997) / 997 : roomDist;
+    const dist = LY && LY.bsp && !boss ? (a, b) => Math.hypot(a.cx - b.cx, (a.cy - b.cy) * 1.2) + (a.nb && a.nb.includes(b.id) ? 2 * (((a.id * 7919 + b.id * 104729 + seed) >>> 0) % 997) / 997 : 1e6) : LY && LY.grid ? (a, b) => Math.hypot(a.cx - b.cx, (a.cy - b.cy) * 1.2) + 2 * (((a.id * 7919 + b.id * 104729 + seed) >>> 0) % 997) / 997 : (a, b) => Math.hypot(a.cx - b.cx, (a.cy - b.cy) * 1.2);
     // the plateaus' tree (TASKS 400) holds each plateau to two ridges, three only when no other way joins the next one: a long chain
     // with a few forks, so the walk from the start to the stairs crosses most of the floor
     // a ledge (TASKS 433) is a dead end off the tree, not a link in its chain: hung off its nearest plateau below, a side way the walk
@@ -138,14 +94,6 @@
       for (let s = 0; s <= L; s += 0.5) { const t = s / L, o = amp * Math.sin(Math.PI * t * turns) * Math.sin(Math.PI * t), px = x0 + (x1 - x0) * t + nx * o, py = y0 + (y1 - y0) * t + ny * o;
         const b = wd + (Math.sin(t * 9 + wide) > 0.7 ? 1 : 0), bx = Math.round(px - b / 2), by = Math.round(py - b / 2);
         for (let j = 0; j < b; j++) for (let i = 0; i < b; i++) set(bx + i, by + j, 1); keep.add(Math.floor(py) * W + Math.floor(px)); } };
-    // (the stub's end: off the side of A's box that faces B, on A's middle row or column)
-    const stubEnd = (A, B) => { const dx = B.cx - A.cx, dy = B.cy - A.cy, across = Math.abs(dx) * A.h > Math.abs(dy) * A.w;
-      return across ? { cx: Math.max(4, Math.min(W - 7, dx > 0 ? A.x + A.w - 1 + STUB : A.x - STUB)), cy: A.cy, across }
-        : { cx: A.cx, cy: Math.max(5, Math.min(H - 7, dy > 0 ? A.y + A.h - 1 + STUB : A.y - STUB)), across }; };
-    const hewnTunnel = (A, B) => { const a = stubEnd(A, B), b = stubEnd(B, A);
-      if (Math.hypot(b.cx - a.cx, b.cy - a.cy) < WIND_MIN || [a, b].some((p) => rooms.some((r) => inRm(r, p.cx, p.cy, 1)))) { winding(A, B); return; }
-      for (const [O, p] of [[A, a], [B, b]]) if (p.across) carveH(O.cx, p.cx, O.cy); else carveV(O.cy, p.cy, O.cx);
-      tunnel(a, b); };
     // a plateaus' ridge runs from core to core through one to three bends set off the straight line by turns either side, a square
     // brush of 2–3 cells along it (so every cell of it lies in a 2×2 of floor and it never narrows to one); all of it is kept through
     // the smoothing. Its middle line is kept for the ledges
@@ -184,7 +132,6 @@
       else if (cave) tunnel(A, B);
       else if (A.court || B.court) { const O = A.court ? B : A; winding(O, toRing(O)); }
       else if (A.nb && A.nb.includes(B.id)) opening(A, B);
-      else if (hewn && R() < LY.tunnel) hewnTunnel(A, B);
       else winding(A, B); }
     // a rooms floor's dead ends (TASKS 376): a nook of 4–5 cells in the rock the corridors left whole (two cells of it all round),
     // ten cells and more from the nearest room, at the end of a way of its own from that room: a chest's place or an ambush's
@@ -239,13 +186,33 @@
         const r = { x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), type: 'combat', id: rooms.length, pocket: 1 }; rooms.push(r); blob(r);
         for (let s = 0; s <= d; s += 0.5) { const sx = Math.round(px + nx * s - 1), sy = Math.round(py + ny * s - 1); for (let j = 0; j < 2; j++) for (let ii = 0; ii < 2; ii++) { set(sx + ii, sy + j, 1); keep.add((sy + j) * W + sx + ii); } }
         const near = Math.hypot(rooms[q.a].cx - px, rooms[q.a].cy - py) < Math.hypot(rooms[q.b].cx - px, rooms[q.b].cy - py) ? q.a : q.b; edges.push([near, r.id, dist(rooms[near], r)]); n--; } }
-    // the cave's walls are smoothed, and floor the smoothing cut off from the rooms goes back to rock
-    if (cave) { smooth(CAVE_SMOOTH); dropUnreached(); }
+    // the cave's walls are smoothed (spurs into rock filled, lone rock knobs in the floor dug out), and floor the smoothing cut off
+    // from the rooms goes back to rock
+    const reach = () => { const seen = new Uint8Array(W * H), st = [rooms[0].cy * W + rooms[0].cx]; seen[st[0]] = 1;
+      while (st.length) { const k = st.pop(); for (const d of [1, -1, W, -W]) { const n = k + d; if (cells[n] && !seen[n]) { seen[n] = 1; st.push(n); } } } return seen; };
+    if (cave) { for (let pass = 0; pass < 2; pass++) { const nb = cells.slice();
+        for (let y = 3; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && !at(x + i, y + j)) n++;
+          const k = y * W + x; if (cells[k] && n >= 6 && !keep.has(k)) nb[k] = 0; else if (!cells[k] && n <= 2) nb[k] = 1; }
+        for (let k = 0; k < W * H; k++) cells[k] = nb[k]; }
+      const seen = reach(); for (let k = 0; k < W * H; k++) if (cells[k] && !seen[k]) cells[k] = 0; }
+    // two floors meeting only at a cell's corner (a 2×2 of floor and rock on the diagonals) can't be walked but let blows and bolts
+    // through the corner: open the square into a two-cell way, like the corridors (TASKS 174)
+    // rock one cell thick between floor above and below has room for a wall face but not its top, so it hangs in the floor as a
+    // strip of masonry: it is dug out and the two floors merge (TASKS 178); a two-cell wall keeps its top and face
+    const tidy = () => { for (let pass = 0, n = 1; n && pass < 6; pass++) { n = 0;
+      for (let y = 2; y < H - 3; y++) for (let x = 1; x < W - 3; x++) { const a = !at(x, y), b = !at(x + 1, y), c = !at(x, y + 1), d = !at(x + 1, y + 1);
+        if (a === d && b === c && a !== b) { n++; set(x, y, 1); set(x + 1, y, 1); set(x, y + 1, 1); set(x + 1, y + 1, 1); } }
+      for (let y = 3; y < H - 2; y++) for (let x = 2; x < W - 2; x++) if (!at(x, y) && at(x, y - 1) && at(x, y + 1)) { n++; set(x, y, 1); } } };
     tidy();
+    // a straight stretch of cave wall over four cells is broken in its middle, by a niche dug into the rock or a knob of rock left
+    // in the floor (only where two cells of floor stay open past it; never in a plateaus' ridge, where two knobs a cell apart on its
+    // two edges pinched it to one)
+    const breakRuns = (skip) => { for (let pass = 0; pass < 8; pass++) { const runs = straightRuns(cells, W, H, skip); if (!runs.length) break;
+      for (const { x, y, dx, dy, nx, ny, n } of runs) { const mx = x + dx * (n >> 1), my = y + dy * (n >> 1);
+        // (a plateau's top edge takes a knob, not a niche: the rock above stays whole for the merchant's back wall, TASKS 422)
+        if ((R() < 0.5 || (pl && ny < 0)) && at(mx - nx, my - ny) && at(mx - 2 * nx, my - 2 * ny) && !(pl && keep.has(my * W + mx))) set(mx, my, 0); else set(mx + nx, my + ny, 1); }
+      tidy(); const seen = reach(); for (let k = 0; k < W * H; k++) if (cells[k] && !seen[k]) cells[k] = 0; } };
     if (cave) breakRuns(() => false);
-    // a hewn floor's walls are broken as the cave's are, a pass or two (its layout's `rough`): straight stretches stay, but none runs
-    // long, and none is broken in a hall's kept boxes or round a way in narrow enough for a door
-    if (hewn) { const P = DGX.roughPlan(rooms, cells, W, H); breakRuns(P.skip, LY.rough, P.dig); }
     if (pl && narrowTo(cells, W, H, rooms[0].cy * W + rooms[0].cx, rooms.map((r) => r.cy * W + r.cx)).length) return null;
     const adj = rooms.map(() => []); for (const [a, b] of edges) { adj[a].push(b); adj[b].push(a); }
     Object.assign(GF, {

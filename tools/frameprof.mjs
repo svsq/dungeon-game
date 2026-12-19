@@ -7,9 +7,9 @@ import { createRequire } from 'node:module';
 const skill = path.join(os.homedir(), '.claude/skills/ref2game/scripts');
 const { chromium } = createRequire(path.join(skill, 'qa.mjs'))(path.join(skill, 'node_modules/playwright'));
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
-// --runs run1,cave,magma,looks,run2 (TASKS 1373): which runs to measure (looks: the floor looks' test runs, with the art each look owns); the whole set takes over 25 minutes on the Steam Deck
+// --runs run1,cave,magma,run2 (TASKS 1373): which runs to measure; the whole set takes over 25 minutes on the Steam Deck
 const seed = +opt('seed', 3), frames = +opt('frames', 60), runs = opt('runs', 'run1,cave,magma,run2').split(','), out = opt('out', 'frames/frameprof');
-{ const bad = runs.filter((r) => !['run1', 'cave', 'magma', 'looks', 'run2'].includes(r)); if (bad.length) { console.error('frameprof: unknown --runs ' + bad.join(', ') + ' (run1, cave, magma, looks, run2)'); process.exit(2); } }
+{ const bad = runs.filter((r) => !['run1', 'cave', 'magma', 'run2'].includes(r)); if (bad.length) { console.error('frameprof: unknown --runs ' + bad.join(', ') + ' (run1, cave, magma, run2)'); process.exit(2); } }
 fs.mkdirSync(out, { recursive: true });
 const server = http.createServer((q, r) => { const file = path.join(process.cwd(), decodeURIComponent(q.url.split('?')[0]));
   fs.readFile(file, (err, bytes) => { if (err) { r.writeHead(404); r.end(); return; } r.setHeader('Content-Type', file.endsWith('.js') ? 'application/javascript' : file.endsWith('.png') ? 'image/png' : 'text/html'); r.end(bytes); }); });
@@ -26,12 +26,12 @@ const page = cdp ? await (await browser.newContext({ viewport: { width: vw, heig
 const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 // hooked on the prototype before the page runs: the assets and first targets are created before __ready and would go uncounted
 await page.addInitScript(() => {
-  const P = WebGL2RenderingContext.prototype, C = window.__gpu = { live: new Map(), fbs: 0, bound: null, onDraw: null, boundInFrame: new Set() };
+  const P = WebGL2RenderingContext.prototype, C = window.__gpu = { live: new Map(), fbs: 0, bound: null, onDraw: null };
   const bytesOf = (gl, a) => { const big = a.length >= 9, w = big ? a[3] : a[5].naturalWidth || a[5].width, h = big ? a[4] : a[5].naturalHeight || a[5].height; return w * h * (a[2] === gl.RGBA16F ? 8 : 4); };
   const hook = (name, f) => { const o = P[name]; P[name] = function (...a) { return f.call(this, o, a); }; };
   hook('createTexture', function (o, a) { const t = o.apply(this, a); C.live.set(t, 0); return t; });
   hook('deleteTexture', function (o, a) { C.live.delete(a[0]); return o.apply(this, a); });
-  hook('bindTexture', function (o, a) { C.bound = a[1]; if (a[1]) C.boundInFrame.add(a[1]); return o.apply(this, a); });
+  hook('bindTexture', function (o, a) { C.bound = a[1]; return o.apply(this, a); });
   hook('texImage2D', function (o, a) { if (C.live.has(C.bound)) C.live.set(C.bound, bytesOf(this, a)); return o.apply(this, a); });
   hook('generateMipmap', function (o, a) { if (C.live.has(C.bound)) C.live.set(C.bound, C.live.get(C.bound) * 4 / 3); return o.apply(this, a); });
   hook('createFramebuffer', function (o, a) { C.fbs++; return o.apply(this, a); });
@@ -58,7 +58,7 @@ try {
     });
     console.log('move | frames | geometry changes | sim mean max | draw mean p95 max | frames over 16.6 ms');
     for (const r of rows) console.log(`${r.mv} | ${r.frames} | ${r.geo} | ${r.simMean} ${r.simMax} | ${r.drawMean} ${r.drawP95} ${r.drawMax} | ${r.over}`);
-if (errors.length) { console.log('page errors:\n' + errors.slice(0, 5).join('\n')); process.exitCode = 2; }
+    if (errors.length) { console.log('page errors:\n' + errors.slice(0, 5).join('\n')); process.exitCode = 2; }
     await browser.close(); server.close(); process.exit(process.exitCode || 0);
   }
   result = await page.evaluate(([seed, frames, runs]) => {
@@ -99,15 +99,13 @@ if (errors.length) { console.log('page errors:\n' + errors.slice(0, 5).join('\n'
       const cpu = []; for (let i = 0; i < frames; i++) { const a = performance.now(); SCENE.render(S.t + 0.1 + i / 60); cpu.push(performance.now() - a); } gl.finish();
       // thru (TASKS 2031): frames drawn back to back with one finish at the end, CPU and GPU overlapping as in play: the frame time a player gets
       { const a = performance.now(); for (let i = 0; i < frames; i++) SCENE.render(S.t + 0.1 + i / 60); gl.finish(); var thruMs = (performance.now() - a) / frames; }
-      // the textures one frame binds (the look's sheets, props, decals and the shared ones the pass draws)
-      C.boundInFrame.clear(); SCENE.render(S.t + 0.1); const boundTextures = C.boundInFrame.size;
       pass = {}; prog = {}; fin = true; const full = [];
       for (let i = 0; i < frames; i++) { const a = performance.now(); SCENE.render(S.t + 0.1 + i / 60); gl.finish(); full.push(performance.now() - a); } fin = false;
       const passes = Object.fromEntries(Object.entries(pass).map(([k, v]) => [k, { ms: round(v.ms / frames), draws: Math.round(v.n / frames) }]));
       const shaders = Object.entries(prog).map(([k, v]) => ({ name: k, draws: Math.round(v.n / frames), mpx: round(v.px / frames / 1e6) })).sort((a, b) => b.mpx - a.mpx).slice(0, 10);
       const inp = { keys: [], px: 0, py: 0 }, simMs = []; let simErr = null;
       try { for (let i = 0; i < 90; i++) { const a = performance.now(); SIM.step(S, inp); simMs.push(performance.now() - a); } } catch (e) { simErr = e.message; }
-      return { label, biome: R.map.biome, size: R.map.W + '×' + R.map.H, foes: R.en.length, torches: R.map.torches.length, decor: R.map.decor.length, firstMs: round(firstMs, 1), boundTextures, cpuMs: round(cpu.reduce((a, b) => a + b, 0) / frames), cpuP95: round(pct(cpu, 0.95)), thruMs: round(thruMs), fullMs: round(full.reduce((a, b) => a + b, 0) / frames), fullP95: round(pct(full, 0.95)),
+      return { label, biome: R.map.biome, size: R.map.W + '×' + R.map.H, foes: R.en.length, torches: R.map.torches.length, decor: R.map.decor.length, firstMs: round(firstMs, 1), cpuMs: round(cpu.reduce((a, b) => a + b, 0) / frames), cpuP95: round(pct(cpu, 0.95)), thruMs: round(thruMs), fullMs: round(full.reduce((a, b) => a + b, 0) / frames), fullP95: round(pct(full, 0.95)),
         passes, shaders, simMs: simMs.length ? round(simMs.reduce((a, b) => a + b, 0) / simMs.length) : null, simMax: simMs.length ? round(Math.max(...simMs)) : null, simErr, mem: mem() };
     };
     const rows = [], mems = [];
@@ -115,23 +113,17 @@ if (errors.length) { console.log('page errors:\n' + errors.slice(0, 5).join('\n'
       for (const f of list) { const a = performance.now(); if (f !== null) SIM.enterFloor(S, S.run, f); const enterMs = round(performance.now() - a, 1); const row = measure(S, S.run, `${tag} f${f === null ? 0 : f}`); row.enterMs = enterMs; rows.push(row); mems.push({ at: row.label, ...row.mem }); } };
     const seq = [null, ...Array.from({ length: DATA.RUNS.campaign.floors }, (_, i) => i + 1)];
     mems.push({ at: 'start', ...mem() });
-    const plan = { run1: [['campaign', { town: 1 }, seq]], cave: [['cave', {}, [1, 2, 3, 4]]], magma: [['magma', {}, [1, 2, 3, 4]]], looks: DATA.LOOK_RUN_IDS.map((id) => [id, {}, Array.from({ length: DATA.RUNS[id].floors }, (_, i) => i + 1)]), run2: [['campaign', { town: 1 }, seq]] };
-    // the art each dressed look names (sheets, props, decals, wall details, rim pieces), what of it the manifest holds, and its texture memory with mips
-    const MIPS = 4 / 3, lookArt = () => Object.fromEntries(DATA.LOOK_ENTRIES.map((e) => DATA.FLOOR_LOOKS[e.look]).filter((L) => L.dress.decals).map((L) => {
-      const named = new Set([...Object.values(L.sheets), ...L.props, ...DATA.lookDecals(L), ...Object.keys(L.dress.wall.kinds), ...Object.values(L.dress.edges).flat(), ...Object.keys((L.dress.rimHang || {}).kinds || {})]);
-      const have = [...named].filter((n) => ASSETS[n]), bytes = have.reduce((a, n) => a + ASSETS[n].w * ASSETS[n].h * 4 * MIPS, 0);
-      return [L.id, { named: named.size, have: have.length, files: have.length, texMB: round(bytes / 1048576, 1) }]; }));
-    for (const k of runs) for (const p of plan[k]) floorRun(...p, k);
+    const plan = { run1: ['campaign', { town: 1 }, seq], cave: ['cave', {}, [1, 2, 3, 4]], magma: ['magma', {}, [1, 2, 3, 4]], run2: ['campaign', { town: 1 }, seq] };
+    for (const k of runs) floorRun(...plan[k], k);
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-    return { rows, mems, art: lookArt(), renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), canvas: [gl.drawingBufferWidth, gl.drawingBufferHeight] };
+    return { rows, mems, renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), canvas: [gl.drawingBufferWidth, gl.drawingBufferHeight] };
   }, [seed, frames, runs]);
 } finally { await browser.close(); server.close(); }
 fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify(result, null, 1));
 const P = ['world', 'light', 'fx', 'post', 'hud'];
 console.log(`${result.renderer} ${result.canvas.join('×')}`);
-console.log('scene | biome | size | foes | enter | 1st | cpu p95 | thru | full p95 | ' + P.join(' ') + ' | GPU draws | textures bound | sim max | top shaders Mpx');
-for (const r of result.rows) console.log(`${r.label} | ${r.biome} | ${r.size} | ${r.foes} | ${r.enterMs} | ${r.firstMs} | ${r.cpuMs} ${r.cpuP95} | ${r.thruMs} | ${r.fullMs} ${r.fullP95} | ${P.map((k) => r.passes[k]?.ms ?? '-').join(' ')} | ${P.reduce((a, k) => a + (r.passes[k]?.draws || 0), 0)} | ${r.boundTextures} | ${r.simMs} ${r.simMax}${r.simErr ? ' ERR ' + r.simErr : ''} | ${r.shaders.slice(0, 4).map((s) => `${s.name}:${s.mpx}`).join(' ')}`);
+console.log('scene | biome | size | foes | enter | 1st | cpu p95 | thru | full p95 | ' + P.join(' ') + ' | GPU draws | sim max | top shaders Mpx');
+for (const r of result.rows) console.log(`${r.label} | ${r.biome} | ${r.size} | ${r.foes} | ${r.enterMs} | ${r.firstMs} | ${r.cpuMs} ${r.cpuP95} | ${r.thruMs} | ${r.fullMs} ${r.fullP95} | ${P.map((k) => r.passes[k]?.ms ?? '-').join(' ')} | ${P.reduce((a, k) => a + (r.passes[k]?.draws || 0), 0)} | ${r.simMs} ${r.simMax}${r.simErr ? ' ERR ' + r.simErr : ''} | ${r.shaders.slice(0, 4).map((s) => `${s.name}:${s.mpx}`).join(' ')}`);
 console.log('\nmemory: at | textures | tex MB | framebuffers | heap MB');
 for (const m of result.mems) console.log(`${m.at} | ${m.tex} | ${m.texMB} | ${m.fbs} | ${m.heapMB}`);
-for (const [id, a] of Object.entries(result.art)) console.log(`look ${id}: ${a.have} of ${a.named} pieces of art in the manifest, ${a.texMB} MB of textures with mips`);
 if (errors.length) { console.log('page errors:\n' + errors.slice(0, 5).join('\n')); process.exitCode = 2; }

@@ -15,7 +15,7 @@ play({ seed, initial: source ? v8.deserialize(fs.readFileSync(source)) : null, r
   if (json) return console.log(JSON.stringify(r));
   for (const f of r.floors) console.log(`floor ${f.floor}: ${f.time}s lvl ${f.lvl} hp ${f.hp} kills ${f.kills} gold ${f.gold} loot ${f.loot}/${f.lootN} shards ${f.shards} bank ${f.bank} dodge ${f.dodge}%`);
   const R = r.result, meta = Object.entries(r.meta).map(([k, v]) => k + v).join(' ') || '-';
-  console.log(`end ${R.how} f${R.floor}${R.time ? ' ' + Math.round(R.time) + 's' : ''} lvl ${R.lvl || '-'} shards ${R.shards ?? '-'} meta ${meta}${R.why ? ` (${R.why} at ${R.at} goal ${R.goal}${R.near && R.near.length ? ' by ' + R.near.join(' ') : ''})` : ''}`);
+  console.log(`end ${R.how} f${R.floor}${R.time ? ' ' + Math.round(R.time) + 's' : ''} lvl ${R.lvl || '-'} shards ${R.shards ?? '-'} meta ${meta}${R.why ? ` (${R.why} at ${R.at} goal ${R.goal})` : ''}`);
   if (r.town && (r.town.visits || r.town.taken)) console.log(`  town: trips home ${r.town.visits}, scrolls read ${r.town.scrolls}, quests taken ${r.town.taken}, turned in ${r.town.turned}`);
   console.log(`  minhp ${pct(r.minhp)} minmp ${pct(r.minmp)} hurt ${r.hurt} dodges ${r.dodges} potions hp ${r.hp_potion} mp ${r.mp_potion}` +
     ` whirl ${r.whirl} fireball ${r.cast} shield ${r.shield}${r.frost ? ` frost ${r.frost}` : ''}${r.volley || r.snap || r.leap ? ` volley ${r.volley} trapped ${r.snap} leap ${r.leap}` : ''}${r.charge || r.cry ? ` charge ${r.charge} cry ${r.cry}` : ''} gifts ${r.gifts} sold ${r.sold} spent ${r.spent} gear ${r.ups}`);

@@ -2,13 +2,11 @@
 // A pass of SC.render (ARCHITECTURE.md §4.3): it reads the frame's shared values from F and leaves there what later passes use.
 (function () {
   const SCX = window.SCX, {
-    ARC_HALF, ARC_MID, BAKE, BLOOD, D, DRIP_FALL, EN_TEX, GLOW_COL, HERO_H, L, PILLAR_T, PIX, RIM, SC, SS, STAND, standOf, SWING, SZ, TAU, TILE,
+    ARC_HALF, ARC_MID, BAKE, BLOOD, D, DRIP_FALL, EN_TEX, GLOW_COL, HERO_H, L, PILLAR_T, PIX, RIM, SC, SS, STAND, SWING, SZ, TAU, TILE,
     TOWN_LIGHT, breathFx, chestOpenD, statueSlide, crustTex, dripAge, flameAt, glowBeat, glowOf, impSpark, lavaTex, modCol, rnd, surgeBox, surgeTex, swimFx, swimOf,
     swingPose, torchCol } = SCX;
   const chirp = L.chirp;
   const LAKE = new WeakMap();
-  // a ceiling grate's column: its soft puffs up the column and their light, its motes and how fast they fall (view px a second)
-  const SHAFT_PUFFS = 5, SHAFT_DUST = 0.14, SHAFT_MOTES = 9, SHAFT_FALL = 14;
   SCX.fxPass = (F) => {
     const {
       B, GT, MH, MW, R, ST, altarCol, crackClip, cx, cy, flick, fuseAt, h, hid, inSecret, known, lavaCells, lavaP, lavaU, lavaXf, m, melt, seen,
@@ -26,12 +24,6 @@
         L.glow(px, py, L0.lamp.r, L0.lamp.col, L0.lamp.amt * b, L0.lamp.k); continue; }
       L.glow(sx(q.x) + gx, sy(q.y) + gy, gr, L0.col, ga * b); if (L0.lamp) L.glow(sx(q.x) + gx, sy(q.y) + gy, L0.lamp.r, L0.lamp.col, L0.lamp.amt * b, L0.lamp.k); }
     if (m.shop) for (const q of m.shop.lanterns) if (vis(q.x, q.y) && known(q.x, q.y)) { const [lw0, lh0] = SZ('shop_lantern'); L.glow(sx(q.x) + lw0 * 0.22, sy(q.y) - lh0 * 0.42, 16, [1, 0.8, 0.45], 0.7 * flick(q.y)); }
-    // a floor look's daylight from a ceiling grate: a pale column of dust over its patch, motes drifting down through it
-    const SH = D.floorLookOf(m).light.shaft;
-    if (SH) for (const q of m.shafts || []) { if (!vis(q.x, q.y) || !known(q.x, q.y)) continue; const X = sx(q.x), Y = sy(q.y), w = SH.grid * SH.pane;
-      for (let j = 0; j < SHAFT_PUFFS; j++) { const u = (j + 0.5) / SHAFT_PUFFS; L.glow(X, Y - SH.up * u, w * 0.6, SH.col, SHAFT_DUST * (1 - 0.6 * u), 1.6); }
-      for (let j = 0; j < SHAFT_MOTES; j++) { const u = (t * SHAFT_FALL / SH.up + rnd(q.x + j, 3)) % 1, x = X + (rnd(q.y + j, 5) - 0.5) * w + 4 * Math.sin(t * 0.7 + j);
-        L.solid(Math.round(x / PIX) * PIX, Math.round((Y - SH.up * (1 - u)) / PIX) * PIX, PIX, PIX, SH.col, 0, 0, 0, 0.5 * Math.sin(Math.PI * u)); } }
     // a trapped chest gives itself away to a careful eye: now and then a thread of dust from under the lid (TASKS 1357)
     for (const c of R.chests) { if (!c.trap || c.open || !vis(c.x, c.y) || !known(c.x, c.y)) continue; const ph = (t + c.x * 0.013 + c.y * 0.007) % 4.6; if (ph < 1.7) { const q = ph / 1.7; for (let j = 0; j < 3; j++) { const u = (q + j / 3) % 1; L.glow(sx(c.x) + 4 + 3 * Math.sin(u * 9 + c.x), sy(c.y) - 30 - 32 * u, 9 + 10 * u, [0.78, 0.74, 0.58], 0.7 * Math.sin(Math.PI * q) * (1 - u) ** 0.5, 2.2); } if (ph % 0.6 < 0.08) L.star(sx(c.x) + 4, sy(c.y) - 30, 6, [1, 0.72, 0.3], 0.8); } }
     // the townsfolk's work (TASKS 1015): sparks off the anvil on the blow, embers up off the keeper's poke, the enchanter's blue flame
@@ -62,7 +54,7 @@
     // a cold fire carries a halo of its own over everything (a warm sconce's is painted on the wall behind it, `halo`); a brazier's
     // leaves the actors out (LT.occ, TASKS 1790): over them it washed a hero standing before it white-blue
     m.torches.forEach((tc, i) => { const col = torchCol(m, tc); if (hid(tc) || !vis(tc.x, tc.y) || !known(tc.x, tc.y) || col[2] <= col[0]) return;
-      const X = sx(tc.x) - (tc.side || 0) * 9, Y0 = sy(SCX.torchY(m, tc)) - 14, r = 34;
+      const X = sx(tc.x) - (tc.side || 0) * 9, Y0 = sy(tc.y) - 14, r = 34;
       if (tc.kind === 'wall') L.glow(X, Y0, r, col, 0.75 * flick(i), 3.2);
       else { G.blend('add'); G.draw(L.P.occglow, { u_col: col, u_k: 3.2, u_amt: 0.75 * flick(i), u_occ: SCX.LT.occ, u_fxpx: L.FXPX, u_fxq: [X - r, Y0 - r, 2 * r, 2 * r] }, G.xf(X - r, Y0 - r, 2 * r, 2 * r)); G.blend(); } });
     for (const s of R.shrines) if (!s.used && vis(s.x, s.y) && known(s.x, s.y)) { L.glow(sx(s.x), sy(s.y) - 34, 30, altarCol, 0.5 + 0.2 * Math.sin(t * 3)); }
@@ -94,13 +86,9 @@
       L.solid(Math.round(sx(ex) / PIX) * PIX, Math.round(sy(ey) / PIX) * PIX, PIX, PIX, q < 0.35 ? col.map((v) => 0.5 + 0.5 * v) : col, 0, 0, 0, 1.8 * Math.pow(1 - q / 0.85, 0.6)); } };
     G.blend('add');
     m.torches.forEach((tc, i) => { if (!vis(tc.x, tc.y) || hid(tc) || !known(tc.x, tc.y)) return; const col = torchCol(m, tc), big = tc.kind === 'fire';
-      if (tc.kind === 'wall') embers(tc.x + (tc.side ? -tc.side * 9 : 3), SCX.torchY(m, tc) - 30, 2, 34, col, i * 13 + 1);
+      if (tc.kind === 'wall') embers(tc.x + (tc.side ? -tc.side * 9 : 3), tc.y - 30, 2, 34, col, i * 13 + 1);
       else embers(tc.x, tc.y - (big ? 44 + 40 : 32 + 26), big ? 5 : 3, big ? 70 : 46, col, i * 13 + 2); });
-    for (const d of m.decor) if (standOf(d) === STAND.torch_stand && vis(d.x, d.y) && known(d.x, d.y) && !hid(d)) embers(d.x, d.y + 4 - STAND.torch_stand[0][1] - 20, 3, 40, torchCol(m, d), d.x + d.y);
-    // a floor look's fire in a prop drawn cold (a hearth, a stove's slits): its glow at the flame and its sparks
-    const GLOWS = D.floorLookOf(m).light.glow || {};
-    for (const d of m.decor) { const g = GLOWS[d.n]; if (!g || !g.fire || hid(d) || !vis(d.x, d.y) || !known(d.x, d.y)) continue; const f = flick(d.x + d.y);
-      const flameCol = g.flameCol || g.col; L.glow(sx(d.x), sy(d.y) - g.up, g.fire[0], flameCol, g.fire[1] * f, 2.6); if (g.embers) embers(d.x, d.y - g.up, g.embers, g.fire[0] * 2, flameCol, d.x * 3 + d.y); }
+    for (const d of m.decor) if (d.n === 'torch_stand' && vis(d.x, d.y) && known(d.x, d.y) && !hid(d)) embers(d.x, d.y + 4 - STAND.torch_stand[0][1] - 20, 3, 40, torchCol(m, d), d.x + d.y);
     // (TASKS 1923: over a lake's columns these specks sat on the tops as a white dot on nearly each; the leaping sparks below stay)
     const lk = SIM.Q.rev(m); let LC = LAKE.get(m); if (!LC || LC.k !== lk) LAKE.set(m, LC = { k: lk, at: new Map() });
     const inLake = (x, y) => { const c = y * m.W + x; let v = LC.at.get(c); if (v === undefined) { v = true; for (let j = -1; j <= 1 && v; j++) for (let i = -1; i <= 1; i++) if (SIM.Q.cell(m, x + i, y + j) !== 3) { v = false; break; } LC.at.set(c, v); } return v; };
@@ -340,7 +328,7 @@
     }
     // the brink (TASKS 476): a monster the hero could drive off an edge (SIM.Q.brinkOf) has a ring at its feet beating slowly and the
     // edge by it lit, while the hero is near enough to make it a move
-    if (SIM.Q.hasDrops(m)) for (const e of R.en) { if (Math.hypot(e.x - R.hero.x, e.y - R.hero.y) > 420 || !known(e.x, e.y)) continue; const b = SIM.Q.brinkOf(m, e); if (!b) continue;
+    if (m.cliff) for (const e of R.en) { if (Math.hypot(e.x - R.hero.x, e.y - R.hero.y) > 420 || !known(e.x, e.y)) continue; const b = SIM.Q.brinkOf(m, e); if (!b) continue;
       // (the ring at its feet, on the dark floor: on the lava's own glare a ring at the edge was lost)
       const X = sx(e.x), Y = sy(e.y), beat = 0.7 + 0.3 * Math.sin(GT * 5 + e.id), a = (1 - b.d / D.BRINK.near * 0.5) * beat;
       // (a gain: yellow-green chevrons at its feet running toward the edge it can be driven off, TASKS 487)
@@ -607,7 +595,6 @@
     for (const z of m.hazards || []) { if (z.k !== 'fall' || !vis(z.x, z.y) || !known(z.x, z.y)) continue; const H = D.HAZ.fall, w = D.hazClock(z, GT) - (z.per - H.warn); if (w < 0) continue;
       const q = w / H.warn; for (let j = 0; j < 5; j++) { const b = (GT * 1.6 + rnd(z.x + z.y, j)) % 1, px = sx(z.x) + (rnd(z.x, j + 5) - 0.5) * 30;
         L.puff(px, sy(z.y) - 150 + 150 * b, 5 + 4 * b, [0.62, 0.56, 0.5], 0.6 * q * (1 - b * b), j); } }
-    const LOOK_WATER = SCX.drawnLook(m).water;
     for (const e of ST.ev) { const a = GT - e.t; if (a < 0 || !known(e.x, e.y)) continue; const ex = sx(e.x), ey = sy(e.y);
       // an arrow breaks on the rock: splinters of its shaft and a puff of grit (TASKS 311)
       if (e.k === 'pop' && e.c === 'arrow' && !e.hero && !e.hit && a < 0.4) { const u = Math.min(a, 0.3); L.puff(ex, ey + 4, 4 + 10 * a / 0.4, [0.35, 0.3, 0.27], 0.35 * (1 - a / 0.4), e.t * 10);
@@ -615,10 +602,8 @@
       if (e.k === 'colstep' && a < 0.65) { const q = a / 0.65;
         for (let i = 0; i < 3; i++) L.puff(ex + (i - 1) * (6 + 12 * q), ey - 3 - 9 * q, 8 + 15 * q, [0.3, 0.28, 0.27], 0.32 * (1 - q), e.t * 10 + i);
       }
-      // (a step on a frozen look's ice kicks up dust as on the floor; a look's water splashes in its own shallows' colour)
-      const splashes = e.wet && !(LOOK_WATER && LOOK_WATER.frozen);
-      if (e.k === 'step' && !splashes && a < 0.4) { const q = a / 0.4; L.puff(ex, ey - 2 - 6 * q, 5 + 8 * q, [0.35, 0.3, 0.27], 0.35 * (1 - q), e.t * 10); }
-      if (e.k === 'step' && splashes && a < 0.6) { const q = a / 0.6, col = (LOOK_WATER ? LOOK_WATER.shallow : B.water).map((v) => Math.min(1, v * 3 + 0.15));
+      if (e.k === 'step' && !e.wet && a < 0.4) { const q = a / 0.4; L.puff(ex, ey - 2 - 6 * q, 5 + 8 * q, [0.35, 0.3, 0.27], 0.35 * (1 - q), e.t * 10); }
+      if (e.k === 'step' && e.wet && a < 0.6) { const q = a / 0.6, col = B.water.map((v) => Math.min(1, v * 3 + 0.15));
         L.ring(ex, ey + 2, 5 + 27 * q, 2 + 12 * q, col, 0.65 * (1 - q), 0.07);
         L.ring(ex - 2, ey + 3, 2 + 19 * q, 1 + 8 * q, col, 0.3 * (1 - q), 0.09);
         for (let j = 0; j < 3; j++) { const an = rnd(e.t, j) * 6.28, v = 25 + 30 * rnd(e.t, j + 4), u = Math.min(a, 0.32);

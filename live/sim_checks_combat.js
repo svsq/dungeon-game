@@ -4,7 +4,7 @@
     aggroRoom, arenaSealed, BAL, BASES, begin, boxHit, brinkOf, castAbility, cell, D, DG, DOOM, dropCell, DT, endRun, ENEMIES, enterFloor, heroHit,
     heroSt, hitEnemy, hitProps, hurtHero, inRoom1, inStart, interact, inWater, isCons, itemPower, K, killEnemy, lastFloor, LOOT, losClear, MOD, move,
     newRun, persist, reveal, REWARD, rollItem, solidAt, solidC, solids, spawn, stats, steer, step, stepArena, throwAway, TILE, toPx, UI,
-    useItem, who } = SIMX;
+    useItem, WADE, who } = SIMX;
   const { fight, plainRun } = SIMX.checks.kit;
   function mageBoltCheck() {
     const out = [];
@@ -298,7 +298,7 @@
           const e = { x: wet ? (k0 % m.W + 0.5) * TILE : sp.x, y: wet ? (Math.floor(k0 / m.W) + 0.5) * TILE : sp.y, vx: 0, vy: 0, type: ghost ? 'ghost' : 'skeleton' };
           for (let i = 0; i < 120; i++) steer(e, ENEMIES[e.type], m, [], 1, 100, 0, 100); return e.vx;
         };
-        if (Math.abs(vx(true) / vx(false) - D.waterFeetOf(m).wade) > 0.001) out.push('water check: monsters do not wade slower');
+        if (Math.abs(vx(true) / vx(false) - WADE) > 0.001) out.push('water check: monsters do not wade slower');
         if (Math.abs(vx(true, true) / vx(false, true) - 1) > 0.001) out.push('water check: floating ghosts wade');
         for (const k of m.waterBridges) if (inWater(m, { x: (k % m.W + 0.5) * TILE, y: (Math.floor(k / m.W) + 0.5) * TILE })) out.push('water check: a stone crossing slows walkers');
         const e = Object.assign(foe, { x: h.x, y: h.y, burn: S.t + 3, calmT: 1e9, st: 'idle' }); R.en = [e]; S.ev = [];
@@ -826,15 +826,12 @@
   // neither once broken; a bolt passes a plain prop of the same place
   function breakableCheck() { const out = [], S = spawn(0, {}); S.run = newRun(S, 'campaign', 41); S.screen = 'play'; const R = S.run, m = R.map, h = R.hero, GAP = 40, BOLT_R = 4, BLOW_R = 30;
     R.en = []; R.pots = []; const at = { x: h.x + GAP, y: h.y };
-    // (a floor look's breakable is tried on a map of its look)
-    const lookOf = (n) => Object.values(D.FLOOR_LOOKS).find((L) => L.breaks[n]), look0 = m.look;
-    for (const n of Object.keys(SIMX.BREAKABLE)) { const sec = { open: 0 }, d = { n, x: at.x, y: at.y, solid: 1 }; if (lookOf(n)) m.look = lookOf(n).id; else delete m.look; if (!SIMX.BREAKABLE[n].of(m, d)) { m.secrets = (m.secrets || []).concat(sec); d.secret = m.secrets.length - 1; }
+    for (const n of Object.keys(SIMX.BREAKABLE)) { const sec = { open: 0 }, d = { n, x: at.x, y: at.y, solid: 1 }; if (!SIMX.BREAKABLE[n].of(m, d)) { m.secrets = (m.secrets || []).concat(sec); d.secret = m.secrets.length - 1; }
       m.decor = m.decor.filter((o) => !(Math.hypot(o.x - at.x, o.y - at.y) < 3 * GAP)).concat(d); const i = m.decor.indexOf(d);
       if (!SIMX.breakable(m, d) || !SIMX.boltPropAt(R, at.x, at.y, BOLT_R)) out.push(`breakable: a standing ${n} does not stop a bolt`);
       S.ev = []; R.propHit = {}; hitProps(S, R, h.x, h.y, BLOW_R + GAP); if (!S.ev.some((e) => e.k === 'prop' && e.i === 'd' + i)) out.push(`breakable: a blow does not strike a standing ${n}`);
       d.broken = 1; if (SIMX.boltPropAt(R, at.x, at.y, BOLT_R)) out.push(`breakable: a broken ${n} still stops a bolt`);
       d.n = 'statue'; delete d.broken; if (SIMX.boltPropAt(R, at.x, at.y, BOLT_R)) out.push('breakable: a bolt stops on a prop that does not break'); m.decor.splice(i, 1); }
-    if (look0 === undefined) delete m.look; else m.look = look0;
     return out; }
   SIMX.checks.add('breakableCheck', breakableCheck);
   const SHOOTERS = [['archer', 'shortbow', 'arrow'], ['archer', 'crossbow', 'arrow'], ['mage', 'staff', 'bolt'], ['mage', 'wand', 'bolt'], ['mage', 'staff', 'fireball']],

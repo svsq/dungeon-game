@@ -170,40 +170,27 @@
     for (const c of R.chests) add(c.x, c.y, 'chest', c.tier >= 2 ? 1.15 : 1); for (const p of R.pots) if (p.hp > 0) add(p.x, p.y, p.kind);
     for (const d of m.decor) if (!d.wall && (d.solid || ['shroom_a', 'shroom_b', 'skel_cv'].includes(d.n))) add(d.x, d.y, d.n, d.s || 1); for (const t of m.torches) if (t.kind !== 'wall') add(t.x, t.y, 'brazier', t.kind === 'fire' ? 1.35 : 1);
     for (const s of R.shrines) add(s.x, s.y, 'altar');
-    for (const E of R.events || []) if (E.id === 'captive') add(E.x, E.y + D.EVENTS.pool.captive.foot, E.st === 'idle' ? 'cage_big' : 'cage_big_open');
     for (const q of m.waterFeatures || []) if (q.kind === 'fountain') out.push([q.x, q.y + 16, 46, 40]);
     // a shut door's leaf (scene.js) stands over the cells behind it: a bottom wall's over the room's last row, a top wall's arch over the corridor
     for (const d of m.doors || []) if (!d.open) { const side = d.dir === 'l' || d.dir === 'r';
       out.push(d.dir === 'u' ? [d.x, d.y, 58, 100] : side ? [d.x, d.y + TILE, 17, 103] : [d.x, d.y + TILE, 31, 80]); }
     return out; }
   const behindProp = (B, x, y) => B.some(([px, py, hw, h]) => Math.abs(x - px) < hw + 10 && y < py + 2 && y > py - h + 6);
-  const DROP_REST = 6;   // bump when the resting rule changes: items saved under an older rule are checked again
-  // how far apart two items' spots keep, across and along the floor, so neither icon stands over the other; where a cramped room leaves
-  // one visible cell to share, the spots tried beside the one already there: a whole spacing off it, then half of one (a cache's single
-  // cell: the two icons overlap, both still seen), then a jostle of SHARE_JOSTLE px
-  const ITEM_APART = [22, 26], SHARE_JOSTLE = 9;
-  const SHARE_TIERS = [[1, [[-1, 0], [1, 0], [-1, 1], [1, 1], [0, 1]]], [0.5, [[-1, 0], [1, 0]]]];
-  const restAt = (o) => (o.fly > 0 ? [o.tx, o.ty] : [o.x, o.y]);
-  function settleDrop(R, p) { const m = R.map, hid = SIMX.secretMask(m), cellOf = (x, y) => Math.floor(y / TILE) * m.W + Math.floor(x / TILE), k0 = cellOf(p.x, p.y); p.rest = DROP_REST;
+  const DROP_REST = 4;   // bump when the resting rule changes: items saved under an older rule are checked again
+  function settleDrop(R, p) { const m = R.map, hid = SIMX.secretMask(m), k0 = Math.floor(p.y / TILE) * m.W + Math.floor(p.x / TILE); p.rest = DROP_REST;
     const B = propBoxes(R), blk = new Set(m.block), spot = (k) => [(k % m.W) * TILE + TILE / 2, Math.floor(k / m.W) * TILE + 20];
     // an item lying on another one hides it too: items keep their icons apart
     const items = p.kind === 'item' || p.kind === 'qitem' ? R.drops.filter((o) => o !== p && !o.got && (o.kind === 'item' || o.kind === 'qitem') && o.rest === DROP_REST) : [];
-    const onItem = (x, y, part = 1) => items.some((o) => { const [ox, oy] = restAt(o); return Math.abs(ox - x) < ITEM_APART[0] * part && Math.abs(oy - y) < ITEM_APART[1] * part; });
+    const onItem = (x, y) => items.some((o) => Math.abs((o.fly > 0 ? o.tx : o.x) - x) < 22 && Math.abs((o.fly > 0 ? o.ty : o.y) - y) < 26);
     const seen0 = (k) => m.cells[k] === 1 && !blk.has(k) && !behindProp(B, ...spot(k)), ok = (k) => seen0(k) && !onItem(...spot(k));
     if (m.cells[k0] === 1 && !blk.has(k0) && !behindProp(B, p.x, p.y) && !onItem(p.x, p.y)) return;
-    const taken = new Set(R.drops.filter((o) => o !== p && !o.got).map((o) => cellOf(...restAt(o)))), seen = new Set([k0]), q = [k0];
+    const taken = new Set(R.drops.filter((o) => o !== p && !o.got).map((o) => Math.floor(o.y / TILE) * m.W + Math.floor(o.x / TILE))), seen = new Set([k0]), q = [k0];
     // a clear cell of its own if there is one; in a cramped room, a visible cell next to another item beats a hidden one
     let shared = null;
     while (q.length) { const k = q.shift(); if (ok(k) && !taken.has(k)) { shared = k; break; } if (shared === null && seen0(k)) shared = k;
       for (const d of [1, -1, m.W, -m.W]) { const n = k + d; if (!seen.has(n) && (m.cells[n] === 1 || m.cells[k0] !== 1) && (!hid.has(n) || hid.has(k0)) && seen.size < 400) { seen.add(n); q.push(n); } } }
-    if (shared === null) return; let [tx, ty] = spot(shared);
-    // a cell shared with another item: beside that item, where the floor is clear and in view, else jostled a little on its spot
-    if (taken.has(shared)) { const host = items.find((o) => cellOf(...restAt(o)) === shared); if (host) [tx, ty] = restAt(host);
-      const floorAt = (x, y) => m.cells[cellOf(x, y)] === 1 && !blk.has(cellOf(x, y));
-      const beside = SHARE_TIERS.flatMap(([part, dirs]) => dirs.map(([dx, dy]) => [tx + dx * ITEM_APART[0] * part, ty + dy * ITEM_APART[1] * part, part]))
-        .find(([x, y, part]) => floorAt(x, y) && !behindProp(B, x, y) && !onItem(x, y, part));
-      if (beside) [tx, ty] = beside; else { tx += SHARE_JOSTLE * (rnd(R) - 0.5); ty += SHARE_JOSTLE * 0.5 * (rnd(R) - 0.5); } }
-    p.tx = tx; p.ty = ty; p.vx = (p.tx - p.x) / 0.3; p.vy = (p.ty - p.y) / 0.3; p.vz = 150; p.fly = 0.3; }
+    if (shared === null) return; const [tx, ty] = spot(shared), j = taken.has(shared) ? 9 : 0;
+    p.tx = tx + j * (rnd(R) - 0.5); p.ty = ty + j * 0.5 * (rnd(R) - 0.5); p.vx = (p.tx - p.x) / 0.3; p.vy = (p.ty - p.y) / 0.3; p.vz = 150; p.fly = 0.3; }
   // an item on the floor into the hero's hands: worn at once into a free slot, else into the bag; false with the bag full
   function takeItem(S, R, p) { const worn = SIMX.wearIfFree(S, R, p.item); if (!worn && !SIMX.bagAdd(R, p.item)) return false;
     p.got = 1; if (p.item.rar === 4 && R.viaTown) R.legend = itemName(p.item); if (p.loot) { SIMX.fstat(R).loot++; SIMX.checkFull(S, R); }
@@ -250,5 +237,5 @@
 
   Object.assign(SIMX, {
     sortItems, itemPower, typeMods, itemMods, migrateAbilities, rebalanceRun, rollItem, rollAffixes, uniqueItem, bossPrize, potion, useless, isCons, itemName, gearName, itemIcon, LOOT, GIFT_V, gift,
-    stats, equipmentComparison, ITEM_BASE_STATS, itemStatDifference, hitFrame, attackShape, propBoxes, behindProp, DROP_REST, ITEM_APART, stepDrops, takeItem, tossedNear });
+    stats, equipmentComparison, ITEM_BASE_STATS, itemStatDifference, hitFrame, attackShape, propBoxes, behindProp, DROP_REST, stepDrops, takeItem, tossedNear });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -3,10 +3,10 @@
 (function (root) {
   const SIMX = root.SIMX;
   const {
-    BAL, BASES, CAM_LOOK, CONSUMABLES, CRUST, D, DT, ENEMIES, GIFT_V, GOO, K, LOOT, MOD, ORB, TILE, WEB, WIN, add, addFire, angDiff,
-    armored, atBrink, camAimY, cell, checkFull, clampCam, counted, crustOf, crustSet, dep, dif, ev, faOf, fstat, fuseEnd, gift, gooAt, gripK, hasDrops, has, hidden,
+    BAL, BASES, CAM_LOOK, CONSUMABLES, CRUST, D, DT, ENEMIES, GIFT_V, GOO, K, LOOT, MOD, ORB, TILE, WADE, WEB, WIN, add, addFire, angDiff,
+    armored, atBrink, camAimY, cell, checkFull, clampCam, counted, crustOf, crustSet, dep, dif, ev, faOf, fstat, fuseEnd, gift, gooAt, has, hidden,
     inWater, isCons, lastFloor, logFloor, losClear, move, onLava, onPlate, potion, pushable, reveal, ri, rise, rnd, rollItem, shove,
-    showQueuedMsg, slip, soaked, split, stats, tally, stepDrops, stepFires, stepHazards, stepMonsters, stepProjectiles, stepPyres, thinSet, under, VIEW, wadeK, webAt, who, zoomOf } = SIMX;
+    showQueuedMsg, soaked, split, stats, tally, stepDrops, stepFires, stepHazards, stepMonsters, stepProjectiles, stepPyres, thinSet, under, VIEW, webAt, who, zoomOf } = SIMX;
   // ---------------- hero helpers ----------------
   const heroSt = (S) => stats(S.run.hero, S.meta);
   const heroRoll = (R, h, st) => { const c = rnd(R) * 100 < st.crit; return [Math.max(1, Math.round(st.atk * (0.9 + 0.2 * rnd(R)) * (c ? st.critK : 1) * D.heroDmgK(h))), c]; };
@@ -22,12 +22,11 @@
       for (let j; n > cap && (j = h.bag.indexOf(null)) >= 0; n -= cap) h.bag[j] = Object.assign({}, it, { id: R.nextId++, n: cap }); it.n = n; if (n > cap) return false; }
     const i = h.bag.indexOf(null); if (i < 0) return false; if (!it.id) it.id = R.nextId++; h.bag[i] = it; return true;
   }
-  const killXp = (e, depth, modCount) => Math.round(ENEMIES[e.type].xp * BAL.reward * (1 + 0.3 * (depth - 1)) * (e.elite && !D.BOSSES[e.type] ? 3 + modCount : 1));
   function gainXp(S, R, n) {
-    const h = R.hero, floorLog = R.log && logFloor(R); n = Math.round(n * dif(R, 'xp')); h.xp += n; if (floorLog) floorLog.xp += n;
+    const h = R.hero; n = Math.round(n * dif(R, 'xp')); h.xp += n; if (R.log) logFloor(R).xp += n;
     while (h.xp >= D.xpNeed(h.lvl)) { h.xp -= D.xpNeed(h.lvl); h.lvl++; const C = D.clsOf(h); h.pts += C.grow.pts; h.sp += C.grow.sp;
       for (const a of C.abs) if (a.unlock === h.lvl && !h.ab[a.id]) { h.ab[a.id] = 1; ev(S, { k: 'unlock', x: h.x, y: h.y, id: a.id }); }
-      const st = stats(h, S.meta); h.hp = st.maxHp; if (C.res !== 'rage') h.mp = st.maxMp; ev(S, { k: 'lvl', x: h.x, y: h.y, lvl: h.lvl }); }
+      const st = heroSt(S); h.hp = st.maxHp; if (C.res !== 'rage') h.mp = st.maxMp; ev(S, { k: 'lvl', x: h.x, y: h.y, lvl: h.lvl }); }
     const had = h.mast; D.masteryTake(h); if (!had && h.mast) R.msg = { s: TXT('sim_hero.mastery.msg.s'), t: S.t, d: 4.5 };
   }
   // no invulnerability after a blow (the balance was tuned without it). A dash leaps spikes and lava; against a monster's blow, bolt
@@ -105,7 +104,7 @@
     // blowT: a blow, not a burn's tick (a golem's crust grows back once the blows stop, TASKS 409)
     e.hp -= dmg; e.hitP = e.hitT; e.hitT = S.t; if (kind !== 'burn' && kind !== 'thorns') e.blowT = S.t; if (e.st === 'idle' || e.st === 'home') aggroRoom(R, e); if (e.st === 'lurk') rise(S, R, e);
     const dx = e.x - sx, dy = e.y - sy, d = Math.hypot(dx, dy) || 1, heavy = e.type === 'brute' || ENEMIES[e.type].heavy || e.elite || ENEMIES[e.type].ghost || ENEMIES[e.type].deep || e.st === 'rise' || e.st === 'leap';
-    if (!heavy && !arm) { const kk = kb > 0 && hasDrops(R.map) && pushable(e) && atBrink(R.map, e, sx, sy) ? kb * D.BRINK.kb : kb; e.kbx += dx / d * 300 * kk; e.kby += dy / d * 300 * kk; }
+    if (!heavy && !arm) { const kk = kb > 0 && R.map.cliff && pushable(e) && atBrink(R.map, e, sx, sy) ? kb * D.BRINK.kb : kb; e.kbx += dx / d * 300 * kk; e.kby += dy / d * 300 * kk; }
     if (kind === 'fire' && !ENEMIES[e.type].lava) { e.burn = S.t + 3; e.burnT = S.t; }
     ev(S, Object.assign({ k: 'hit', x: e.x, y: e.y - ENEMIES[e.type].h * 0.5 - 6, type: e.type, n: dmg, ...(kind === 'staffClub' ? { kind } : {}), crit: crit ? 1 : 0, id: e.id, fire: kind === 'fire' ? 1 : 0 }, arm ? { arm: 1, a: Math.atan2(ay - e.y, ax - e.x) } : {}));
     R.freeze = Math.max(R.freeze, crit ? 0.06 : 0.035); R.trauma = Math.min(1, R.trauma + (crit ? 0.22 : 0.12));
@@ -152,7 +151,7 @@
     if (e.type === 'boss_colossus') e.deathPose = { ...e };
     e.deadT = S.t; e.hp = 0; R.kills++; tally(S, R, 'kills'); if (D.BOSSES[e.type]) tally(S, R, 'bosses'); else if (e.elite) tally(S, R, 'elites');
     if (gift(R.hero, 'feast') && R.hero.deadT < 0) { const st = heroSt(S); R.hero.hp = Math.min(st.maxHp, R.hero.hp + st.maxHp * gift(R.hero, 'feast') / 100); } if (counted(e)) { fstat(R).kills++; checkFull(S, R); } R.freeze = Math.max(R.freeze, 0.07); R.trauma = Math.min(1, R.trauma + 0.25);
-    const E = ENEMIES[e.type], nm = e.mods ? e.mods.length : 0; gainXp(S, R, killXp(e, dep(R), nm));
+    const E = ENEMIES[e.type]; const nm = e.mods ? e.mods.length : 0; gainXp(S, R, Math.round(E.xp * BAL.reward * (1 + 0.3 * (dep(R) - 1)) * (e.elite && !D.BOSSES[e.type] ? 3 + nm : 1)));
     if (E.puddle) (R.map.goo = R.map.goo || []).push({ id: R.nextId++, x: e.x, y: e.y, t0: S.t, T: E.puddle.t, r: E.puddle.r, rNow: E.puddle.r });
     if (E.split) split(S, R, e, E);
     // a golem falls apart into a pool of lava (TASKS 409)
@@ -186,7 +185,7 @@
   }
   // a thrown-away item lands on a free neighbouring cell and stays put until the hero has walked away from it and comes back
   function throwAway(R, h, it) {
-    const m = R.map, [tx, ty] = SIMX.footCell(m, h.x, h.y), taken = (x, y) => R.drops.some((p) => Math.floor(p.x / TILE) === x && Math.floor(p.y / TILE) === y);
+    const m = R.map, tx = Math.floor(h.x / TILE), ty = Math.floor(h.y / TILE), taken = (x, y) => R.drops.some((p) => Math.floor(p.x / TILE) === x && Math.floor(p.y / TILE) === y);
     let best = null;
     for (let r = 1; r <= 3 && !best; r++) for (let j = -r; j <= r && !best; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
       const x = tx + i, y = ty + j; if (cell(m, x, y) === 1 && !taken(x, y) && !SIMX.solids(R).some((o) => Math.hypot(o.x - (x * TILE + 16), o.y - (y * TILE + 18)) < o.r + 8)) { best = [x, y]; break; } }
@@ -244,10 +243,9 @@
     if (SIMX.greetHold(R)) { inp = { px: inp.px, py: inp.py }; for (const k in keys) delete keys[k]; }
     // ---- input: 8-way run with accel / decel ----
     const ix = (inp.right ? 1 : 0) - (inp.left ? 1 : 0), iy = (inp.down ? 1 : 0) - (inp.up ? 1 : 0), il = Math.hypot(ix, iy) || 1;
-    const spd = K.RUN * (1 + st.mspd / 100) * (t - h.atkT < (h.atkSlow ?? 0.2) ? 0.55 : 1) * wadeK(m, h) * (webAt(m, h) ? WEB.k : 1) * (gooAt(m, h) ? GOO.k : 1) * (soaked(S, h) ? ORB.slow : 1) * (S.t < (h.chillT ?? -9) ? MOD.frost.slow : 1);
+    const spd = K.RUN * (1 + st.mspd / 100) * (t - h.atkT < (h.atkSlow ?? 0.2) ? 0.55 : 1) * (inWater(m, h) ? WADE : 1) * (webAt(m, h) ? WEB.k : 1) * (gooAt(m, h) ? GOO.k : 1) * (soaked(S, h) ? ORB.slow : 1) * (S.t < (h.chillT ?? -9) ? MOD.frost.slow : 1);
     const app = (v, tg) => { const a = (Math.abs(tg) > Math.abs(v) ? K.ACC : K.DEC) * DT; return v < tg ? Math.min(tg, v + a) : Math.max(tg, v - a); };
-    const grip = gripK(m, h);
-    h.vx = slip(h.vx, app(h.vx, ix / il * spd), grip); h.vy = slip(h.vy, app(h.vy, iy / il * spd), grip);
+    h.vx = app(h.vx, ix / il * spd); h.vy = app(h.vy, iy / il * spd);
     h.aim = Math.atan2(my - (h.y - RIG.shoulder + 8), mx - h.x); h.mx = mx; h.my = my;
     const busy = t - h.atkT < 0.22 || t - h.castT < 0.25;
     const wasBack = h.back, wasFace = h.face;
@@ -289,21 +287,20 @@
     // a hero whose box the ground closed over (a railed bank's edge under his heels, TASKS 1833) could not take a step any way: back to
     // where he last stood free, else the nearest free spot he can walk to in a line (a blind nudge could pass a thin wall, PR 56 review)
     const lk = !m.cliff || onLava(m, h), shut = (x, y) => SIMX.boxHit(m, x, y, K.R, undefined, lk);
-    const fits = (x, y) => !shut(x, y) && losClear(m, h.x, h.y, x, y) && (lk || !SIMX.overLava(m, h.x, h.y, x, y));
-    if (!held && shut(h.x, h.y)) {
-      if (h.fx != null && Math.hypot(h.fx - h.x, h.fy - h.y) <= SIMX.WALL_ESCAPE.reach && fits(h.fx, h.fy)) { h.x = h.fx; h.y = h.fy; }
-      else { const spot = SIMX.nearestSpot(h.x, h.y, fits, SIMX.WALL_ESCAPE); if (spot) [h.x, h.y] = spot; } }
+    if (!held && shut(h.x, h.y)) { const fits = (x, y) => !shut(x, y) && losClear(m, h.x, h.y, x, y) && (lk || !SIMX.overLava(m, h.x, h.y, x, y));
+      if (h.fx != null && Math.hypot(h.fx - h.x, h.fy - h.y) <= 20 && fits(h.fx, h.fy)) { h.x = h.fx; h.y = h.fy; }
+      else for (let k = 2, done = 0; k <= 20 && !done; k += 2) for (let i = 0; i < 8 && !done; i++) { const x = h.x + Math.cos(i * Math.PI / 4) * k, y = h.y + Math.sin(i * Math.PI / 4) * k; if (fits(x, y)) { h.x = x; h.y = y; done = 1; } } }
     const stop = stag && !stag.vx && !stag.vy, ox = h.x, oy = h.y; const [bx, by] = move(m, h, stop ? 0 : mvx * DT, stop ? 0 : mvy * DT, K.R); if (bx) h.vx = 0; if (by) h.vy = 0;
     // a drowned's grab draws the hero a step toward it at an even pace
     if (h.pull) { const P = h.pull, sp = Math.min(P.n / P.T * DT, P.n - P.done); move(m, h, P.x * sp, P.y * sp, K.R); P.done += sp; if (P.done >= P.n - 0.01) h.pull = null; }
-    { const sol = SIMX.solids(R); shove(m, h, K.R, false, sol); if (!held && !dashing) SIMX.propEscape(h, K.R, sol, fits, { x: ox, y: oy }); }
+    shove(m, h, K.R, false, SIMX.solids(R));
     // (only firm ground on foot: a spot taken mid-dash or mid-leap could be over the chasm or the lava, PR 56 review 2)
     if (!dashing && !held && !h.sunk && !onLava(m, h) && !SIMX.chasm(m, Math.floor(h.x / TILE), Math.floor(h.y / TILE)) && !SIMX.boxHit(m, h.x, h.y, K.R, undefined, !m.cliff)) { h.fx = h.x; h.fy = h.y; }
     { const w = webAt(m, h); if (w && h.web !== m.webs.indexOf(w)) ev(S, { k: 'web', x: w.x, y: w.y, i: m.webs.indexOf(w) }); h.web = w ? m.webs.indexOf(w) : -1; }
     { const g = gooAt(m, h); if (g && h.gooIn !== g.id) ev(S, { k: 'goo', x: h.x, y: h.y }); h.gooIn = g ? g.id : -1; }
     m.goo = (m.goo || []).filter((g) => t < g.t0 + g.T); for (const g of m.goo) g.rNow = g.r * Math.min(1, (g.t0 + g.T - t) / GOO.dry);
     const moved = Math.hypot(h.x - ox, h.y - oy);
-    { const k = SIMX.footKey(m, h.x, h.y); if (m.cells[k] === 1) h.safe = [h.x, h.y]; }   // (firm ground to climb back onto, TASKS 476)
+    { const k = Math.floor(h.y / TILE) * m.W + Math.floor(h.x / TILE); if (m.cells[k] === 1) h.safe = [h.x, h.y]; }   // (firm ground to climb back onto, TASKS 476)
     if (moved > 0.02 && dashing) SIMX.hitProps(S, R, h.x, h.y, K.R, undefined, undefined, true);
     if (moved > 0.02) {
       const hits = R.propHit || (R.propHit = {});
@@ -317,7 +314,7 @@
         hits[id] = S.t; ev(S, { k: 'prop', x: fx, y: d.y, i: id, n: d.n, mat: fungus ? 'fungus' : D.PROP_MAT[d.n] || 'bone', scale: d.s || 1, touch: 1, s: h.x < d.x ? 1 : -1 });
       });
     }
-    if (moved > 0.02 && !dashing) { const b = Math.floor(h.gp / Math.PI); h.dist += moved; h.gp = (h.gp || 0) + moved / heroStepLen(h, Math.abs(h.x - ox) / moved) * Math.PI; if (Math.floor(h.gp / Math.PI) !== b) ev(S, { k: 'step', x: h.x, y: h.y, wet: inWater(m, h), mat: SIMX.deckAt(m, Math.floor(h.y / TILE) * m.W + Math.floor(h.x / TILE)) ? 'wood' : inWater(m, h) ? D.waterFeetOf(m).stepMat : 'stone' }); }
+    if (moved > 0.02 && !dashing) { const b = Math.floor(h.gp / Math.PI); h.dist += moved; h.gp = (h.gp || 0) + moved / heroStepLen(h, Math.abs(h.x - ox) / moved) * Math.PI; if (Math.floor(h.gp / Math.PI) !== b) ev(S, { k: 'step', x: h.x, y: h.y, wet: inWater(m, h), mat: SIMX.deckAt(m, Math.floor(h.y / TILE) * m.W + Math.floor(h.x / TILE)) ? 'wood' : inWater(m, h) ? 'water' : 'stone' }); }
     const Cl = D.clsOf(h), weapon = BASES[st.wtype], shoots = (Cl.shoots || []).includes(st.wtype);
     const staffClub = shoots && weapon?.club;
     if (inp.press && !S.eatPress && (h.cd.staffClub ?? 0) <= t) {
@@ -453,6 +450,6 @@
     for (const i of [0, 1]) { R.camV[i] += (36 * (tg[i] - R.cam[i]) - 12 * R.camV[i]) * DT; R.cam[i] += R.camV[i] * DT; } }
 
   Object.assign(SIMX, {
-    heroSt, heroRoll, RIG, stepLen, heroStepLen, hand, bagAdd, gainXp, killXp, hurtHero, killHero, heroHit, hitEnemy, aggroRoom, DOOM, landOf, killEnemy, throwAway, POT, drop, dropPotion,
+    heroSt, heroRoll, RIG, stepLen, heroStepLen, hand, bagAdd, gainXp, hurtHero, killHero, heroHit, hitEnemy, aggroRoom, DOOM, landOf, killEnemy, throwAway, POT, drop, dropPotion,
     stepPlay, fellRetryHint, fellRetryShown, FELL_RETRY_KEYS, FELL_RETRY_KEY_NAMES });
 })(typeof window !== 'undefined' ? window : globalThis);

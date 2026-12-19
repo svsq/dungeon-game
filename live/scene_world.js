@@ -3,17 +3,10 @@
 (function () {
   const SCX = window.SCX, {
     ARCH, ARROW_H, BAKE, BLOOD, BRIDGE, CANDLE, D, DECK, DEDGE, DOOR, FALL_DROP, FOLK0, GLOW, GOLD_TINT, HERO, L, M, OCC_SOLIDS, PIX, PROP_BAS,
-    PROP_H, SC, JET_BOX, chestLook, chestOpenT, chestRecoil, chestOpening, mimicShut, debris, DEBRIS_END, coffinOpen, statueSlide, SRC_DIR, SRC_KIND, SS, STAND, standOf, SZ, TABLE_WICKS, TAU, TILE, TOP_LIFT, TRAP_SPIKE, cliffTex, crustTex,
-    archNear, archWalk, bankTex, deathOf, decalSize, deepTex, drawCart, drawDrop, drawEnemy, drawFolk, drawFolkRig, drawHero, drawProp, emitted, fallU, flameAt, knockOf, lavaGlowTex, lavaTex, lavaUnder, openTex,
-    rnd, sinkOf, topTint, topUniforms, torchCol, waterTex, zoneAt } = SCX;
+    PROP_H, SC, chestLook, chestOpenT, chestRecoil, chestOpening, mimicShut, debris, DEBRIS_END, coffinOpen, statueSlide, SRC_DIR, SRC_KIND, SS, STAND, SZ, TABLE_WICKS, TAU, TILE, TOP_LIFT, TRAP_HOLE, TRAP_SPIKE, cliffTex, crustTex,
+    archNear, archWalk, deathOf, deepTex, drawCart, drawDrop, drawEnemy, drawFolk, drawFolkRig, drawHero, drawProp, emitted, fallU, flameAt, knockOf, lavaGlowTex, lavaTex, lavaUnder, openTex,
+    rnd, sinkOf, topTint, torchCol, waterTex, zoneAt } = SCX;
   const HERO_RIM = { x: 0, y: 0 };
-  // the cave's water over a wading hero's shins: its foam line and its body (a look's water takes its own lip and shallows)
-  const CAVE_WADE = { foam: [0.62, 0.84, 0.86], body: [0.07, 0.3, 0.42] };
-  // what a broken prop leaves on the floor: [material, pieces, spread, the seed's weights on x and y]. A broken bookcase (TASKS 1852)
-  // goes to planks as a crate's, wider, the books it held lying among them; a floor look's breakable as its record says (data_looks.js `breaks`)
-  const isShelf = (d) => d.n === 'bookshelf' && d.secret !== undefined, LOOK_DEBRIS_SEED = [3, 7];
-  const OWN_DEBRIS = { wreck_cv: () => ['wreck', 14, 1.8, 5, 3], bookshelf: (d) => (isShelf(d) ? ['wood', 12, 1.6, 7, 5] : null) };
-  const debrisOf = (m, d) => { if (OWN_DEBRIS[d.n]) return OWN_DEBRIS[d.n](d); const B = D.floorLookOf(m).breaks[d.n]; return B ? [...B.debris, ...LOOK_DEBRIS_SEED] : null; };
   // a colossus's crack in local (along, across) world px, one shape for the wind-up's hairlines and the split that runs (TASKS 1749):
   // kinks, side branches, chips and lifted bits of tile hashed on the colossus and its aim, its width widest at the feet
   // (cached per crack or per winding colossus, not per frame: a weak map, as the render may not write the sim's objects)
@@ -109,46 +102,40 @@
     if (lavaCells.length) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of lavaCells) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
       lavaBox = [(x0 - 1) * TILE, (y0 - 1) * TILE, (x1 - x0 + 3) * TILE, (y1 - y0 + 3) * TILE]; lavaXf = G.xf(sx(lavaBox[0]), sy(lavaBox[1]), lavaBox[2], lavaBox[3]);
       G.draw(lavaP(), lavaU(0), lavaXf); G.blend('emit'); G.draw(lavaP(), lavaU(2), lavaXf); G.blend(); }
-    // a look's own water (data_looks.js `water`) is drawn as a cave's is, in one pass over the view, in its colours (LOOK_WATER)
-    const LW = SCX.drawnLook(m).water, waterRooms = new Map(), caveW = !!B.cave, viewW = caveW || !!LW, frozen = !!LW && LW.frozen;
+    const waterRooms = new Map(), caveW = !!B.cave;
     // a cave's water runs through the rock between its halls: one pass over the whole view, unclipped. The fires it reflects are
     // the ones over the view taken in map order, not by distance to the camera, so a reflection never pops as the camera moves
-    if (viewW && (m.water.length || m.deep)) { const box = [Math.floor(cx / TILE - 1) * TILE, Math.floor(cy / TILE - 1) * TILE, SCX.VW + 3 * TILE, SCX.VH + 3 * TILE];
+    if (caveW && (m.water.length || m.deep)) { const box = [Math.floor(cx / TILE - 1) * TILE, Math.floor(cy / TILE - 1) * TILE, SCX.VW + 3 * TILE, SCX.VH + 3 * TILE];
       const fires = TL.filter((f) => f[0] > box[0] - 40 && f[0] < box[0] + box[2] + 40 && f[1] + 44 > box[1] - 80 && f[1] + 44 < box[1] + box[3] + 80).sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(0, 16);
       while (fires.length < 16) fires.push([0, 0, 0, [0, 0, 0], 0]);
       const cwU = { u_t: t, u_mask: waterTex(m), u_deep: deepTex(m), u_box: box, u_map: [MW, MH],
         u_fire: fires.flatMap((f) => [f[0], f[1], f[2], f[4]]), u_fireCol: fires.flatMap((f) => f[3]) }, cwX = G.xf(sx(box[0]), sy(box[1]), box[2], box[3]);
-      const P = LW ? L.P.lookwater : L.P.cavewater;
-      if (LW) Object.assign(cwU, { u_bank: bankTex(m), u_open: openTex(m), u_shallow: LW.shallow, u_deepc: LW.deep, u_lip: LW.lip, u_brink: LW.brink,
-        u_streak: LW.streak, u_snow: LW.snow, u_see: LW.see, u_bankK: LW.bank, u_shine: LW.shine, u_flow: LW.flow, u_own: LW.own, u_frozen: frozen ? 1 : 0,
-        u_lipGlow: LW.lipGlow, u_rag: LW.rag, u_drips: LW.drips, u_lipW: LW.lipW, u_lipTop: LW.lipSides === 'top' ? 1 : 0, u_wet: LW.wet });
-      G.draw(P, Object.assign(cwU, { u_emit: 0 }), cwX); G.blend('emit'); G.draw(P, Object.assign(cwU, { u_emit: 1 }), cwX); G.blend(); }
-    if (!viewW) for (const k of m.water || []) {
+      G.draw(L.P.cavewater, Object.assign(cwU, { u_emit: 0 }), cwX); G.blend('emit'); G.draw(L.P.cavewater, Object.assign(cwU, { u_emit: 1 }), cwX); G.blend(); }
+    if (!caveW) for (const k of m.water || []) {
       const x = k % m.W, y = Math.floor(k / m.W), id = DUNGEON.roomAt(m, (x + 0.5) * TILE, (y + 0.5) * TILE);
       const b = waterRooms.get(id) || [x, y, x, y]; b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); waterRooms.set(id, b);
     }
     for (const [id, [x0, y0, x1, y1]] of waterRooms) {
       if ((x1 + 2) * TILE < cx || (x0 - 1) * TILE > cx + SCX.VW || (y1 + 2) * TILE < cy || (y0 - 1) * TILE > cy + SCX.VH) continue;
-      const waterBox = [(x0 - 1) * TILE, (y0 - 1) * TILE, (x1 - x0 + 3) * TILE, (y1 - y0 + 3) * TILE], room = m.rooms[id], b = room?.zone ? D.BIOMES[room.zone] : SCX.drawnBiome(m);
+      const waterBox = [(x0 - 1) * TILE, (y0 - 1) * TILE, (x1 - x0 + 3) * TILE, (y1 - y0 + 3) * TILE], room = m.rooms[id], b = D.BIOMES[room?.zone || m.biome];
       const fires = TL.slice().sort((a, b) => Math.hypot(a[0] - (x0 + x1) * TILE / 2, a[1] - (y0 + y1) * TILE / 2) - Math.hypot(b[0] - (x0 + x1) * TILE / 2, b[1] - (y0 + y1) * TILE / 2)).slice(0, 8);
       while (fires.length < 8) fires.push([0, 0, 0, [0, 0, 0], 0]);
       G.draw(L.P.pool, { u_t: t, u_mask: waterTex(m), u_deep: deepTex(m), u_box: waterBox, u_map: [MW, MH], u_col: b.water || [0.07, 0.1, 0.12],
         u_room: room ? [room.x * TILE, room.y * TILE, (room.x + room.w) * TILE, (room.y + room.h) * TILE] : [0, 0, MW, MH],
         u_fire: fires.flatMap((f) => [f[0], f[1], f[2], f[4]]), u_fireCol: fires.flatMap((f) => f[3]) }, G.xf(sx(waterBox[0]), sy(waterBox[1]), waterBox[2], waterBox[3]));
     }
-    if (!viewW) for (const k of m.waterBridges || []) { const x = (k % m.W + 0.5) * TILE, y = (Math.floor(k / m.W) + 0.5) * TILE; if (!vis(x, y)) continue;
+    if (!caveW) for (const k of m.waterBridges || []) { const x = (k % m.W + 0.5) * TILE, y = (Math.floor(k / m.W) + 0.5) * TILE; if (!vis(x, y)) continue;
       const n = rnd(k, 3) < 0.35 ? 'water_stone_b' : 'water_stone_a', [w, hh] = SZ(n), jx = Math.round((rnd(k, 5) - 0.5) * 4) * 2;
       L.shadow(sx(x + jx), sy(y + hh / 2), w * 0.45, 4, 0.5); drawProp(n, sx(x + jx), sy(y) + hh / 2, { flip: rnd(k, 9) < 0.5, u: { grade: [0.85, 0.72, 0, 1] } }); }
     const wetSet = SIM.Q.waterSet(m);
     const dryCrossings = new Set((m.crossings || []).filter((c) => c.kind === 'bridge' || c.kind === 'ford').flatMap((c) => c.cells));
-    const drops = SCX.dropCells(m), inWet = (x, y) => { const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE), k = cy * m.W + cx; return (SIM.Q.cell(m, cx, cy) === 6 && !drops.has(k)) || wetSet.has(k); };
+    const inWet = (x, y) => { const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE); return SIM.Q.cell(m, cx, cy) === 6 || wetSet.has(cy * m.W + cx); };
     const ev2 = (v) => Math.round(v / 2) * 2;
     // rings spreading slowly round whatever stands in the water
-    // (nothing rings on ice)
-    const ripple = (x, y, r, sd, a = 0.28) => { if (frozen) return; for (let k = 0; k < 2; k++) { const ph = (t * 0.42 + k * 0.5 + rnd(sd, 3)) % 1, q = r * (0.55 + 0.9 * ph);
+    const ripple = (x, y, r, sd, a = 0.28) => { for (let k = 0; k < 2; k++) { const ph = (t * 0.42 + k * 0.5 + rnd(sd, 3)) % 1, q = r * (0.55 + 0.9 * ph);
       L.ring(sx(x), sy(y), q, q * 0.38, [0.55, 0.82, 0.84], a * Math.sin(Math.PI * ph), 0.16); } };
     // a stream's water breaks white on a post or a stone it runs past
-    const spray = (x, y, sd) => { const k = Math.floor(y / TILE) * m.W + Math.floor(x / TILE); if (frozen || m.waterFlow[k] === undefined) return;
+    const spray = (x, y, sd) => { const k = Math.floor(y / TILE) * m.W + Math.floor(x / TILE); if (m.waterFlow[k] === undefined) return;
       for (let j = 0; j < 4; j++) { const ph = (t * 1.4 + rnd(sd, j)) % 1; L.solid(ev2(sx(x) + (rnd(sd, j + 4) - 0.5) * 18), ev2(sy(y) - 2 - 7 * Math.sin(Math.PI * ph)), 2, 2, [0.8, 0.92, 0.92], 0, 0, 0, 0.7 * (1 - ph)); } };
     // a ford of flat stepping stones, one to a cell, each a little off the grid, the water ringing round it
     const fordStones = (c) => { for (const k of c.cells) { const n = rnd(k, 3) < 0.4 ? 'ford_b' : 'ford_a', [w, hh] = SZ(n), x = (k % m.W + 0.5) * TILE + ev2((rnd(k, 5) - 0.5) * 8), y = (Math.floor(k / m.W) + 0.5) * TILE + ev2((rnd(k, 6) - 0.5) * 6);
@@ -178,9 +165,7 @@
     // a plank crossing: one board at a time across the way with a dark gap between, each a little off in length, place, slant and
     // tone. A bridge stands high and sags towards its middle, casts its shadow and its reflection on the water below, and its rope
     // rails run on short stakes between thick posts at its ends; a plank walk lies low on stilts with no rails
-    // (a look's drop is crossed by a plank deck laid low over it, no rails, stilts nor iron: data_looks.js `chasm`)
-    const lookDeck = (c) => !!c.chasm && !!SCX.drawnLook(m).chasm;
-    const planks = (c, band) => { const hor = c.axis === 'x', [u0, u1, v0] = c.span, deck = lookDeck(c), bridge = c.kind === 'bridge' && !deck, T = TILE, sd = c.cells[0], iron = !deck && (!!c.lava || !!c.chasm);
+    const planks = (c, band) => { const hor = c.axis === 'x', [u0, u1, v0] = c.span, bridge = c.kind === 'bridge', T = TILE, sd = c.cells[0], iron = !!c.lava || !!c.chasm;
       const A0 = u0 * T - 6, len = (u1 - u0 + 1) * T + 12, B0 = v0 * T, BW = 2 * T, n = Math.max(3, Math.round(len / BRIDGE.pitch)), pitch = len / n;
       // (a chain bridge gives under the hero, TASKS 466: the boards by him dip and tremble with his steps)
       // (how much he is on it, by where he stands across the deck and along it, TASKS 1050: decided by his cell, the deck already sagged
@@ -208,7 +193,7 @@
       for (const p of c.posts || []) if (inWet(p.x, p.y + 6)) { ripple(p.x, p.y + 2, 16, p.x + p.y); for (let k = 0; k < 6; k++) { const dx = ev2(Math.sin(t * 1.5 + p.x * 0.1 + k * 1.1) * 1.6);
         L.solid(ev2(sx(p.x)) - 6 + dx, ev2(sy(p.y)) + 4 + k * 4, 12, 4, [0.18, 0.11, 0.07], 0, 0, 0, 0.26 * (1 - k / 6)); } }
       // a plank walk's stilts into the water along its near edge
-      if (!bridge && !deck) for (let i = 0; i < boards.length; i += 3) for (const b of hor ? [B0 + BW + 1] : [B0 + 3, B0 + BW - 3]) { const q = boards[i], [X, Y] = P(q.a, b);
+      if (!bridge) for (let i = 0; i < boards.length; i += 3) for (const b of hor ? [B0 + BW + 1] : [B0 + 3, B0 + BW - 3]) { const q = boards[i], [X, Y] = P(q.a, b);
         if (inWet(hor ? q.a : b, hor ? b + 4 : q.a + 4)) ripple(hor ? q.a : b, hor ? b + 4 : q.a + 4, 9, q.a + b, 0.22); L.solid(X - 2, Y - 2, 4, 8, [0.12, 0.07, 0.045]); }
       // the beams under the boards: along the near edge of a deck across the screen, along both sides of one running down it
       if (hor) for (const q of boards) { const [X, Y] = P(q.a, B0 + BW + 2, q.z); L.solid(X - pitch / 2 - 1, Y - 2, pitch + 2, 5, [0.12, 0.07, 0.045]); }
@@ -315,9 +300,8 @@
     if (window.ASSETS.sanct_circle) for (const q of m.circles || []) if (vis(q.x, q.y)) { const d = 4.2 * TILE; L.sprite('sanct_circle', sx(q.x) - d / 2, sy(q.y) - d / 2, { w: d, h: d, u: q.used ? { grade: [0.5, 0.7, 0, 1] } : undefined }); }
     // spike traps: a 2×2-cell plate on the ground; its spikes stand in the Y-sorted band (they have height)
     // on the magma's basalt the crypt's grey masonry plate read as a tile (TASKS 456): it goes dark and dull, a hot glint in each hole
-    const TRAP = D.floorLookOf(m).trap;
-    for (const tp of m.traps) if (vis(tp.x, tp.y)) { L.sprite(TRAP.plate, sx(tp.x - TILE), sy(tp.y - TILE), { w: 2 * TILE, h: 2 * TILE, u: { grade: m.cliff ? [0.35, 0.9, 0, 1.05] : TRAP.grade } });
-      if (m.cliff) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const bx = tp.x - TILE + TRAP.holes.x[i] * 2 * TILE, by = tp.y - TILE + TRAP.holes.y[j] * 2 * TILE, br = 0.75 + 0.25 * Math.sin(GT * 1.3 + i * 2.1 + j * 3.7 + tp.x);
+    for (const tp of m.traps) if (vis(tp.x, tp.y)) { L.sprite('trap_plate', sx(tp.x - TILE), sy(tp.y - TILE), { w: 2 * TILE, h: 2 * TILE, u: m.cliff ? { grade: [0.35, 0.9, 0, 1.05] } : undefined });
+      if (m.cliff) for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const bx = tp.x - TILE + TRAP_HOLE.x[i] * 2 * TILE, by = tp.y - TILE + TRAP_HOLE.y[j] * 2 * TILE, br = 0.75 + 0.25 * Math.sin(GT * 1.3 + i * 2.1 + j * 3.7 + tp.x);
         for (const [dx, dy] of TRAP_SPIKE) L.glow(sx(bx + dx), sy(by + dy), 4, [1, 0.32, 0.06], 0.6 * br, 2.4); } }
     // the magma caves' falling rocks (TASKS 406): the rock's shadow grows on the floor over its warning (the rock drops in the Y band),
     // the rubble it leaves lies a moment after
@@ -326,18 +310,20 @@
     for (const e of ST.ev) { const a = GT - e.t; if (e.k !== 'rockfall' || a < 0 || a >= 2.4 || !vis(e.x, e.y)) continue; const [w0, h0] = SZ('dc_rubble'), k = 56 / Math.max(w0, h0);
       L.sprite('dc_rubble', sx(e.x) - w0 * k / 2, sy(e.y) - h0 * k / 2 + 2, { w: w0 * k, h: h0 * k, u: { alpha: 1 - SS(1.4, 2.4, a) } }); }
     // spilt coins are baked into the floor; stamped again as emitters so the fire's orange can't take their yellow
-    const brokenPots = R.pots.filter((p) => p.hp <= 0 && p.kind !== 'gold' && p.kind !== 'goldpile' && vis(p.x, p.y) && !SIM.Q.hidden(m, p)), brokenDecor = m.decor.filter((d) => d.broken && debrisOf(m, d) && vis(d.x, d.y)), brokenShelves = brokenDecor.filter(isShelf);
+    const brokenPots = R.pots.filter((p) => p.hp <= 0 && p.kind !== 'gold' && p.kind !== 'goldpile' && vis(p.x, p.y) && !SIM.Q.hidden(m, p)), brokenWrecks = m.decor.filter((d) => d.n === 'wreck_cv' && d.broken && vis(d.x, d.y)), brokenShelves = m.decor.filter((d) => d.n === 'bookshelf' && d.secret !== undefined && d.broken && vis(d.x, d.y));
     const potDebris = (p, air) => { const wood = p.kind === 'barrel' || p.kind === 'crate'; debris(sx(p.x), sy(p.y), p.x * 3 + p.y * 7, GT - (p.brokeT ?? -9), wood ? 'wood' : 'clay', wood ? 8 : 6, 1, air, (dx, dy) => inWet(p.x + dx, p.y + dy), t); };
-    const decorDebris = (d, air) => { const [mat, n, spread, sx0, sy0] = debrisOf(m, d); debris(sx(d.x), sy(d.y), d.x * sx0 + d.y * sy0, GT - (d.brokeT ?? -9), mat, n, spread, air, (dx, dy) => inWet(d.x + dx, d.y + dy), t); };
+    const wreckDebris = (d, air) => debris(sx(d.x), sy(d.y), d.x * 5 + d.y * 3, GT - (d.brokeT ?? -9), 'wreck', 14, 1.8, air, (dx, dy) => inWet(d.x + dx, d.y + dy), t);
+    // a broken bookcase (TASKS 1852): its planks as a crate's, wider, and the books it held lying among them once they have fallen
+    const shelfDebris = (d, air) => debris(sx(d.x), sy(d.y), d.x * 7 + d.y * 5, GT - (d.brokeT ?? -9), 'wood', 12, 1.6, air, (dx, dy) => inWet(d.x + dx, d.y + dy), t);
     const BOOK_COL = [[0.45, 0.1, 0.08], [0.12, 0.2, 0.4], [0.3, 0.32, 0.12], [0.38, 0.24, 0.12]];
     const shelfBooks = (d) => { const al = SS(0.75, 1.05, GT - (d.brokeT ?? -9)); if (al <= 0) return; const sd = d.x * 3 + d.y;
       for (let j = 0; j < 9; j++) { const bx = sx(d.x) + (rnd(sd, j) - 0.5) * 88, by = sy(d.y) - 2 + rnd(sd, j + 9) * 16, rot = (rnd(sd, j + 18) - 0.5) * 2.4, w = 9 + 3 * rnd(sd, j + 27), hh = 6 + 2 * rnd(sd, j + 36), col = BOOK_COL[j % 4];
         L.shadow(bx, by + 3, w * 0.6, 2.5, 0.35 * al); L.solid(ev2(bx), ev2(by), w, hh, col, rot, w / 2, hh / 2, al); L.solid(ev2(bx), ev2(by), w, 1.5, [0.75, 0.68, 0.52], rot, w / 2, hh / 2 - 1, 0.7 * al); } };
     for (const p of brokenPots) potDebris(p, false);
-    for (const d of brokenDecor) decorDebris(d, false);
-    for (const d of brokenShelves) shelfBooks(d);
-    for (const d of m.decals) if (d.n === 'dc_coins' && vis(d.x, d.y) && !SIM.Q.hidden(m, d)) { const [w, h] = decalSize(d);
-      emitted((a) => L.sprite(d.n, sx(d.x) - w / 2, sy(d.y) - h / 2, { w, h, flip: !!d.f, u: { alpha: 0.92 * a, tint: GOLD_TINT } })); }
+    for (const d of brokenWrecks) wreckDebris(d, false);
+    for (const d of brokenShelves) { shelfDebris(d, false); shelfBooks(d); }
+    for (const d of m.decals) if (d.n === 'dc_coins' && vis(d.x, d.y) && !SIM.Q.hidden(m, d)) { const [w0, h0] = SZ(d.n), k = 40 * d.s / Math.max(w0, h0);
+      emitted((a) => L.sprite(d.n, sx(d.x) - w0 * k / 2, sy(d.y) - h0 * k / 2, { w: w0 * k, h: h0 * k, flip: !!d.f, u: { alpha: 0.92 * a, tint: GOLD_TINT } })); }
     // flat decor (bones) and blood / scorch decals from events
     for (const d of m.decor) if (!d.wall && d.n === 'bones' && vis(d.x, d.y) && !hid(d)) drawProp('bones', sx(d.x), sy(d.y), { dy: 6 });
     for (const E of R.events || []) if (E.id === 'blood' && vis(E.x, E.y)) { const [w0, h0] = SZ('dc_blood'), k = 92 / Math.max(w0, h0); L.sprite('dc_blood', sx(E.x) - w0 * k / 2, sy(E.y) + 4 - h0 * k / 2, { w: w0 * k, h: h0 * k, u: { alpha: 0.8 } }); }
@@ -388,16 +374,16 @@
     // a top wall's found opening is a way cut through the masonry (TASKS 1682): the stone of its jambs on either side, a worn sill
     // at its foot and the way darkening as it goes in, not a hole with the room's floor running on through it
     (m.secrets || []).forEach((q) => { if (!q.open || q.dir !== 'u' || !vis(q.x, q.y)) return; const xs = q.wall.map((c) => c[0]), ys = q.wall.map((c) => c[1]), ink = [0.02, 0.015, 0.02];
-      const x0 = sx(Math.min(...xs) * TILE), x1 = sx((Math.max(...xs) + 1) * TILE), y0 = sy(Math.min(...ys) * TILE), y1 = sy((Math.max(...ys) + 1) * TILE), w = x1 - x0, hh = y1 - y0, TSW = SCX.drawnLook(m).tile.wall;
+      const x0 = sx(Math.min(...xs) * TILE), x1 = sx((Math.max(...xs) + 1) * TILE), y0 = sy(Math.min(...ys) * TILE), y1 = sy((Math.max(...ys) + 1) * TILE), w = x1 - x0, hh = y1 - y0, TSW = 224;
       for (let k = 0; k < 8; k++) L.solid(x0, y0 + k * hh / 8, w, hh / 8, ink, 0, 0, 0, 0.42 * (1 - k / 8));
       for (const [jx, lit] of [[x0, 0], [x1 - 8, 1]]) { const u0 = ((jx - sx(0)) % TSW) / TSW;
         L.sprite(B.wall, jx, y0, { w: 8, h: hh, src: [u0, 0, u0 + 8 / TSW, hh / TSW], u: { grade: [0.9, lit ? 1.3 : 0.45, 0, 1], tint: [B.tint[0], B.tint[1], B.tint[2], 1] } });
         L.solid(lit ? jx - 2 : jx + 8, y0, 2, hh, ink, 0, 0, 0, 0.7); if (lit) L.solid(jx, y0, 2, hh, [0.95, 0.85, 0.7], 0, 0, 0, 0.2); }
-      const TST = SCX.drawnLook(m).tile.top, u1 = ((x0 - sx(0)) % TST) / TST; L.sprite(B.top, x0 - 2, y1 - 6, { w: w + 4, h: 6, src: [u1, 0, u1 + (w + 4) / TST, 6 / TST], u: topUniforms(B, 0.9) });
+      const u1 = ((x0 - sx(0)) % 96) / 96; L.sprite(B.top, x0 - 2, y1 - 6, { w: w + 4, h: 6, src: [u1, 0, u1 + (w + 4) / 96, 6 / 96], u: { grade: [0.55, TOP_LIFT * 0.9, 0, 1], tint: topTint(B) } });
       L.solid(x0 - 2, y1 - 6, w + 4, 2, [0.9, 0.8, 0.65], 0, 0, 0, 0.18); L.solid(x0 - 2, y1, w + 4, 2, ink, 0, 0, 0, 0.5); });
     // a secret's loose flagstone: the floor's own stone standing a hair proud of its neighbours; it sinks when stepped on
     // (ambush plates are gone, TASKS 320; only secrets use it now)
-    const flagstone = (P, down, crack) => { const z = zoneAt(m, P.cx, P.cy), Z = D.BIOMES[z], TS = SCX.drawnLook(m).tile.floor, X = P.cx * TILE, Yw = P.cy * TILE, u0 = (X % TS) / TS, v0 = (Yw % TS) / TS, lift = 1.5 * (1 - down) - down;
+    const flagstone = (P, down, crack) => { const z = zoneAt(m, P.cx, P.cy), Z = D.BIOMES[z], TS = 288, X = P.cx * TILE, Yw = P.cy * TILE, u0 = (X % TS) / TS, v0 = (Yw % TS) / TS, lift = 1.5 * (1 - down) - down;
       const ink = [0.02, 0.015, 0.02], X0 = sx(X) + 2, Y0 = sy(Yw) + 2, S0 = TILE - 4;
       L.solid(X0, Y0 + S0 - 1, S0, 3, ink, 0, 0, 0, 0.45 + 0.3 * down);
       // a cave's floor is the CAVE bake's own (gradient maps, noise, moss), not the floor tile: the stone is cut from the baked map
@@ -429,22 +415,14 @@
     for (const egg of R.eggs || []) if (egg.hp > 0 && vis(egg.x, egg.y)) Y.push([egg.y, () => { const [w, h] = SZ('spider_eggs'), left = egg.hatchT - GT, beat = 3 + 9 * SS(2, 0, left);
       const stir = Math.sin((GT - egg.t0) * beat) > 0.55 ? 2 : 0, lean = left < 1 && Math.sin((GT - egg.t0) * 23) > 0.3 ? 2 : 0;
       L.shadow(sx(egg.x), sy(egg.y), w / 2, 5, 0.5); L.sprite('spider_eggs', sx(egg.x) - w / 2 + lean, sy(egg.y) - h - stir, { w, h }); }]);
-    // a pour of water (JET) from its mouth down to the water under it, `size` a fountain's pour's; frozen, an icicle. Its anchor at the mouth
-    const pourDown = (x, mouth, water, seed, size, anchor) => { const [bw, bh] = JET_BOX, xf = G.xf(sx(x) - bw / 2, sy(mouth), bw, bh);
-      G.draw(L.P.jet, { u_t: t, u_seed: seed, u_fall: water - mouth, u_size: size, u_frozen: frozen ? 1 : 0 }, xf);
-      L.anchor(anchor, [sx(x), sy(mouth)], [xf[6] + xf[0] * 0.5, xf[7]], 2); };
-    const basin = LW ? LW.basin : 'water_basin';
-    for (const q of m.waterFeatures || []) if (q.kind === 'fountain' && vis(q.x, q.y)) { const top = m.rooms[q.room].y * TILE, [bw, bh] = SZ(basin), foot = top + 36;
+    for (const q of m.waterFeatures || []) if (q.kind === 'fountain' && vis(q.x, q.y)) { const top = m.rooms[q.room].y * TILE, [bw, bh] = SZ('water_basin'), foot = top + 36;
       Y.push([foot, () => {
-        L.shadow(sx(q.x), sy(foot - 2), bw * 0.45, 6, 0.6); L.sprite(basin, sx(q.x) - bw / 2, sy(foot) - bh, { w: bw, h: bh });
+        L.shadow(sx(q.x), sy(foot - 2), bw * 0.45, 6, 0.6); L.sprite('water_basin', sx(q.x) - bw / 2, sy(foot) - bh, { w: bw, h: bh });
         // the pour: from the mask's mouth (a quarter up its plate) to the basin's water, a third down the basin
-        pourDown(q.x, top - 9 - SZ('water_spout')[1] * 0.3, foot - bh * 0.62, q.room, 1, 'water_source');
+        const mouth = top - 9 - SZ('water_spout')[1] * 0.3, water = foot - bh * 0.62, xf = G.xf(sx(q.x) - 24, sy(mouth), 48, 64);
+        G.draw(L.P.jet, { u_t: t, u_seed: q.room, u_fall: water - mouth, u_wide: 0 }, xf);
+        L.anchor('water_source', [sx(q.x), sy(mouth)], [xf[6] + xf[0] * 0.5, xf[7]], 2);
       }]); }
-    // a leak: a trickle out of its hole's lower lip down the wall's face into the puddle at its foot (its look's waters set how thin
-    // and where the lip is); it stands at the wall's foot, behind whoever wades the puddle
-    const leak = ((SCX.drawnLook(m).waters || {}).kinds || {}).leak;
-    if (leak) for (const q of m.waterFeatures || []) if (q.kind === 'leak' && vis(q.x, q.y)) { const foot = q.wallY * TILE;
-      Y.push([foot + 1, () => pourDown(q.x, foot - q.lift - SZ(q.hole)[1] * leak.lip, foot + leak.landing, q.cell % 97, leak.pour, 'water_leak')]); }
     // the magma caves' sources: a fall down the back wall, a breach at its foot, a vent in the lava (MAGMA_SRC)
     const lavaSrc = (q) => { const kind = { fall: 0, breach: 1, vent: 2 }[q.kind], cx = q.x + (q.w - 1) * TILE / 2, bw = Math.max(96, q.w * TILE * 0.36 + 44), box = [cx - bw, q.y - 270, bw * 2, 330];
       return kind === undefined || !vis(q.x, q.y) ? null : { box, xf: G.xf(sx(box[0]), sy(box[1]), box[2], box[3]),
@@ -453,10 +431,9 @@
       G.draw(L.P.magmasrc, Object.assign(U, { u_mode: 0 }), xf); G.blend('emit'); G.draw(L.P.magmasrc, Object.assign(U, { u_mode: 1 }), xf); G.blend();
       L.anchor('magma_' + q.kind, [sx(q.x), sy(q.y)], [xf[6] + xf[0] * (q.x - box[0]) / box[2], xf[7] + xf[4] * (q.y - box[1]) / box[3]], 2); }
     // a cave's sources: a fall down a top wall, a breach in a side wall, a spring under the rock (CAVE_SRC)
-    // (frozen, a spring under the ice has nothing to show; a fall and a breach stand as ice where they poured)
-    for (const q of m.waterFeatures || []) { const kind = SRC_KIND[q.kind]; if (kind === undefined || !vis(q.x, q.y) || frozen && kind === SRC_KIND.spring) continue;
+    for (const q of m.waterFeatures || []) { const kind = SRC_KIND[q.kind]; if (kind === undefined || !vis(q.x, q.y)) continue;
       const box = kind ? [q.x - 48, q.y - 48, 96, 96] : [q.x - 48, q.y - 100, 96, 150], xf = G.xf(sx(box[0]), sy(box[1]), box[2], box[3]);
-      const U = { u_t: t, u_open: openTex(m), u_water: waterTex(m), u_wet: 1, u_map: [MW, MH], u_box: box, u_src: [q.x, q.y], u_dir: SRC_DIR[q.dir], u_kind: kind, u_seed: q.cell % 97, u_frozen: frozen ? 1 : 0 };
+      const U = { u_t: t, u_open: openTex(m), u_water: waterTex(m), u_wet: 1, u_map: [MW, MH], u_box: box, u_src: [q.x, q.y], u_dir: SRC_DIR[q.dir], u_kind: kind, u_seed: q.cell % 97 };
       G.draw(L.P.cavesrc, Object.assign(U, { u_mode: 0 }), xf); G.blend('emit'); G.draw(L.P.cavesrc, Object.assign(U, { u_mode: 1 }), xf); G.blend();
       L.anchor('cave_' + q.kind, [sx(q.x), sy(q.y)], [xf[6] + xf[0] * (q.x - box[0]) / box[2], xf[7] + xf[4] * (q.y - box[1]) / box[3]], 2); }
     for (const e of ST.ev) { const a = GT - e.t;
@@ -484,7 +461,7 @@
     const WAX = { grade: [0.8, 0.55, 0, 1] }, WAX_T = { grade: [0.9, 0.8, 0, 1] };
     // candles standing on a table are one painted piece with it (table_candles): the pair drawn apart never sat right
     const onTable = (c) => m.decor.find((t) => t.n === 'table' && Math.abs(t.x - c.x) <= 6 && c.y - t.y === 1);
-    const BROKEN_AS = { wreck_cv: D.WRECK.rest }, LOOK = D.floorLookOf(m), standsBroken = (d) => !!BROKEN_AS[d.n] || !!D.leftStanding(LOOK, d);
+    const BROKEN_AS = { wreck_cv: D.WRECK.rest };
     const lit = new Set(m.decor.filter((c) => c.n === 'candles' && c.lift).map(onTable).filter(Boolean));
     // a chain fence on the plateau's edge (TASKS 405): iron posts with a cap, two chains of links sagging between them, on the art grid
     // (struck or brushed, TASKS 466, its chains swing: the sag beats and dies away)
@@ -498,17 +475,13 @@
         L.solid(X - PIX, px2(Y0 - 34), PIX * 4, PIX * 2, [0.12, 0.11, 0.1]); } };
     m.decor.forEach((d, i) => { if (d.n === 'fence_mg' && vis(d.x + d.len / 2, d.y) && !hid(d)) Y.push([d.y, () => fence(d, i)]); });
     if (GATE) for (const q of DUNGEON.portalRing(GATE.x, GATE.y, GATE.open || 0)) if (vis(q.x, q.y) && known(q.x, q.y)) Y.push([q.y, () => drawProp(q.n, sx(q.x), sy(q.y), { dy: 4, k: q.s })]);
-    const LOOK_TONE = Object.fromEntries(Object.entries(D.floorLookOf(m).light.tone || {}).map(([n, col]) => [n, { tint: [...col, 1] }]));
     const TOWN_TONE = { forge_tw: { tint: [0.74, 0.7, 0.9, 1] }, gate_tw: { tint: [0.86, 0.82, 0.95, 1] }, blocks_tw: { tint: [0.86, 0.82, 0.95, 1] }, grate_tw: { tint: [0.86, 0.82, 0.95, 1] }, grate_tw_b: { tint: [0.86, 0.82, 0.95, 1] }, grate_tw_c: { tint: [0.86, 0.82, 0.95, 1] }, stone_tw_a: { grade: [1, 1.3, 0, 1] }, stone_tw_b: { grade: [1, 1.3, 0, 1] } };
     // the square's tree takes the big fire's light on its side toward it, fading across the crown (town_fidelity_r10 2: its crown L90 29 against the ref's 52)
     const FIRE_LEAF = { grade: [1, 1.5, 0, 1], tint: [1.25, 0.8, 0.5, 1], alpha: 0.5 };
     const fireSide = (d) => { const F = m.town.svc.fire; return F ? { ...FIRE_LEAF, fade: F.x < d.x ? [0, 1] : [1, 0] } : null; };
     m.decor.forEach((d, i) => { if (d.openT !== undefined && vis(d.x, d.y) && !hid(d)) Y.push([d.y, () => coffinOpen(d, sx(d.x), sy(d.y), GT - d.openT, jig('d' + i))]); });
     // (TASKS 2006: the town's gate sorts at its foot like any prop; keyed at its top, the hero by it was drawn standing on its masonry)
-    // what a prop is drawn as: its broken or its look's painting, the old one while the look's has no art yet; a look's own piece with
-    // no art yet is left out until its batch comes in
-    const paintOf = (d) => [(d.broken && BROKEN_AS[d.n]) || d.alt, d.n].find((n) => n && window.ASSETS[n]);
-    m.decor.forEach((d, i) => { if ((!d.wall || d.n === 'shop_sign') && d.secret === undefined && d.n !== 'bones' && !(d.broken && !standsBroken(d)) && d.openT === undefined && !d.steps && d.n !== 'fence_mg' && !(d.n === 'candles' && d.lift && onTable(d)) && vis(d.x, d.y) && !hid(d) && paintOf(d)) Y.push([d.y, () => drawProp(lit.has(d) ? 'table_candles' : paintOf(d), sx(d.x), sy(d.y) - (d.lift || 0), { dy: d.rail ? -12 : 4, k: GLOW[d.n] || d.role === 'edge' || m.town ? d.s || 1 : 1, flip: (d.role === 'edge' && !!d.f) || !!d.mir, j: jig('d' + i), warm: m.cliff && SCX.warmsBy(d.alt || d.n) ? HERO.lavaWarm(d.x, d.y) : 0, u: lit.has(d) ? WAX_T : d.n === 'candles' ? WAX : /^shroom_[ab]$/.test(d.n) ? { grade: [0.9, 0.72, 0, 1] } : m.town ? TOWN_TONE[d.n] : LOOK_TONE[d.alt || d.n], lit: m.town && d.role === 'tree' ? fireSide(d) : null })]); });   // lift: candles standing on a table
+    m.decor.forEach((d, i) => { if ((!d.wall || d.n === 'shop_sign') && d.secret === undefined && d.n !== 'bones' && !(d.broken && !BROKEN_AS[d.n]) && d.openT === undefined && !d.steps && d.n !== 'fence_mg' && !(d.n === 'candles' && d.lift && onTable(d)) && vis(d.x, d.y) && !hid(d)) Y.push([d.y, () => drawProp(lit.has(d) ? 'table_candles' : (d.broken && BROKEN_AS[d.n]) || d.alt || d.n, sx(d.x), sy(d.y) - (d.lift || 0), { dy: d.rail ? -12 : 4, k: GLOW[d.n] || d.role === 'edge' || m.town ? d.s || 1 : 1, flip: (d.role === 'edge' && !!d.f) || !!d.mir, j: jig('d' + i), warm: m.cliff && SCX.warmsBy(d.alt || d.n) ? HERO.lavaWarm(d.x, d.y) : 0, u: lit.has(d) ? WAX_T : d.n === 'candles' ? WAX : /^shroom_[ab]$/.test(d.n) ? { grade: [0.9, 0.72, 0, 1] } : m.town ? TOWN_TONE[d.n] : undefined, lit: m.town && d.role === 'tree' ? fireSide(d) : null })]); });   // lift: candles standing on a table
     // the Altar of Souls' candle flames are the altar's own, sorted right after it (TASKS 2009: in the fx pass they burnt over a hero
     // behind it or in front of it alike, flickering holes in him)
     if (m.town && vis(m.town.svc.altar.x, m.town.svc.altar.y)) { const A = m.town.svc.altar; Y.push([A.y, () => { G.blend('emit'); [-21, -12, 16, 26].forEach((dx, i) => flameAt(sx(A.x) + dx, sy(A.y) - 53, 7, 13, [1, 0.72, 0.3], i * 7 + 3, Math.sin(t * 2.3 + i), t)); G.blend(); }]); }
@@ -525,7 +498,8 @@
       drawProp(gold ? 'chest_open_gold' : own ? ownN : op > 0.5 ? 'chest_open' : 'chest', sx(c.x) + (op > 0.5 ? cl.dx || 0 : 0), sy(c.y), { dy: 4 + trapDy, j: trapJ || (c.open ? chestRecoil(c, ao) : null), u: c.bangT !== undefined && GT >= c.bangT ? { grade: [0.5, 0.75, 0, 0.75], tint: [0.28, 0.24, 0.22, 0.6] } : gold || own ? (c.hex !== undefined && !c.open ? { grade: [0.85, 0.8, 0, 1], tint: [0.25, 0.5, 0.12, 0.4] } : { grade: [1, 1, 0, 1] }) : cl.u });
       if (c.sealed) { const [pw0, ph0] = SZ('padlock'), pw = pw0 * 0.7, ph = ph0 * 0.7, a = 0.5 + 0.5 * Math.sin(t * 2.4), px = sx(c.x) - 2 - pw / 2, py = sy(c.y) - 56; G.blend('add'); L.glow(sx(c.x) - 2, py + ph / 2, 20, [1, 0.25, 0.15], 0.12 + 0.12 * a); G.blend(); L.inked(() => L.sprite('padlock', px, py, { w: pw, h: ph }), { r: 2, n: 8, col: [0.09, 0.04, 0.04], dy: 0 }); } }]);
     for (const p of brokenPots) if (GT - (p.brokeT ?? -9) < DEBRIS_END) Y.push([p.y + 30, () => potDebris(p, true)]);
-    for (const d of brokenDecor) if (GT - (d.brokeT ?? -9) < DEBRIS_END) Y.push([d.y + 30, () => decorDebris(d, true)]);
+    for (const d of brokenWrecks) if (GT - (d.brokeT ?? -9) < DEBRIS_END) Y.push([d.y + 30, () => wreckDebris(d, true)]);
+    for (const d of brokenShelves) if (GT - (d.brokeT ?? -9) < DEBRIS_END) Y.push([d.y + 30, () => shelfDebris(d, true)]);
     for (const p of R.pots) { if (!vis(p.x, p.y) || hid(p)) continue; if (p.hp > 0) Y.push([p.y, () => { L.shadow(sx(p.x), sy(p.y) + 2, 14, 5, 0.45); drawProp(PROP_H[p.kind], sx(p.x), sy(p.y), { dy: 4 });
       if (p.kind === 'gold' || p.kind === 'goldpile') emitted((a) => drawProp(PROP_H[p.kind], sx(p.x), sy(p.y), { dy: 4, u: { alpha: a, tint: GOLD_TINT } })); }]); }
     // lean: the flame's tip shifted sideways (px), its base stays on the wick
@@ -556,31 +530,21 @@
       if (kind === 'statue') { const k = m.decor.findIndex((o) => o.secret === i), d = m.decor[k]; if (!d) return; const sl = q.open ? statueSlide(q, a) : { p: 1, x: 0 }, n = d.n;
         Y.push([d.y, () => { drawProp(n, sx(d.x + sl.x), sy(d.y), { dy: 4, j: q.open ? null : jig('d' + k) }); if (L.TRACE) { const [w, h] = SZ(n); L.joint('cover' + i, 'tl', [sx(d.x + sl.x) - w / 2, sy(d.y) + 4 - h]); L.joint('cover' + i, 'br', [sx(d.x + sl.x) + w / 2, sy(d.y) + 4]); } }]);
         // the masonry stays where the stone has not yet moved off it, so the way opens only as fast as the statue uncovers it
-        if (sl.p < 1) { const xs = q.wall.map((c) => c[0]), ys = q.wall.map((c) => c[1]), X0 = Math.min(...xs) * TILE, X1 = (Math.max(...xs) + 1) * TILE, Y0 = Math.min(...ys) * TILE, Y1 = (Math.max(...ys) + 1) * TILE, TSW = SCX.drawnLook(m).tile.wall;
+        if (sl.p < 1) { const xs = q.wall.map((c) => c[0]), ys = q.wall.map((c) => c[1]), X0 = Math.min(...xs) * TILE, X1 = (Math.max(...xs) + 1) * TILE, Y0 = Math.min(...ys) * TILE, Y1 = (Math.max(...ys) + 1) * TILE, TSW = 224;
           const cw = Math.round((X1 - X0) * (1 - sl.p) / 2) * 2, cx0 = q.slide.s > 0 ? X1 - cw : X0, u0 = (cx0 % TSW) / TSW, v0 = (Y0 % TSW) / TSW;
           if (cw > 0) Y.push([q.y - 1, () => L.sprite(B.wall, sx(cx0), sy(Y0), { w: cw, h: Y1 - Y0, src: [u0, v0, u0 + cw / TSW, v0 + (Y1 - Y0) / TSW], u: { grade: [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] } })]); }
         return; }
       if ((kind === 'lever' || kind === 'puzzle') && q.open && a < 1.8) { const p = SS(0.15, 1.6, a), xs = q.wall.map((c) => c[0]), ys = q.wall.map((c) => c[1]), jit = Math.sin(GT * 70) * 1.5 * (1 - p);
         const x0 = Math.min(...xs) * TILE, x1 = (Math.max(...xs) + 1) * TILE, y0 = Math.min(...ys) * TILE, y1 = (Math.max(...ys) + 1) * TILE;
-        if (q.dir === 'u') { const TSW = SCX.drawnLook(m).tile.wall, Hf = (y1 - y0) * (1 - p), u0 = (x0 % TSW) / TSW, v0 = (y0 % TSW) / TSW;
+        if (q.dir === 'u') { const TSW = 224, Hf = (y1 - y0) * (1 - p), u0 = (x0 % TSW) / TSW, v0 = (y0 % TSW) / TSW;
           if (Hf > 0.5) Y.push([q.y - 1, () => { L.sprite(B.wall, sx(x0) + jit, sy(y0) + (y1 - y0) * p, { w: x1 - x0, h: Hf, src: [u0, v0, u0 + (x1 - x0) / TSW, v0 + Hf / TSW], u: { grade: [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] } });
             L.solid(sx(x0) + jit, sy(y0) + (y1 - y0) * p, x1 - x0, 3, [0.02, 0.015, 0.02], 0, 0, 0, 0.75); }]); }
-        else Y.push([q.y - 1, () => { const TST = SCX.drawnLook(m).tile.top, u0 = (x0 % TST) / TST, v0 = (y0 % TST) / TST; L.sprite(B.top, sx(x0) + jit, sy(y0) + 6 * p, { w: x1 - x0, h: y1 - y0, src: [u0, v0, u0 + (x1 - x0) / TST, v0 + (y1 - y0) / TST], u: { ...topUniforms(B, 1 - 0.4 * p), alpha: 1 - p } }); }]); } });
+        else Y.push([q.y - 1, () => { const u0 = (x0 % 96) / 96, v0 = (y0 % 96) / 96; L.sprite(B.top, sx(x0) + jit, sy(y0) + 6 * p, { w: x1 - x0, h: y1 - y0, src: [u0, v0, u0 + (x1 - x0) / 96, v0 + (y1 - y0) / 96], u: { grade: [0.55, TOP_LIFT * (1.0 - 0.4 * p), 0, 1], tint: topTint(B), alpha: 1 - p } }); }]); } });
     // doors (TASKS 77, 78). Two views of one leaf: face-on (door_leaf) and edge-on (door_edge_a seen from the left, _b from the
     // right; one painting each, never mirrored, so the light stays top-left). A top wall's door stands face-on in its arch and opens
     // edge-on along the corridor's left side; a bottom wall's the same without the arch. A side wall's stands edge-on in the gap
     // (the wall's own flat top is its jambs) and opens face-on, in shadow, against the corridor's back wall. A top wall's leaf and a
     // side wall's turn on the hinge as one picture (TASKS 1683: two views cross-fading read as a dissolve); a bottom wall's cross-fades
-    // a look's door stone (data_looks.js doorArt, sized in sizes.js): the back wall's frame face-on round the leaf, as wide as the old
-    // arch; a side wall's frame in the leaf's own oblique view, its opening (doorArt.sideOpening) fitted round the shut leaf
-    // an edge-on piece drawn in horizontal strips, each sorted by the foot of its own rows clamped to its far and near feet: its far end
-    // goes behind whoever stands beside the door, its near end in front of them
-    const PLAIN_GRADE = [1, 1, 0, 1], DOOR_STRIPS = 4, rowsByFoot = (topW, h, farW, nearW, draw) => { for (let j = 0; j < DOOR_STRIPS; j++) { const r0 = h * j / DOOR_STRIPS, r1 = h * (j + 1) / DOOR_STRIPS, key = Math.max(farW, Math.min(nearW, topW + r1));
-      Y.push([key, () => draw(j, r0, r1, key)]); } };
-    const doorArt = SCX.drawnLook(m).doorArt, stoneU = () => ({ ...SCX.wallUniforms(B), grade: doorArt.stone });
-    // a leaf's grade in a look's tone (doorArt.leaf: saturation and brightness over the grade the leaf is drawn with)
-    const leafGrade = (g = PLAIN_GRADE) => { if (!doorArt) return g; const [sat, lum, haze, con] = g; return [sat * doorArt.leaf[0], lum * doorArt.leaf[1], haze, con]; };
-    const frameOf = () => { if (!doorArt) return { n: 'door_frame', w: DOOR.fw, h: DOOR.fh }; const [w, h] = SZ(doorArt.frame); return { n: doorArt.frame, w, h }; };
     for (const d of m.doors || []) { if (!vis(d.x, d.y) || (d.open && SIM.Q.doorTwin(m, d))) continue; const i = m.doors.indexOf(d), lock = SIM.Q.doorLock(m, d);
       const a = d.open ? GT - (d.openT ?? -9) : -1, p = d.open ? 1 - Math.pow(1 - Math.min(1, a / (d.kick ? 0.16 : 0.32)), 3) : 0;
       const bump = ST.ev.find((e) => e.k === 'locked' && e.i === i && GT - e.t >= 0 && GT - e.t < 0.3), jit = bump ? Math.sin((GT - bump.t) * 90) * 2 * (1 - (GT - bump.t) / 0.3) : 0;
@@ -599,40 +563,36 @@
         if (un) { const q = GT - un.t; L.sprite('padlock', cx - w / 2 + 30 * q, cy - hh / 2 - 60 * q + 260 * q * q, { w, h: hh, rot: 4 * q, pivot: [w / 2, hh / 2], u: { alpha: 1 - SS(0.5, 0.7, q) } }); } };
       // an edge-on leaf drawn in horizontal strips, each sorted by the foot of its own rows: the far end goes behind whoever stands
       // beside the door, the near end in front of them
-      const edge = (n, left, topW, al, lk) => { const h = ASSETS[n].h * k;
-        rowsByFoot(topW, h, topW + E.far * k, topW + E.near * k, (j, r0, r1, key) => { L.sprite(n, left, sy(topW) + r0, { w: ew, h: r1 - r0, src: [0, r0 / h, 1, r1 / h], u: { alpha: al * (lk ? 1 : thin(left, left + ew, key)), grade: leafGrade() } });
-          if (lk && j === 2) { const a0 = n === 'door_edge_a' ? E.band : -E.band, cx = left + (n === 'door_edge_a' ? E.lock[0] : ASSETS[n].w - E.lock[0]) * k; locks(cx, sy(topW) + E.lock[1] * k, a0, ew * 0.95, al); } }); };
-      // a side wall's frame of the look's stone, its opening round the shut leaf (painted for a right wall, mirrored for a left one)
-      const sideFrame = (left, topW) => { const [x0, y0, x1, y1] = doorArt.sideOpening, w = ew / (x1 - x0), h = eh / (y1 - y0), flip = s < 0;
-        const fx = left - (flip ? 1 - x1 : x0) * w, fyW = topW - y0 * h;
-        rowsByFoot(fyW, h, topW + E.far * k, topW + E.near * k, (j, r0, r1) => L.sprite(doorArt.side, fx, sy(fyW) + r0, { w, h: r1 - r0, src: [0, r0 / h, 1, r1 / h], flip, u: stoneU() })); };
+      const edge = (n, left, topW, al, lk) => { const farW = topW + E.far * k, nearW = topW + E.near * k, H0 = ASSETS[n].h;
+        for (let j = 0; j < 4; j++) { const r0 = H0 * j / 4, r1 = H0 * (j + 1) / 4, key = Math.max(farW, Math.min(nearW, topW + r1 * k));
+          Y.push([key, () => { L.sprite(n, left, sy(topW) + r0 * k, { w: ew, h: (r1 - r0) * k, src: [0, r0 / H0, 1, r1 / H0], u: { alpha: al * (lk ? 1 : thin(left, left + ew, key)) } });
+            if (lk && j === 2) { const a0 = n === 'door_edge_a' ? E.band : -E.band, cx = left + (n === 'door_edge_a' ? E.lock[0] : ASSETS[n].w - E.lock[0]) * k; locks(cx, sy(topW) + E.lock[1] * k, a0, ew * 0.95, al); } }]); } };
       if (side) {
         const nearW = d.y + TILE, topW = nearW - E.near * k, n = s > 0 ? 'door_edge_a' : 'door_edge_b';
         // shut, it stands edge-on in the gap; turning, the painted edge gives way to the face within the first few degrees, where the
         // two are one thin line, and the face swings on to ~60°, hinged at the gap's far end, its free edge nearer the camera.
         // Open it is a shade darker than a shut leaf, no more (TASKS 1683: at 0.7 it read as another door's wood, not this one's in shadow)
         const ef = 1 - SS(0.03, 0.2, p), lf = SS(0.02, 0.16, p);
-        if (doorArt) sideFrame(X - ew / 2 + s * ew * 0.45, topW);
         if (ef > 0) edge(n, X - ew / 2 + s * ew * 0.45, topW, ef, true);   // in the door's own cells: the room's fog never dims it
         const fy = sy(d.y - TILE) + 4, ph = 1.05 * p, ux = s * Math.sin(ph) * DOOR.w, uy = Math.cos(ph) * DOOR.w; leafJ(X, fy, ux, uy);
         if (lf > 0) { const gl = 1 - 0.18 * p;
           // in strips along its length, each sorted by its own foot: the hinge end goes behind whoever stands beside it
           for (let j = 0; j < 4; j++) { const keyW = d.y - TILE + 4 + uy * (j + 1) / 4, x0 = X + ux * j / 4, x1 = X + ux * (j + 1) / 4, src = s > 0 ? [j / 4, 0, (j + 1) / 4, 1] : [1 - (j + 1) / 4, 0, 1 - j / 4, 1];
             Y.push([keyW, () => { L.shadow(X + ux * (j + 0.5) / 4, fy + uy * (j + 0.5) / 4 + 2, DOOR.w / 7, 4, 0.5 * p);
-              L.sprite('door_leaf', 0, 0, { m: [ux / DOOR.w, uy / DOOR.w, 0, 1, x0, fy + uy * j / 4 - DOOR.h], w: DOOR.w / 4, h: DOOR.h, src, flip: s < 0, u: { alpha: lf * thin(Math.min(x0, x1), Math.max(x0, x1), keyW), grade: leafGrade([0.8, gl, 0, 1]) } }); }]); } }
+              L.sprite('door_leaf', 0, 0, { m: [ux / DOOR.w, uy / DOOR.w, 0, 1, x0, fy + uy * j / 4 - DOOR.h], w: DOOR.w / 4, h: DOOR.h, src, flip: s < 0, u: { alpha: lf * thin(Math.min(x0, x1), Math.max(x0, x1), keyW), grade: [0.8, gl, 0, 1] } }); }]); } }
         continue; }
       const foot = sy(d.y) + (d.dir === 'd' ? TILE : 0), footW = d.y + (d.dir === 'd' ? TILE : 0);
       // a top wall's leaf turns away on its left hinge, through the arch and into the corridor: narrower and higher at its free
       // edge as it goes, turned from the light, and still a door's face when open, not a sliver of its edge (TASKS 1683)
       if (d.dir === 'u') { const th = 1.25 * p, ux = DOOR.w * Math.cos(th), uy = -DOOR.w * Math.sin(th) * 0.5; leafJ(X - DOOR.w / 2, foot, ux, uy);
-        Y.push([footW, () => { L.sprite('door_leaf', 0, 0, { m: [ux / DOOR.w, uy / DOOR.w, 0, 1, X - DOOR.w / 2, foot - DOOR.h], w: DOOR.w, h: DOOR.h, u: { grade: leafGrade([1, 1 - 0.25 * Math.sin(th), 0, 1]) } });
+        Y.push([footW, () => { L.sprite('door_leaf', 0, 0, { m: [ux / DOOR.w, uy / DOOR.w, 0, 1, X - DOOR.w / 2, foot - DOOR.h], w: DOOR.w, h: DOOR.h, u: { grade: [1, 1 - 0.25 * Math.sin(th), 0, 1] } });
           if (p < 1) locks(X - DOOR.w * 0.04, foot - DOOR.h * 0.36, 0, DOOR.fw * 0.78, 1 - SS(0, 0.3, p)); }]); }
       else { if (p < 1) Y.push([footW, () => { L.shadow(X, foot + 1, DOOR.w / 2 + 2, 4, 0.5 * (1 - p));
-          L.sprite('door_leaf', X - DOOR.w / 2, foot - DOOR.h, { w: DOOR.w, h: DOOR.h, u: { alpha: fa * thin(X - DOOR.w / 2, X + DOOR.w / 2, footW), grade: leafGrade([0.8, 0.9, 0, 1]) } });
+          L.sprite('door_leaf', X - DOOR.w / 2, foot - DOOR.h, { w: DOOR.w, h: DOOR.h, u: { alpha: fa * thin(X - DOOR.w / 2, X + DOOR.w / 2, footW), grade: [0.8, 0.9, 0, 1] } });
           locks(X - DOOR.w * 0.04, foot - DOOR.h * 0.36, 0, DOOR.w + 6, fa); }]);
         // open: hinged at the left jamb, the leaf runs down the corridor from the bottom wall, seen from the left, its far end at the hinge
         if (p > 0) edge('door_edge_a', X - DOOR.w / 2 - E.farX * k, d.y + 4 - E.far * k, ea); }
-      if (d.dir === 'u' && !B.cave) { const F = frameOf(); Y.push([d.y + 0.5, () => L.sprite(F.n, X - F.w / 2, foot - F.h + DOOR.sink, { w: F.w, h: F.h, u: doorArt ? stoneU() : undefined })]); } }
+      if (d.dir === 'u' && !B.cave) Y.push([d.y + 0.5, () => L.sprite('door_frame', X - DOOR.fw / 2, foot - DOOR.fh + 3, { w: DOOR.fw, h: DOOR.fh })]); }
     // a cache's own levers (a single one, or a puzzle's three with their tally scratched under them) and a candle puzzle's tally on the floor
     const leverSprite = (x, y, down) => { const n = down ? 'lever_down' : 'lever_up', [ax, ay] = down ? [101, 92] : [189, 164], k = 30 / 190, A0 = ASSETS[n]; Y.push([y - 20, () => L.sprite(n, sx(x) - ax * k, sy(y) - ay * k, { w: A0.w * k, h: A0.h * k })]); };
     const tally = (x, y, n) => Y.push([y - 18, () => { for (let j = 0; j < n; j++) { const X0 = sx(x) + (j - (n - 1) / 2) * 7 - 1; L.solid(X0 + 1, sy(y) + 1, 3, 11, [0.02, 0.015, 0.02], 0.12, 0, 0, 0.9); L.solid(X0, sy(y), 3, 11, [0.92, 0.84, 0.66], 0.12, 0, 0, 0.95); } }]);
@@ -642,11 +602,11 @@
     for (const Lk of m.locks || []) { const lv = Lk.lever; if (Lk.kind !== 'lever' || !lv || !vis(lv.x, lv.y)) continue;
       const down = Lk.open && GT - (Lk.openT ?? -9) > 0.08, n = down ? 'lever_down' : 'lever_up', [ax, ay] = down ? [101, 92] : [189, 164], k = 30 / 190, A0 = ASSETS[n];
       Y.push([lv.y - 20, () => L.sprite(n, sx(lv.x) - ax * k, sy(lv.y) - ay * k, { w: A0.w * k, h: A0.h * k })]); }
-    m.torches.forEach((tc, i) => { if (!vis(tc.x, tc.y) || hid(tc)) return; const col = torchCol(m, tc), lit = known(tc.x, tc.y), ty = SCX.torchY(m, tc), j = jig('t' + i), { fl, lean } = blown('t' + i, 36);
-      if (tc.kind === 'wall' && tc.side) Y.push([tc.y - 20, () => { drawProp('torch_sconce', sx(tc.x), sy(ty) + 16, { flip: tc.side > 0, j }); if (lit) { halo(sx(tc.x) - tc.side * 9 + (j ? j.dx : 0), sy(ty) - 6, col, i); flameB(sx(tc.x) - tc.side * 9 + (j ? j.dx : 0), sy(ty) - 6, 20 * fl, 36 * fl, col, i, lean); } }]);
+    m.torches.forEach((tc, i) => { if (!vis(tc.x, tc.y) || hid(tc)) return; const col = torchCol(m, tc), lit = known(tc.x, tc.y), j = jig('t' + i), { fl, lean } = blown('t' + i, 36);
+      if (tc.kind === 'wall' && tc.side) Y.push([tc.y - 20, () => { drawProp('torch_sconce', sx(tc.x), sy(tc.y) + 16, { flip: tc.side > 0, j }); if (lit) { halo(sx(tc.x) - tc.side * 9 + (j ? j.dx : 0), sy(tc.y) - 6, col, i); flameB(sx(tc.x) - tc.side * 9 + (j ? j.dx : 0), sy(tc.y) - 6, 20 * fl, 36 * fl, col, i, lean); } }]);
       else if (tc.kind === 'wall' && tc.lever !== undefined) { const q = m.secrets[tc.lever], pull = q && q.open ? SS(0, 0.22, GT - q.openT) : 0, rot = 0.07 + 0.6 * pull, c = Math.cos(rot), s = Math.sin(rot);
-        Y.push([tc.y - 20, () => { drawProp('torch_sconce', sx(tc.x), sy(ty) + 16, { j: { rot, dx: 0, sy: 1 } }); if (lit) flameB(sx(tc.x) + 3 * c + 41 * s + 7 * pull, sy(ty) + 37 + 3 * s - 41 * c - 6 * pull, 20 * fl, 36 * fl, col, i, lean); }]); }
-      else if (tc.kind === 'wall') Y.push([tc.y - 20, () => { drawProp('torch_sconce', sx(tc.x), sy(ty) + 16, { j }); if (lit) { halo(sx(tc.x) + 3 + (j ? j.dx + Math.sin(j.rot) * 40 : 0), sy(ty) - 4, col, i); flameB(sx(tc.x) + 3 + (j ? j.dx + Math.sin(j.rot) * 40 : 0), sy(ty) - 4, 20 * fl, 36 * fl, col, i, lean); } }]);
+        Y.push([tc.y - 20, () => { drawProp('torch_sconce', sx(tc.x), sy(tc.y) + 16, { j: { rot, dx: 0, sy: 1 } }); if (lit) flameB(sx(tc.x) + 3 * c + 41 * s + 7 * pull, sy(tc.y) + 37 + 3 * s - 41 * c - 6 * pull, 20 * fl, 36 * fl, col, i, lean); }]); }
+      else if (tc.kind === 'wall') Y.push([tc.y - 20, () => { drawProp('torch_sconce', sx(tc.x), sy(tc.y) + 16, { j }); if (lit) { halo(sx(tc.x) + 3 + (j ? j.dx + Math.sin(j.rot) * 40 : 0), sy(tc.y) - 4, col, i); flameB(sx(tc.x) + 3 + (j ? j.dx + Math.sin(j.rot) * 40 : 0), sy(tc.y) - 4, 20 * fl, 36 * fl, col, i, lean); } }]);
       else { const big = tc.kind === 'fire', up = big ? 44 : 32, bl = blown('t' + i, big ? 80 : 50);
         // the cave's camp fire burns in a ring of stones on the ground (TASKS 306), not in a brazier
         const camp = big && (B.cave || B.town), lo = camp ? 12 : up;
@@ -657,7 +617,7 @@
     for (const d of m.decor) { const t2 = d.n === 'candles' && d.lift && onTable(d); if (t2 && vis(d.x, d.y) && known(d.x, d.y) && !hid(d)) Y.push([d.y + 1, () => flames(TABLE_WICKS.map(([ox, oy]) => [sx(t2.x) + ox, sy(t2.y) + 4 - oy + 2, 7, 12, [1, 0.7, 0.35], d.x + ox]))]); }
     for (const d of m.decor) if (d.n === 'candles' && (d.outUntil || 0) <= GT && !(d.lift && onTable(d)) && vis(d.x, d.y) && known(d.x, d.y) && !hid(d)) Y.push([d.y + 1, () => flames([0, 1, 2].map((k) => [sx(d.x) + [-8, 0, 9][k], sy(d.y) - (d.lift || 0) - [16, 28, 18][k], 9, 15, [1, 0.7, 0.35], d.x + k]))]);
     // standing lights (TASKS 194): their fires ride the prop when it is knocked
-    m.decor.forEach((d, i) => { const S0 = standOf(d); if (!S0 || d.unlit || !vis(d.x, d.y) || !known(d.x, d.y) || hid(d)) return; const j = jig('d' + i), col = d.n === 'torch_stand' ? torchCol(m, d) : CANDLE;
+    m.decor.forEach((d, i) => { const S0 = STAND[d.n]; if (!S0 || !vis(d.x, d.y) || !known(d.x, d.y) || hid(d)) return; const j = jig('d' + i), col = d.n === 'torch_stand' ? torchCol(m, d) : CANDLE;
       Y.push([d.y + 1, () => flames(S0.map(([ox, up, w, hh], k) => [sx(d.x) + ox + (j ? j.dx + Math.sin(j.rot) * up : 0), sy(d.y) + 4 - up, w, hh, col, d.x + 7 * k]))]); });
     // a captive's height in view px, where he stands by his cage against the cage's own point (view px), how far he leans into his run (rad),
     // and the dust of his run and of his going
@@ -758,9 +718,9 @@
     // the captive (TASKS 366): the story captives' cage (1328) with a wayfarer in it, the townsfolk rig (his own art is TASKS 2025);
     // unlocked, the cage stands open and he walks behind the hero, crouched while monsters are about; gone once home or fled
     for (const E of R.events || []) { if (E.id !== 'captive') continue; const P = D.EVENTS.pool.captive, open = E.st !== 'idle';
-      if (vis(E.x, E.y)) { const X = sx(E.x), Y0 = sy(E.y) + P.foot, look = h.x < E.x ? -1 : 1;
+      if (vis(E.x, E.y)) { const X = sx(E.x), Y0 = sy(E.y) + 14, look = h.x < E.x ? -1 : 1;
         if (!open) drawFolkRig({ i: 95, y: E.y + 13, dist: 0, vx: 0, vy: 0 }, null, P.rig, X + 5, Y0 - 6, 64, look, GT, Y, {});
-        Y.push([E.y + P.foot, () => { L.shadow(X, Y0 + 2, 58, 12, 0.45); drawProp(open ? 'cage_big_open' : 'cage_big', X, Y0, { dy: open ? 8 : 0 }); }]); }
+        Y.push([E.y + 14, () => { L.shadow(X, Y0 + 2, 58, 12, 0.45); drawProp(open ? 'cage_big_open' : 'cage_big', X, Y0, { dy: open ? 8 : 0 }); }]); }
       if (E.st === 'on' && vis(E.px, E.py)) { const sp = Math.hypot(E.vx, E.vy), face = sp > 8 ? (E.vx < 0 ? -1 : 1) : h.x < E.px ? -1 : 1, scared = sp < 8 && R.en.some((e) => e.deadT < 0 && e.st !== 'idle' && e.st !== 'home' && Math.hypot(e.x - E.px, e.y - E.py) < P.fear);
         drawFolkRig({ i: 95, y: E.py, dist: E.dist, vx: E.vx, vy: E.vy }, null, P.rig, sx(E.px), sy(E.py), 64, face, GT, Y, { crouch: scared ? 12 : 0, headR: scared ? 0.12 : 0 }); } }
     // the library (TASKS 368): the enchanter's lectern with its book open and a warm glow on the pages until it is read; read, the glow
@@ -773,11 +733,10 @@
     for (const s of R.shrines) if (vis(s.x, s.y)) Y.push([s.y, () => { L.shadow(sx(s.x), sy(s.y) + 2, 26, 7, 0.5); drawProp('altar', sx(s.x), sy(s.y), { dy: 6, u: { grade: s.used ? [0.5, 0.7, 0, 1] : [1, 1, 0, 1] } }); }]);
     // each spike slides out of its hole (only the part above the lip shows): tips peek and rattle just before the strike,
     // then the sheaves shoot up for the up phase the sim hurts in
-    const SPIKES = D.floorLookOf(m).trap;
     for (const tp of m.traps) { if (!vis(tp.x, tp.y)) continue; const ph = ((GT / 2.4 + tp.ph) % 1 + 1) % 1;
       for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const q = ph - j * 0.01, up = q < 0.29 && q > 0 ? SS(0, 0.025, q) * (1 - SS(0.25, 0.29, q)) : 0, k = Math.max(up, 0.3 * SS(0.82, 0.86, ph));
-        if (k < 0.02) continue; const bx = tp.x - TILE + SPIKES.holes.x[i] * 2 * TILE, by = tp.y - TILE + SPIKES.holes.y[j] * 2 * TILE, jit = up < 0.5 && ph > 0.82 ? Math.sin(GT * 70 + i * 2 + j) * 0.7 : 0;
-        Y.push([by + 6, () => { for (const [dx, dy, sw, sh, which] of TRAP_SPIKE) L.sprite(SPIKES.spikes[which], sx(bx + dx) - sw / 2 + jit, sy(by + dy) - k * sh, { w: sw, h: k * sh, src: [0, 0, 1, k] }); }]); } }
+        if (k < 0.02) continue; const bx = tp.x - TILE + TRAP_HOLE.x[i] * 2 * TILE, by = tp.y - TILE + TRAP_HOLE.y[j] * 2 * TILE, jit = up < 0.5 && ph > 0.82 ? Math.sin(GT * 70 + i * 2 + j) * 0.7 : 0;
+        Y.push([by + 6, () => { for (const [dx, dy, sw, sh, tex] of TRAP_SPIKE) L.sprite(tex, sx(bx + dx) - sw / 2 + jit, sy(by + dy) - k * sh, { w: sw, h: k * sh, src: [0, 0, 1, k] }); }]); } }
     // a falling rock (TASKS 406) drops the last FALL_DROP s of its warning, from high over its shadow
     for (const z of m.hazards || []) { if (z.k !== 'fall' || !vis(z.x, z.y)) continue; const H = D.HAZ.fall, w = D.hazClock(z, GT) - (z.per - H.warn); if (w < H.warn - FALL_DROP) continue;
       // (TASKS 485: a dark rock over the dark floor for 0.18 s was not seen; now longer, in a glowing rim, a dust trail over it)
@@ -810,11 +769,11 @@
       if (!SC.hide.hero && !h.qaHide) L.inked(() => drawHero(h, sx(h.x), sy(h.y) + DECK.dy + sinkOf(h, GT, sy(h.y)).dy, GT, st, { events: ST.ev, cut: sinkOf(h, GT, sy(h.y)).cut, armsUp: sinkOf(h, GT, sy(h.y)).arms }), { r: 2, n: 8, col: [0.024, 0.02, 0.024], dy: 0, emit: !!m.cliff, rim: heroRim });
       // wading (TASKS 323): the water stands over his shins, a wavering foam line along its top
       const heroCell = Math.floor(h.y / TILE) * m.W + Math.floor(h.x / TILE);
-      if (viewW && !frozen && h.deadT < 0 && !dryCrossings.has(heroCell) && SIM.Q.cell(m, Math.floor(h.x / TILE), Math.floor(h.y / TILE)) !== 6 && wetSet.has(heroCell)) {
-        const X = Math.round(sx(h.x) / PIX) * PIX, Y0 = Math.round(sy(h.y) / PIX) * PIX, foam = LW ? LW.lip : CAVE_WADE.foam, body = LW ? LW.shallow : CAVE_WADE.body;
+      if (caveW && h.deadT < 0 && !dryCrossings.has(heroCell) && SIM.Q.cell(m, Math.floor(h.x / TILE), Math.floor(h.y / TILE)) !== 6 && wetSet.has(heroCell)) {
+        const X = Math.round(sx(h.x) / PIX) * PIX, Y0 = Math.round(sy(h.y) / PIX) * PIX;
         for (let dy = -10; dy <= 6; dy += PIX) { const hw = Math.round(24 * Math.sqrt(Math.max(0, 1 - ((dy + 2) / 9) ** 2)) / PIX) * PIX; if (hw <= 0) continue;
-          L.solid(X - hw, Y0 + dy, 2 * hw, PIX, dy < -8 ? foam : body, 0, 0, 0, dy < -8 ? 0.7 : 0.5); }
-        for (let k = 0; k < 2; k++) { const ph = (t * 0.9 + k * 0.5) % 1; L.ring(X, Y0 - 2, 14 + 22 * ph, (14 + 22 * ph) * 0.4, foam, 0.5 * (1 - ph), 0.16); }
+          L.solid(X - hw, Y0 + dy, 2 * hw, PIX, dy < -8 ? [0.62, 0.84, 0.86] : [0.07, 0.3, 0.42], 0, 0, 0, dy < -8 ? 0.7 : 0.5); }
+        for (let k = 0; k < 2; k++) { const ph = (t * 0.9 + k * 0.5) % 1; L.ring(X, Y0 - 2, 14 + 22 * ph, (14 + 22 * ph) * 0.4, [0.62, 0.86, 0.88], 0.5 * (1 - ph), 0.16); }
       }
     }]);
     L.SNAP = 1; try { Y.sort((a, b) => a[0] - b[0]).forEach(([, d]) => d()); } finally { L.SNAP = 0; }

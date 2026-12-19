@@ -1,7 +1,7 @@
 // the playtest bot: plays campaigns headless through the same input a player has (keys, mouse, menus), as a player of a given
 // skill. A profile sets what a player of that skill gets wrong: how late they see a wind-up or a bolt, how often they dash out
 // of it, how far their aim drifts, how low they let HP go before a potion, how they spend mana. Between runs it buys meta ranks.
-const SIM = require('../live/sim.js'), D = require('../live/data.js'), LOOK_TERRAIN = require('./lib/looksterrain.cjs');
+const SIM = require('../live/sim.js'), D = require('../live/data.js');
 // the version of the game and the bot a result was played on: --check refuses results of mixed versions or resumed from a
 // checkpoint, whose monsters were rescaled over a floor built by older data (TASKS 240)
 const VERSION = (() => { const h = require('crypto').createHash('sha1'), fs = require('fs'), path = require('path');
@@ -474,7 +474,7 @@ function play({ seed = 1, profile = 'average', runs = 1, diff = 'normal', mode =
     // nor is the walk out after the kill, the clock ran out the moment the serpent fell)
     const arenaB = R.arena && R.arena.active && R.en.find((e) => e.deadT < 0 && D.BOSSES[e.type]); if (arenaB && arenaB.hp < bossHp) { bossHp = arenaB.hp; bossProg = S.t; } if (!arenaB) { if (bossHp !== Infinity) bossProg = S.t + 90; bossHp = Infinity; }
     const why = R.town ? (S.t - townT > TOWN_STUCK ? 'town' : '') : S.t - tF > STUCK && S.t - bossProg >= 30 ? 'floor' : S.t - progT > IDLE ? 'idle' : '';
-    if (why) { const at = [Math.floor(h.x / T), Math.floor(h.y / T)]; stuck = { how: 'stuck', why, floor: R.floor, at, goal, near: LOOK_TERRAIN.near(R.map, at[0], at[1]) }; break; }
+    if (why) { stuck = { how: 'stuck', why, floor: R.floor, at: [Math.floor(h.x / T), Math.floor(h.y / T)], goal }; break; }
     // the points a run starts with are laid out on the hero screen, where each point of VIT or INT comes with its health or mana
     // a profile's plan names STR for the class's main stat (TASKS 1140, critic archer_warrior_game_r1): the archer's AGI, the mage's INT,
     // the warrior's own STR — the same plan for all three, or an archer put a third of his points into a stat that does nothing for him

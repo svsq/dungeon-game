@@ -2,19 +2,10 @@
 // A stage of tryGen (ARCHITECTURE.md §4.2): it reads the floor's shared values from GF and leaves there what later stages use; null rerolls.
 (function (root) {
   const DGX = root.DGX, {
-    D, NO_SHOP, TILE, WALK_FAR, crossCuts, inRm, lakeOk, lakeWays, mul32, narrowTo, noise2, onRim, riverAt, riverOk, riverWays, straightRuns,
+    D, NO_SHOP, TILE, WALK_FAR, crossCuts, inRm, lakeOk, lakeWays, mul32, narrowTo, noise2, riverAt, riverOk, riverWays, straightRuns,
     wayRooms, shuffleBy } = DGX;
   // how far past a bridge's end its landing is looked for, as DUNGEON.bridgeLands does
   const LANDING_REACH = 4;
-  // the stream a hewn cache's nooks are drawn from, apart from the floor's own so the caches and all after them lie as before
-  const CACHE_NOOK_SEED = 0x2417;
-  // the random tries a floor's caches are sought with
-  const CACHE_TRIES = 8000;
-  // the stream a look's sweep for caches (data_looks.js cacheSweep) draws its order and sizes from, and the cache it falls back to: no
-  // passage, [deep, wide]
-  const CACHE_SWEEP_SEED = 0x2456, CACHE_LEAST = [3, 3], CACHE_PASSAGE = [0, 2], CACHE_DEEP = [3, 5], CACHE_WIDE = [3, 6];
-  // the stream a hewn floor's brink is drawn from
-  const BRINK_SEED = 0x62b1;
   const walkCell = (c) => c === 1 || c === 4 || c === 5;
   // an end of a bridge lands when either of its two lanes meets floor or another crossing past it, over lava only, within LANDING_REACH
   function bridgeEndLands(cells, W, c, end, dir, others) { const [, , v0] = c.span, hor = c.axis === 'x';
@@ -42,22 +33,20 @@
   DGX.terrain = (GF) => {
     const {
       AR, FM, H, LY, MIX, MX, R, ST, TY, W, adj, at, biome, boss, bossType, breakRuns, cave, cells, court, depth, dist, edges, fig, figAt,
-      figHit, floor, ftype, hewn, keep, lakeEnds, last, lastTry, lc, look, main, opts, pick, pl, plat, ri, riverY, rooms, runFloor, seed, set, side,
+      figHit, floor, ftype, keep, lakeEnds, last, lastTry, lc, main, opts, pick, pl, plat, ri, riverY, rooms, runFloor, seed, set, side,
       altTry, strict, terr, tidy } = GF;
     // ---- roles: start at a leaf on the rim, exit farthest by hops then distance ----
     const hops = (from) => { const h = rooms.map(() => 99), q = [from.id]; h[from.id] = 0;
       while (q.length) { const a = q.shift(); for (const b of adj[a]) if (h[b] > h[a] + 1) { h[b] = h[a] + 1; q.push(b); } } return h; };
     // (a ledge or a ridge, TASKS 432, is no start nor stairs: too small for the stairs' guard and its pack, too narrow for the camp,
-    // whose hero came down past a ridge's edge into the lava; nor a cave's chamber, a side room off its halls)
-    const narrow = (r) => r.kind === 'ledge' || r.kind === 'ridge' || r.shape === 'closet' || !!r.chamber;
-    // (a hewn floor's pit halls keep their chasm: a role that would take one goes to another room, `roomsOf` the rooms a choice takes)
-    const pitsAside = (choices, roomsOf) => { if (!hewn) return choices; const kept = choices.filter((c) => roomsOf(c).every((r) => r.shape !== 'pit')); return kept.length ? kept : choices; };
-    let leaves = pitsAside(rooms.filter((r) => adj[r.id].length === 1 && !(boss && r.id === 0) && !r.pocket && !r.isle && !narrow(r) && !r.court), (r) => [r]);
+    // whose hero came down past a ridge's edge into the lava)
+    const narrow = (r) => r.kind === 'ledge' || r.kind === 'ridge' || r.shape === 'closet';
+    let leaves = rooms.filter((r) => adj[r.id].length === 1 && !(boss && r.id === 0) && !r.pocket && !r.isle && !narrow(r) && !r.court);
     // the boss hall is fixed (the biggest room), so the start is among the rooms farthest from it on foot (rim leaves first), or the
     // boss was a room away; the walk is counted on the carved cells, not by room hops: corridors cut through rooms and merge
     if (boss) { const d = new Array(W * H).fill(-1), q = [rooms[0].cy * W + rooms[0].cx], at0 = (r) => d[r.cy * W + r.cx]; d[q[0]] = 0;
       for (let i = 0; i < q.length; i++) { const c = q[i]; for (const n of [c - 1, c + 1, c - W, c + W]) if (cells[n] && d[n] < 0) { d[n] = d[c] + 1; q.push(n); } }
-      const farAll = Math.max(...rooms.map(at0)); if (!leaves.some((r) => at0(r) >= farAll * 0.6)) leaves = pitsAside(rooms.slice(1, main).filter((r) => !narrow(r)), (r) => [r]);
+      const farAll = Math.max(...rooms.map(at0)); if (!leaves.some((r) => at0(r) >= farAll * 0.6)) leaves = rooms.slice(1, main).filter((r) => !narrow(r));
       const far = Math.max(...leaves.map(at0)); leaves = leaves.filter((r) => at0(r) >= far * WALK_FAR); }
     // the plateaus (TASKS 400) put their start and stairs as far apart on foot as the floor has them: a pair of plateaus, the start a
     // leaf, drawn from those within a tenth of the longest walk
@@ -91,8 +80,7 @@
     // the merchant's room, on every floor: the counter and his back wall need a solid top wall and no corridor mouth near them
     const isDoor = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const nx = x + i, ny = y + j;
       if (at(nx, ny) === 1 && !rooms.some((q) => nx >= q.x && nx < q.x + q.w && ny >= q.y && ny < q.y + q.h)) return true; } return false; };
-    // (a cave's wide hall keeps its ragged rock: the merchant's built room is one of its chambers)
-    const shopFits = (r) => { if (r.w < 8 || r.h < 6 || (r.shape && r.shape !== 'rect') || r.court || r.wide) return false;
+    const shopFits = (r) => { if (r.w < 8 || r.h < 6 || (r.shape && r.shape !== 'rect') || r.court) return false;
       for (let x = r.cx - 3; x <= r.cx + 3; x++) { if (Math.abs(x - r.cx) <= 2 && at(x, r.y - 1) !== 0) return false; for (let y = r.y; y <= r.y + 3; y++) if (isDoor(x, y)) return false; }
       return true; };
     // a rooms floor's start and stairs (TASKS 506): a leaf and a room at least WALK_FAR of the longest walk any leaf has to a room, not
@@ -104,7 +92,7 @@
         for (const b of main) if (b !== a && d[b.cy * W + b.cx] > 0) pairs.push([a, b, d[b.cy * W + b.cx]]); }
       // (a pair that takes the only room the merchant fits leaves the floor no shop: another pair, if any is far enough)
       if (!pairs.length) return null; const top = Math.max(...pairs.map((p) => p[2])), good = pairs.filter((p) => p[2] >= top * WALK_FAR), shop = (p) => main.some((r) => r !== p[0] && r !== p[1] && shopFits(r));
-      return pick(pitsAside(good.some(shop) ? good.filter(shop) : good, (p) => [p[0], p[1]])); })() : null;
+      return pick(good.some(shop) ? good.filter(shop) : good); })() : null;
     const pathMin = pl ? TY.path[floor - 1] * (MIX ? AR.blend.pathKeep : 1) * (strict ? 1 : 0.9) : 0;
     if (far && far[2] < pathMin) return null;
     // (a rooms floor's last room may be a nook, TASKS 376: no start; a cave keeps its pocket start, TASKS 335)
@@ -122,9 +110,6 @@
     // (the order of `others` and the roll below stay as they were when hoards took the first of them, so floors keep their layout)
     if (cave) others.sort((a, b) => (b.pocket || 0) - (a.pocket || 0)); else others.sort((a, b) => (a.pocket || 0) + (a.court || 0) - (b.pocket || 0) - (b.court || 0));
     if (MX) others.sort((a, b) => (b.kind === 'ledge') - (a.kind === 'ledge'));
-    // (a cave's chambers come first: the merchant's and the altar's built rooms, so its halls keep their ragged rock; those open to
-    // their hall before those off a passage, which keep their doors)
-    if (hewn) others.sort((a, b) => (a.shape === 'pit') - (b.shape === 'pit') || (b.chamber || 0) - (a.chamber || 0) || (a.passage || 0) - (b.passage || 0));
     if (plat) { const rank = (r) => (way.has(r.id) ? 2 : 0) + (deadEnd(r) ? 0 : 1); others.sort((a, b) => rank(a) - rank(b)); }
     // (a lake's islands first, TASKS 427)
     { const i = others.findIndex((r) => r.isle === 2) >= 0 ? others.findIndex((r) => r.isle === 2) : others.findIndex((r) => r.isle); if (i > 0) others.unshift(others.splice(i, 1)[0]); }
@@ -157,15 +142,13 @@
     for (const r of others) if (r.type === 'combat' && R() < (webless ? 0.55 : 0.35) && r.w >= 8) r.trap = 1;
     // accent zones: one or two rooms per floor in another biome's look (the reference shows a green crypt and a blue hall
     // beside the torch-lit dungeon in one view)
-    const zones = look.zones;
-    if (!cave && zones.length) others.filter((r) => r.type === 'combat').slice(0, (R() < 0.6 && LY.room >= 1 ? 2 : 1)).forEach((r, i) => (r.zone = zones[(i + Math.floor(R() * 2)) % zones.length]));
+    const zones = ['crypt', 'arcane', 'dungeon'].filter((z) => z !== biome);
+    if (!cave) others.filter((r) => r.type === 'combat').slice(0, (R() < 0.6 && LY.room >= 1 ? 2 : 1)).forEach((r, i) => (r.zone = zones[(i + Math.floor(R() * 2)) % zones.length]));
     // a pit room's chasm (TASKS 374): the middle of a fight's room, two cells of floor round it (the top three, where the back wall's
     // props stand), deep water's cell (no walking, sight and blows pass over); any other role keeps its floor whole
     const pits = [];
-    // (a room cut to a form too small for a chasm keeps its floor; one that keeps it whole keeps its middle open as every cut room)
-    if (!cave) for (const r of rooms) if (r.shape === 'pit') { const chasm = r.type === 'combat' && !r.zone ? DGX.pitCells(r, at) : [];
-      if (!chasm.length) { r.shape = 'rect'; if (r.form) for (const [x, y] of DGX.keptCells(r)) set(x, y, 1); continue; }
-      for (const [x, y] of chasm) { set(x, y, 6); pits.push(y * W + x); } r.pit = 1; }
+    if (!cave) for (const r of rooms) if (r.shape === 'pit') { if (r.type !== 'combat' || r.zone) { r.shape = 'rect'; continue; }
+      for (let y = r.y + 3; y < r.y + r.h - 2; y++) for (let x = r.x + 2; x < r.x + r.w - 2; x++) { set(x, y, 6); pits.push(y * W + x); } r.pit = 1; }
     // a two-level hall (TASKS 375): the gallery its top rows (4–5), then a drop two cells high (deep water's cell: no walking, sight and
     // blows pass), the floor below; the steps down a gap two cells wide in the drop; the drop's rows are ones no corridor comes in
     // at from the side (it would end at the drop); a room with none, or another role, keeps its floor whole
@@ -297,7 +280,7 @@
     // standing in it as islands. Kept off the wall, the merchant's back wall and two cells round a secret (lava hugging it would give
     // it away); the start's core keeps it two cells off the fire. Rock one cell thick between lava and anything open, or meeting it at
     // a cell's corner, goes to lava too, or (rock kept) the lava by it goes back to rock. Its own random stream, so the rest of the floor is laid out as without it ----
-    const stepHold = new Set(), thin = [], cliff = plat ? new Array(W).fill(0) : null, crust = [], lavaUnder = [], chasmUnder = new Set(), lavaFeatures = [], lavaBodies = [], paySpots = [];
+    const stepHold = new Set(), thin = [], cliff = plat ? new Array(W).fill(0) : null, crust = [], lavaUnder = [], chasmUnder = new Set(), lavaFeatures = [], lavaBodies = [], dryPay = [];
     // ---- the plateaus' lava as the reference has it (TASKS 401): it comes from a source — a fall down the top wall, a breach at its
     // foot, a vent in the open — runs in rivers 2–4 cells wide between the plateaus and gathers in lakes with basalt islands; a river
     // that cuts a ridge is crossed where it does (a stone arch, basalt slabs, a chain bridge: crossCuts, shared with the cave's water).
@@ -651,17 +634,15 @@
     // streams join a hall's water to a lake. Water with no dry floor among its eight neighbours is deep (cell 6): no one walks or is
     // knocked into it, bolts fly over it, and shallows ring it wherever it meets the floor. Where deep water cuts a way, a crossing
     // is laid along the shortest line over it: an isthmus of shallows, a ford of stones or a plank bridge. Its own random stream, so
-    // the rest of the floor is laid out as without it. A hewn floor has no such water: only its look's small waters, laid with the
-    // rooms' streams below ----
-    const waterPlan = cave && !pl ? (lc ? { ...D.CAVE_WATER, goal: [TY.goal[0], TY.goal[1] - TY.goal[0]], least: TY.goal[0] * TY.least, more: TY.goal[0], pools: TY.pools, streams: TY.streams, refill: 0 } : D.CAVE_WATER) : null;
-    if (waterPlan) {
+    // the rest of the floor is laid out as without it ----
+    if (cave && !pl) {
       const Q = mul32(seed ^ 0x302c0de), shuffle = (a) => shuffleBy(a, Q);
       const wt = new Uint8Array(W * H), cross = new Uint8Array(W * H), deep = new Uint8Array(W * H), flowW = new Int8Array(W * H).fill(-1), D4 = [1, -1, W, -W], D8 = [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1];
       const inBox = (r, x, y, p) => x >= r.x - p && x < r.x + r.w + p && y >= r.y - p && y < r.y + r.h + p;
       // kept dry: the start, the merchant and the boss's hall with their rock round them (the shop's back wall stays two cells thick),
       // the pockets with their chests, every room's core (the fire, the stairs, the altar) and the map's rim
       const shut = rooms.filter((r) => r.type === 'start' || r.type === 'shop' || r.type === 'boss' || r.pocket);
-      const cores = rooms.map((r) => DGX.roomCore(r, boss));
+      const cores = rooms.map((r) => (r.pocket ? [r.cx - 1, r.cx, r.cy - 1, r.cy] : r.id === 0 && boss ? [r.cx - 4, r.cx + 3, r.cy - 4, r.cy + 5] : [r.cx - 1, r.cx + 2, r.cy - 1, r.cy + 3]));
       const dryAt = (x, y) => x < 3 || y < 4 || x > W - 4 || y > H - 4 || shopCorner(x, y) || shut.some((r) => inBox(r, x, y, r.type === 'shop' ? 3 : 2))
         || cores.some(([x0, x1, y0, y1]) => x >= x0 - 1 && x <= x1 + 1 && y >= y0 - 1 && y <= y1 + 1);
       // a smooth noise of a few cells' grain: the water's edge wanders by it
@@ -669,22 +650,18 @@
       // while the water is laid it is floor in cells; settle() tells deep from shallow and lays the crossings, and fails when a deep
       // pool has no shallows at all or a part of the floor can't be reached
       const walk = (k) => cells[k] === 1 && !deep[k];
-      // up to two cells an isthmus of shallows, to five a ford or a plank bridge; with no way to land both rows, stepping stones
-      // (in a lava cave all of it is lava: a stone arch over two cells, basalt slabs or a chain bridge over more)
-      const crossKind = lc ? (n) => (n <= 2 ? 'arch' : n <= 5 && Q() < 0.6 ? 'slabs' : 'bridge') : (n) => (n <= 2 ? 'neck' : n <= 5 && Q() < 0.6 ? 'ford' : 'bridge');
-      const crossLow = lc ? 'slabs' : 'ford', crossShort = lc ? 'arch' : 'neck', isDeep = (k) => deep[k], takeCross = (k, kind) => { deep[k] = 0; if (kind !== 'neck') cross[k] = 1; };
-      // every deep pool has a shore of shallows: the pools with none
-      const shorelessDeep = () => { const seen = new Uint8Array(W * H), out = [];
-        if (!lc) for (let k0 = 0; k0 < W * H; k0++) { if (!deep[k0] || seen[k0]) continue; const st = [k0], part = [k0]; seen[k0] = 1; let shore = false;
-          while (st.length) { const k = st.pop(); for (const d of D8) { const n = k + d; if (deep[n] && !seen[n]) { seen[n] = 1; st.push(n); part.push(n); } else if (wt[n] && !deep[n] && !cross[n]) shore = true; } }
-          if (!shore) out.push(part); }
-        return out; };
-      const shoresHeld = () => !shorelessDeep().length;
-      const markDeep = () => { for (let k = 0; k < W * H; k++) deep[k] = wt[k] && (lc || !D8.some((d) => cells[k + d] === 1 && !wt[k + d])) ? 1 : 0; };
-      const from = start.cy * W + start.cx;
-      const settle = () => { cross.fill(0); crossings.length = 0; markDeep();
-        if (!crossCuts(W, H, cells, from, walk, isDeep, takeCross, crossKind, crossLow, crossShort, crossings)) return false;
-        return shoresHeld(); };
+      const settle = () => { cross.fill(0); crossings.length = 0;
+        for (let k = 0; k < W * H; k++) deep[k] = wt[k] && (lc || !D8.some((d) => cells[k + d] === 1 && !wt[k + d])) ? 1 : 0;
+        // up to two cells an isthmus of shallows, to five a ford or a plank bridge; with no way to land both rows, stepping stones
+        // (in a lava cave, TASKS 431, all of it is lava: a stone arch over two cells, basalt slabs or a chain bridge over more)
+        if (!crossCuts(W, H, cells, start.cy * W + start.cx, walk, (k) => deep[k], (k, kind) => { deep[k] = 0; if (kind !== 'neck') cross[k] = 1; },
+          lc ? (n) => (n <= 2 ? 'arch' : n <= 5 && Q() < 0.6 ? 'slabs' : 'bridge') : (n) => (n <= 2 ? 'neck' : n <= 5 && Q() < 0.6 ? 'ford' : 'bridge'), lc ? 'slabs' : 'ford', lc ? 'arch' : 'neck', crossings)) return false;
+        // every deep pool has a shore of shallows
+        const seen = new Uint8Array(W * H);
+        if (!lc) for (let k0 = 0; k0 < W * H; k0++) { if (!deep[k0] || seen[k0]) continue; const st = [k0]; seen[k0] = 1; let shore = false;
+          while (st.length) { const k = st.pop(); for (const d of D8) { const n = k + d; if (deep[n] && !seen[n]) { seen[n] = 1; st.push(n); } else if (wt[n] && !deep[n] && !cross[n]) shore = true; } }
+          if (!shore) return false; }
+        return true; };
       const share = () => { let w = 0, o = 0; for (let k = 0; k < W * H; k++) if (cells[k] === 1) { o++; if (wt[k]) w++; } return w / Math.max(1, o); };
       const bodies = [];
       // one body of water at a time: undone whole if it leaves the floor in pieces no crossing can join
@@ -722,24 +699,20 @@
         mark([...got], 'pool'); waterFeatures.push(Object.assign(src, { n: got.size, body: bodies.length - 1 })); };
       // a lake in the rock on the way between two halls: a ragged blob round a point near the middle of their link, mostly rock it
       // floods (or it is just a hall's pool); the way through it is then crossed where it ran
-      // a ragged oval round (cx, cy), radii rx and ry, its edge waved by four waves of its own: each cell inside it handed to `cell`
-      const raggedOval = (cx, cy, rx, ry, cell) => { const ph = [0, 1, 2, 3].map(() => Q() * 6.283), am = [0, 1, 2, 3].map((k) => (0.04 + 0.1 * Q()) / (1 + 0.5 * k));
-        for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) { const u = (x + 0.5 - cx) / rx, v = (y + 0.5 - cy) / ry, an = Math.atan2(v, u);
-          let lim = 1.05; for (let k = 0; k < 4; k++) lim -= am[k] * (1 + Math.cos((k + 2) * an + ph[k]));
-          if (Math.hypot(u, v) < lim) cell(x, y); } };
-      // a body in the rock fed by a fall down the rock over it, or else a spring from under it
-      const feed = (got) => { const srcs = shuffle(got.slice()).map((k) => sourceAt(k % W, Math.floor(k / W), -1, ['waterfall'])).filter(Boolean);
-        const src = srcs[0] || shuffle(got.slice()).map((k) => sourceAt(k % W, Math.floor(k / W), -1, ['spring'])).find(Boolean); if (!src) return false;
-        waterFeatures.push(Object.assign(src, { n: got.length, body: bodies.length - 1 })); return true; };
       const lake = ([a, b]) => { const A = rooms[a], B = rooms[b]; if (A.pocket || B.pocket) return false;
         const L = Math.hypot(B.cx - A.cx, B.cy - A.cy); if (L < 14) return false;
         const t = 0.35 + 0.3 * Q(), off = (Q() * 2 - 1) * 2, cx = A.cx + (B.cx - A.cx) * t - (B.cy - A.cy) / L * off + 0.5, cy = A.cy + (B.cy - A.cy) * t + (B.cx - A.cx) / L * off + 0.5;
-        const rx = 4 + 4 * Q(), ry = 3 + 2.5 * Q();
+        const rx = 4 + 4 * Q(), ry = 3 + 2.5 * Q(), ph = [0, 1, 2, 3].map(() => Q() * 6.283), am = [0, 1, 2, 3].map((k) => (0.04 + 0.1 * Q()) / (1 + 0.5 * k));
         const got = []; let rock = 0;
-        raggedOval(cx, cy, rx, ry, (x, y) => { if (dryAt(x, y) || wt[y * W + x] || at(x, y) > 1) return; if (!at(x, y)) rock++; got.push(y * W + x); });
+        for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++) for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) { const u = (x + 0.5 - cx) / rx, v = (y + 0.5 - cy) / ry, an = Math.atan2(v, u);
+          let lim = 1.05; for (let k = 0; k < 4; k++) lim -= am[k] * (1 + Math.cos((k + 2) * an + ph[k]));
+          if (Math.hypot(u, v) >= lim || dryAt(x, y) || wt[y * W + x] || at(x, y) > 1) continue; if (!at(x, y)) rock++; got.push(y * W + x); }
         if (got.length < 14 || rock < got.length * 0.5) return false;
         mark(got, 'lake');
-        if (!feed(got)) return false; };
+        // fed by a fall down the rock over it, or else a spring from under it
+        const srcs = shuffle(got.slice()).map((k) => sourceAt(k % W, Math.floor(k / W), -1, ['waterfall'])).filter(Boolean);
+        const src = srcs[0] || shuffle(got.slice()).map((k) => sourceAt(k % W, Math.floor(k / W), -1, ['spring'])).find(Boolean); if (!src) return false;
+        waterFeatures.push(Object.assign(src, { n: got.length, body: bodies.length - 1 })); };
       // a stream from a hall's water (or a lake) to the nearest lake: a channel two cells wide wandering through the rock, its water running
       // towards the lake; crossing a way, it is shallows (or a crossing, if it runs deep there)
       const stream = (P) => { let best = null;
@@ -751,16 +724,16 @@
           for (let jy = 0; jy < 2; jy++) for (let ix = 0; ix < 2; ix++) { const x = Math.round(px - 1) + ix, y = Math.round(py - 1) + jy;
             if (dryAt(x, y) || at(x, y) > 1) return false; if (!wt[y * W + x]) got.add(y * W + x); } }
         mark([...got], 'stream'); for (const c of got) flowW[c] = dir; };
-      const { lakes, bigArea, least, more } = waterPlan, goal = waterPlan.goal[0] + waterPlan.goal[1] * Q();
-      let nLake = lakes[0] + (bigArea && W * H > bigArea ? 1 : 0) + (Q() < 0.5 ? lakes[1] - lakes[0] : 0);
+      const goal = lc ? TY.goal[0] + (TY.goal[1] - TY.goal[0]) * Q() : 0.2 + 0.1 * Q(), least = lc ? TY.goal[0] * 0.6 : 0.15, more = lc ? TY.goal[0] : 0.17;
+      let nLake = 2 + (W * H > 4800 ? 1 : 0) + (Q() < 0.5 ? 1 : 0);
       for (const e of shuffle(edges.slice())) { if (nLake <= 0 || share() >= goal * 0.7) break; if (tryBody(() => lake(e))) nLake--; }
       let nPool = 0;
-      for (const r of shuffle(rooms.filter((q) => !q.pocket && ['combat', 'exit', 'shrine'].includes(q.type)))) { if (nPool >= waterPlan.pools || share() >= goal) break; if (tryBody(() => pool(r))) nPool++; }
-      let nStream = 0; for (const P of bodies.filter((q) => q.kind === 'pool')) { if (nStream >= waterPlan.streams) break; if (tryBody(() => stream(P))) nStream++; }
+      for (const r of shuffle(rooms.filter((q) => !q.pocket && ['combat', 'exit', 'shrine'].includes(q.type)))) { if (nPool >= (lc ? TY.pools : 6) || share() >= goal) break; if (tryBody(() => pool(r))) nPool++; }
+      let nStream = 0; for (const P of bodies.filter((q) => q.kind === 'pool')) { if (nStream >= (lc ? 3 : 2)) break; if (tryBody(() => stream(P))) nStream++; }
       for (const P of bodies.filter((q) => q.kind === 'lake')) { if (nStream >= 1) break; if (tryBody(() => stream(P))) nStream++; }
       // a floor still short of water gets more lakes, then more pools, a second one in a hall too
       for (let round = 0; round < 2; round++) { for (const e of shuffle(edges.slice())) { if (share() >= more) break; tryBody(() => lake(e)); }
-        for (const r of shuffle(rooms.filter((q) => !q.pocket && ['combat', 'exit', 'shrine'].includes(q.type)))) { if (share() >= more) break; tryBody(() => pool(r, waterPlan.refill)); } }
+        for (const r of shuffle(rooms.filter((q) => !q.pocket && ['combat', 'exit', 'shrine'].includes(q.type)))) { if (share() >= more) break; tryBody(() => pool(r, lc ? 0 : 0.2)); } }
       // the lakes' and pools' shores along the rock are broken like the cave's walls: a knob of rock left in the water or a niche
       // of water dug into the rock
       for (let pass = 0; pass < 8; pass++) { const runs = straightRuns(cells, W, H, shopCorner); if (!runs.length) break;
@@ -831,124 +804,58 @@
     // behind a two-cell-thick fake wall (cell 4: solid, drawn as rock) and a short passage. How many is
     // left to chance (1–10, fewer when the rock has no room for them; none at all only on the boss's floor, and rarely), so the
     // player never knows when a floor is cleaned out ----
-    // a bridge over a rift on the way between rooms (data_world.js RIFT): on a fire floor of rooms, a straight stretch of
-    // corridor two cells wide with rock both sides crossed by a rift of lava that runs into the rock either side; the corridor over
-    // it is a plank bridge (a crossing over lava, as the plateaus' are: floor, with the lava drawn under its deck). A hewn floor's
-    // relief may lay its rifts into the dark instead (a pit's cells, the deck a chasm bridge's), across a wider way too: the rift
-    // takes its floor beside the deck down to the rock (`cut` cells at most), and is laid whole (`whole`) or not at all: kept only if
-    // every room is still walked to and no wall a cell thick is left by it
-    const deckUsed = [], DECK_AXES = ['x', 'y'];
-    // the rock a fall pours down or a spring comes out of is no secret's, nor a rift's
-    const srcRock = new Set(waterFeatures.filter((q) => q.dir).flatMap((q) => { const b = { u: -W, d: W, l: -1, r: 1 }[q.dir]; return [q.cell + b, q.cell + 2 * b, q.cell + b - 1, q.cell + b + 1, q.cell + b - W, q.cell + b + W]; }));
-    // (a rift into the dark stops at the map's rim, where no cell is set, and a cell off a source's rock, which would stand a wall a
-    // cell thick between the water and the dark, and takes no water nor a crossing's cell; a lava rift reaches as the campaign's
-    // floors have it laid)
-    const bySource = (x, y) => [-1, 0, 1].some((j) => [-1, 0, 1].some((i) => srcRock.has((y + j) * W + x + i))), crossed = new Set(crossings.flatMap((c) => c.cells));
-    // (a hall's back wall keeps its floor: the back wall's things stand there)
-    const keptOpen = new Set(hewn ? rooms.filter((r) => r.form).flatMap((r) => DGX.keptCells({ ...r, shape: 'pit' }).map(([x, y]) => y * W + x)) : []);
-    const RIFT_BODIES = {
-      lava: { cell: 3, lay: (x, y, hor) => { lava.push([x, y]); flow[y * W + x] = hor ? 1 : 0; }, under: (deck) => lavaUnder.push(...deck), crossing: { lava: 1 }, stops: () => false, keepsOff: () => false, whole: false },
-      chasm: { cell: 6, lay: (x, y) => pits.push(y * W + x), under: (deck) => { for (const k of deck) chasmUnder.add(k); }, crossing: { chasm: 1 }, stops: (x, y) => onRim(x, y, W, H) || bySource(x, y),
-        keepsOff: (k) => wet.has(k) || crossed.has(k) || keptOpen.has(k), whole: true } };
-    const riftOf = D.BIOMES[biome].lava ? (last && boss ? null : { ...D.RIFT, n: LY && (LY.bridges || [1, 2]), body: RIFT_BODIES.lava })
-      : hewn && D.reliefOf(hewn, 'rift') ? { ...D.reliefOf(hewn, 'rift'), body: RIFT_BODIES.chasm } : null;
-    if (LY && riftOf) { const T = riftOf, nb = ri(...T.n), runs = [];
-      // (a relief's rift may cross a fighting hall, `halls`, as the reference's crosses its middle one: no other room)
-      const crossesHall = (q) => !!T.halls && q.type === 'combat' && !!q.form;
-      const clear = (x, y) => at(x, y) === 1 && !T.body.keepsOff(y * W + x) && !rooms.some((q) => !crossesHall(q) && inRm(q, x, y, T.off)), rock = (x, y) => at(x, y) === 0;
-      // (the floor cells between a deck's row and the rock on its side, or -1 when the rock is farther than `cut`)
-      const bank = (c, u, v, dir) => { for (let j = 0; j <= (T.cut || 0); j++) { const [x, y] = c(u, v + dir * j); if (rock(x, y)) return j; if (!clear(x, y)) return -1; } return -1; };
-      const ledge = T.ledge || 0, decks = (T.decks || DECK_AXES).map((axis) => (axis === 'x' ? 1 : 0));
-      for (const hor of decks) for (let v = 4; v < (hor ? H : W) - 5; v++) { let n = 0;
+    // a bridge over lava on the way between rooms (TASKS 377): on a fire floor of rooms, a straight stretch of corridor two cells wide
+    // with rock both sides crossed by a rift of lava 3–4 cells wide that runs 2–4 cells into the rock either side; the corridor
+    // over it is a plank bridge (a crossing over lava, as the plateaus' are: floor, with the lava drawn under its deck)
+    const deckUsed = [];
+    if (LY && D.BIOMES[biome].lava && !(last && boss)) { const nb = ri(...(LY.bridges || [1, 2])), runs = [];
+      const clear = (x, y) => at(x, y) === 1 && !rooms.some((q) => inRm(q, x, y, 2)), rock = (x, y) => at(x, y) === 0;
+      for (const hor of [1, 0]) for (let v = 4; v < (hor ? H : W) - 5; v++) { let n = 0;
         for (let u = 3; u < (hor ? W : H) - 3; u++) { const c = (uu, vv) => (hor ? [uu, vv] : [vv, uu]);
-          const ok = clear(...c(u, v)) && clear(...c(u, v + 1)) && bank(c, u, v - 1, -1) >= ledge && bank(c, u, v + 2, 1) >= ledge;
-          n = ok ? n + 1 : 0; if (n >= T.run) runs.push([hor, u - n + 1, v, n]); } }
+          const ok = clear(...c(u, v)) && clear(...c(u, v + 1)) && rock(...c(u, v - 1)) && rock(...c(u, v + 2));
+          n = ok ? n + 1 : 0; if (n >= 6) runs.push([hor, u - n + 1, v, n]); } }
       shuffleBy(runs, R);
       const took = [];
-      for (const [hor, u0r, v, n] of runs) { if (took.length >= nb) break; const c = (uu, vv) => (hor ? [uu, vv] : [vv, uu]), s0 = ri(...T.span), u0 = u0r + ((n - s0) >> 1), u1 = u0 + s0 - 1;
-        if (took.some(([h2, a, b]) => Math.abs(a - u0) < T.apart && Math.abs(b - v) < T.apart)) continue;
-        const rift = [], floorTaken = []; let fine = true;
-        for (let u = u0; u <= u1; u++) for (const [side, base] of [[-1, v - 1], [1, v + 2]]) { const cut = bank(c, u, base, side), d = ri(...T.reach);
-          for (let j = 0; j < cut; j++) floorTaken.push(c(u, base + side * j));
-          for (let k = 0; k < d; k++) { const [x, y] = c(u, base + side * (cut + k)); if (at(x, y) !== 0 || arenaWall(x, y) || T.body.stops(x, y)) { if (k < 1) fine = false; break; } rift.push([x, y]); } }
-        if (!fine || (T.openAbove && [...rift, ...floorTaken].some(([x, y]) => rock(x, y - 1)))) continue;
-        const before = T.body.whole ? cells.slice() : null, cores = rooms.filter((r) => r.type !== 'secret').map((r) => r.cy * W + r.cx), walkedTo = () => narrowTo(cells, W, H, start.cy * W + start.cx, cores).length;
-        const lostBefore = before ? walkedTo() : 0;
-        rift.push(...floorTaken);
-        for (const [x, y] of rift) set(x, y, T.body.cell);
+      for (const [hor, u0r, v, n] of runs) { if (took.length >= nb) break; const c = (uu, vv) => (hor ? [uu, vv] : [vv, uu]), s0 = ri(3, 4), u0 = u0r + ((n - s0) >> 1), u1 = u0 + s0 - 1;
+        if (took.some(([h2, a, b]) => Math.abs(a - u0) < 12 && Math.abs(b - v) < 12)) continue;
+        const rift = []; let fine = true;
+        for (let u = u0; u <= u1; u++) for (const [side, base] of [[-1, v - 1], [1, v + 2]]) { const d = ri(2, 4); for (let k = 0; k < d; k++) { const [x, y] = c(u, base + side * k); if (at(x, y) !== 0 || arenaWall(x, y)) { if (k < 1) fine = false; break; } rift.push([x, y]); } }
+        if (!fine) continue;
+        for (const [x, y] of rift) { set(x, y, 3); lava.push([x, y]); flow[y * W + x] = hor ? 1 : 0; }
         // (rock one cell thick between the rift and a floor would hang as a strip of masonry: it becomes rift, as by a river)
         for (let pass = 0; pass < 2; pass++) for (const [x0, y0] of rift.slice()) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const x = x0 + i, y = y0 + j;
-          if (at(x, y) === 0 && !arenaWall(x, y) && !T.body.stops(x, y) && at(x, y - 1) && at(x, y + 1) && at(x, y - 1) !== 4 && at(x, y + 1) !== 4) { set(x, y, T.body.cell); rift.push([x, y]); } }
-        // (rock the rift leaves enclosed in the floor, under its relief's `islet` cells, goes into it as well: a block standing between
-        // the dark and the hall read as rubble, not as the cave's rock)
-        if (T.islet) for (const k of DGX.enclosedRock(cells, W, H, T.islet)) { const x = k % W, y = Math.floor(k / W);
-          if (!arenaWall(x, y) && !T.body.stops(x, y)) { set(x, y, T.body.cell); rift.push([x, y]); } }
-        // (a relief's rift with a `bypass` keeps every room walked to with its deck shut, the stairs within that many times the walk
-        // over it: the floor is not built round one way over the dark)
-        const deckCells = []; for (let u = u0; u <= u1; u++) for (const dv of [0, 1]) { const [x, y] = c(u, v + dv); deckCells.push(y * W + x); }
-        const walkFrom = (from, shut) => { const d = new Int32Array(W * H).fill(-1), q = [from]; d[from] = 0;
-          for (let i = 0; i < q.length; i++) for (const o of [1, -1, W, -W]) { const n = q[i] + o; if (d[n] < 0 && cells[n] === 1 && !shut.has(n)) { d[n] = d[q[i]] + 1; q.push(n); } } return d; };
-        const spawnCore = start.cy * W + start.cx, stairsCore = exitR.cy * W + exitR.cx, over = walkFrom(spawnCore, new Set()), round = walkFrom(spawnCore, new Set(deckCells)), onDeck = new Set(deckCells);
-        const bypassed = () => cores.every((k) => round[k] >= 0) && round[stairsCore] <= T.bypass * over[stairsCore];
-        // (a relief's rift with a `pay` leads somewhere: its bridge is the shorter way to the stairs, or the floor only it reaches,
-        // `pay` cells and more, holds a chest, laid as far past the deck as the floor goes)
-        const past = T.pay ? over.reduce((list, d, k) => (d >= 0 && round[k] < 0 && !onDeck.has(k) ? [...list, k] : list), []).sort((p, q) => over[q] - over[p]) : [];
-        const leads = () => round[stairsCore] > over[stairsCore] || past.length >= T.pay;
-        const thinBy = ([x0, y0]) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (at(x0 + i, y0 + j) === 0 && at(x0 + i, y0 + j - 1) && at(x0 + i, y0 + j + 1)) return true; return false; };
-        if (before && (rift.some(thinBy) || walkedTo() > lostBefore || (T.bypass && !bypassed()) || (T.pay && !leads()))) { before.forEach((was, k) => { cells[k] = was; }); continue; }
-        for (const [x, y] of rift) T.body.lay(x, y, hor);
-        if (past.length >= (T.pay || Infinity)) paySpots.push({ cells: past, rule: 'offWays' });
-        for (const q of rooms) if (crossesHall(q) && rift.some(([x, y]) => inRm(q, x, y))) q.rifted = 1;
-        const deck = deckCells; for (const k of deck) deckUsed.push([k % W, Math.floor(k / W)]);
-        T.body.under(deck); const cr = { kind: 'bridge', cells: deck, axis: hor ? 'x' : 'y', clean: 1, ...T.body.crossing, span: [u0, u1, v], posts: [], rift: 1 };
+          if (at(x, y) === 0 && !arenaWall(x, y) && at(x, y - 1) && at(x, y + 1) && at(x, y - 1) !== 4 && at(x, y + 1) !== 4) { set(x, y, 3); lava.push([x, y]); flow[y * W + x] = hor ? 1 : 0; rift.push([x, y]); } }
+        const deck = []; for (let u = u0; u <= u1; u++) for (const dv of [0, 1]) { const [x, y] = c(u, v + dv); deck.push(y * W + x); deckUsed.push([x, y]); }
+        lavaUnder.push(...deck); const cr = { kind: 'bridge', cells: deck, axis: hor ? 'x' : 'y', clean: 1, lava: 1, span: [u0, u1, v], posts: [], rift: 1 };
         const lit = R() < 0.5 ? [] : [R() < 0.5 ? 0 : 1];
-        cr.posts = T.posts === false ? [] : bridgePosts(hor, u0, u1, v, lit);
+        cr.posts = bridgePosts(hor, u0, u1, v, lit);
         crossings.push(cr); took.push([hor, u0, v]); } }
-    // a brink on the way (dungeon_brinks.js): on the relief's share `p` of a hewn look's floors, drawn on a stream of its own so the
-    // rest of the floor is laid as without it
-    const brinks = [], brinkOf = hewn && LY ? D.reliefOf(hewn, 'brink') : null;
-    if (brinkOf) { const rng = mul32(seed ^ BRINK_SEED), cores = rooms.filter((r) => r.type !== 'secret').map((r) => r.cy * W + r.cx), spawnCore = start.cy * W + start.cx;
-      const lost = () => narrowTo(cells, W, H, spawnCore, cores).length, lostBefore = lost();
-      const laid = rng() < brinkOf.p ? DGX.layBrink({ cells, W, from: spawnCore, to: exitR.cy * W + exitR.cx, spec: brinkOf, rng, whole: () => lost() <= lostBefore,
-        halls: rooms.filter((q) => q.type === 'combat' && q.form && q.shape !== 'pit' && !q.rifted), keepsOff: (k) => wet.has(k) || crossed.has(k) || keptOpen.has(k) }) : null;
-      if (laid) { laid.hall.brink = 1; for (const [x, y] of laid.pit) pits.push(y * W + x); brinks.push(laid.pit.map(([x, y]) => y * W + x)); } }
     const secrets = [], onWater = new Set([...wet, ...crossings.flatMap((c) => c.cells)]);
+    // the rock a fall pours down or a spring comes out of is no secret's
+    const srcRock = new Set(waterFeatures.filter((q) => q.dir).flatMap((q) => { const b = { u: -W, d: W, l: -1, r: 1 }[q.dir]; return [q.cell + b, q.cell + 2 * b, q.cell + b - 1, q.cell + b + 1, q.cell + b - W, q.cell + b + W]; }));
     const secretsWanted = boss && R() < 0.06 ? 0 : Math.min(10, Math.max(1, Math.round((1 + Math.floor(Math.pow(R(), 1.8) * 10)) * (ST.secretK || 1))));
     { const want = secretsWanted, DIRS = [[0, -1, 'u'], [0, 1, 'd'], [-1, 0, 'l'], [1, 0, 'r']];
       const shopRoom = rooms.find((q) => q.type === 'shop') || NO_SHOP;
       const inShop = (x, y) => x >= shopRoom.x - 1 && x <= shopRoom.x + shopRoom.w && y >= shopRoom.y - 1 && y <= shopRoom.y + shopRoom.h;
       const rockAt = (x, y) => x >= 2 && y >= (pl ? 0 : 3) && x <= W - 3 && y <= H - 3 && at(x, y) === 0 && !srcRock.has(y * W + x);
-      // a hewn hall's box is rock in its cut corners: a cache dug there stood in the hall's box, and its floor read as a way into the hall
-      const inHallBox = (x, y, w, h) => rooms.some((q) => q.form && x < q.x + q.w && x + w > q.x && y < q.y + q.h && y + h > q.y);
-      // a hewn look's cache dug out a cell past its long side (not the side its way comes in by) in its look's `cacheNooks` places,
-      // each in rock with rock beyond it, out of a hall's box, off the cache's corners and two cells off another nook (one between leaves a one-cell wall)
-      const Nk = mul32(seed ^ CACHE_NOOK_SEED), digNooks = (r, inSide) => { const [n0, n1] = look.cacheNooks, along = r.w >= r.h;
-        const sides = (along ? [[0, -1], [0, 1]] : [[-1, 0], [1, 0]]).filter(([sx, sy]) => sx !== inSide[0] || sy !== inSide[1]);
-        for (let n = n0 + Math.floor(Nk() * (n1 - n0 + 1)); n > 0; n--) { const [sx, sy] = sides[Math.floor(Nk() * sides.length)], u = 1 + Math.floor(Nk() * ((along ? r.w : r.h) - 2));
-          const x = along ? r.x + u : sx < 0 ? r.x - 1 : r.x + r.w, y = along ? (sy < 0 ? r.y - 1 : r.y + r.h) : r.y + u;
-          if (!inHallBox(x, y, 1, 1) && rockAt(x, y) && rockAt(x + sx, y + sy) && rockAt(x + 2 * sx, y + 2 * sy) && [1, 2].every((k) => rockAt(x + k * sy, y + k * sx) && rockAt(x - k * sy, y - k * sx))) set(x, y, 1); } };
-      // the cells off a host floor cell (hx, hy) going (dx, dy): (depth, lateral) → cell, depth from the host floor (0) into the rock,
-      // lateral 0–1 the two-cell-wide opening; `all` whether every cell of a block of them passes f
-      const offHost = (hx, hy, dx, dy) => { const px = dy ? 1 : 0, py = dx ? 1 : 0, C = (d, l) => [hx + dx * d + px * l, hy + dy * d + py * l];
-        return { C, all: (d0, d1, l0, l1, f) => { for (let d = d0; d <= d1; d++) for (let l = l0; l <= l1; l++) if (!f(...C(d, l))) return false; return true; } }; };
-      // a straight stretch of wall with open floor in front of it, clear of the shop; a side passage keeps two cells of rock above and
-      // below its fake wall, or, broken, it leaves a one-cell strip of wall hanging over the next floor (TASKS 178)
-      // (a cave's walls bend every few cells: there the floor has to be open only before the two-cell opening itself)
-      const fronts = (hx, hy, [dx, dy]) => { const { all } = offHost(hx, hy, dx, dy);
-        return !(!all(-1, 0, cave ? 0 : -1, cave ? 1 : 2, (x, y) => at(x, y) === 1 && !inShop(x, y) && !onWater.has(y * W + x) && !(cave && rooms.some((q) => q.type === 'secret' && x >= q.x - 1 && x <= q.x + q.w && y >= q.y - 1 && y <= q.y + q.h)) && !(boss && x >= exitR.x && x < exitR.x + exitR.w && y >= exitR.y && y < exitR.y + exitR.h)) || !all(-1, 0, -1, 2, (x, y) => !inShop(x, y)) || !all(1, 2, dx ? -2 : -1, dx ? 3 : 2, rockAt)); };
-      // a cache dug off (hx, hy) in the direction D, `plen` cells of passage, `dl` deep, `S` wide, its first column `l0` along; `late`
-      // past the first half of the tries: false when the rock there does not take it
-      const dig = (hx, hy, [dx, dy, dir], plen, dl, S, l0, late) => { const { C, all } = offHost(hx, hy, dx, dy);
-        const d0 = 3 + plen, d1 = d0 + dl - 1;
-        if (plen && !all(3, 2 + plen, -2, 3, rockAt)) return false;
+      for (let k = 0; k < 8000 && secrets.length < want; k++) {
+        // (a plateau's caches are sought only along the wall's foot, the rows a host floor under it can stand on)
+        const hx = ri(2, W - 3), hy = pl ? ri(AR.cacheRows + 5, AR.cliff) : ri(3, H - 3), [dx, dy, dir] = DIRS[pl ? 0 : ((v) => (!cave && v < 0.55 ? 0 : Math.min(3, Math.floor((cave ? v : (v - 0.55) / 0.45) * 4))))(R())], px = dy ? 1 : 0, py = dx ? 1 : 0;
+        // (depth, lateral) → cell: depth runs from the host floor (0) into the rock, lateral 0–1 is the two-cell-wide opening
+        const C = (d, l) => [hx + dx * d + px * l, hy + dy * d + py * l];
+        const all = (d0, d1, l0, l1, f) => { for (let d = d0; d <= d1; d++) for (let l = l0; l <= l1; l++) if (!f(...C(d, l))) return false; return true; };
+        // a straight stretch of wall with open floor in front of it, clear of the shop; a side passage keeps two cells of rock above and
+        // below its fake wall, or, broken, it leaves a one-cell strip of wall hanging over the next floor (TASKS 178)
+        // (a cave's walls bend every few cells: there the floor has to be open only before the two-cell opening itself)
+        if (!all(-1, 0, cave ? 0 : -1, cave ? 1 : 2, (x, y) => at(x, y) === 1 && !inShop(x, y) && !onWater.has(y * W + x) && !(cave && rooms.some((q) => q.type === 'secret' && x >= q.x - 1 && x <= q.x + q.w && y >= q.y - 1 && y <= q.y + q.h)) && !(boss && x >= exitR.x && x < exitR.x + exitR.w && y >= exitR.y && y < exitR.y + exitR.h)) || !all(-1, 0, -1, 2, (x, y) => !inShop(x, y)) || !all(1, 2, dx ? -2 : -1, dx ? 3 : 2, rockAt)) continue;   // the whole front (below) off the shop: a cave checks only the opening's floor
+        const plen = ri(0, 2), dl = ri(3, 5), S = ri(3, 6), l0 = -ri(0, S - 2), d0 = 3 + plen, d1 = d0 + dl - 1;
+        if (plen && !all(3, 2 + plen, -2, 3, rockAt)) continue;
         const [ax, ay] = C(d0, l0), [bx, by] = C(d1, l0 + S - 1), rx = Math.min(ax, bx), ry = Math.min(ay, by), rw = Math.abs(bx - ax) + 1, rh = Math.abs(by - ay) + 1;
         let ok = true; for (let y = ry - 3; y <= ry + rh + 1 && ok; y++) for (let x = rx - 2; x <= rx + rw + 1; x++) if (!rockAt(x, y)) { ok = false; break; }
         // a plateau arena's box is mostly rock round its blob: a cache dug beside it would read as a way into it and take a door
         if (plat && boss && rx - 2 <= exitR.x + exitR.w && rx + rw + 2 >= exitR.x && ry - 2 <= exitR.y + exitR.h && ry + rh + 2 >= exitR.y) ok = false;
         // nor in a lake's rock (TASKS 427): it all goes to lava, and a block of dark left standing in it gave the cache away
-        if (figHit(rx - 2, ry - 2, rw + 4, rh + 4) || inHallBox(rx, ry, rw, rh)) ok = false;
-        // (nor its passage past the fake wall: in a hall's box it read as the hall's way out, kept clear into the cache over its chest)
-        if (plen) { const [ux, uy] = C(3, 0), [vx, vy] = C(2 + plen, 1); if (inHallBox(Math.min(ux, vx), Math.min(uy, vy), Math.abs(vx - ux) + 1, Math.abs(vy - uy) + 1)) ok = false; }
+        if (figHit(rx - 2, ry - 2, rw + 4, rh + 4)) ok = false;
         // (never off another cache: its tell's cells took the one cell its chest stands on)
         if ((roomOf(hx, hy) || {}).type === 'secret') ok = false;
         // a plateau's cache is dug up into the top wall (TASKS 425): solid rock over it up to the map's edge, the wall coming down
@@ -959,11 +866,10 @@
           for (let x = x0 - 1; x <= x1 + 1 && ok; x++) { let y = 1; while (y <= AR.cliff && at(x, y) === 0) y++; if (y > AR.cliff) ok = false; } }
         // (the magma caves' caches are rewards off the way, TASKS 433: the first half of the tries look off it only, and past them one
         // is dug from a plateau the walk crosses, a second only with four off it)
-        if (plat && way.has((roomOf(hx, hy) || {}).id)) { const on = secrets.filter((q) => way.has(q.host)).length; if (!late || (on && 3 * (on + 1) > secrets.length + 1)) ok = false; }
-        if (!ok) return false;
+        if (plat && way.has((roomOf(hx, hy) || {}).id)) { const on = secrets.filter((q) => way.has(q.host)).length; if (k < 4000 || (on && 3 * (on + 1) > secrets.length + 1)) ok = false; }
+        if (!ok) continue;
         const sr = { x: rx, y: ry, w: rw, h: rh, cx: rx + (rw >> 1), cy: ry + (rh >> 1), type: 'secret', id: rooms.length };
         rooms.push(sr); for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) set(x, y, 1);
-        if (hewn) digNooks(sr, [-dx, -dy]);
         const wall = [], hide = [], front = [];
         for (let d = 1; d <= 2 + plen; d++) for (let l = 0; l <= 1; l++) { const [x, y] = C(d, l); set(x, y, d <= 2 ? 4 : 1); if (d <= 2) wall.push([x, y]); hide.push(y * W + x); }
         for (let d = -1; d <= 0; d++) for (let l = -1; l <= 2; l++) front.push(C(d, l));
@@ -971,25 +877,15 @@
         const ex = dy ? (hx + 1) * TILE : (dx < 0 ? hx : hx + 1) * TILE, ey = dx ? (hy + 1) * TILE : (dy < 0 ? hy : hy + 1) * TILE;
         // how it is hidden: a banner, a bookshelf or a statue in front of it (top walls only, the ones the camera faces),
         // or a mechanism somewhere near (a loose flagstone, a sconce or a lever that pulls down) that sinks it
-        const kind = pick(dir === 'u' && !cave ? look.secretCovers : ['lever']);
-        secrets.push({ room: sr.id, dir, dx, dy, x: ex, y: ey, wall, hide, front, open: 0, kind, host: (roomOf(hx, hy) || {}).id }); return true; };
-      for (let k = 0; k < CACHE_TRIES && secrets.length < want; k++) {
-        // (a plateau's caches are sought only along the wall's foot, the rows a host floor under it can stand on)
-        const hx = ri(2, W - 3), hy = pl ? ri(AR.cacheRows + 5, AR.cliff) : ri(3, H - 3), Dk = DIRS[pl ? 0 : ((v) => (!cave && v < 0.55 ? 0 : Math.min(3, Math.floor((cave ? v : (v - 0.55) / 0.45) * 4))))(R())];
-        if (!fronts(hx, hy, Dk)) continue;
-        const plen = ri(...CACHE_PASSAGE), dl = ri(...CACHE_DEEP), S = ri(...CACHE_WIDE); dig(hx, hy, Dk, plen, dl, S, -ri(0, S - 2), k >= CACHE_TRIES / 2); }
-      if (look.cacheSweep && secrets.length < want) { const Sw = mul32(seed ^ CACHE_SWEEP_SEED), si = ([lo, hi]) => lo + Math.floor(Sw() * (hi - lo + 1)), hosts = [];
-        for (let hy = 3; hy <= H - 3; hy++) for (let hx = 2; hx <= W - 3; hx++) for (const Dk of DIRS) if (fronts(hx, hy, Dk)) hosts.push([hx, hy, Dk]);
-        for (const [hx, hy, Dk] of shuffleBy(hosts, Sw)) { if (secrets.length >= want) break; if (!fronts(hx, hy, Dk)) continue; const S = si(CACHE_WIDE);
-          if (!dig(hx, hy, Dk, si(CACHE_PASSAGE), si(CACHE_DEEP), S, -si([0, S - 2]), true)) dig(hx, hy, Dk, 0, ...CACHE_LEAST, 0, true); } }
+        const kind = pick(dir === 'u' && !cave ? ['banner', 'banner', 'shelf', 'shelf', 'statue', 'statue', 'lever', 'lever'] : ['lever']);
+        secrets.push({ room: sr.id, dir, dx, dy, x: ex, y: ey, wall, hide, front, open: 0, kind, host: (roomOf(hx, hy) || {}).id }); }
       // a cache inside a cache (TASKS 1692): rarely a second one dug on from the far wall of a first, deep enough that it stands free of the front rows
       const Nr = mul32(seed ^ 0x1671); if (!cave && !pl && Nr() < 0.14) for (const q0 of secrets.slice()) { const r0 = rooms[q0.room], [dx, dy, dir] = [q0.dx, q0.dy, q0.dir], px = dy ? 1 : 0, py = dx ? 1 : 0, dep0 = dy ? r0.h : r0.w, wid0 = dy ? r0.w : r0.h; if (dep0 < 4 || wid0 < 5) continue;
         const far = dx < 0 ? r0.x : dx > 0 ? r0.x + r0.w - 1 : dy < 0 ? r0.y : r0.y + r0.h - 1, u0 = dy ? r0.x : r0.y, fit = [];
         for (let u = u0 + 1; u + 2 <= u0 + wid0 - 2; u++) { const hx = dy ? u : far, hy = dy ? far : u, C = (d, l) => [hx + dx * d + px * l, hy + dy * d + py * l];
           const box = (d0, d1, l0, l1) => { for (let d = d0; d <= d1; d++) for (let l = l0; l <= l1; l++) if (!rockAt(...C(d, l))) return false; return true; };
           const D2 = 3, S2 = 3, lo = -Math.floor(Nr() * 2), d02 = 3, d12 = d02 + D2 - 1; if (!box(1, d12 + 2, -2, 3) || !box(d02, d12, lo, lo + S2 - 1)) continue;
-          const [ax, ay] = C(d02, lo), [bx, by] = C(d12, lo + S2 - 1), cache = [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax) + 1, Math.abs(by - ay) + 1];
-          if (!inHallBox(...cache)) fit.push([hx, hy, ...cache]); }
+          const [ax, ay] = C(d02, lo), [bx, by] = C(d12, lo + S2 - 1); fit.push([hx, hy, Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax) + 1, Math.abs(by - ay) + 1]); }
         if (!fit.length) continue; const [hx, hy, rx, ry, rw, rh] = fit[Math.floor(Nr() * fit.length)], C = (d, l) => [hx + dx * d + px * l, hy + dy * d + py * l], sr = { x: rx, y: ry, w: rw, h: rh, cx: rx + (rw >> 1), cy: ry + (rh >> 1), type: 'secret', id: rooms.length, inner: 1 };
         rooms.push(sr); for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) set(x, y, 1);
         const wall = [], hide = [], front = [];
@@ -999,7 +895,7 @@
         secrets.push({ room: sr.id, dir, dx, dy, x: ex, y: ey, wall, hide, front, open: 0, kind: dir === 'u' ? 'banner' : 'lever', host: q0.room, parent: secrets.indexOf(q0), inner: 1 }); break; } }
     // the arena's lake (TASKS 413), dug once the floor's shape and roles are set: an ellipse of rock in the ring's middle that the
     // a chapter opens on its lava (TASKS 1187): a pool cut from the rock beside the start room, in the first frame's view
-      if (!boss && biome === 'magma' && (runFloor === 1 || (D.runOf(opts.mode).chapters || []).some((c) => c.from === runFloor))) { const Fp = mul32(seed ^ 0x1187), N4 = [1, -1, W, -W], floorBy = (k) => N4.some((o) => at(k % W + (o === 1 ? 1 : o === -1 ? -1 : 0), Math.floor(k / W) + (o === W ? 1 : o === -W ? -1 : 0)) === 1), inMap = (x, y) => x > 2 && y > 2 && x < W - 3 && y < H - 3, seeds = [], ax = start.cx, ay = opts.town ? start.y + 1 : start.cy, stairsWall = (x, y) => !!opts.town && y < start.y && Math.abs(x - start.cx) <= 4;
+      if (!boss && biome === 'magma' && (runFloor === 1 || (D.RUNS[opts.mode || 'campaign'].chapters || []).some((c) => c.from === runFloor))) { const Fp = mul32(seed ^ 0x1187), N4 = [1, -1, W, -W], floorBy = (k) => N4.some((o) => at(k % W + (o === 1 ? 1 : o === -1 ? -1 : 0), Math.floor(k / W) + (o === W ? 1 : o === -W ? -1 : 0)) === 1), inMap = (x, y) => x > 2 && y > 2 && x < W - 3 && y < H - 3, seeds = [], ax = start.cx, ay = opts.town ? start.y + 1 : start.cy, stairsWall = (x, y) => !!opts.town && y < start.y && Math.abs(x - start.cx) <= 4;
         for (let y = ay - 6; y <= ay + 6; y++) for (let x = ax - 11; x <= ax + 11; x++) { const d = Math.max(Math.abs(x - ax), Math.abs(y - ay)); if (d >= 3 && inMap(x, y) && at(x, y) === 0 && !stairsWall(x, y) && floorBy(y * W + x)) seeds.push([(y > ay ? 0 : 3) + Math.abs(d - 5) + Fp() * 0.5 + ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => { const u = x + a, v = y + b; return at(u, v) === 1 && u >= start.x && u < start.x + start.w && v >= start.y && v < start.y + start.h; }) ? 0 : 8), y * W + x]); }
         seeds.sort((a, b) => a[0] - b[0]);
         if (seeds.length) { const got = [seeds[0][1]], has = new Set(got); for (let i = 0; i < got.length && got.length < 14; i++) for (const o of N4) { const n = got[i] + o, x = n % W, y = Math.floor(n / W); if (!has.has(n) && inMap(x, y) && at(x, y) === 0 && !stairsWall(x, y) && Math.max(Math.abs(x - ax), Math.abs(y - ay)) <= 8 && got.length < 14) { has.add(n); got.push(n); } }
@@ -1122,43 +1018,33 @@
           // (and longer than the way over by `more`: no longer, the walk left the lava for it on 13 floors of 30)
           const nB = reach(s0, ban)[e0]; if (straight || n < len0 || nB < 0 || nB < n + Dr.more) { for (let k = 0; k < W * H; k++) cells[k] = c0[k]; return 0; }
           // (a way round `pay` cells longer and more pays a chest half way along it, TASKS 1922: the gate's own pays nothing, decision 1723)
-          if (nB - n >= Dr.pay) { const mid = bulge.filter(([, k]) => cells[k] === 1).sort((p, q) => Math.abs(p[0] - path.length / 2) - Math.abs(q[0] - path.length / 2))[0]; if (mid) paySpots.push({ cells: [mid[1]], rule: 'asLaid' }); }
+          if (nB - n >= Dr.pay) { const mid = bulge.filter(([, k]) => cells[k] === 1).sort((p, q) => Math.abs(p[0] - path.length / 2) - Math.abs(q[0] - path.length / 2))[0]; if (mid) dryPay.push(mid[1]); }
           return 1; };
           for (let rad = 0; rad <= Dr.ring * 3; rad += Dr.ring) if (tryRing(rad)) { dug++; break; } } } }
     // (the way again over the lava's crossings: a lake's slabs and a river's fords bring its islands on to it)
     if (plat) way = wayRooms(cells, W, H, rooms, start.cy * W + start.cx, exitR.cy * W + exitR.cx);
     const secretFront = new Set(secrets.flatMap((q) => q.front.concat(q.wall).map(([x, y]) => y * W + x)));
-    // a room's stream `w` cells wide, from its top wall down the length of its box, its two middle rows a dry ford: its first column
-    // one of those under rock across its width and a cell either side (no corridor's mouth, no secret's front there) that `free`
-    // takes; a hewn hall's top wall is where its box's top row is floor. { startX, path, bridge, wade: the cells it wets }, or null
-    // when its top wall has no room for one; nothing is laid
-    const fromTopWall = (r, x, w) => !r.form || Array.from({ length: w }, (_, i) => at(x + i, r.y)).every((c) => c === 1);
-    const streamCourse = (r, w, free = () => true) => { const xs = [];
-      for (let x = r.x + 2; x + w <= r.x + r.w - 2; x++) if (Array.from({ length: w + 2 }, (_, i) => x + i - 1).every((cx) => at(cx, r.y - 1) === 0 && !isDoor(cx, r.y) && !secretFront.has(r.y * W + cx)) && fromTopWall(r, x, w) && free(x)) xs.push(x);
-      if (!xs.length) return null;
-      const startX = xs[wi(0, xs.length - 1)], path = [], bridge = [], wade = [], fordY = r.y + Math.floor(r.h / 2); let x = startX;
-      for (let y = r.y; y < r.y + r.h; y++) {
-        if (w > 1 && y > r.y + 1 && y < r.y + r.h - 2 && waterRng() < 0.35) x = Math.max(r.x + 1, Math.min(r.x + r.w - w - 1, x + wi(-1, 1)));
-        for (let i = 0; i < w; i++) { const k = y * W + x + i; if (at(x + i, y) !== 1 || secretFront.has(k)) continue;
-          path.push(k); (y === fordY || y === fordY + 1 ? bridge : wade).push(k); }
-      }
-      return { startX, path, bridge, wade }; };
-    // a stream's record, `kind` its source (a fountain's mask spouting into a basin, a stream's culvert), its ford kept dry
-    const streamFeature = (r, kind, w, { startX, path, bridge }) => { for (const k of bridge) waterBridges.push(k);
-      waterFeatures.push({ kind, room: r.id, x: (startX + w / 2) * TILE, y: r.y * TILE + 20, width: w, cells: path, source: path[0], drain: path[path.length - 1 - Math.floor(w / 2)], bridge }); };
-    // (a shaped room's wings, pit or drop leave a stream no room, nor does a room a secret opens from)
-    const streamRoom = (r) => r.type === 'combat' && !r.pit && !r.wings && !r.tier && !secrets.some((q) => q.front.some(([x, y]) => roomOf(x, y) === r));
-    if (hewn) DGX.layLookWaters({ look: hewn, W, H, cells, at, rooms, boss, rng: waterRng, wet, addWater, waterFeatures, isDoor, secretFront, streamCourse, streamFeature, streamRoom });
-    else if (!D.BIOMES[biome].lava && !(last && boss) && !cave) {
-      const candidates = rooms.filter((r) => streamRoom(r) && !r.trap);
+    if (!D.BIOMES[biome].lava && !(last && boss) && !cave) {
+      // (a stream runs down from a room's top wall the length of its box: a shaped room's wings and pit leave it neither, TASKS 374)
+      const plain = (r) => !r.pit && !r.wings && !r.tier, candidates = rooms.filter((r) => r.type === 'combat' && plain(r) && !r.trap && !secrets.some((q) => q.front.some(([x, y]) => roomOf(x, y) === r)));
       shuffleBy(candidates, waterRng);
       let n = 0;
-      for (const r of candidates.concat(rooms.filter((q) => streamRoom(q) && !candidates.includes(q)))) {
+      for (const r of candidates.concat(rooms.filter((q) => q.type === 'combat' && plain(q) && !candidates.includes(q) && !secrets.some((s) => s.front.some(([x, y]) => roomOf(x, y) === q))))) {
         if (n >= 2 * (FM.water || 1)) continue;
-        const w = wi(1, 3), course = streamCourse(r, w); if (!course) continue;
-        for (const k of course.wade) addWater(k, 1);
-        if (course.path.length < r.h) continue;
-        streamFeature(r, n === 0 ? 'fountain' : 'stream', w, course); n++;
+        const w = wi(1, 3), xs = [];
+        for (let x = r.x + 2; x + w <= r.x + r.w - 2; x++) if (Array.from({ length: w + 2 }, (_, i) => x + i - 1).every((cx) => at(cx, r.y - 1) === 0 && !isDoor(cx, r.y) && !secretFront.has(r.y * W + cx))) xs.push(x);
+        if (!xs.length) continue;
+        const startX = xs[wi(0, xs.length - 1)], path = [], bridge = [], fordY = r.y + Math.floor(r.h / 2); let x = startX;
+        for (let y = r.y; y < r.y + r.h; y++) {
+          if (w > 1 && y > r.y + 1 && y < r.y + r.h - 2 && waterRng() < 0.35) x = Math.max(r.x + 1, Math.min(r.x + r.w - w - 1, x + wi(-1, 1)));
+          for (let i = 0; i < w; i++) { const k = y * W + x + i; if (at(x + i, y) !== 1 || secretFront.has(k)) continue;
+            path.push(k); if (y === fordY || y === fordY + 1) bridge.push(k); else addWater(k, 1); }
+        }
+        if (path.length < r.h) continue;
+        for (const k of bridge) waterBridges.push(k);
+        const source = { x: (startX + w / 2) * TILE, y: r.y * TILE + 20 }, last = path[path.length - 1 - Math.floor(w / 2)];
+        waterFeatures.push({ kind: n === 0 ? 'fountain' : 'stream', room: r.id, x: source.x, y: source.y, width: w, cells: path,
+          source: path[0], drain: last, bridge }); n++;
       }
     }
     // ---- doors (TASKS 77, 78): a room whose every way in is a clean two-cell mouth in a straight wall may get a door in each, on
@@ -1168,15 +1054,12 @@
     const doors = [], locks = [];
     if (!cave) { const inAny = (x, y) => rooms.some((q) => inRm(q, x, y));
       const busy = new Set(water); for (const sc of secrets) for (const [x, y] of sc.front.concat(sc.wall)) busy.add(y * W + x);
-      // (a hewn hall's box is partly rock: a corridor past its rock is no way in; a hall set against it and open to it by a mouth is,
-      // and one no door shuts)
-      const pastBox = (r, x, y) => (hewn ? !inRm(r, x, y) : !inAny(x, y));
       const doorsOf = (r) => { const ms = [], left = new Set(), out = [];
         for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) for (const [dx, dy, dir] of [[0, -1, 'u'], [0, 1, 'd'], [-1, 0, 'l'], [1, 0, 'r']]) {
-          const ox = x + dx, oy = y + dy; if (at(ox, oy) === 1 && pastBox(r, ox, oy) && (!r.form || at(x, y) === 1)) { ms.push([ox, oy, dir, dx, dy]); left.add(oy * W + ox); } }
+          const ox = x + dx, oy = y + dy; if (at(ox, oy) === 1 && !inAny(ox, oy)) { ms.push([ox, oy, dir, dx, dy]); left.add(oy * W + ox); } }
         // cells come in wall order, so each pair is met at its first cell: two side by side, rock either side, the corridor going on
         // straight past them, and rock beside its first cell past the door where the open leaf rests
-        for (const [x, y, dir, dx, dy] of ms) { if (!left.has(y * W + x)) continue; if (!look.doorSides.includes(dir)) return null; const ax = dy ? 1 : 0, ay = dx ? 1 : 0, x2 = x + ax, y2 = y + ay;
+        for (const [x, y, dir, dx, dy] of ms) { if (!left.has(y * W + x)) continue; const ax = dy ? 1 : 0, ay = dx ? 1 : 0, x2 = x + ax, y2 = y + ay;
           if (!left.has(y2 * W + x2) || at(x - ax, y - ay) !== 0 || at(x + 2 * ax, y + 2 * ay) !== 0 || at(x - ax + dx, y - ay + dy) !== 0) return null;
           for (const [px, py] of [[x, y], [x2, y2]]) if (at(px + dx, py + dy) !== 1 || inAny(px + dx, py + dy) || busy.has(py * W + px) || busy.has((py + dy) * W + px + dx)) return null;
           left.delete(y * W + x); left.delete(y2 * W + x2);
@@ -1203,8 +1086,7 @@
       const inR = (x, y) => x >= exitR.x && x < exitR.x + exitR.w && y >= exitR.y && y < exitR.y + exitR.h;
       const mouths = new Map();
       for (let y = exitR.y; y < exitR.y + exitR.h; y++) for (let x = exitR.x; x < exitR.x + exitR.w; x++) for (const [dx, dy, dir] of [[0, -1, 'u'], [0, 1, 'd'], [-1, 0, 'l'], [1, 0, 'r']]) {
-        // (a hewn hall's box is partly rock: floor past its rock is no way in)
-        const ox = x + dx, oy = y + dy; if (!inR(ox, oy) && at(ox, oy) === 1 && (!hewn || at(x, y) === 1)) mouths.set(key(ox, oy), { x: ox, y: oy, dir });
+        const ox = x + dx, oy = y + dy; if (!inR(ox, oy) && at(ox, oy) === 1) mouths.set(key(ox, oy), { x: ox, y: oy, dir });
       }
       for (const p of mouths.values()) {
         const side = p.dir === 'l' || p.dir === 'r', mate = mouths.get(key(p.x + (side ? 0 : 1), p.y + (side ? 1 : 0)));
@@ -1220,8 +1102,6 @@
       // arena edge is ragged rock (its leaves are a task of their own)
       const ad = doors.filter((d) => d.arena);
       if (strict && !cave && ad.some((d, i) => ad.some((o, j) => j > i && o.dir === d.dir && Math.abs(o.x - d.x) + Math.abs(o.y - d.y) < 4 * TILE))) return null;
-      // (nor one with a way in through a wall its look stands no door in)
-      if (!lastTry && ad.some((d) => !look.doorSides.includes(d.dir))) return null;
     }
     // a bridge over lava with an end that reaches no floor (a lava cave's water crossing whose shallows turned to lava, a deck run into
     // the rock) is a pier to nowhere: it goes back to lava unless the floor it touches would fall apart without it
@@ -1238,8 +1118,8 @@
       for (const r of cand) { if (n <= 0 || !kinds.length) break; const pk = kinds.filter(([k]) => !took.has(k) && !(HL.kinds[k].pay.bless && Math.max(Math.abs(r.cx - exitR.cx), Math.abs(r.cy - exitR.cy)) < HL.blessOff)); if (!pk.length) continue;
         let roll = Hr() * pk.reduce((a, [, K]) => a + K.w, 0), pick = pk[0][0]; for (const [k, K] of pk) if ((roll -= K.w) < 0) { pick = k; break; } r.hall = pick; took.add(pick); n--; } }
     Object.assign(GF, {
-      HL, brinks, chasmUnder, circles, cliff, crossings, crust, deadEnd, deckUsed, doors, exitR, floodCells, flow, lakeWay, lava, lavaBodies,
-      lavaFeatures, lavaUnder, ledges, locks, merchant, pathMin, paySpots, pits, riverWay, roomOf, secrets, secretsWanted, serpentPools, shopR,
+      HL, chasmUnder, circles, cliff, crossings, crust, deadEnd, deckUsed, doors, dryPay, exitR, floodCells, flow, lakeWay, lava, lavaBodies,
+      lavaFeatures, lavaUnder, ledges, locks, merchant, pathMin, pits, riverWay, roomOf, secrets, secretsWanted, serpentPools, shopR,
       start, stepHold, streams, thin, tierDecor, wander, water, waterBridges, waterFeatures, waterFlow, way, wet });
   };
 })(typeof window !== 'undefined' ? window : globalThis);

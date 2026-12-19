@@ -16,27 +16,6 @@
     for (const k of D.SLOTS) h.eq[k] = null;
     return h;
   }
-  // how a run's hero comes to its first floor, by the `start.kind` of its record (data_runs.js): the campaign's hero has taken every foe,
-  // chest and boss of the floors above, in order, so the level and the arms he brings are what the campaign gives
-  const gearStrength = (it) => (it.atk || 0) + (it.def || 0);
-  // a find goes on the hero when its slot is free or it beats what the slot holds (the worn piece goes to the bag), else to the bag
-  function keepOrWear(S, R, it) {
-    const h = R.hero, slot = !SIMX.isCons(it) && BASES[it.b] && BASES[it.b].slot, worn = slot && h.eq[slot];
-    if (worn && gearStrength(it) > gearStrength(worn)) { h.eq[slot] = null; if (SIMX.wearIfFree(S, R, it)) { SIMX.bagAdd(R, worn); return; } h.eq[slot] = worn; }
-    if (!SIMX.wearIfFree(S, R, it)) SIMX.bagAdd(R, it);
-  }
-  const ARRIVALS = {
-    campaign(S, R, N) {
-      const above = { ...R, mode: 'campaign' };
-      for (let f = 1; f <= (N.offset || 0); f++) {
-        const seed = (R.seed * 31 + f * 1013) >>> 0, m = genKept('f', seed, f, { mode: 'campaign', runSeed: R.seed, from: FROM(R), town: 0 });
-        above.floor = f; above.rs = seed | 0;
-        const depth = STAGE(above, f).depth, takes = [];
-        for (const e of m.enemies) { SIMX.gainXp(S, R, SIMX.killXp(e, depth, e.elite ? D.eliteMods(depth)[0] : 0)); if (D.BOSSES[e.type]) takes.push(...SIMX.bossLoot(above, e)); }
-        for (const c of m.chests) takes.push(...SIMX.chestLoot(above, c));
-        for (const it of takes) { it.id = R.nextId++; keepOrWear(S, R, it); }
-      }
-    } };
   function newRun(S, mode, seed, o = {}) {
     const R = { mode, seed, diff: S.meta.diff || 'normal', itemBalance: D.ITEM_BAL.version, rs: seed | 0, floor: 1, t: 0, nextId: 1, kills: 0, goldTot: 0, shards: 0, hero: newHero(S.meta, o.cls || S.meta.cls || 'warrior'), cam: [0, 0], camV: [0, 0],
       freeze: 0, trauma: 0, map: null, en: [], proj: [], drops: [], chests: [], pots: [], shrines: [], seen: [], rseen: [], bossDead: 0, won: 0, saveT: 0, msg: null };
@@ -53,7 +32,6 @@
     const N = RUN(R); if (N.lvl > 1) { h.lvl = N.lvl; h.pts += G.pts * (N.lvl - 1); h.sp += G.sp * (N.lvl - 1); for (const a of C.abs) if (a.unlock <= h.lvl) h.ab[a.id] = Math.max(1, h.ab[a.id] || 0); }
     if (N.kit) { const K = N.kit; for (const [b0, rar] of K.gear) { const b = (C.kit || {})[b0] || b0; h.eq[BASES[b].slot] = give(rollAffixes(R, itemPower({ id: 0, b, rar: Math.max(rar, gr), lvl: K.lvl, mods: {} }))); }
       h.bag[0].n += K.hp - BAL.startHpPot; if (h.bag[1]) h.bag[1].n = K.mp; h.gold = K.gold; }
-    const arrive = ARRIVALS[N.start && N.start.kind]; if (arrive) arrive(S, R, N);
     const st = stats(h, S.meta); h.hp = st.maxHp; h.mp = C.res === 'rage' ? 0 : st.maxMp;
     if (o.town && mode === 'campaign' && !o.allFree) R.captives = { merchant: { who: 'merchant' }, smith: { who: 'smith' }, enchanter: { who: 'enchanter' } };
     if (o.town) { R.viaTown = 1; h.bag[2] = give(potion('scroll', D.SHOP.townStart.scroll)); }
@@ -409,27 +387,12 @@
   const relinkSconces = (m) => (m.secrets || []).forEach((q, i) => relinkSconce(m, q, i));
   function migrateSecrets(R) { const m = R && R.map; if (!m) return; for (const q of m.secrets || []) { delete q.hp; if (typeof q.slide === 'number') q.slide = { s: Math.sign(q.slide), n: Math.round(Math.abs(q.slide) / D.TILE) }; if (q.kind === 'shelf') shelfLoad(R, q); if (q.kind && q.kind !== 'crack') continue; const [x, y] = q.front[1]; q.kind = 'lever'; q.trig = { k: 'plate', x: (x + 0.5) * D.TILE, y: (y + 0.5) * D.TILE, cx: x, cy: y }; } relinkSconces(m); }
   const migrateKept = (R, where) => { try { migrateSecrets(R); } catch (err) { console.error(`${where}: a run keeps a secret it cannot link`, err); } };
-  // a shut secret's cells, its room and its way, and the open nooks only its cells lead to: unfound, all of it is rock
   function secretMask(m) { const key = rev(m);
     if (MASK.rev === key) return MASK.set; const set = new Set();
     for (const q of m.secrets || []) { if (q.open) continue; const r = m.rooms[q.room];
       for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) set.add(y * m.W + x);
       for (const k of q.hide) set.add(k); }
-    for (const k of nooksBehind(m, set)) set.add(k);
     MASK.rev = key; MASK.set = set; return set; }
-  const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  // the cells `open` reaches from `seeds` over its sides, each marked in `reached` (the seeds by the caller)
-  const spread = (W, seeds, open, reached) => { for (let i = 0; i < seeds.length; i++) { const x = seeds[i] % W, y = Math.floor(seeds[i] / W);
-    for (const [dx, dy] of NEIGHBOURS) { const n = (y + dy) * W + x + dx; if (open(x + dx, y + dy) && !reached[n]) { reached[n] = 1; seeds.push(n); } } } return seeds; };
-  // the open cells cut off from the floor's start by `shut` that touch it
-  function nooksBehind(m, shut) { const W = m.W, start = m.rooms && m.rooms[m.start]; if (!shut.size || !start) return [];
-    const open = (x, y) => x >= 0 && y >= 0 && x < W && y < m.H && m.cells[y * W + x] !== 0 && m.cells[y * W + x] !== 4 && !shut.has(y * W + x);
-    const reached = new Uint8Array(W * m.H), from = [];
-    for (let y = start.y; y < start.y + start.h; y++) for (let x = start.x; x < start.x + start.w; x++) if (open(x, y)) { reached[y * W + x] = 1; from.push(y * W + x); }
-    spread(W, from, open, reached); const nooks = [];
-    for (const k of shut) for (const [dx, dy] of NEIGHBOURS) { const x = k % W + dx, y = Math.floor(k / W) + dy, n = y * W + x;
-      if (open(x, y) && !reached[n]) { reached[n] = 1; nooks.push(...spread(W, [n], open, reached)); } }
-    return nooks; }
   // the minimap's sheet: the floor's open cells and a wall round them, so it holds no band of blank rock (TASKS 1759); an unfound
   // secret room is rock here too, or the cut's edge would give it away. Only the cells seen so far count (review of PR 57): a sheet
   // cut to the whole floor told its size before a step was taken. It grows by whole blocks of cells from a smallest size round the

@@ -1,7 +1,7 @@
 // live/sim_core.js — the sim's base: constants, rng, the event bus S.ev and the run's log, run and stage lookups, map queries (cells, collisions, water, lava, webs, flow fields, sight) and the camera clamp.
 // One of the sim's files (ARCHITECTURE.md §4.2): names from earlier files come from SIMX at load, calls into later ones go through SIMX.
 (function (root) {
-  const SIMX = (root.SIMX = root.SIMX || {}), { rev, waterSet, slantFloorAt, footCell } = SIMX;
+  const SIMX = (root.SIMX = root.SIMX || {}), { rev, waterSet } = SIMX;
   const D = root.DATA || require('./data.js'), DG = root.DUNGEON || require('./dungeon.js');
   const { TILE, ENEMIES, BAL, ELITE, eliteK, windOf, under, ELITE_MODS, BASES, CONSUMABLES, RARITY, AFFIXES, ABILITIES, META, UI } = D;
   const DT = 1 / 120;
@@ -101,12 +101,6 @@
   const crustAt = (m, k) => { const s = crustSet(m); return !!s && s.has(k) && !(m.melt && m.melt[k] && m.melt[k].hot); };
   // the plateaus' chasm (TASKS 400): the rock below the top wall, which only a blow knocks a monster into (TASKS 401)
   const chasm = (m, tx, ty) => !!m.cliff && tx > 0 && ty > 0 && tx < m.W - 1 && ty < m.H - 1 && ty >= m.cliff[tx] && m.cells[ty * m.W + tx] === 0 && !(m.stub && m.stub.includes(ty * m.W + tx));
-  // a hewn look's pits and rifts (m.pits, deep-water cells in the sim) are a drop for monsters when the look says so (data_looks.js pitDrop): a blow carries a monster in, and it falls
-  const PITS = new WeakMap();
-  const pitSet = (m) => { let s = PITS.get(m); if (!s) PITS.set(m, s = new Set(m.pits && m.pits.length && D.floorLookOf(m).pitDrop ? m.pits : [])); return s; };
-  const pitAt = (m, tx, ty) => pitSet(m).has(ty * m.W + tx);
-  const fallsAt = (m, tx, ty) => chasm(m, tx, ty) || pitAt(m, tx, ty);
-  const hasDrops = (m) => !!m.cliff || pitSet(m).size > 0;
   // lava (3) can be entered — it burns — by the hero (not on the plateaus, where it stops him at the bank as deep water does, TASKS
   // 401, but for a boss's tongues of it, which he must be able to cross) and by a monster knocked into it; a monster never walks into it on its own. lavaOk 2: a blow carries a monster into the chasm
   // a sealed arena's lava is no way out for the hero: a river of the fire biome runs through its wall in about one floor-6 arena in
@@ -120,26 +114,21 @@
         for (let u = u0; u <= u1; u++) for (const v of [v0 - 1, v0 + 2]) { const q = (hor ? v : u) * m.W + (hor ? u : v); if (m.cells[q] === 3) r.add(q); } } }
     return r.has(k); };
   const solidAt = (m, x, y, mon, lavaOk) => { const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE), c = cell(m, tx, ty);
-    if (c === 3) { const k = ty * m.W + tx; if (railed(m, k)) return true; if (!mon && sealedOut(m, tx, ty)) return true; if (crustAt(m, k)) return !!mon && !lavaOk; return !lavaOk && !(!mon && m.arenaLava && m.arenaLava.includes(k)); } if (lavaOk === 2 && (c === 0 ? chasm(m, tx, ty) : c === 6 && pitAt(m, tx, ty))) return false; return c !== 1 && !(c === 0 && slantFloorAt(m, x, y)); };
+    if (c === 3) { const k = ty * m.W + tx; if (railed(m, k)) return true; if (!mon && sealedOut(m, tx, ty)) return true; if (crustAt(m, k)) return !!mon && !lavaOk; return !lavaOk && !(!mon && m.arenaLava && m.arenaLava.includes(k)); } if (c === 0 && lavaOk === 2 && chasm(m, tx, ty)) return false; return c !== 1; };
   // the brink (TASKS 476, data.js BRINK): a cell a monster sinks or falls in; whether one can be pushed off at all; the drop cell
   // within `near` of it, if any (nearest first); whether a blow from (sx, sy) drives it at a drop
-  const dropCell = (m, tx, ty) => (cell(m, tx, ty) === 3 && !crustAt(m, ty * m.W + tx)) || fallsAt(m, tx, ty);
+  const dropCell = (m, tx, ty) => (cell(m, tx, ty) === 3 && !crustAt(m, ty * m.W + tx)) || chasm(m, tx, ty);
   const pushable = (e) => { const E = ENEMIES[e.type]; return e.deadT < 0 && !E.ghost && !E.lava && !E.heavy && !E.deep && !e.elite && e.type !== 'brute' && !D.BOSSES[e.type] && e.sinkT === undefined && e.fallT === undefined; };
-  const brinkOf = (m, e) => { if (!hasDrops(m) || !pushable(e)) return null; const tx0 = Math.floor(e.x / TILE), ty0 = Math.floor(e.y / TILE); let best = null;
+  const brinkOf = (m, e) => { if (!m.cliff || !pushable(e)) return null; const tx0 = Math.floor(e.x / TILE), ty0 = Math.floor(e.y / TILE); let best = null;
     for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const tx = tx0 + i, ty = ty0 + j; if (!dropCell(m, tx, ty)) continue;
       const x = Math.max(tx * TILE, Math.min((tx + 1) * TILE, e.x)), y = Math.max(ty * TILE, Math.min((ty + 1) * TILE, e.y)), d = Math.hypot(x - e.x, y - e.y);
       if (d <= D.BRINK.near && (!best || d < best.d)) best = { x, y, d, tx, ty }; } return best; };
   const atBrink = (m, e, sx, sy) => { const dx = e.x - sx, dy = e.y - sy, d = Math.hypot(dx, dy) || 1;
     return D.BRINK.reach.some((r) => dropCell(m, Math.floor((e.x + dx / d * r) / TILE), Math.floor((e.y + dy / d * r) / TILE))); };
   const onLava = (m, o) => { const tx = Math.floor(o.x / TILE), ty = Math.floor(o.y / TILE); return cell(m, tx, ty) === 3 && !crustAt(m, ty * m.W + tx); };
-  // shallow water (dungeon.js m.water) lies on floor cells: anyone wades through it at the pace its floor's water sets (data_looks.js
-  // waterFeetOf), and it puts out a burning one
+  // shallow water (dungeon.js m.water) lies on floor cells: anyone wades through it slowed, and it puts out a burning one
+  const WADE = 0.75;
   const inWater = (m, o) => !!m.water && m.water.length > 0 && waterSet(m).has(Math.floor(o.y / TILE) * m.W + Math.floor(o.x / TILE));
-  const wadeK = (m, o) => (inWater(m, o) ? D.waterFeetOf(m).wade : 1);
-  // how much of its own pull a body's feet keep (data_looks.js grip), and the pace a body takes when it has that much: of the change from
-  // its pace `was` to the pace `want` its own rules give, only the grip's share (the whole of it at a grip of 1: the pace is `want`)
-  const gripK = (m, o) => (inWater(m, o) ? D.waterFeetOf(m).grip : 1);
-  const slip = (was, want, grip) => (grip === 1 ? want : was + (want - was) * grip);
   const onPlate = (a, tr) => Math.abs(a.x - tr.x) < TILE - 4 && Math.abs(a.y - tr.y) < TILE - 6;
   // a web on the floor (dungeon.js m.webs) holds whoever wades in, spiders aside, until it is torn
   const WEB = { k: 0.4, mon: 0.5, rx: 28, ry: 17 };
@@ -171,11 +160,9 @@
     }
     return false;
   }
-  // a body's box over its feet: its radius wide either side, these shares of it up and down the screen
-  const BODY = { top: 0.6, bottom: 0.4 };
   // Include the middles of the front and back edges so a body wider than a two-cell wall cannot straddle it.
   function boxHit(m, x, y, r, mon, lavaOk) {
-    const left = x - r, right = x + r, top = y - r * BODY.top, bottom = y + r * BODY.bottom;
+    const left = x - r, right = x + r, top = y - r * 0.6, bottom = y + r * 0.4;
     return solidAt(m, left, top, mon, lavaOk) || solidAt(m, right, top, mon, lavaOk) ||
       solidAt(m, left, bottom, mon, lavaOk) || solidAt(m, right, bottom, mon, lavaOk) ||
       solidAt(m, x, top, mon, lavaOk) || solidAt(m, x, bottom, mon, lavaOk) ||
@@ -207,53 +194,6 @@
       if (d < 0.01) { dx = 0; dy = d = 1; }
       move(m, o, s.x + dx / d * rr - o.x, s.y + dy / d * rr / FEET_SQUASH - o.y, r, mon); }
   }
-  // the first spot round (x, y) that passes `fits`, ring by ring outwards
-  function nearestSpot(x, y, fits, ring) {
-    for (let k = ring.step; k <= ring.reach; k += ring.step) for (let i = 0; i < ring.dirs; i++) { const a = i * 2 * Math.PI / ring.dirs, px = x + Math.cos(a) * k, py = y + Math.sin(a) * k; if (fits(px, py)) return [px, py]; }
-    return null;
-  }
-  const WALL_ESCAPE = { step: 2, reach: 20, dirs: 8 };
-  // Two rows of prop bodies closer than the feet are wide shove a body caught between them back and forth for ever, and a hollow inside a
-  // cluster of props holds it with nowhere to walk; the way out may lie past the end of a row or over one, a table's length away. The
-  // slack lets a body sliding along a row keep its fraction of a pixel inside without being set aside every tick.
-  const PROP_ESCAPE = { step: 2, reach: 3 * TILE, dirs: 16 }, PROP_CONTACT_SLACK = 1, POCKET = { step: 4, extent: 1.5 * TILE };
-  const caughtInProps = (x, y, r, sol) => sol.some((s) => inSolid(x, y, r - PROP_CONTACT_SLACK, s));
-  const nearProps = (x, y, reach, sol) => sol.filter((s) => Math.abs(s.x - x) < reach + s.r && Math.abs(s.y - y) < reach + s.r);
-  const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  // the spots clear of the props and taken by `fits` joined to (x, y) on a grid all lie within POCKET.extent of it: a hollow only a move
-  // passing the props gets into
-  function inPropPocket(x, y, r, sol, fits) {
-    const near = nearProps(x, y, POCKET.extent + r, sol), open = (i, j) => { const px = x + i * POCKET.step, py = y + j * POCKET.step; return !near.some((s) => inSolid(px, py, r, s)) && fits(px, py); };
-    const far = POCKET.extent / POCKET.step, seen = new Set(['0,0']), todo = [[0, 0]];
-    while (todo.length) { const [i, j] = todo.pop();
-      for (const [a, b] of SIDES) { const ni = i + a, nj = j + b, key = ni + ',' + nj; if (seen.has(key) || !open(ni, nj)) continue;
-        if (Math.max(Math.abs(ni), Math.abs(nj)) >= far) return false; seen.add(key); todo.push([ni, nj]); } }
-    return true;
-  }
-  const trappedInProps = (x, y, r, sol, fits) => caughtInProps(x, y, r, sol) || (sol.some((s) => inSolid(x, y, r, s)) && inPropPocket(x, y, r, sol, fits));
-  // a body trapped in the props after its shove takes back its step along one axis, or the whole step, when it began clear at `from` (a
-  // walk into a seam stops at its mouth and slides, as at a wall: set out of it ahead, it would walk back in at every step), else it goes
-  // onto the nearest spot clear of them and out of any hollow that `fits` takes (walls, lava, the line to it)
-  function propEscape(o, r, sol, fits, from) {
-    if (!trappedInProps(o.x, o.y, r, sol, fits)) return false;
-    const back = from && !trappedInProps(from.x, from.y, r, sol, fits) && [[o.x, from.y], [from.x, o.y], [from.x, from.y]].find(([x, y]) => fits(x, y) && !trappedInProps(x, y, r, sol, fits));
-    if (back) { [o.x, o.y] = back; return true; }
-    const near = nearProps(o.x, o.y, PROP_ESCAPE.reach + POCKET.extent + r, sol), spot = nearestSpot(o.x, o.y, (x, y) => !near.some((s) => inSolid(x, y, r, s)) && fits(x, y) && !inPropPocket(x, y, r, near, fits), PROP_ESCAPE);
-    if (spot) [o.x, o.y] = spot;
-    return !!spot;
-  }
-  // the spots a body set down by a move that passes the props (a charge, a dash, a knock-back) stays trapped in after `shoves` shoves,
-  // sampled every `step` px round each prop body; one spot per cell
-  function propSeams(m, sol, r, { step, shoves, lavaOk }) {
-    const seen = new Set(), cells = new Set(), out = [], tight = sol.filter((s) => s.tight);
-    for (const s0 of tight) for (let y = s0.y - s0.r - r; y <= s0.y + s0.r + r; y += step) for (let x = s0.x - s0.r - r; x <= s0.x + s0.r + r; x += step) {
-      const key = Math.round(x / step) + ',' + Math.round(y / step); if (seen.has(key)) continue; seen.add(key);
-      if (boxHit(m, x, y, r, undefined, lavaOk) || !sol.some((s) => inSolid(x, y, r, s))) continue;
-      const o = { x, y }, near = nearProps(x, y, 2 * TILE, sol); for (let i = 0; i < shoves; i++) shove(m, o, r, false, near);
-      const k = Math.floor(o.y / TILE) * m.W + Math.floor(o.x / TILE); if (cells.has(k) || !trappedInProps(o.x, o.y, r, near, (px, py) => !boxHit(m, px, py, r, undefined, lavaOk))) continue;
-      cells.add(k); out.push(o); }
-    return out;
-  }
   // a point blocks the line only if the wall is there both at it and 8 px up: two actors hugging the same wall can still reach
   // each other along its face, and a line through a wall still crosses a whole blocked cell
   // a step from one cell to its diagonal neighbour between two walls slips through their shared corner: that corner is shut too
@@ -263,7 +203,7 @@
   // where along the segment (0..1) it comes closest to the point, and how close
   const nearOnSegment = (px, py, x0, y0, x1, y1) => { const dx = x1 - x0, dy = y1 - y0, len2 = dx * dx + dy * dy, u = len2 ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / len2)) : 0;
     return { u, dist: Math.hypot(x0 + dx * u - px, y0 + dy * u - py) }; };
-  const losClear = (m, x0, y0, x1, y1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 10), wall = (x, y) => solidC(m, Math.floor(x / TILE), Math.floor(y / TILE)) && !slantFloorAt(m, x, y);
+  const losClear = (m, x0, y0, x1, y1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 10), wall = (x, y) => solidC(m, Math.floor(x / TILE), Math.floor(y / TILE));
     let cx = Math.floor(x0 / TILE), cy = Math.floor(y0 / TILE);
     for (let i = 1; i <= n; i++) { const u = i / n, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, nx = Math.floor(x / TILE), ny = Math.floor(y / TILE);
       if (pinch(m, cx, cy, nx, ny)) return false; cx = nx; cy = ny; if (i < n && wall(x, y - 8) && wall(x, y)) return false; } return true; };
@@ -306,40 +246,18 @@
     else HOME.delete(key);
     HOME.set(key, d); return d;
   }
-  // fog of war: a cell opens when the hero has a line of sight to it (rock and fake walls block it, lava and deep water don't) within 8×6 cells
-  // (a ragged oval on the plateaus and on a look with raggedFog, whose room opens only a ragged reach past its own floor);
+  // fog of war: a cell opens when the hero has a line of sight to it (rock and fake walls block it, lava and deep water don't) within 8×6 cells;
   // the wall cells around what is seen open with it, and two more above each, so the 3/4 facades show whole. A room opens whole
   // as soon as any of its floor is in sight, its own ring of wall too, but never the floor of a room behind a thin wall (TASKS 104)
-  // how far past its own floor a ragged room's opening walks, in cells, at most and at least
-  // (each cell's reach mostly its own draw: with fogReach's smooth noise the fringe ran a straight cell or two past a room for 6–8 rows)
-  const RAGGED_ROOM_REACH = 4, FRINGE_LEAST = 1, FRINGE_CELL_SHARE = 0.6;
-  const fringeReach = (x, y) => FRINGE_LEAST + (RAGGED_ROOM_REACH - FRINGE_LEAST) * ((1 - FRINGE_CELL_SHARE) * DG.fogNoise(x, y) + FRINGE_CELL_SHARE * DG.fogHash(x + 7, y + 91));
-  // the straight runs of a fog edge through open floor longer than `most` cells: [x, y, dx, dy, n], the run's first cell on its unseen
-  // side, the way the run goes and its length. open(x, y): the floor the fog cuts
-  const FOG_RUN = 3, NOTCH_PASSES = 4;
-  // the cells the sight goes over: floor, lava and deep water
-  const SIGHT_CELLS = [1, 3, 6];
-  const fogRuns = (m, seen, open, most = FOG_RUN) => { const runs = [], W = m.W;
-    // along a line of cell pairs [a, b] (b the next cell across the edge): a run goes on while the edge cuts and its fog stays on one side
-    // (from [x0, y0] on, `len` steps of [dx, dy]; the pair's other cell [ax, ay] across)
-    const scan = (x0, y0, dx, dy, ax, ay, len) => { let n = 0, side = -1, first = null;
-      const close = () => { if (n > most) runs.push([...first, dx, dy, n]); n = 0; side = -1; };
-      for (let i = 0; i < len; i++) { const x = x0 + dx * i, y = y0 + dy * i, bx = x + ax, by = y + ay;
-        const cut = open(x, y) && open(bx, by) && !seen[y * W + x] !== !seen[by * W + bx], fogSide = cut ? (seen[y * W + x] ? 1 : 0) : -1;
-        if (!cut || fogSide !== side) close(); if (!cut) continue; if (!n) { side = fogSide; first = fogSide ? [bx, by] : [x, y]; } n++; }
-      close(); };
-    for (let x = 0; x < W - 1; x++) scan(x, 0, 0, 1, 1, 0, m.H);
-    for (let y = 0; y < m.H - 1; y++) scan(0, y, 1, 0, 0, 1, W);
-    return runs; };
   const REV = { arr: null, k: '' };
   const CHOICE = new WeakMap();
   function reveal(R, arrive) {
-    const m = R.map, h = R.hero, W = m.W, [tx, ty] = footCell(m, h.x, h.y), ri2 = DG.roomAt(m, h.x, h.y);
+    const m = R.map, h = R.hero, W = m.W, tx = Math.floor(h.x / TILE), ty = Math.floor(h.y / TILE), ri2 = DG.roomAt(m, h.x, h.y);
     const k = tx + ':' + ty + ':' + rev(m);
     if (REV.arr === R.seen && REV.k === k) return ri2;
     REV.arr = R.seen; REV.k = k;
     const hid = SIMX.secretMask(m), inMap = (x, y) => x >= 0 && y >= 0 && x < W && y < m.H;
-    const opaque = (x, y) => { if (!inMap(x, y)) return true; const n = y * W + x; return !SIGHT_CELLS.includes(m.cells[n]) || hid.has(n); };
+    const opaque = (x, y) => { if (!inMap(x, y)) return true; const n = y * W + x, c = m.cells[n]; return (c !== 1 && c !== 3 && c !== 6) || hid.has(n); };
     const wall = (x, y) => { if (!inMap(x, y) || !opaque(x, y)) return; for (let d = 0; d <= 2 && inMap(x, y - d) && opaque(x, y - d); d++) R.seen[(y - d) * W + x] = 1; };
     const fx = h.x / TILE, fy = h.y / TILE;
     const sight = (x, y) => { const dx = x + 0.5 - fx, dy = y + 0.5 - fy, n = Math.ceil(Math.hypot(dx, dy) * 3);
@@ -351,8 +269,8 @@
     // (and ±0.1 cell by cell on the rim, TASKS 1048, 1056: smooth alone, the edge ran straight along the lava again)
     const { fogHash: hh, fogNoise: h01 } = DG;
     // (arriving on a magma floor the oval opens past the rock too, the player's decision on 1636; never onto a secret)
-    const rooms = new Set(), oval = !!m.cliff, ragged = oval || D.floorLookOf(m).raggedFog, wide = oval && arrive ? DG.FOG_ARRIVE : 1, ry = Math.ceil(6 * wide), rx = Math.ceil(8 * wide);
-    for (let y = ty - ry; y <= ty + ry; y++) for (let x = tx - rx; x <= tx + rx; x++) { if (!inMap(x, y) || (ragged && !DG.inFogOval(x, y, fx, fy, wide)) || (wide > 1 ? hid.has(y * W + x) : !sight(x, y))) continue;
+    const rooms = new Set(), oval = !!m.cliff, wide = oval && arrive ? DG.FOG_ARRIVE : 1, ry = Math.ceil(6 * wide), rx = Math.ceil(8 * wide);
+    for (let y = ty - ry; y <= ty + ry; y++) for (let x = tx - rx; x <= tx + rx; x++) { if (!inMap(x, y) || (oval && !DG.inFogOval(x, y, fx, fy, wide)) || (wide > 1 ? hid.has(y * W + x) : !sight(x, y))) continue;
       if (opaque(x, y)) { wall(x, y); continue; }
       R.seen[y * W + x] = 1; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) wall(x + u, y + v);
       const ri = DG.roomAt(m, (x + 0.5) * TILE, (y + 0.5) * TILE); if (ri >= 0) rooms.add(ri); }
@@ -362,15 +280,7 @@
     // along the floor's own rows for 6–18 cells)
     const nearFloor = (x, y, r) => { const rr = DG.fogReach(x, y); for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) { const X = x + u, Y = y + v;
       if (u * u + v * v <= rr * rr && X >= r.x - 1 && X <= r.x + r.w && Y >= r.y - 1 && Y <= r.y + r.h && inMap(X, Y) && m.cells[Y * W + X] === 1) return true; } return false; };
-    // a ragged room's fringe: the open cells past its own floor, walked to through open cells (never through a thin wall into the room
-    // behind it), each within its fringeReach of the room's floor; the rock round them opens with them
-    const fringeOf = (r) => { const dist = new Map(), q = [];
-      for (const [bx, by, bw, bh] of DG.rectsOf(r)) for (let y = by; y < by + bh; y++) for (let x = bx; x < bx + bw; x++) if (inMap(x, y) && !opaque(x, y) && DG.inRm(r, x, y)) { dist.set(y * W + x, 0); q.push(y * W + x); }
-      for (let i = 0; i < q.length; i++) { const k = q[i], d = dist.get(k) + 1; if (d > RAGGED_ROOM_REACH) continue;
-        for (const o of [1, -1, W, -W]) { const n = k + o, x = n % W, y = Math.floor(n / W); if (dist.has(n) || !inMap(x, y) || opaque(x, y) || d > fringeReach(x, y)) continue; dist.set(n, d); q.push(n); } }
-      return [...dist.keys()]; };
     for (const ri of rooms) { if (R.rseen[ri]) continue; R.rseen[ri] = 1; const r = m.rooms[ri];
-      if (ragged && !oval) { for (const k of fringeOf(r)) { const x = k % W, y = Math.floor(k / W); R.seen[k] = 1; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) wall(x + u, y + v); } continue; }
       for (const [bx, by, bw, bh] of DG.rectsOf(r)) for (let y = by - 2; y <= by + bh + 1; y++) for (let x = bx - 2; x <= bx + bw + 1; x++) { if (!inMap(x, y)) continue;
         const own = DG.inRm(r, x, y);
         if (oval && m.cells[y * W + x] !== 1 && !nearFloor(x, y, r)) continue;
@@ -400,10 +310,6 @@
     // (a lone cell of lava seen with nothing seen round it is a crumb in the fog, not a view: it goes back under it)
     if (oval) for (let y = ty - 12; y <= ty + 12; y++) for (let x = tx - 16; x <= tx + 16; x++) { const k = y * W + x; if (!inMap(x, y) || !R.seen[k] || m.cells[k] !== 3) continue;
       let n = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if ((u || v) && inMap(x + u, y + v) && R.seen[(y + v) * W + x + u]) n++; if (n === 0) R.seen[k] = 0; }
-    // a straight fog edge through the open floor of a ragged look gets a notch: the middle cell of its unseen side opens, so no run of
-    // the edge goes on more than FOG_RUN cells (its halls' floors are ragged; a ruler-straight dark read as a box)
-    if (ragged && !oval) for (let pass = 0; pass < NOTCH_PASSES; pass++) { const runs = fogRuns(m, R.seen, (x, y) => inMap(x, y) && !opaque(x, y)); if (!runs.length) break;
-      for (const [x, y, dx, dy, n] of runs) { const mx = x + dx * Math.floor(n / 2), my = y + dy * Math.floor(n / 2); R.seen[my * W + mx] = 1; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) wall(mx + u, my + v); } }
     // a door once seen shows whole: its leaf stands over the cells behind it (a top wall's over the corridor, a bottom wall's over the room)
     for (const d of m.doors || []) { if (!d.cells.some(([x, y]) => R.seen[y * W + x])) continue; const up = d.dir === 'u' ? [1, 2] : d.dir === 'd' ? [-1] : [];
       for (const [x, y] of d.cells) { R.seen[y * W + x] = 1; for (const k of up) if (inMap(x, y - k)) R.seen[(y - k) * W + x] = 1; } }
@@ -428,7 +334,7 @@
   Object.assign(SIMX, {
     D, DG, TILE, ENEMIES, BAL, eliteK, windOf, under, ELITE_MODS, BASES, CONSUMABLES, RARITY, AFFIXES, ABILITIES, META, UI, DT, VIEW, VIEW_H, viewFor, setView, uiDy,
     zoomOf, WIN, toPx, K, EEL_MOUTH, rnd, ri, pick, ev, queueMsg, msgChain, showQueuedMsg, FROM, sealOf, RUN, STAGE, dep, lastFloor, exitKind, campaignDone, dif, who, statsOf, initStats, tally, deathOf, hardcore,
-    logFloor, add, potCount, angDiff, cell, inRoom1, inStart, CRUST, thinSet, crustSet, crustAt, chasm, pitAt, fallsAt, hasDrops, solidAt, dropCell, pushable, gripK, slip,
-    brinkOf, atBrink, onLava, wadeK, inWater, onPlate, WEB, webAt, GOO, ORB, soaked, gooAt, BODY, boxHit, move, shove, inSolid, nearestSpot, WALL_ESCAPE, trappedInProps, propEscape, propSeams, solidC, pinch,
-    losClear, nearOnSegment, overLava, doorLock, doorTwin, flow, homeFlow, wallPropCells, reveal, fogRuns, FOG_RUN, SIGHT_CELLS, clampCam, snapCam, camAimY, camEdges, CAM_FEET, CAM_LOOK });
+    logFloor, add, potCount, angDiff, cell, inRoom1, inStart, CRUST, thinSet, crustSet, crustAt, chasm, solidAt, dropCell, pushable,
+    brinkOf, atBrink, onLava, WADE, inWater, onPlate, WEB, webAt, GOO, ORB, soaked, gooAt, boxHit, move, shove, inSolid, solidC, pinch,
+    losClear, nearOnSegment, overLava, doorLock, doorTwin, flow, homeFlow, wallPropCells, reveal, clampCam, snapCam, camAimY, camEdges, CAM_FEET, CAM_LOOK });
 })(typeof window !== 'undefined' ? window : globalThis);

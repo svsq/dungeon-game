@@ -141,7 +141,6 @@
 | `data_balance.js` | `BAL`, `deepK`, `dmgAt`, `hpAt`, `DIFF` | core |
 | `data_enemies.js` | `BOSSES`, `ENEMIES`, `ELITE`, `ELITE_MODS`, `NAMED`, `bossPhase/Move`, `eliteK`, `under`, геометрия колосса | core, balance |
 | `data_world.js` | `BIOMES`, `ARCH`, `HAZ`, `BRINK`, `ROOM_SHAPES/PLANS`, `PROP_W/H/MAT`, `CAVE_PACKS`, `MAGMA_*` | core, enemies |
-| `data_looks.js` | `FLOOR_LOOKS`, `floorLookOf`, `floorLookAt`, `looksBiome`, `looksIssues` | world |
 | `data_runs.js` | `RUNS`, `stageOf`, бесконечный спуск, `layOf`, `rosterAt`, `wayFloor`, `placeName`, `floorName` | world, enemies |
 | `data_items.js` | `SLOTS`, `BASES`, `CONSUMABLES`, `RARITY`, `AFFIXES`, `ITEM_BAL`, `reqLvl`, цены | core, balance |
 | `data_hero.js` | `CLASSES`, `clsOf`, `ABILITIES`, `abRank`, `STATS`, `TIPS`, `xpNeed`, `META`, `metaLine`, `GIFTS` | core, items |
@@ -165,7 +164,6 @@
 | Файл | Строки сейчас | Что |
 |---|---|---|
 | `sim_map.js` | — | единственная точка записи в карту этажа (`mapw`) и версия карты `rev` (2062); грузится первым |
-| `sim_slants.js` | — | косые стены этажа для тел: столбцы среза (`wallSlantsOf`), пол до линии среза (`slantFloorAt`), клетка под телом (`footCell`, `footKey`); грузится после `sim_map.js` |
 | `sim_core.js` | 1–53, 696–892 | rng, шина `ev`, журнал, `RUN/STAGE/dif`, запросы к карте, BFS и потоки, видимость, камера |
 | `sim_items.js` | 54–131, 2380–2429 | предметы, `stats`, выпавший лут |
 | `sim_floor.js` | 132–160, 362–556, 661–695 | новый забег и этаж, сохранённые этажи, полнота, опасности, костры, награды, тайники |
@@ -352,7 +350,7 @@
 | Графика | `gl.js` (133 строки) | `G.init`, `G.load` (текстуры по `ASSETS`), `G.tex(имя)` → `{ t, w, h }`, `G.target(w, h, …)`, `G.bind`, `G.blend(режим)`, `G.program(имя, исходник)`, `G.draw(программа, униформы, xf)`, `G.xf(x, y, w, h, …)`, `G.full`, `G.free`, `G.canvas()` (2D-холст: маски, миникарта, текст), `G.canvasTex(имя, холст)`, `G.canvasUpdate(rec, холст)`, `G.params` (отладочные `?fx=0`, `?only=…`), `G.W`, `G.H`, `G.COMMON`; шейдеры — GLSL ES 3.0 в `lib.js` и `scene_core.js` |
 | 2D-холст | браузер | то, что `G.canvas()` возвращает: `width`, `height`, `getContext('2d')` с `createImageData`/`putImageData`, `fillRect`, `clearRect`, `createLinearGradient`, `fillText`, `strokeText`, `measureText` и свойствами `font`, `fillStyle`, `strokeStyle`, `lineWidth`, `lineJoin`, `textBaseline` |
 | Звук | `audio.js` (359 строк) | `AUDIO.update(S)` каждый кадр: звук синтезируется по событиям `S.ev` (их время `e.t`) и по состоянию; читает из логики только `SIM.Q.stats` |
-| Глобальный реестр | `window` | `ASSETS`, `SIZES`, `SIZE_TABLES` (высоты и длинные стороны декалей из `sizes.js`), `RIGS` (данные из `prep.py` и риг-скриптов), `LIB`, `SCENE`, `SCX`, `MONSTERS`, `HUD`, `DATA`, `SIM`, `SIMX`, `DGX`, `TEXT`, `TXT`; на движке без `window` — `globalThis.window = globalThis` до загрузки |
+| Глобальный реестр | `window` | `ASSETS`, `SIZES`, `RIGS` (данные из `prep.py` и риг-скриптов), `LIB`, `SCENE`, `SCX`, `MONSTERS`, `HUD`, `DATA`, `SIM`, `SIMX`, `DGX`, `TEXT`, `TXT`; на движке без `window` — `globalThis.window = globalThis` до загрузки |
 
 **Порядок загрузки** — `live/modules.js` (`page`): платформа и данные ассетов, затем тексты, данные, генерация, логика, монстры,
 сцена, HUD, звук. В Node точки входа (`data.js`, `dungeon.js`, `sim.js`) подтягивают свои части сами.

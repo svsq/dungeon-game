@@ -1,5 +1,4 @@
 // shot.mjs <setup.js> <outdir>: setup.js runs in the page (render=1) and fills window.__SHOTS = [[name, S, t?]...]
-// SHOT_ARGS='{...}' (JSON) is handed to the setup as window.__ARGS
 import { fileURLToPath } from 'node:url';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 const skill = path.join(process.env.HOME, '.claude/skills/ref2game/scripts');
@@ -14,7 +13,6 @@ const p = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'log') errors.push(m.text()); });
 await p.goto(`http://127.0.0.1:${srv.address().port}/live/index.html?render=1`);
 await p.waitForFunction(() => window.__ready, null, { timeout: 30000 });
-await p.evaluate((given) => { window.__ARGS = given; }, JSON.parse(process.env.SHOT_ARGS || '{}'));
 await p.evaluate(fs.readFileSync(setup, 'utf8'));
 const names = await p.evaluate(() => window.__SHOTS.map((s) => s[0]));
 for (let i = 0; i < names.length; i++) {

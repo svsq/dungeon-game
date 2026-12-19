@@ -721,8 +721,8 @@
   }
   function backWallPropCheck() {
     const out = [];
-    for (const [mode, floors] of [['campaign', D.RUNS.campaign.chapter], ...D.LOOK_RUN_IDS.map((id) => [id, D.RUNS[id].floors])]) for (const runSeed of [1, 77]) for (let f = 1; f <= floors; f++) {
-      const m = DG.genFloor(runSeed * 31 + f * 1013, f, { mode, runSeed, town: 1 });
+    for (const runSeed of [1, 77]) for (let f = 1; f <= D.RUNS.campaign.chapter; f++) {
+      const m = DG.genFloor(runSeed * 31 + f * 1013, f, { mode: 'campaign', runSeed, town: 1 });
       for (const d of m.decor) {
         const room = m.rooms[d.r], width = D.backPropWidth(d.n);
         if (!d.solid || d.wall || !width || !room || d.secret !== undefined) continue;
@@ -732,7 +732,7 @@
         for (let col = Math.floor(left / TILE); col * TILE < right; col++) {
           if (cell(m, col, row - 1) !== 0 || cell(m, col, row) !== 1) continue;
           const x = (Math.max(left, col * TILE) + Math.min(right, (col + 1) * TILE)) / 2;
-          if (!boxHit(m, x, y, K.R, false)) out.push(`back wall prop: ${mode} seed ${runSeed} f${f}, ${d.n} leaves ${col},${row} open`);
+          if (!boxHit(m, x, y, K.R, false)) out.push(`back wall prop: seed ${runSeed} f${f}, ${d.n} leaves ${col},${row} open`);
         }
       }
     }
@@ -813,10 +813,8 @@
   // the generator's print (TASKS 1917): a kept floor is a diff against its rebuild, so floors laid otherwise under the same
   // D.GEN_VERSION patch the wrong floor; a change to what the generator lays needs a new version and its print here
   const GEN_PRINT = { 34: 'b7a355cecbaeeced', 35: 'edd1cbff1ee0d267', 36: '527b8453fdd5c2c5', 37: '5dff955eb1297435', 38: 'e60a42b935688c8a', 39: '86a5cd49dc6d1735', 40: '526340d410382f19', 41: 'cff211c811a7d4c8' };
-  // named, not every key of D.RUNS: a run added to the registry must not move the print of the floors that stay
-  const PRINT_MODES = ['campaign', 'cave', 'magma', 'endless'];
   function genPrintCheck() { const h = require('crypto').createHash('sha1');
-    for (const mode of PRINT_MODES) for (const sd of [1, 586791]) for (let f = 1; f <= (mode === 'campaign' ? 8 : 3); f++) h.update(JSON.stringify(DG.genFloor((sd * 31 + f * 1013) >>> 0, f, { mode, runSeed: sd, from: 1, town: mode === 'campaign' ? 1 : 0 })));
+    for (const mode of Object.keys(D.RUNS)) for (const sd of [1, 586791]) for (let f = 1; f <= (mode === 'campaign' ? 8 : 3); f++) h.update(JSON.stringify(DG.genFloor((sd * 31 + f * 1013) >>> 0, f, { mode, runSeed: sd, from: 1, town: mode === 'campaign' ? 1 : 0 })));
     h.update(JSON.stringify(DG.genTown(31))); const p = h.digest('hex').slice(0, 16);
     return p === GEN_PRINT[D.GEN_VERSION] ? [] : [`gen print: the generator lays other floors (${p}) under D.GEN_VERSION ${D.GEN_VERSION}: raise the version and put the print in GEN_PRINT`]; }
   // (TASKS 2112) one doorway, one door: no two doors of one axis come within two cells of each other (side by side in a wall, or

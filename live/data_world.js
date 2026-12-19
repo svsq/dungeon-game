@@ -92,12 +92,11 @@
       // a floor at most: two left too few rows for the walk to the stairs); never one plateau a row, which cut the walk short
       terrace: { pop: 0.49, stepKeep: 0.6, fallAt: [0.18, 0.26], wall: 7, w: [4, 5], rowH: [8, 11], step: [3, 5], per: [2, 4], ridgeRow: { p: 0.3, h: [4, 5], per: [2, 3] }, broadRow: { p: 0.15, h: [11, 12], per: [2, 3] }, short: [0.12, 0.3], branch: [1, 2], ledges: [2, 3], margin: 2, rag: 1.8, edge: [1, 4], path: [148, 168, 211, 0], share: [0.25, 0.68] },
       // cave (431): halls in the rock and long winding tunnels, as the water caves' are, the water lava: lakes in the rock on the
-      // way between halls, a pool in a hall or two (`pools` at most) and streams across the tunnels (`streams` at most); its share of
-      // the floor `goal` [low, high], a try that lays less than `least` of the low end laid anew;
+      // way between halls, a pool in a hall or two (`pools` at most) and streams across the tunnels; its share of the floor `goal`;
       // pop: its halls are more than a floor's plateaus, each with its pack: as many monsters a floor as the plateaus'
       // loop (TASKS 1726): `n` tunnels more between halls `hops` and more apart on the tree and under `d` cells apart, each kept if no two
       // halls' walk falls under `keep` of what it was
-      cave: { goal: [0.1, 0.16], least: 0.6, pools: 3, streams: 3, pop: 0.415, path: [0, 0, 0, 0], share: [0.06, 0.3], loop: { n: [2, 3], hops: 3, d: 40, keep: 0.85 },
+      cave: { goal: [0.1, 0.16], pools: 3, pop: 0.415, path: [0, 0, 0, 0], share: [0.06, 0.3], loop: { n: [2, 3], hops: 3, d: 40, keep: 0.85 },
         mix: { arena: { n: [1, 2], box: [[16, 20], [12, 15]], pop: 1.5 }, ledge: { n: [3, 4], box: [[6, 8], [5, 7]], pop: 0.6 } } },
       // first: the type of a run's first floor (the player's call 04.11.2026: the caves first, a lake's archers over the lava were too
       // much for the first floor)
@@ -133,16 +132,11 @@
     // of the floor's range taken (min: fewest a floor is laid with); rect, a plain room's size (cells, else by the map); shapes, the
     // shapes' weights over ROOM_SHAPES; gap, the rock kept between rooms; bends, the corridor length (cells) past which it takes one
     // bend and two; off, a bend's distance off the straight line; wide, the share of corridors three cells wide; loops, extra links
-    // between rooms nearer than [0] cells, each with the chance [1]; nooks, dead-end nooks; pop, the monsters a room holds; chest, the
-    // chance a plain room off the way holds a chest (dungeon_fill.js keeps its own when unset); grid, a
+    // between rooms nearer than [0] cells, each with the chance [1]; nooks, dead-end nooks; pop, the monsters a room holds; grid, a
     // catacomb's chambers, all one size (cell) on a grid (step), joined to their neighbours only; minW, the narrowest map it is laid on; big, the first [0] rooms laid as plain
-    // rooms of [1]×[2] (the merchant's and the stairs' room want one). On a hewn floor (a look with halls of its own, data_looks.js):
-    // tunnel, the share of its links dug as winding tunnels; rough, the passes that break its long straight walls
-    rooms: { name: TXT('ARCH.rooms.name'), room: 1, gap: [2, 3], bends: [16, 30], off: [2, 4], wide: 0.25, loops: [26, 0.28], nooks: [1, 2], pop: 1, tunnel: 0.1, rough: 2 },
-    maze: { name: TXT('ARCH.maze.name'), room: 1.3, rect: [[5, 8], [4, 6]], big: [2, [9, 11], [7, 8]], shapes: { rect: 50, L: 14, T: 10, cross: 6, closet: 14, gallery: 6 }, gap: [3, 4], bends: [8, 18], off: [2, 5], wide: 0, loops: [30, 0.45], nooks: [3, 5], pop: 0.8, tunnel: 0.1, rough: 2 },
-    // the vaults, the hewn looks' own: fewer and bigger halls set close, short ways between them two or three cells wide, the
-    // halls holding more monsters and chests, and more nooks, so the floor keeps its count of both
-    vaults: { name: TXT('ARCH.vaults.name'), room: 0.75, min: 6, rect: [[10, 14], [8, 11]], big: [1, [13, 16], [10, 12]], shapes: { rect: 62, L: 8, T: 6, pit: 8, closet: 8, gallery: 8 }, gap: [2, 3], bends: [24, 40], off: [1, 2], wide: 0.15, loops: [24, 0.4], nooks: [2, 3], pop: 1.3, chest: 0.4, tunnel: 0.1, rough: 2 },
+    // rooms of [1]×[2] (the merchant's and the stairs' room want one)
+    rooms: { name: TXT('ARCH.rooms.name'), room: 1, gap: [2, 3], bends: [16, 30], off: [2, 4], wide: 0.25, loops: [26, 0.28], nooks: [1, 2], pop: 1 },
+    maze: { name: TXT('ARCH.maze.name'), room: 1.3, rect: [[5, 8], [4, 6]], big: [2, [9, 11], [7, 8]], shapes: { rect: 50, L: 14, T: 10, cross: 6, closet: 14, gallery: 6 }, gap: [3, 4], bends: [8, 18], off: [2, 5], wide: 0, loops: [30, 0.45], nooks: [3, 5], pop: 0.8 },
     hall: { name: TXT('ARCH.hall.name'), room: 0.45, min: 6, minW: 64, rect: [[12, 16], [9, 12]], shapes: { rect: 20, hall: 30, round: 16, colonnade: 16, pit: 12, cross: 6 }, gap: [3, 4], bends: [24, 40], off: [2, 3], wide: 0.7, loops: [34, 0.2], nooks: [0, 1], pop: 1.7 },
     catacomb: { name: TXT('ARCH.catacomb.name'), room: 1.4, grid: { cell: [8, 6], step: [11, 9] }, gap: [2, 2], bends: [99, 99], off: [0, 0], wide: 0, loops: [12, 0.35], nooks: [1, 2], pop: 0.7 },
     // a fortress (TASKS 380): a courtyard (court: w × h) in the middle of the map behind `moat` cells of rock and a ring of corridor
@@ -153,7 +147,9 @@
     // room's size between min and max, walls of two cells between), a patch of the pieces kept, each joined to its neighbours only,
     // by a way two cells wide through the wall between them (the doors of 77 stand in them)
     tomb: { name: TXT('ARCH.tomb.name'), room: 1.15, minW: 56, bsp: { min: [6, 5], max: [12, 10] }, gap: [2, 2], bends: [99, 99], off: [0, 0], wide: 0, loops: [99, 0.3], nooks: [0, 0], pop: 0.9 },
-    // from which floor a layout may be laid, from its own floor on and never the one of the floor before (the weights are the floor's look's, data_looks.js); a run's 1st floor (but a hewn look's) and a boss's floor keep the plain rooms
+    // which layout a floor takes (TASKS 379): by its biome's weights, from its own floor on (`from`), never the one of the floor before;
+    // a run's 1st floor and a boss's floor keep the plain rooms
+    lay: { dungeon: { rooms: 3, maze: 2 }, crypt: { rooms: 2, catacomb: 3, hall: 1, maze: 1, fortress: 1, tomb: 3 }, lava: { rooms: 2, hall: 2, maze: 2, fortress: 1 }, arcane: { rooms: 2, hall: 2, catacomb: 1, maze: 1, fortress: 2, tomb: 1 } },
     layFrom: { maze: 2, hall: 3, catacomb: 3, fortress: 3, tomb: 3 },
   };
   // a floor's modifier (R-18, TASKS 381), drawn with `chance` from the `from`th floor on a rooms floor that is no boss's, shown on
@@ -284,9 +280,8 @@
       // whichever first; on a floor with no stairs up, to the merchant or else the start room. He never fights: he stops while a waking monster is within `fear`, and `hits` blows from
       // monsters at his side (one each `cd` s) send him running off alone, unpaid. He waits where he stands while the floor is left.
       // gap: how near he keeps; reach: how near the goal ends it; rig: his figure, a townsfolk rig (his own is TASKS 2025)
-      // foot: how far under his point his cage stands (view px), its picture hiding the floor behind it
       captive: { w: 2, minF: 1, room: 'combat', ask: 1, goal: 1, near: 84, tag: 130, cage: 1, r: 11, spd: 150, gap: 64, fear: 150, hits: 3, cd: 0.9, reach: 90,
-        off: 0.25, shards: [4, 1], rig: 'town_porter', lead: 1, foot: 14,
+        off: 0.25, shards: [4, 1], rig: 'town_porter', lead: 1,
         name: TXT('EVENTS.captive.name'), say: TXT('EVENTS.captive.say'), yes: TXT('EVENTS.captive.yes'), no: TXT('EVENTS.captive.no'), prompt: TXT('EVENTS.captive.prompt') },
       // the library (TASKS 368): no question, as reading costs nothing; E at its lectern opens one note of the floor's era out of the
       // notes' own pool (sim_town.js libraryNote) and pays `xp` of the hero's level's need, so a room off the way is worth the walk even
@@ -347,40 +342,6 @@
   // room off the way (never the start, the stairs, the merchant or the altar); hall, a big one (maps from `from` cells wide); tier,
   // a fight's hall on two levels (TASKS 375): a gallery at the back behind a railing over a drop, steps down to the floor below
   const ROOM_SHAPES = { rect: { p: 34 }, L: { p: 12 }, T: { p: 10 }, cross: { p: 9 }, round: { p: 8 }, colonnade: { p: 8 }, pit: { p: 7 }, gallery: { p: 5 }, closet: { p: 4 }, hall: { p: 3, from: 72 }, tier: { p: 10, from: 64 } };
-  // a water cave's water (dungeon_terrain.js): goal, the wet share of the floor it aims at, [base, span]; least, the share below which
-  // the floor is laid anew; more, the share the extra rounds fill up to; lakes, [fewest, most], one more on a map over bigArea
-  // cells; pools and streams, the most it lays; refill, how much more of its hall an extra round's pool takes
-  const CAVE_WATER = { goal: [0.2, 0.1], least: 0.15, more: 0.17, lakes: [2, 3], bigArea: 4800, pools: 6, streams: 2, refill: 0.2 };
-  // a rift across the way between rooms (dungeon_terrain.js): a straight stretch of corridor two cells wide, `run` cells long and
-  // more, `off` cells and more off every room, crossed by a rift `span` [fewest, most] cells along it that runs `reach` cells into
-  // the rock either side, under a plank bridge; two rifts `apart` cells apart at least; `cut`: a wider way's floor beside the deck
-  // the rift may take, cells each side, `ledge` of it at least; `decks`: the axes its deck may run along ('x' across the screen, 'y'
-  // down it; both when not given); `posts: false` lays its bridge without posts; `openAbove`: no cell of it under rock (a wall's face); `halls`: it may
-  // cross a fighting hall's box (the back wall's rows kept), no other room's; `bypass`: every room is walked to with its deck shut,
-  // the stairs within that many times the walk over it; `pay`: its bridge leads somewhere, the shorter way to the stairs or floor only it
-  // reaches, that many cells and more, where a chest is laid
-  const RIFT = { run: 6, off: 2, span: [3, 4], reach: [2, 4], apart: 12 };
-  // a hewn floor's terrain details by kind (a floor look's relief, data_looks.js, names the kinds it takes and may set their knobs
-  // over these). pit: `n` [fewest, most] halls of at least `size` cells round a chasm (a pit room); rift: `n` [fewest, most] rifts
-  // into the dark across its ways, its knobs RIFT's, and islet: rock it leaves enclosed under this many cells goes into it. A hewn
-  // floor's rift stops at the wall's line: it takes only the way's own floor beside the deck, never the rock, and its deck runs down
-  // the screen, so no cell of the dark lies under a wall's face (laid across the screen, its far side did). A hewn
-  // brink: on the share `p` of the floors one pit of `size` ([width range], [height range]) across the walk from the spawn to the
-  // stairs inside a fighting hall (dungeon_brinks.js), `ring` cells of floor kept all round it, `ends` cells of the walk left clear at
-  // each end, `tries` places tried: the short way runs along its edge, a way a cell off it is no longer than `bypass` times that.
-  // floor's water is no relief of it: its look's small waters (data_looks.js `waters`)
-  const RELIEF = {
-    pit: { n: [1, 1], size: [10, 8] },
-    brink: { p: 0.5, size: [[3, 5], [2, 3]], ring: 2, ends: 6, tries: 60, bypass: 1.3 },
-    rift: { ...RIFT, n: [1, 1], run: 6, span: [2, 2], off: 0, cut: 4, ledge: 1, reach: [0, 0], decks: ['y'], posts: false, openAbove: true, halls: true, bypass: 1.5, pay: 6, islet: 30 },
-  };
-  const SET_ROOMY = 75;
-  // the most of a stretch's dry floor its solid pieces and standing lights take: a set lays no solid piece past it, so a small or
-  // ragged stretch keeps its table and leaves out the benches and crates that would leave the hero no room round it
-  const SET_CROWD = 0.18;
-  // the glacier's standing lanterns: a hall's set and the look's standing lights take one of them by place; a set lays one only as
-  // its corner allows (the author's decision of 18.12.2026: fewer lanterns on crates in the plans, the halls lit by their braziers and fires)
-  const GLACIER_LANTERNS = ['lantern_crate_gl_a', 'lantern_keg_gl'];
   const ROOM_PLANS = {
     arena: { need: [], w: 0, bones: 0 },
     armory: { need: ['rack'], w: 3, back: { n: ['rack'], mode: 'row', max: 3 }, stacks: 1, table: 0.4, bones: 1 },
@@ -390,28 +351,7 @@
     gallery: { need: ['statue'], w: 2, back: { n: ['statue'], mode: 'pairs', max: 2 }, stacks: 1, bones: 1 },
     crypt: { need: ['coffin', 'grave'], w: 3, back: { n: ['statue', 'pillar'], mode: 'pairs', max: 1 }, floor: { n: ['coffin', 'grave'], mode: 'rows' }, bones: 2 },
     sanctum: { need: ['crystal'], w: 3, back: { n: ['bookshelf', 'statue'], mode: 'pairs', max: 1 }, floor: { n: ['crystal'], mode: 'pair' } },
-    store: { need: [], w: 2, stacks: 2, table: 0.3, bones: 1, side: 'pot', litter: ['dc_rubble_rb_b', 'dc_pebbles_rb', 'dc_rubble_gl_b', 'dc_clods_gl', 'hoop_gl'] },
-    // the looks' halls (a look's props, data_looks.js): none fits a floor whose look has not those props. min: the least [w, h] of a
-    // room's box the plan takes. A dressed floor (dungeon_dress.js) lays a hall from its look's set-pieces for the plan (data_looks.js
-    // dress.sets), and a boss hall its look's `set`: each entry `k` [fewest, most] of `n` (a decal's name lies on the floor), placed `at`: `back` against
-    // the top wall, `wall` by any wall (a list of places: the first that takes it), `corner` in a corner, `row` across the room `depth` rows (1 when unset) in front of the top wall, `mid` at the
-    // middle, `floor` anywhere off the middle, `by` round a piece of `of` (`side` above, below or beside it, left or right of it, within `reach` cells; `snug`
-    // stands close against it, `straight` keeps to its column), `on` over a piece of `of`; `mid` lets a piece into the hall's clear
-    // middle, `open` leaves it walked over (not solid). litter: the small things its pieces take round them; pay: the plan's set piece
-    // pays a chest (data_looks.js dress.pay); least: the fewest cells of dry floor for the entry to be laid at all; no entry's solid piece goes past SET_CROWD
-    guardroom: { need: ['rack_sword_rb_a'], w: 3, min: [7, 5], stacks: 1, bones: 1, litter: ['scroll_rb', 'chain_floor_rb', 'dc_shavings_rb', 'dc_nails_rb'] },
-    winecellar: { need: ['wine_rack_rb_a'], w: 3, min: [8, 6], stacks: 0, bones: 0, pay: 1, litter: ['dc_glass_rb', 'dc_glass_rb', 'bowl_rb'] },
-    dininghall: { need: ['long_table_rb_a'], w: 3, min: [9, 6], stacks: 0, bones: 1, litter: ['bowl_rb', 'dc_crumbs_rb', 'dc_grease_rb'] },
-    cells: { need: ['cage_fence_rb_a'], w: 2, min: [9, 7], bones: 3, litter: ['shackles_rb', 'bowl_rb', 'chain_floor_rb', 'dc_strawspill_rb_a', 'dc_strawspill_rb_b'] },
-    dais: { need: ['dais_rb'], w: 1, min: [9, 7], bones: 0, pay: 1, litter: ['scroll_rb', 'dc_wax_rb'] },
-    // the glacier's halls, the same way (study/floors18/glacier_elements.md §8)
-    icearmory: { need: ['rack_sword_gl_a'], w: 3, min: [7, 5], stacks: 1, bones: 1, litter: ['dc_splinters_gl', 'dc_iceshard_gl_b', 'hoop_gl', 'rope_gl_a'] },
-    garrison: { need: ['brazier_gl'], w: 3, min: [9, 6], stacks: 0, bones: 1, litter: ['dc_ash_gl_a', 'dc_bones_gl_b', 'dc_pelt_gl', 'stool_gl_b'] },
-    icestore: { need: ['ice_pile_gl'], w: 2, min: [8, 5], stacks: 1, bones: 0, pay: 1, litter: ['dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_grit_gl', 'rope_gl_b', 'hoop_gl'] },
-    kitchen: { need: ['cauldron_gl'], w: 3, min: [9, 6], stacks: 0, bones: 1, litter: ['dc_crumbs_gl', 'dc_bones_gl_a', 'dc_pelt_gl', 'dc_splinters_gl'] },
-    brewery: { need: ['barrel_open_gl'], w: 2, min: [8, 6], stacks: 1, bones: 0, litter: ['dc_grain_gl', 'dc_strawspill_gl_b', 'hoop_gl', 'dc_winedrops_gl_b'] },
-    icecellar: { need: ['wine_rack_gl_a'], w: 3, min: [8, 6], stacks: 0, bones: 0, pay: 1, litter: ['dc_bottle_gl', 'dc_winedrops_gl_b', 'hoop_gl'] },
-    nest: { need: ['spider_egg_gl_a'], w: 1, min: [9, 7], bones: 3, pay: 1, litter: ['dc_bones_gl_a', 'dc_bones_gl_b', 'dc_pelt_gl', 'dc_coins_gl'] },
+    store: { need: [], w: 2, stacks: 2, table: 0.3, bones: 1, side: 'pot' },
     // a colonnade room's (TASKS 374): never drawn for another room
     colonnade: { need: ['pillar', 'statue'], w: 0, floor: { n: ['pillar', 'statue'], mode: 'colonnade' }, stacks: 1, bones: 1 },
     // a cave hall's dressing (dungeon.js, TASKS 306), [min, max] of each: `rocks` stalagmites and boulders against the rock (a
@@ -432,15 +372,12 @@
   const PROP_W = { chest: 53, coffin: 81, grave: 50, statue: 61, pillar: 81, crystal: 49, cage: 51, rack: 69, bookshelf: 103, table: 59, brazier: 57,
     altar: 67, gold: 96, goldpile: 46, barrel: 45, crate: 48, pot: 32, vase_a: 30, vase_b: 43, vase_c: 30, candlestick: 22, candelabra: 46, torch_stand: 26, crystal_cv: 68,
     stalag_a: 55, stalag_b: 44, boulder_a: 62, boulder_b: 63, wreck_cv: 107, tent_cv: 115, shroom_a: 42, shroom_b: 47, skel_cv: 51,
-    anvil_tw: 37, forge_tw: 83, forge_mg: 83, basalt_a: 66, basalt_b: 62, boulder_mg_a: 62, boulder_mg_b: 63, obsidian_mg: 68, skel_mg: 51, banner_mg: 70, vent_mg: 53, arch_mg: 250, stairs: 82, cage_big: 110, cage_big_open: 109 };
+    anvil_tw: 37, forge_tw: 83, forge_mg: 83, basalt_a: 66, basalt_b: 62, boulder_mg_a: 62, boulder_mg_b: 63, obsidian_mg: 68, skel_mg: 51, banner_mg: 70, vent_mg: 53, arch_mg: 250 };
   // and how tall (sizes.js heights): with the width, the sprite's box an item lying behind the prop disappears in
   const PROP_H = { chest: 52, coffin: 51, grave: 51, statue: 117, pillar: 89, crystal: 81, cage: 81, rack: 71, bookshelf: 107, table: 52, brazier: 51,
     altar: 56, gold: 52, goldpile: 32, barrel: 56, crate: 51, pot: 36, vase_a: 60, vase_b: 48, vase_c: 60, candlestick: 60, candelabra: 66, torch_stand: 76, crystal_cv: 84,
     stalag_a: 54, stalag_b: 74, boulder_a: 44, boulder_b: 32, wreck_cv: 50, tent_cv: 80, shroom_a: 40, shroom_b: 56, skel_cv: 44,
-    anvil_tw: 40, forge_tw: 64, forge_mg: 64, basalt_a: 72, basalt_b: 44, boulder_mg_a: 44, boulder_mg_b: 32, obsidian_mg: 84, skel_mg: 44, banner_mg: 96, vent_mg: 22, arch_mg: 172, stairs: 64, cage_big: 104, cage_big_open: 112 };
-  // the fires of the standing lights from the foot's middle at their SIZES heights: [dx, up, w, h] in view px (wick tips and the
-  // post's basket); a look's painting of one has its own (data_looks.js light.flame)
-  const STAND_FLAME = { candlestick: [[0, 59, 9, 15]], candelabra: [[0, 64, 9, 15], [-16, 54, 8, 13], [16, 54, 8, 13]], torch_stand: [[0, 69, 18, 32]] };
+    anvil_tw: 40, forge_tw: 64, forge_mg: 64, basalt_a: 72, basalt_b: 44, boulder_mg_a: 44, boulder_mg_b: 32, obsidian_mg: 84, skel_mg: 44, banner_mg: 96, vent_mg: 22, arch_mg: 172 };
   const PROP_MAT = { table: 'wood', rack: 'wood', bookshelf: 'wood', coffin: 'wood', shop_shelf: 'wood', shop_barrel: 'wood', shop_crate: 'wood',
     statue: 'stone', pillar: 'stone', grave: 'stone', cage: 'metal', brazier: 'metal', candlestick: 'metal', candelabra: 'metal', torch_stand: 'metal', shop_lantern: 'metal', shop_armor: 'metal', shop_weapons: 'metal',
     crystal: 'crystal', crystal_cv: 'crystal', shop_sacks: 'cloth', shop_gold: 'cloth', fire: 'fire', bones: 'bone',
@@ -470,8 +407,5 @@
   // it stays as it is); the wall they stand against is the drawn width's. One width for the generator's wall spans and their check
   const SHOP_PROP_W = { shop_shelf: 72, shop_armor: 47, shop_weapons: 65 };
   const backPropWidth = (n) => SHOP_PROP_W[n] || PROP_W[n];
-  // the pieces that stand against a top wall: a plan's back row, a set's pieces laid at the back, the merchant's goods
-  const WALL_PIECES = new Set([...Object.keys(SHOP_PROP_W), ...Object.values(ROOM_PLANS).flatMap((P) => [...(P.back ? P.back.n : []),
-    ...(P.set || []).filter((e) => [].concat(e.at).includes('back')).flatMap((e) => e.n)])]);
-  Object.assign(D, { GLACIER_LANTERNS, SET_ROOMY, ROOM_PACKS, SHOP_PROP_W, backPropWidth, WALL_PIECES, FLICK, PACK_AREA, STATUE_SECRET, SHELF_SECRET, COFFIN, WRECK, MIMIC, CHEST_TRAP, BOSS_CHEST, BIOMES, ARCH, HAZ, BRINK, hazCycle, hazClock, hazIn, hazAxes, surgeLevel, CAVE_PACKS, MAGMA_HALLS, EVENTS, MAGMA_PACKS, ROOM_SHAPES, CAVE_WATER, RIFT, RELIEF, ROOM_PLANS, SET_CROWD, PROP_W, PROP_H, PROP_MAT, STAND_FLAME, FLOOR_MOD, FLOOR_MODS });
+  Object.assign(D, { ROOM_PACKS, SHOP_PROP_W, backPropWidth, FLICK, PACK_AREA, STATUE_SECRET, SHELF_SECRET, COFFIN, WRECK, MIMIC, CHEST_TRAP, BOSS_CHEST, BIOMES, ARCH, HAZ, BRINK, hazCycle, hazClock, hazIn, hazAxes, surgeLevel, CAVE_PACKS, MAGMA_HALLS, EVENTS, MAGMA_PACKS, ROOM_SHAPES, ROOM_PLANS, PROP_W, PROP_H, PROP_MAT, FLOOR_MOD, FLOOR_MODS });
 })(typeof window !== 'undefined' ? window : globalThis);

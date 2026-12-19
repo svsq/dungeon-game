@@ -55,12 +55,7 @@
    "colossus__*",
    "colossusE__*",
    "town_*__*",
-   "waystone*",
-   "edge_*_rb_*",
-   "edge_outer_gl_*",
-   "edge_inner_gl_*",
-   "edge_end_gl_*",
-   "edge_rift_gl_*"
+   "waystone*"
   ],
   "skip": [
    "*_sheet",
@@ -86,8 +81,7 @@
    "en_golem_core",
    "golem__corelit*",
    "golemE__core",
-   "golemE__plate*",
-   "ref_*"
+   "golemE__plate*"
   ],
   "max": 2048,
   "walk": {

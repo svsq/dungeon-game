@@ -685,13 +685,13 @@
     if (MAP.key !== key) { MAP.key = key; const cv = MAP.cv || (MAP.cv = G.canvas()); cv.width = mw; cv.height = mh; const g = cv.getContext('2d', { willReadFrequently: true }); g.clearRect(0, 0, mw, mh);
       // an unfound secret room is rock on the map, its fake wall a wall
       const at = (x, y) => (hid.has(y * m.W + x) ? 0 : SIM.Q.cell(m, x, y)), open = (c) => c === 1 || c === 3 || c === 5 || c === 6;
-      const fill = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, drop = D.floorLookOf(m).chasm, pits = new Set(m.pits || []);
+      const fill = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
       // rooms as stone slabs with a pale rim, as in the concept: the rim sits on the wall cells that border the floor
       for (let y = cut.y; y < cut.y + cut.h; y++) for (let x = cut.x; x < cut.x + cut.w; x++) { if (!R.seen[y * m.W + x]) continue; const c = at(x, y), X = (x - cut.x) * k, Y = (y - cut.y) * k;
         if (c === 1) { const v = L.rnd(x * 7 + y * 131, 3); fill(X, Y, k, k, v < 0.2 ? '#6e665f' : v > 0.85 ? '#8a8178' : '#7d746c'); }
         else if (c === 3) fill(X, Y, k, k, '#c4441a');
         else if (c === 5) fill(X, Y, k, k, '#a0682e');
-        else if (c === 6) fill(X, Y, k, k, drop && pits.has(y * m.W + x) ? drop.map : '#1f4d52');
+        else if (c === 6) fill(X, Y, k, k, '#1f4d52');
         else { const u = open(at(x, y - 1)), d = open(at(x, y + 1)), l = open(at(x - 1, y)), r = open(at(x + 1, y)); if (!(u || d || l || r)) continue;
           fill(X, Y, k, k, '#1b1719');
           if (d) fill(X, Y + k - 2, k, 2, '#a59a8e'); if (l) fill(X, Y, 2, k, '#a59a8e'); if (r) fill(X + k - 2, Y, 2, k, '#a59a8e');
@@ -1861,7 +1861,7 @@
     backdrop(t);
     const quit = r.abandoned && r.test, title = win ? TXT('hud.end') : quit ? TXT('hud.end.test') : r.abandoned ? TXT('hud.end.2') : TXT('hud.end.3');
     KIT.banner('e_t', W / 2, 18, Math.max(560, lw('e_t_m', title, { size: 52, bold: true }) + 300), title, { h: 108, size: 52 });
-    KIT.light('e_s', win ? (D.runOf(r.mode).endLine || TXT('hud.end.6')) : quit ? TXT('hud.end.test.2') : r.abandoned ? TXT('hud.end.7a') : TXT('hud.end.7'), W / 2, 168, { size: 26, al: 0.5, col: '#d9c8a8' });
+    KIT.light('e_s', win ? (r.mode === 'cave' ? TXT('hud.end.4') : r.mode === 'magma' ? TXT('hud.end.5', { name: D.ENEMIES[D.RUNS.magma.boss(D.RUNS.magma.floors)].name }) : TXT('hud.end.6')) : quit ? TXT('hud.end.test.2') : r.abandoned ? TXT('hud.end.7a') : TXT('hud.end.7'), W / 2, 168, { size: 26, al: 0.5, col: '#d9c8a8' });
     // a shade under both panels and the 30 px between them: the backdrop's lit column read there as an orange strip (TASKS 2175)
     L.solid(END_SHADE.x, END_SHADE.y, END_SHADE.w, END_SHADE.h, [0.04, 0.025, 0.02], 0, 0, 0, END_SHADE.a);
     KIT.panel('e_story', 200, 220, 420, 650, 'leather', { pad: 0 });

@@ -50,8 +50,6 @@
 //   captive   — captive_run_* (a freed captive's run off): steps a second, foot travel, bob, arm swing, a foot planted across the screen, facing
 //               the way he goes, a start from the cage without a jump and gathering speed
 //   upright   — mage_, archer_, longbow_ side walk cycles: the staff's and the bow's grip → tip angle moves at most UPRIGHT degrees
-//   waterPan  — the looks' *_leak, *_stream, *_fountain: a hero and his camera walked an art pixel a frame along x and y; no art pixel of the
-//               water or a cell round it changes colour in world place (the frozen lip flickered along a diagonal bank)
 //   body      — transitions named shoot|cast|frost|volley|whirl|attack|swing, a blow's whole frames from SCENE.QA().blows (TASKS 1800): the head moves against the hip by BODY of the
 //               height (a shot made with the arm alone left the body standing as at rest)
 // Exit 2 when any check fails.
@@ -61,8 +59,7 @@ const { chromium } = createRequire(path.join(skill, 'qa.mjs'))(path.join(skill, 
 const args = process.argv.slice(2), jsonOut = args.includes('--json') ? args[args.indexOf('--json') + 1] : null;
 const [PART_K, PART_N] = args.includes('--part') ? args[args.indexOf('--part') + 1].split('/').map(Number) : [0, 1];
 if (!(PART_N >= 1 && PART_K >= 0 && PART_K < PART_N)) throw new Error('--part k/n: 0 ≤ k < n');
-const WATER_PAN_RE = '^(redbrick|glacier)_(leak|stream|fountain)$';
-const PART_FIXED = { names: ['magma_crustclimb', 'magma_chasm', 'magma_priest', 'magma_vent_warn', 'magma_surge_warn', 'magma_ember'], re: 'prompt|^secret_|' + WATER_PAN_RE };
+const PART_FIXED = { names: ['magma_crustclimb', 'magma_chasm', 'magma_priest', 'magma_vent_warn', 'magma_surge_warn', 'magma_ember'], re: 'prompt|^secret_' };
 const AMB = 2, AMB_V = 0.5, BREATH = 0.15, ARM_UP = 1.5 * Math.PI, SPAN = 1.2 * Math.PI, FLINCH = 0.04, FLAT = 0.25, HIP = 0.008, HEAD = 0.012, STIFF_BREATH = { hero_idle: { hip: 0.003, head: 0.003 } }, CAST = 0.15, PHASE = -0.3, AIM_R = 0.25, AIM = 75, WORK = 0.12, CRUST = 0.05;
 const root = process.cwd(), types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json' };
 const srv = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]));
@@ -304,29 +301,6 @@ if (meta.tr.includes('imp_claw')) {
     return out; }, [FRAMES]);
   for (const [name, o] of Object.entries(r)) { if (!o) { if (PART_K === 0) report('flicker', name, false, 'no state'); continue; } const lim = name === 'magma_ember' ? WIDE : ALPHA;
     report('flicker', name, o.frames >= 8 && o.draws > 0 && o.jump <= lim && o.hand <= HAND, `${o.draws} draws, ${o.frames} frames, largest ${name === 'magma_ember' ? 'width' : 'alpha'} jump ${o.jump.toFixed(3)} (≤ ${lim})${name === 'magma_ember' ? `, hand against shoulder ${o.hand.toFixed(1)} px a frame (≤ ${HAND})` : ''}`); } }
-// waterPan: a look's water under a hero walking one art pixel a frame, his camera with him, along x and then y: every art pixel of the
-// water and of a cell round it keeps its colour in world place from frame to frame (the frozen puddle's lip, read through a mip level the
-// GPU picked past the shader's early returns, flickered along its diagonal banks). The HUD is left out; the hero's own box is not measured
-{ const STEPS = 8, LEVEL = 24, HERO_HALF = 60, HERO_UP = 130, HERO_DOWN = 30;
-  const r = await p.evaluate(([STEPS, LEVEL, HERO_HALF, HERO_UP, HERO_DOWN, RE]) => { const out = {}, hud = window.HUD, c = document.getElementById('c'), TILE = DATA.TILE;
-    const g = document.createElement('canvas'); g.width = c.width; g.height = c.height; const gx = g.getContext('2d', { willReadFrequently: true });
-    window.HUD = null;
-    try { for (const [name, S0] of window.__QA.states.filter(([n]) => new RegExp(RE).test(n))) { const m = S0.run.map; if (!SCX.drawnLook(m).water) continue;
-        const Z = S0.run.zoom || DATA.ZOOM || 1, wet = SIM.Q.waterSet(m), near = new Set(); let jumped = 0, frames = 0;
-        for (const k of wet) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) near.add(k + j * m.W + i);
-        for (const axis of [0, 1]) { let prev = null;
-          for (let s = 0; s < STEPS; s++) { const S = structuredClone(S0), R = S.run, h = R.hero, d = [axis ? 0 : 2 * s, axis ? 2 * s : 0];
-            R.cam = [Math.round(S0.run.cam[0] / 2) * 2 + d[0], Math.round(S0.run.cam[1] / 2) * 2 + d[1]]; h.x += d[0]; h.y += d[1];
-            SCENE.state = S; SCENE.render(S.t + 0.01); gx.clearRect(0, 0, g.width, g.height); gx.drawImage(c, 0, 0); const px = gx.getImageData(0, 0, g.width, g.height).data, cur = new Map();
-            for (const k of near) { const x0 = (k % m.W) * TILE, y0 = Math.floor(k / m.W) * TILE;
-              for (let y = y0; y < y0 + TILE; y += 2) for (let x = x0; x < x0 + TILE; x += 2) { if (Math.abs(x - h.x) < HERO_HALF && y > h.y - HERO_UP && y < h.y + HERO_DOWN) continue;
-                const X = Math.round((x + 1 - R.cam[0]) * Z), Y = Math.round((y + 1 - R.cam[1]) * Z); if (X < 0 || Y < 0 || X >= g.width || Y >= g.height) continue; const o = (Y * g.width + X) * 4; cur.set(y * 1e5 + x, [px[o], px[o + 1], px[o + 2]]); } }
-            if (prev) { frames++; for (const [at, v] of cur) { const u = prev.get(at); if (u && Math.max(...v.map((q, i) => Math.abs(q - u[i]))) > LEVEL) jumped++; } }
-            prev = cur; } }
-        out[name] = { jumped, frames }; } } finally { window.HUD = hud; }
-    return out; }, [STEPS, LEVEL, HERO_HALF, HERO_UP, HERO_DOWN, WATER_PAN_RE]);
-  if (!Object.keys(r).length && PART_K === 0) report('waterPan', 'looks', false, 'no look water state');
-  for (const [name, o] of Object.entries(r)) report('waterPan', name, o.frames > 0 && o.jumped === 0, `${o.jumped} art px of the water and its banks changed by more than ${LEVEL} levels over ${o.frames} camera steps`); }
 // body (TASKS 1800): a shot, a cast, a whirl or an attack moves the body, not the arm alone: the head against the hip leaves its first
 // frame's place by at least BODY of the height (the mage's and archer's shots and casts and the whirl moved it 0.00–0.01). A rig with no
 // hip (a slime, a spider, a lizard) or one that is not a walker (the crab's shell) is not measured; x is taken along the facing, so a

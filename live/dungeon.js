@@ -7,8 +7,6 @@
   const { TILE, ENEMIES, mul32, shuffleBy } = D, DGX = (root.DGX = {});
   // how far each light source reaches, in tiles (matches the glow radii of the scene's light map)
   const LIGHT_R = { wall: 6.5, brazier: 6.5, fire: 8.5, candles: 3, candlestick: 3.5, candelabra: 4.5, torch_stand: 6.5, crystal: 6.5, shrine: 6, lava: 3.5, shroom: 5, shroom_a: 5, shroom_b: 5, crystal_cv: 6.5, vent_mg: 5, obsidian_mg: 6.5 };
-  // and the props a floor look lights by (data_looks.js `light.glow`)
-  for (const look of Object.values(D.FLOOR_LOOKS)) for (const [n, g] of Object.entries(look.light.glow || {})) LIGHT_R[n] = g.reach;
   // the floor generator's version (R-18): a floor kept by a run through the town is a diff against its rebuild, so a save made by
   // another generator cannot patch the floor it builds now; the version goes with each kept floor (3: the magma caves in the campaign
   // and the endless descent's pool, TASKS 416, laid other floors from 13 on; 4: the chasm's second bridge, the halls' pay and the
@@ -23,8 +21,6 @@
 
   // the cell codes a way may pass through (floor, a shut door, deep water): what a shelf by a room's wall must leave open
   const PASSAGE_CELLS = new Set([1, 5, 6]), isPassageCell = (c) => PASSAGE_CELLS.has(c);
-  // rock and a fake wall, drawn as rock alike
-  const ROCK_CELLS = new Set([0, 4]), isRockCell = (c) => ROCK_CELLS.has(c);
   // a room's shape (TASKS 374): its box (x, y, w, h) is its core, where everything set against a wall or in rows stands, and
   // `wings`, boxes of floor joined to it (a cross's arms, an L's foot, a round hall's caps), are its floor as well
   const inRm = (r, x, y, p = 0) => (x >= r.x - p && x < r.x + r.w + p && y >= r.y - p && y < r.y + r.h + p) || (!!r.wings && r.wings.some(([a, b, c, d]) => x >= a - p && x < a + c + p && y >= b - p && y < b + d + p));
@@ -54,9 +50,7 @@
     return rows;
   }
 
-  function genFloor(floorSeed, floor, opts = {}) {
-    // a window run's floor is laid as the floor it is cut from, so its seed moves by the floors before the window
-    const seed = floorSeed + (D.runOf(opts.mode).offset || 0) * D.FLOOR_SEED_STRIDE;
+  function genFloor(seed, floor, opts = {}) {
     // a floor without a secret room is rerolled a few times before one is accepted, unless it meant to have none
     // deprecated: kept for the map hash (GEN_PRINT, mapPrint); not ported to Godot (m.loose)
     for (let attempt = 0; attempt < 20; attempt++) { const m = tryGen((seed + attempt * 7919) >>> 0, floor, opts, attempt < 16, false, attempt < 14); if (m && (m.secrets.length || !m.secretsWanted || attempt >= 12)) { if (attempt >= 14) m.loose = 1; return m; } }
@@ -97,19 +91,13 @@
   // the floor cells a body two cells wide covers walking from the 2×2 of floor (cell 1) over cell `from`, stepping straight or
   // diagonally (a staircase two cells wide in every row and column passes): which of the cells `to` it never reaches (a plateaus'
   // ridge never narrows to one cell, TASKS 400)
-  function narrowTo(cells, W, H, from, to) { const cov = wideReach(cells, W, H, from); return to.filter((k) => !cov[k]); }
-  // the cells that body covers (1), the rest 0
-  function wideReach(cells, W, H, from) {
+  function narrowTo(cells, W, H, from, to) {
     const fat = (k) => k % W < W - 1 && cells[k] === 1 && cells[k + 1] === 1 && cells[k + W] === 1 && cells[k + W + 1] === 1, seen = new Uint8Array(W * H), cov = new Uint8Array(W * H), q = [];
     for (const k of [from, from - 1, from - W, from - W - 1]) if (k >= 0 && fat(k)) { seen[k] = 1; q.push(k); }
     for (let i = 0; i < q.length; i++) { const k = q[i]; cov[k] = cov[k + 1] = cov[k + W] = cov[k + W + 1] = 1;
       for (const d of [1, -1, W, -W, W + 1, W - 1, -W + 1, -W - 1]) { const n = k + d; if (n >= 0 && n < W * (H - 1) && Math.abs((n % W) - (k % W)) <= 1 && !seen[n] && fat(n)) { seen[n] = 1; q.push(n); } } }
-    return cov;
+    return to.filter((k) => !cov[k]);
   }
-  // the walked cell (1 in `walk`) of room `r` nearest its middle, -1 when it has none: a pit hall's middle is the dark
-  function roomGoal(walk, W, r) { let best = -1, far = Infinity;
-    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const d = Math.hypot(x - r.cx, y - r.cy); if (walk[y * W + x] && d < far) { far = d; best = y * W + x; } }
-    return best; }
 
   // where a body no one walks (a cave's deep water, TASKS 302; the magma caves' lava, 401) cuts the floor, a crossing two cells wide
   // is laid along the shortest line over it from the floor reached from `from` to the nearest floor cut off, until nothing is: its
@@ -130,33 +118,29 @@
         if (walk(n)) { prev[n] = q[i]; end = n; break; } if (over(n)) { prev[n] = q[i]; q.push(n); } }
       if (end < 0) return false;
       const path = []; for (let k = prev[end]; k >= 0 && over(k); k = prev[k]) path.push(k);
-      layCrossing(W, cells, path, over, take, kindOf, low, short, out); }
+      const a = path[path.length - 1], b = path[0], hor = Math.abs(a % W - b % W) >= Math.abs(Math.floor(a / W) - Math.floor(b / W)), s = hor ? W : 1;
+      // two cells wide: the second row on the side where the body goes on
+      const side = path.filter((k) => over(k + s)).length >= path.filter((k) => over(k - s)).length ? s : -s;
+      let cs = path.concat(path.filter((k) => over(k + side)).map((k) => k + side));
+      let kind = kindOf(path.length);
+      // a bridge runs straight (TASKS 306): a way over that bends is crossed low instead
+      const straight = new Set(path.map((k) => (hor ? Math.floor(k / W) : k % W))).size === 1;
+      if (kind === 'bridge' && !straight) kind = low;
+      // a straight crossing reaches the shore with both its rows (TASKS 306): the second row goes on the side whose ends meet the
+      // shore soonest, and the body still under either row past the way's ends goes under the crossing too; a deck that stopped with
+      // one row over the body read as broken off in its middle
+      let clean = false;
+      if (kind !== short && straight) { const step = hor ? 1 : W, lo = path.reduce((a, k) => Math.min(a, k)), hi = path.reduce((a, k) => Math.max(a, k));
+        const reach = (sd, from, dir) => { for (let e = 0; e <= 4; e++) { const k = from + dir * step * e; if (!cells[k] || !cells[k + sd]) return -1; if (!over(k) && !over(k + sd)) return e; } return -1; };
+        let best = null;
+        for (const sd of [side, -side]) { if (path.some((k) => !cells[k + sd])) continue; const a = reach(sd, lo - step, -1), b = reach(sd, hi + step, 1);
+          if (a >= 0 && b >= 0 && (!best || a + b < best[1] + best[2])) best = [sd, a, b]; }
+        if (best) { const [sd, a, b] = best; cs = []; clean = true;
+          for (let k = lo - a * step; k <= hi + b * step; k += step) for (const c of [k, k + sd]) if (over(c)) cs.push(c); } }
+      if (kind === 'bridge' && !clean) kind = low;
+      for (const k of cs) take(k, kind);
+      out.push({ kind, cells: cs, axis: hor ? 'x' : 'y', clean: clean ? 1 : 0 }); }
     return false;
-  }
-  // a crossing two cells wide laid along `path`, the cells of the body in a line from one shore to the other (crossCuts' arguments)
-  function layCrossing(W, cells, path, over, take, kindOf, low, short, out) {
-    const a = path[path.length - 1], b = path[0], hor = Math.abs(a % W - b % W) >= Math.abs(Math.floor(a / W) - Math.floor(b / W)), s = hor ? W : 1;
-    // two cells wide: the second row on the side where the body goes on
-    const side = path.filter((k) => over(k + s)).length >= path.filter((k) => over(k - s)).length ? s : -s;
-    let cs = path.concat(path.filter((k) => over(k + side)).map((k) => k + side));
-    let kind = kindOf(path.length);
-    // a bridge runs straight: a way over that bends is crossed low instead
-    const straight = new Set(path.map((k) => (hor ? Math.floor(k / W) : k % W))).size === 1;
-    if (kind === 'bridge' && !straight) kind = low;
-    // a straight crossing reaches the shore with both its rows: the second row goes on the side whose ends meet the
-    // shore soonest, and the body still under either row past the way's ends goes under the crossing too; a deck that stopped with
-    // one row over the body read as broken off in its middle
-    let clean = false;
-    if (kind !== short && straight) { const step = hor ? 1 : W, lo = path.reduce((a, k) => Math.min(a, k)), hi = path.reduce((a, k) => Math.max(a, k));
-      const reach = (sd, from, dir) => { for (let e = 0; e <= 4; e++) { const k = from + dir * step * e; if (!cells[k] || !cells[k + sd]) return -1; if (!over(k) && !over(k + sd)) return e; } return -1; };
-      let best = null;
-      for (const sd of [side, -side]) { if (path.some((k) => !cells[k + sd])) continue; const a = reach(sd, lo - step, -1), b = reach(sd, hi + step, 1);
-        if (a >= 0 && b >= 0 && (!best || a + b < best[1] + best[2])) best = [sd, a, b]; }
-      if (best) { const [sd, a, b] = best; cs = []; clean = true;
-        for (let k = lo - a * step; k <= hi + b * step; k += step) for (const c of [k, k + sd]) if (over(c)) cs.push(c); } }
-    if (kind === 'bridge' && !clean) kind = low;
-    for (const k of cs) take(k, kind);
-    out.push({ kind, cells: cs, axis: hor ? 'x' : 'y', clean: clean ? 1 : 0 });
   }
   function bridgeLands(m, bridge, wet, deck) {
     if (!bridge.span) return false;
@@ -211,32 +195,28 @@
   DGX.audit = null;
   // the named passes of a stage a check leaves out to see the floor without them (tools/cavelightcheck.mjs: caveDensity); empty in play
   DGX.leaveOut = new Set();
-  function tryGen(seed, floorInRun, opts, strict, lastTry, altTry) {
+  function tryGen(seed, runFloor, opts, strict, lastTry, altTry) {
     const GF = {};
     const R = mul32(seed), ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pick = (arr) => arr[Math.floor(R() * arr.length)];
-    // depth: the campaign floor this one is worth in monsters, elites, traps and ambushes; floorInRun: its place in the run; floor: its
+    // depth: the campaign floor this one is worth in monsters, elites, traps and ambushes; runFloor: its place in the run; floor: its
     // place among the floors its description lays out (data.js stageOf: the campaign's 9th is the caves' 1st); last: its chapter's
     // end, fin: the run's last floor (past any other boss an altar and the stairs wait)
     // (opts.stage: a staged view's own size and room count over its stage's, the QA match, TASKS 373)
-    // runFloor: the floor's place in the sequence it is laid in (a window run's floors lie further down it than their number in the run)
-    const runFloor = floorInRun + (D.runOf(opts.mode).offset || 0);
-    const ST = Object.assign({}, D.stageOf(opts.mode, floorInRun, opts.runSeed, opts.from), opts.stage), N = ST.N, floor = ST.lf, depth = ST.depth, last = ST.last, fin = ST.fin;
-    const biome = ST.biome, look = D.floorLookOf(ST), bossType = ST.boss, boss = !!bossType, FM = (ST.mod && D.FLOOR_MODS[ST.mod]) || {};
+    const ST = Object.assign({}, D.stageOf(opts.mode, runFloor, opts.runSeed, opts.from), opts.stage), N = ST.N, floor = ST.lf, depth = ST.depth, last = ST.last, fin = ST.fin;
+    const biome = ST.biome, bossType = ST.boss, boss = !!bossType, FM = (ST.mod && D.FLOOR_MODS[ST.mod]) || {};
     // the cave archetype (R-18, TASKS 301): the same rooms and links, but a room is a blob of floor inside its box round a core
     // where the start's fire or the stairs stand, a link is a winding tunnel 2–4 cells wide, and small dead-end pockets hang off
     // the rooms for a chest or an ambush; the map grows floor by floor and has no straight stretch of wall longer than four cells
     // the plateau archetype (TASKS 400, data.js ARCH) is laid out by the cave's code from its roles on: it differs in the blobs'
     // spacing, its links (long narrow ridges with dead-end ledges) and what lies off the floor (lava, the chasm, a wall at the top only)
-    // a hewn floor (a look with halls of its own, dungeon_hewn.js) is a rooms floor whose plain rooms the cave's blob cuts to the
-    // look's forms, a share of its links dug as the cave's tunnels, its long walls broken, its relief the look's (the caves' water)
-    const arch = ST.arch || N.arch, AR = D.ARCH[arch], plat = arch === 'plateau', cave = arch === 'cave' || plat, hewn = DGX.hewnLook(look, cave);
+    const arch = ST.arch || N.arch, AR = D.ARCH[arch], plat = arch === 'plateau', cave = arch === 'cave' || plat;
     const [W, H] = ST.size || (cave ? N.size[floor - 1] : [72, 54]), cells = new Array(W * H).fill(0), at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : cells[y * W + x]);
     // (moat: the cells of a fortress's rock between its ring and its court, TASKS 380, no corridor is dug through once the gates are)
     GF.moat = null;
     const set = (x, y, v) => { if (!onRim(x, y, W, H) && !(GF.moat && v === 1 && GF.moat.has(y * W + x))) cells[y * W + x] = v; };
     Object.assign(GF, {
-      AR, FM, H, R, ST, W, altTry, arch, at, biome, boss, bossType, cave, cells, depth, fin, floor, hewn, last, lastTry, look, opts, pick, plat, ri,
-      floorInRun, runFloor, seed, set, strict });
+      AR, FM, H, R, ST, W, altTry, arch, at, biome, boss, bossType, cave, cells, depth, fin, floor, last, lastTry, opts, pick, plat, ri,
+      runFloor, seed, set, strict });
     const view = (stage) => (DGX.audit ? DGX.audit.view(stage, GF) : GF), seen = (stage, out) => { if (DGX.audit) DGX.audit.after(stage, GF, out); };
     const rerolled = (stage) => { if (DGX.audit) DGX.audit.reroll(stage); return null; };
     for (const stage of STAGES) { if (DGX[stage](view(stage)) === null) return rerolled(stage); seen(stage); }
@@ -278,10 +258,7 @@
       if (r.zone || m.enemies.filter((e) => e.room === r.id).length < D.EVENTS.pool.dark.pack) return null;
       const lamp = (d) => /^candle/.test(d.n) && !d.solid && d.pz === undefined && d.secret === undefined && inside(d);
       if (m.torches.some((t) => mine(t) && (t.kind !== 'wall' || t.lever !== undefined || t.sec !== undefined)) || m.decor.some((d) => /candle|crystal|brazier|forge/.test(d.n) && inside(d) && !lamp(d))) return null;
-      // a look's own standing light in it is put out but stays (`unlit`: drawn, its flame and pool not; lit in the dark, its flame burnt
-      // as a dot over a black floor)
-      const lookFire = (d) => !!(D.floorLookOf(m).light.flame || {})[d.alt || d.n] && inside(d);
-      const at = eventSpot(m, r); if (at) { for (const t of m.torches) if (mine(t)) t.dark = 1; for (const d of m.decor) if (lamp(d)) d.dark = 1; else if (lookFire(d)) d.unlit = 1; } return at; },
+      const at = eventSpot(m, r); if (at) { for (const t of m.torches) if (mine(t)) t.dark = 1; for (const d of m.decor) if (lamp(d)) d.dark = 1; } return at; },
     // the captive's cage (TASKS 366): the room's elite keeps its key, or else its first plain monster that walks the floor (a key
     // with a lake's, a ford's or a deep one's never comes to hand); a room with no such keeper is not one. The cage is three cells
     // wide: none within three cells of a way into the room or four of a door, where it would crowd the doorway
@@ -580,9 +557,9 @@
   // arrival gap and its pool of lava in view round it (in the magma wall a cell lower and aside, TASKS 1930)
   const arrivalAt = (up, biome) => (biome === 'magma' && !up.free ? [up.x + 34, up.y + 46 + TILE] : [up.x, up.y + 46]);
   Object.assign(D, { GEN_VERSION });
-  root.DUNGEON = { wallSlants: (...given) => DGX.wallSlants(...given), slantRowsAt: (...given) => DGX.slantRowsAt(...given), slantCutCells: (...given) => DGX.slantCutCells(...given), slantFloorCell: (...given) => DGX.slantFloorCell(...given), slantFloorSide: (...given) => DGX.slantFloorSide(...given), isPassageCell, isRockCell, shelfAgainstBackWall, lavaBridgeLands: (m, c) => DGX.lavaBridgeLands(m, c), chasmBridgeLands: (m, c) => DGX.chasmBridgeLands(m, c), onRim, byId, linkId, FOG_ARRIVE, arrivalAt, fogHash, fogNoise, inFogOval, fogReach, genFloor, specials, genTown, townWalk, TOWN, portalRing, roomAt, inRm, rectsOf, LIGHT_R, straightRuns, narrowTo, wideReach, roomGoal, wayRooms, rewardsOf, riverWays, riverOk, riverAt, archLegs, onArchLeg, bridgeLands, backWallPropSpans };
+  root.DUNGEON = { isPassageCell, shelfAgainstBackWall, lavaBridgeLands: (m, c) => DGX.lavaBridgeLands(m, c), chasmBridgeLands: (m, c) => DGX.chasmBridgeLands(m, c), onRim, byId, linkId, FOG_ARRIVE, arrivalAt, fogHash, fogNoise, inFogOval, fogReach, genFloor, specials, genTown, townWalk, TOWN, portalRing, roomAt, inRm, rectsOf, LIGHT_R, straightRuns, narrowTo, wayRooms, rewardsOf, riverWays, riverOk, riverAt, archLegs, onArchLeg, bridgeLands, backWallPropSpans };
   // what tryGen's stages (dungeon_rooms/links/terrain/fill.js, ARCHITECTURE.md §4.2) read from this file; in Node they are required here
-  Object.assign(DGX, { onRim, linkId, byId, archLegs, arrivalAt, onArchLeg, FOG_ARRIVE, fogReach, inFogOval, D, ENEMIES, LIGHT_R, NO_SHOP, TILE, WALK_FAR, crossCuts, layCrossing, inRm, lakeOk, lakeWays, mul32, shuffleBy, narrowTo, wideReach, roomGoal, noise2, rectsOf, rewardsOf,
+  Object.assign(DGX, { onRim, linkId, byId, archLegs, arrivalAt, onArchLeg, FOG_ARRIVE, fogReach, inFogOval, D, ENEMIES, LIGHT_R, NO_SHOP, TILE, WALK_FAR, crossCuts, inRm, lakeOk, lakeWays, mul32, shuffleBy, narrowTo, noise2, rectsOf, rewardsOf,
     riverAt, riverOk, riverWays, straightRuns, wayRooms });
   if (typeof module !== 'undefined') { for (const f of require('./modules.js').parts.dungeon) require('./' + f); module.exports = root.DUNGEON; }
 })(typeof window !== 'undefined' ? window : globalThis);

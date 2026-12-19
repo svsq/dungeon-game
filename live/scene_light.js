@@ -4,37 +4,6 @@
   const SCX = window.SCX, {
     BAKE, D, DECK, enemyDrawnSize, GLOW_COL, HERO, L, OCC_SOLIDS, PILLAR_T, PROP_BAS, RIM, SC, SS, TILE, TOWN_LIGHT, drawHero, lavaGlowTex,
     lavaNearTex, modCol, sinkOf, submerged, swimOf, topTex, veinTex, voidTex, waterTex } = SCX;
-  // a ceiling grate's patch: its rows squashed as the floor is seen, the soft pool's share of its light, a pane's light to its step
-  // and the sharpness of its edge
-  const SHAFT_SQUASH = 0.55, SHAFT_SOFT = 0.12, SHAFT_PANE = 0.5, SHAFT_EDGE = 5;
-  // where the rock meets the abyss: [the block it breaks off by, in world px; how much the noise wanders the edge] — the masonry by
-  // wall-top blocks, a cave's rock by art pixels, a look's wall band clean along its cells, as the concept's ribbon ends on its caps
-  const ABYSS_EDGE = { masonry: [14, 1], cave: [2, 1], band: [TILE, 0] };
-  const DARK_ROOM_LIGHT = [0.02, 0.02, 0.03];
-  // a dark room's floor that runs on open into a lit neighbour's keeps DARK_EDGE of the dark on its edge cells, and the cells round the
-  // room take the dark in part, ring by ring outward, each cell's share jittered: the dark fades over a few cells along ragged steps
-  // instead of ending on a straight line across the open floor
-  const DARK_EDGE = 0.9, DARK_FRINGE = [0.75, 0.5, 0.3, 0.12], DARK_FRINGE_JITTER = 0.5;
-  const jittered = (share, x, y) => Math.min(1, share * (1 + DARK_FRINGE_JITTER * (DUNGEON.fogHash(x, y) - 0.5)));
-  // a dark room's cells put out whole as runs along their rows [x, y, length], one rectangle each, and its fringe [x, y, share of the dark]
-  const DARK_SHAPES = new WeakMap();
-  const darkShape = (m, room) => { const key = SIM.Q.cellsKey(m); let held = DARK_SHAPES.get(m);
-    if (!held || held.key !== key) DARK_SHAPES.set(m, held = { key, rooms: new Map() });
-    let shape = held.rooms.get(room); if (shape) return shape;
-    const W = m.W, H = m.H, dark = SIM.Q.darkRoomCells(m, m.rooms[room]), runs = [], fringe = [], inMap = (X, Y) => X >= 0 && X < W && Y >= 0 && Y < H;
-    const openOut = (X, Y) => inMap(X, Y) && !dark.has(Y * W + X) && !DUNGEON.isRockCell(m.cells[Y * W + X]);
-    const edge = (k) => { const x = k % W, y = (k - x) / W; return !DUNGEON.isRockCell(m.cells[k]) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => openOut(x + i, y + j)); };
-    for (const k of [...dark].sort((a, b) => a - b)) { const x = k % W, y = (k - x) / W, last = runs[runs.length - 1];
-      if (edge(k)) { fringe.push([x, y, jittered(DARK_EDGE, x, y)]); continue; }
-      if (last && last[1] === y && last[0] + last[2] === x) last[2]++; else runs.push([x, y, 1]); }
-    const reached = new Set(dark); let ring = [...dark];
-    for (const share of DARK_FRINGE) { const next = [];
-      for (const k of ring) { const x = k % W, y = (k - x) / W;
-        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j, q = Y * W + X;
-          if (!inMap(X, Y) || reached.has(q)) continue; reached.add(q); next.push(q); fringe.push([X, Y, jittered(share, X, Y)]); } }
-      ring = next; }
-    held.rooms.set(room, shape = { runs, fringe }); return shape; };
-  const abyssEdge = (m, B) => (B.cave ? ABYSS_EDGE.cave : SCX.drawnLook(m).wallBand ? [SCX.voidGrid(SCX.drawnLook(m)), ABYSS_EDGE.band[1]] : ABYSS_EDGE.masonry);
   SCX.lightPass = (F) => {
     const {
       B, GL, GT, MH, MW, R, ST, TL, basaltOcc, cx, cy, flick, fuseAt, h, hid, known, lavaBeat, lavaCells, lavaSrc, m, seen, st, sx, sy, t,
@@ -46,13 +15,13 @@
     // Away from fire the fill is the player's lamp: 3–4 cells of floor, traps and foes must read in a dark corridor (TASKS 170)
     // (a floor without light, TASKS 381, has the lamp reach `light` times as far; TASKS 1364: its ambient is `dim` of a plain floor's and its fixed fires and glows `lit` of theirs)
     const lk = FM.light || 1, ltS = (x, y, r, col, amt, k) => lt(x, y, r, col, amt * (FM.lit || 1), k);
-    const LAMP_REACH = 250, lamp = (part = 1) => { const lp = (x, y, r, col, amt, k) => lt(x, y, r, col, amt * part, k); if (B.cave && !m.cliff) lp(h.x, h.y - 45, 75, [0.35, 0.6, 0.85], 0.18);
-      lp(h.x, h.y - 30, LAMP_REACH * lk, [0.8, 0.72, 0.6], 0.1 + 0.9 * (1 - HERO.k) ** 2); lp(h.x, h.y - 44, 95 * lk, [1, 0.88, 0.7], 0.85 * (1 - 0.8 * HERO.k), 2.4);
+    const lamp = () => { if (B.cave && !m.cliff) lt(h.x, h.y - 45, 75, [0.35, 0.6, 0.85], 0.18);
+      lt(h.x, h.y - 30, 250 * lk, [0.8, 0.72, 0.6], 0.1 + 0.9 * (1 - HERO.k) ** 2); lt(h.x, h.y - 44, 95 * lk, [1, 0.88, 0.7], 0.85 * (1 - 0.8 * HERO.k), 2.4);
       // (TASKS 1791: on a floor darker than the concept's, L* p50 < 16, a small warm pool at the hero's feet keeps him a figure on a lit
       // patch of ground instead of the darkest thing in the frame. It is a ring of small lights round his feet and in front of them, none
       // behind: one light on his feet lit him as much as the ground, and the concept's hero stands darker than the floor round him)
       if (B.heroGlow && h.deadT < 0) { const [gr, ga, gn, gd] = B.heroGlow;
-        for (let i = 0; i < gn; i++) { const q = -0.25 + (Math.PI + 0.5) * i / Math.max(1, gn - 1); lp(h.x + gd * Math.cos(q), h.y + 4 + 0.55 * gd * Math.sin(q), gr, [1, 0.62, 0.36], ga, 2.0); } } };
+        for (let i = 0; i < gn; i++) { const q = -0.25 + (Math.PI + 0.5) * i / Math.max(1, gn - 1); lt(h.x + gd * Math.cos(q), h.y + 4 + 0.55 * gd * Math.sin(q), gr, [1, 0.62, 0.36], ga, 2.0); } } };
     lamp();
     for (const e of R.en) if (e.deadT < 0 && e.st !== 'idle' && e.st !== 'lurk' && !D.under(e) && vis(e.x, e.y)) lt(e.x, e.y - 40, 70, [1, 0.8, 0.6], 0.12);
     // (TASKS 1681: a foe in view keeps a pale glint of its own on a floor without light, else one beyond the lamp's reach is lost)
@@ -71,11 +40,6 @@
       const src = r.hall === 'sanctum' ? (m.circles || []).find((q) => q.r === r.id) : m.decor.find((d) => d.n === 'forge_mg' && d.r === r.id); if (!src || hid(src)) continue;
       ltS(src.x, src.y - 16, rr, [1, 0.52, 0.2], 0.8 * (0.92 + 0.08 * Math.sin(t * 1.9 + r.id)), 1.6); }
     for (const d of m.decor) if (d.n === 'crystal' && !hid(d)) ltS(d.x, d.y - 30, 220, [0.35, 0.6, 1.0], 0.9 * flick(d.x));
-    // a floor look's daylight from a ceiling grate: a soft pale pool with the grate's panes on it, one small sharp light each
-    const SH = D.floorLookOf(m).light.shaft;
-    if (SH) for (const q of m.shafts || []) { const half = (SH.grid - 1) / 2, step = [SH.pane, SH.pane * SHAFT_SQUASH];
-      lt(q.x, q.y, SH.grid * SH.pane, SH.col, SH.amt * SHAFT_SOFT, 1.8);
-      for (let j = 0; j < SH.grid; j++) for (let i = 0; i < SH.grid; i++) lt(q.x + (i - half) * step[0], q.y + (j - half) * step[1], SH.pane * SHAFT_PANE, SH.col, SH.amt, SHAFT_EDGE); }
     // the shop is lit warm and bright: lanterns by its ways in, a lamp over the counter
     if (m.shop) { for (const q of m.shop.lanterns) ltS(q.x, q.y - 40, 190, [1, 0.78, 0.45], 0.85 * flick(q.x)); ltS(m.shop.x, m.shop.y - 50, 260, [1, 0.82, 0.55], 0.75); }
     // the town's lights (TASKS 1005): from its map's data, beating on the clock like every fire
@@ -146,18 +110,12 @@
     for (const e of ST.ev) { const a = GT - e.t; if (e.k === 'trapfuse' && a >= 0 && a < e.d) { const q = a / e.d; lt(e.x, e.y - 20, 140 + 70 * q, [1, 0.42, 0.14], (0.35 + 0.9 * q) * (0.6 + 0.4 * Math.sin(a * (10 + 34 * q)))); } if (e.k === 'trapbang' && a >= 0 && a < 0.7) { const q = 1 - a / 0.7; lt(e.x, e.y - 12, (e.r || 96) * 3.2, [1, 0.62, 0.28], 1.5 * q * q); } }
     // an explosive corpse's fuse: its light swells and beats faster until the burst
     for (const e of ST.ev) { const a = GT - e.t; if (e.k === 'fuse' && a >= 0 && a < e.d) { const q = a / e.d, [fx, fy] = fuseAt(e); lt(fx, fy, e.r * 1.6, [1, 0.8, 0.35], (0.3 + 0.9 * q) * (0.6 + 0.4 * Math.sin(a * (8 + 30 * q)))); } }
-    // a dark room: whatever light fell on its own cells is put out and only the hero's lamp is laid again
-    for (const E of R.events || []) { if (E.id !== 'dark') continue; const { runs, fringe } = darkShape(m, E.room);
-      for (const [bx, by, bw] of runs) { const x0 = sx(bx * TILE), y0 = sy(by * TILE), x1 = sx((bx + bw) * TILE), y1 = sy((by + 1) * TILE);
+    // a dark room (TASKS 365): whatever light fell into its box is put out and only the hero's lamp is laid again. The box takes the
+    // wall row over it too, so its north wall does not stand lit over a black floor
+    for (const E of R.events || []) { if (E.id !== 'dark') continue; const r = m.rooms[E.room];
+      for (const [bx, by, bw, bh] of [[r.x, r.y, r.w, r.h], ...(r.wings || [])]) { const x0 = sx(bx * TILE), y0 = sy((by - 1) * TILE), x1 = sx((bx + bw) * TILE), y1 = sy((by + bh) * TILE);
         if (x1 < 0 || y1 < 0 || x0 > SCX.VW || y0 > SCX.VH) continue;
-        G.clip(SCX.LT.light, x0, y0, x1 - x0, y1 - y0); G.blend('none'); L.solid(x0, y0, x1 - x0, y1 - y0, DARK_ROOM_LIGHT); G.blend('add'); lamp(); G.clip(null); }
-      // the lamp is laid again on the fringe by the share of it the dark took
-      for (const [fx, fy, share] of fringe) { const x0 = sx(fx * TILE), y0 = sy(fy * TILE);
-        if (x0 + TILE < 0 || y0 + TILE < 0 || x0 > SCX.VW || y0 > SCX.VH) continue;
-        G.blend(); L.solid(x0, y0, TILE, TILE, DARK_ROOM_LIGHT.map((v) => v * share), 0, 0, 0, share);
-        if (Math.hypot((fx + 0.5) * TILE - h.x, (fy + 0.5) * TILE - h.y) > LAMP_REACH * lk + TILE) continue;
-        G.clip(SCX.LT.light, x0, y0, TILE, TILE); G.blend('add'); lamp(share); G.clip(null); }
-      G.blend('add'); }
+        G.clip(SCX.LT.light, x0, y0, x1 - x0, y1 - y0); G.blend('none'); L.solid(x0, y0, x1 - x0, y1 - y0, [0.02, 0.02, 0.03]); G.blend('add'); lamp(); G.clip(null); } }
     G.blend();
     // ===== lit composite (fog of war: unexplored cells stay black) =====
     // whoever stands before the lava keeps its glow and its shimmer off them (TASKS 407): the monsters' silhouettes in a mask both
@@ -181,7 +139,7 @@
         // (not while he is under the lava: his raised blade left a pale patch over it in the mask, TASKS 1058)
         if (occHero) drawHero(h, sx(h.x), sy(h.y) + DECK.dy + sinkOf(h, GT, sy(h.y)).dy, GT, st, { events: ST.ev, id: 'occ', cut: sinkOf(h, GT, sy(h.y)).cut, armsUp: sinkOf(h, GT, sy(h.y)).arms }); }
       finally { L.sp = null; L.joint = J0; } }
-    G.bind(SCX.LT.lit); G.blend('none'); G.full(L.P.lit, { u_src: L.T.comp, u_light: SCX.LT.light, u_occ: SCX.LT.occ, u_seen: seen, u_void: voidTex(m), u_top: topTex(m), u_veins: veinTex(m), u_water: waterTex(m), u_heat: m.cliff ? lavaGlowTex(m) : waterTex(m), u_haze: m.cliff ? 1 : 0, u_face: m.cliff && BAKE.face ? BAKE.face : seen, u_far: m.cliff ? lavaNearTex(m) : seen, u_amb: amb, u_seam: B.seam || 0, u_cave: B.cave ? 1 : 0, u_edge: abyssEdge(m, B), u_low: B.low || [0.86, 0.82, 0.78], u_cam: [cx, cy], u_map: [MW, MH], u_t: t, u_rock: B.rock, u_vein: B.vein, u_sat: B.litSat || 1.6 }); G.blend();
+    G.bind(SCX.LT.lit); G.blend('none'); G.full(L.P.lit, { u_src: L.T.comp, u_light: SCX.LT.light, u_occ: SCX.LT.occ, u_seen: seen, u_void: voidTex(m), u_top: topTex(m), u_veins: veinTex(m), u_water: waterTex(m), u_heat: m.cliff ? lavaGlowTex(m) : waterTex(m), u_haze: m.cliff ? 1 : 0, u_face: m.cliff && BAKE.face ? BAKE.face : seen, u_far: m.cliff ? lavaNearTex(m) : seen, u_amb: amb, u_seam: B.seam || 0, u_cave: B.cave ? 1 : 0, u_low: B.low || [0.86, 0.82, 0.78], u_cam: [cx, cy], u_map: [MW, MH], u_t: t, u_rock: B.rock, u_vein: B.vein, u_sat: B.litSat || 1.6 }); G.blend();
 
     for (const q of m.lavaFeatures || []) { const got = lavaSrc(q); if (got && known(q.x, q.y)) G.draw(L.P.magmasrc, Object.assign(got.U, { u_mode: 2 }), got.xf); }
     Object.assign(F, {

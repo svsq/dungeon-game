@@ -5,13 +5,12 @@
   const SC = (window.SCENE = {}), L = LIB, M = L.M, D = DATA, TILE = D.TILE;
   let W = SIM.VIEW.W, H = SIM.VIEW.H;
   const SZ = (n) => window.SIZES[n] || [G.tex(n).w, G.tex(n).h], PIX = 2;
-  // a floor decal's drawn width and height in view px: its long side from the size table (the default where it has no entry) times its own scale
-  const decalSize = (d) => { const [w0, h0] = SZ(d.n), { DECAL_LONG, DECAL_LONG_DEFAULT } = window.SIZE_TABLES, k = (DECAL_LONG[d.n] ?? DECAL_LONG_DEFAULT) * d.s / Math.max(w0, h0); return [w0 * k, h0 * k]; };
   let Z = D.ZOOM || 1, VW = W / Z, VH = H / Z;   // VW×VH: the world window on screen; Z follows the run's zoom (views)
-  // each hole cluster of a trap plate is a triangle: one hole behind, two in front (the back hole's centre across the plate is the
-  // look's trap.holes); a spike per hole [dx, dy, w, h, painting: 0 the look's tall spike, 1 its short] on the art grid's 2 px
-  // (tools/spike.py), the tall one from the back hole drawn first
-  const TRAP_SPIKE = [[0, 0, 14, 24, 0], [-5, 6, 10, 18, 1], [5, 6, 10, 18, 1]];
+  // each hole cluster of trap_plate is a triangle: one hole behind, two in front; TRAP_HOLE is the back hole's centre across
+  // the plate (x, y), measured from the art
+  const TRAP_HOLE = { x: [0.29, 0.70], y: [0.255, 0.655] };
+  // a spike per hole [dx, dy, w, h, tex] on the art grid's 2 px (tools/spike.py), the tall one from the back hole drawn first
+  const TRAP_SPIKE = [[0, 0, 14, 24, 'trap_spike'], [-5, 6, 10, 18, 'trap_spike_s'], [5, 6, 10, 18, 'trap_spike_s']];
   const SPELL_MASK = L.FLOOR_CELL + `
 uniform vec2 u_map, u_cam, u_origin;
 float spellGate(vec2 p){ if (openAt(p) < 0.5) return 0.0;
@@ -611,62 +610,6 @@ void main(){ vec2 w = floor((u_box.xy + v_uv * u_box.zw) / 2.0) * 2.0 + 1.0;
   if (u_emit > 0.5) { float g = (foam * 0.8 + glint) * 0.5; o = vec4(vec3(0.7, 0.92, 0.92) * g * 0.6, g * 0.6); return; }
   float a = max(inside * mix(mix(0.5, 0.8, depth), 0.97, dp), foam * 0.85), wet = (1.0 - inside) * smoothstep(-10.0, -1.0, d);
   o = vec4(col * a, a + wet * 0.2); }`;
-  // a hewn floor's water in the look's colours (data_looks.js `water`), one pass over the view on the art grid, every edge a hard step:
-  // the shallows a layer `see` thick over the floor, so its slabs show under them; the deep water opaque, cut from the shallows by
-  // the brink's line and from the floor by the lip (along every bank, or only the top ones: u_lipTop), a dark wet band of floor a
-  // cell wide round it (u_bank, the floor cells by deep water). Still water swells, glints and rings where drops fall in (u_drips); a
-  // stream's shallows run streaked by `flow`. Frozen, the shallows are a sheet of ice: thin dark cracks, a sheen, snow in patches on
-  // the floor along its banks, a wet dark edge on the floor round open water (u_wet), nothing moving but a glint. The fires stand in it as columns broken into bands. It never runs past
-  // the open floor onto a wall's face (u_open). u_emit 1: the lip's and the glints' light, with the emit blend
-  const LOOK_WATER = `
-uniform sampler2D u_mask, u_deep, u_bank, u_open; uniform vec4 u_box; uniform vec2 u_map; uniform vec4 u_fire[16]; uniform vec3 u_fireCol[16];
-uniform vec3 u_shallow, u_deepc, u_lip, u_brink, u_streak, u_snow; uniform float u_see, u_bankK, u_shine, u_flow, u_frozen, u_own, u_emit, u_lipGlow, u_rag, u_drips, u_lipW, u_lipTop, u_wet;
-const float SNOW_W = 2.0, SNOW_GROW = 10.0, SNOW_PATCH = 0.6, WET_REACH = 1.5, SNOW_A = 0.85, DRIP_RATE = 0.55, DRIP_R = 11.0, DRIP_SQUASH = 1.9;
-const vec2 DRIP_CELL = vec2(40.0, 24.0);
-// a mask read at its base level: past the early returns the GPU's own pick of a mip level is undefined, and on a diagonal bank it
-// read a blurred level on one camera step and not the next, so the lip flickered along it as the hero walked
-vec4 maskAt(sampler2D s, vec2 p){ return textureLod(s, p / u_map, 0.0); }
-float wetAt(vec2 p){ return maskAt(u_mask, p).r + (vnoise(p / 6.0) - 0.5) * u_rag; }
-void main(){ vec2 w = floor((u_box.xy + v_uv * u_box.zw) / 2.0) * 2.0 + 1.0;
-  if (maskAt(u_open, w).r < 0.5) discard;
-  float d = (wetAt(w) - 0.5) * 32.0;
-  if (d < 0.0) {
-    if (u_frozen > 0.5 && u_emit < 0.5 && d > -(SNOW_W + SNOW_GROW * vnoise(w / 5.0 + 3.0)) && vnoise(w / 7.0 + 11.0) > SNOW_PATCH) { o = vec4(u_snow * SNOW_A, SNOW_A); return; }
-    if (u_emit > 0.5) discard;
-    float bk = maskAt(u_bank, w).r + (vnoise(w / 7.0) - 0.5) * 0.2, wetEdge = u_wet * step(-u_lipW * WET_REACH, d);
-    float a = max(u_bankK * step(0.5, bk) * (d > -4.0 ? 1.0 : 0.65), wetEdge); if (a <= 0.0) discard; o = vec4(0.0, 0.0, 0.0, a); return; }
-  float T = u_t * (1.0 - u_frozen);
-  vec2 fl = maskAt(u_mask, w).gb * 2.0 - 1.0; float run = u_flow * smoothstep(0.1, 0.5, length(fl)); vec2 flow = length(fl) > 0.01 ? normalize(fl) : vec2(0.0, 1.0);
-  vec2 p = w - flow * T * 26.0, q = vec2(dot(p, vec2(-flow.y, flow.x)), dot(p, flow));
-  float dv = maskAt(u_deep, w).r + (vnoise(w / 11.0) - 0.5) * 0.2, dp = step(0.5, dv), into = (dv - 0.5) * 32.0;
-  float topBank = 1.0 - step(0.5, wetAt(w - vec2(0.0, u_lipW + 2.0)));
-  float lip = step(d, u_lipW) * mix(1.0, topBank, u_lipTop), brink = dp * step(into, 3.0) * (1.0 - lip);
-  // in the view's 3/4 the bank over the water shades it: a band under each top bank, deeper over the deep water
-  float shade = (1.0 - step(0.5, wetAt(w - vec2(0.0, 10.0)))) * (1.0 - lip);
-  float streak = run * step(0.74, vnoise(vec2(q.x / 2.5, q.y / 14.0))) * step(0.4, vnoise(p / 23.0));
-  float still = (1.0 - run) * (1.0 - u_frozen) * (1.0 - dp);
-  float swell = still * step(0.8, vnoise(vec2(w.x / 14.0 + T * 0.15, w.y / 4.0))) * step(0.45, vnoise(w / 40.0 + T * 0.05));
-  vec2 dc = floor(w / DRIP_CELL), dh = vec2(hash(dc + 1.0), hash(dc + 2.0)); float age = fract(T * DRIP_RATE + hash(dc + 4.0));
-  float dr = length((w - (dc + 0.2 + 0.6 * dh) * DRIP_CELL) * vec2(1.0, DRIP_SQUASH));
-  float drip = u_drips * still * step(0.5, hash(dc + 6.0)) * step(abs(dr - age * DRIP_R), 1.0) * (1.0 - age) * step(u_lipW + 2.0, d);
-  // the light the shallows' surface throws on their bed: a slow net of pale lines; on ice, its thin dark cracks
-  float net = (1.0 - dp) * step(abs(vnoise(w / mix(11.0, 18.0, u_frozen) + vec2(T * 0.08, -T * 0.05)) - 0.5), mix(0.03, 0.022, u_frozen)) * step(0.35, vnoise(w / 50.0 + 7.0));
-  vec2 gc = floor(w / vec2(24.0, 12.0)), gl = w - (gc + vec2(0.3 + 0.4 * hash(gc + 3.0), 0.5)) * vec2(24.0, 12.0); float gh = hash(gc);
-  float glint = u_shine * step(0.82 - 0.12 * run, gh) * step(0.55, sin(u_t * (0.8 + 1.6 * gh) + gh * 40.0)) * step(abs(gl.y), 1.0) * step(abs(gl.x), 1.0 + 2.0 * hash(gc + 5.0));
-  vec3 refl = vec3(0.0); float band = step(0.5, vnoise(vec2(w.x / 5.0 + sin(T * 0.7) * 0.6, w.y / 2.5 - T * (0.6 + 2.5 * run))));
-  for (int i = 0; i < 16; i++) { vec2 r0 = w - u_fire[i].xy - vec2(sin(w.y * 0.25 + T * 1.4 + hash(u_fire[i].xy) * 6.283) * (1.5 + 3.0 * run), 44.0);
-    refl += u_fireCol[i] * exp(-r0.x * r0.x / 70.0 - r0.y * r0.y / 1400.0) * u_fire[i].w * band; }
-  // the ice: a broad sheen across it
-  float sheen = u_frozen * (1.0 - dp) * step(0.86, fract((w.x + w.y * 0.7) / 140.0 + 0.1 * vnoise(w / 30.0)));
-  vec3 netCol = mix(vec3(0.16, 0.15, 0.12), -0.45 * u_shallow, u_frozen);
-  vec3 shallow = u_shallow * (1.0 - 0.25 * shade) + vec3(0.1) * sheen + netCol * net, deep = u_deepc * (0.9 + 0.2 * vnoise(w / 30.0)) * (1.0 - 0.4 * shade);
-  float stir = max(max(streak, drip), 0.3 * swell);
-  vec3 col = mix(mix(shallow, deep, dp), u_streak, stir) + vec3(0.3, 0.36, 0.36) * glint + refl * 0.35 * u_shine;
-  col = mix(col, u_lip, lip); col = mix(col, u_brink, brink);
-  float body = mix(u_see + (1.0 - u_see) * stir, 0.97, max(dp, brink)), a = max(lip, body);
-  // (the water's own colour shows u_own of itself unlit, as an emitter: under the fires' orange alone its blue went and it read as mud)
-  if (u_emit > 0.5) { float g = (lip * u_lipGlow + glint) * 0.5, own = u_own * body * (1.0 - lip); if (g + own <= 0.0) discard; o = vec4(col * own + u_lip * g * 0.5, own + g * 0.5); return; }
-  o = vec4(col * a, a); }`;
   // the serpent's strike zones on the ground (TASKS 324): what a blow will hit, filled from the middle outwards as the wind-up runs
   // out, rim and chevrons brightening to the instant it lands. u_kind 0 a sector or circle (bite, tail), 1 a strip (wave), 2 a fan of
   // u_n rays out to u_arc either side, each as wide as a jet's hit (u_hw)
@@ -698,47 +641,42 @@ void main(){ vec2 p = floor(v_uv * u_sz / 2.0) * 2.0 + 1.0 - u_org, nrm = vec2(-
   float a = clamp((fill + edge * (0.5 + 0.4 * u_q)) * pulse + inside * ready * 0.2 * (u_kind > 0.5 ? ray : 1.0), 0.0, 0.8) * u_fade;
   vec3 col = mix(vec3(0.86, 0.26, 0.15), vec3(1.0, 0.8, 0.55), clamp(edge * 0.9 + ready * 0.5 + (u_kind > 0.5 ? crest * ray * front * 0.25 : 0.0), 0.0, 1.0));
   o = vec4(col * a, a); }`;
-  // u_frozen 1 (a frozen look's water, data_looks.js): the source stands still as ice where it fell, no drops, rings or mist
   // a cave's water source (TASKS 304), drawn round its point u_src. A fall (u_kind 0) runs over the rock's top to the lip of the face
   // the bake laid under it and pours down it into the water: streaks racing down, foam boiling at its foot, spray thrown up, mist
   // drifting off, rings spreading. A breach (1) gushes out of a side wall (u_dir: towards the wall), a spring (2) boils up by it.
   // u_mode 1 is the foam's and the white water's glint, drawn with the emit blend so it shows in the dark
   const CAVE_SRC = CAVE_EDGE + `
-const float FROZEN_GLOW = 0.3;
-// a frozen source's water as ice: its light and dark kept, its hue the pale blue of the ice
-vec3 iceOf(vec3 c){ float l = dot(c, vec3(0.3, 0.5, 0.2)); return mix(vec3(0.42, 0.56, 0.66), vec3(0.9, 0.96, 1.0), smoothstep(0.2, 0.75, l)); }
-uniform vec4 u_box; uniform vec2 u_src, u_dir; uniform float u_kind, u_seed, u_mode, u_frozen;
-void main(){ vec2 w = floor((u_box.xy + v_uv * u_box.zw) / 2.0) * 2.0 + 1.0; float T = u_t * (1.0 - u_frozen); vec3 col = vec3(0.0); float a = 0.0, glow = 0.0; vec2 base;
+uniform vec4 u_box; uniform vec2 u_src, u_dir; uniform float u_kind, u_seed, u_mode;
+void main(){ vec2 w = floor((u_box.xy + v_uv * u_box.zw) / 2.0) * 2.0 + 1.0; vec3 col = vec3(0.0); float a = 0.0, glow = 0.0; vec2 base;
   float R = u_kind < 0.5 ? 30.0 : u_kind < 1.5 ? 22.0 : 20.0;
   if (u_kind < 0.5) { float x0 = floor(u_src.x / 2.0) * 2.0 + 1.0, foot = u_src.y + 16.0;
     for (int k = 0; k < 40; k++) { float y = u_src.y - 48.0 + float(k) * 2.0; if (isOpen(vec2(x0, y))) { foot = y; break; } }
     float land = foot + 24.0; for (int k = 0; k < 26; k++) { float y = foot + float(k) * 2.0; if (waterAt(vec2(x0, y)) > 0.5) { land = y; break; } }
-    float lip = foot - faceH(x0), dx = w.x - u_src.x, y = w.y, wob = (vnoise(vec2(y / 6.0 - T * 3.0, u_seed)) - 0.5) * 3.0;
+    float lip = foot - faceH(x0), dx = w.x - u_src.x, y = w.y, wob = (vnoise(vec2(y / 6.0 - u_t * 3.0, u_seed)) - 0.5) * 3.0;
     float hw = y < lip ? 3.0 + 4.0 * smoothstep(lip - 34.0, lip, y) + (vnoise(vec2(y / 4.0, u_seed + 9.0)) - 0.5) * 3.0 : 9.0 + 4.0 * (y - lip) / max(land - lip, 1.0);
     if (y >= lip - 34.0 && y < land + 2.0 && abs(dx - wob) < hw) {
-      if (y < lip - 2.0) { float s = step(0.6, vnoise(vec2(dx / 2.5, (y - T * 50.0) / 9.0)));
+      if (y < lip - 2.0) { float s = step(0.6, vnoise(vec2(dx / 2.5, (y - u_t * 50.0) / 9.0)));
         col = mix(vec3(0.08, 0.22, 0.25), vec3(0.35, 0.52, 0.52), s); a = 0.9 * smoothstep(lip - 36.0, lip - 22.0, y); glow = 0.15 * s; }
       else if (y < lip + 1.0) { col = vec3(0.7, 0.86, 0.84); a = 0.95; glow = 0.7; }
-      else { float s = vnoise(vec2(dx / 2.0, (y - T * 160.0) / 12.0));
+      else { float s = vnoise(vec2(dx / 2.0, (y - u_t * 160.0) / 12.0));
         col = s > 0.6 ? vec3(0.76, 0.9, 0.88) : s > 0.38 ? vec3(0.36, 0.6, 0.62) : vec3(0.17, 0.4, 0.44);
         if (abs(dx - wob) > hw - 2.0) col *= 0.75;
         a = 0.94; glow = s > 0.6 ? 0.8 : s > 0.38 ? 0.35 : 0.15; } }
     base = vec2(u_src.x, land + 4.0); }
   else { base = u_src - u_dir * (u_kind < 1.5 ? 24.0 : 12.0);
     if (u_kind < 1.5) { vec2 v = w - u_src, side = vec2(-u_dir.y, u_dir.x); float along = -dot(v, u_dir), across = dot(v, side) - along * along * 0.025 * abs(u_dir.x);
-      if (along >= -2.0 && along < 24.0 && abs(across) < 5.0 + along * 0.2) { float s = vnoise(vec2(across / 2.0, (along - T * 90.0) / 8.0));
+      if (along >= -2.0 && along < 24.0 && abs(across) < 5.0 + along * 0.2) { float s = vnoise(vec2(across / 2.0, (along - u_t * 90.0) / 8.0));
         col = s > 0.58 ? vec3(0.76, 0.9, 0.88) : s > 0.36 ? vec3(0.36, 0.6, 0.62) : vec3(0.17, 0.4, 0.44); a = 0.92; glow = s > 0.58 ? 0.8 : 0.3; } } }
   vec2 r = (w - base) * vec2(1.0, 2.0); float rl = length(r);
-  if (a < 0.5 && (u_frozen < 0.5 && waterAt(w) > 0.5 || rl < R * 0.45)) {
-    float churn = vnoise(w / 3.0 + vec2(0.0, -T * 6.0)) * 0.8 + 0.45 - rl / R + (u_kind > 1.5 ? 0.5 * step(0.6, sin(T * 7.0 + hash(floor(w / 4.0)) * 20.0)) - 0.25 : 0.0);
+  if (a < 0.5 && (waterAt(w) > 0.5 || rl < R * 0.45)) {
+    float churn = vnoise(w / 3.0 + vec2(0.0, -u_t * 6.0)) * 0.8 + 0.45 - rl / R + (u_kind > 1.5 ? 0.5 * step(0.6, sin(u_t * 7.0 + hash(floor(w / 4.0)) * 20.0)) - 0.25 : 0.0);
     if (churn > 0.35) { col = churn > 0.55 ? vec3(0.66, 0.8, 0.78) : vec3(0.36, 0.5, 0.5); a = 0.85; glow = churn > 0.55 ? 0.45 : 0.15; }
-    else if (u_frozen < 0.5 && rl < R * 1.7 && abs(fract(rl / 12.0 - T * 0.9 + u_seed) - 0.5) < 0.05) { col = vec3(0.36, 0.5, 0.5); a = 0.6 * (1.0 - rl / (R * 1.7)); glow = 0.3; } }
-  for (int j = 0; j < 9; j++) { float k = float(j), h1 = hash(vec2(k, u_seed)), age = fract(T * (1.1 + 0.5 * h1) + h1);
+    else if (rl < R * 1.7 && abs(fract(rl / 12.0 - u_t * 0.9 + u_seed) - 0.5) < 0.05) { col = vec3(0.36, 0.5, 0.5); a = 0.6 * (1.0 - rl / (R * 1.7)); glow = 0.3; } }
+  for (int j = 0; j < 9; j++) { float k = float(j), h1 = hash(vec2(k, u_seed)), age = fract(u_t * (1.1 + 0.5 * h1) + h1);
     vec2 dp = base + vec2((hash(vec2(k, 3.0 + u_seed)) - 0.5) * R * 1.4 * age, -sin(age * 3.14159) * (5.0 + (u_kind < 0.5 ? 14.0 : 6.0) * hash(vec2(k, 7.0))));
-    if (u_frozen < 0.5 && age < 0.9 && abs(w.x - dp.x) < 1.5 && abs(w.y - dp.y) < 1.5) { col = vec3(0.62, 0.78, 0.76); a = 0.9; glow = 0.4; } }
-  if (u_frozen > 0.5) { col = iceOf(col); glow *= FROZEN_GLOW; }
+    if (age < 0.9 && abs(w.x - dp.x) < 1.5 && abs(w.y - dp.y) < 1.5) { col = vec3(0.62, 0.78, 0.76); a = 0.9; glow = 0.4; } }
   vec4 pm = vec4(col * a, a);
-  if (u_kind < 0.5 && u_frozen < 0.5) { vec2 m = (w - base + vec2(0.0, 8.0)) / vec2(42.0, 24.0); float mi = fbm(w / 9.0 + vec2(u_seed, T * 0.8)) * (1.0 - length(m));
+  if (u_kind < 0.5) { vec2 m = (w - base + vec2(0.0, 8.0)) / vec2(42.0, 24.0); float mi = fbm(w / 9.0 + vec2(u_seed, u_t * 0.8)) * (1.0 - length(m));
     float st = mi > 0.42 ? 0.32 : mi > 0.3 ? 0.2 : mi > 0.2 ? 0.08 : 0.0; pm = vec4(vec3(0.55, 0.68, 0.7) * st, st) + pm * (1.0 - st); }
   if (pm.a <= 0.0) discard;
   o = u_mode > 0.5 ? vec4(col * glow * 0.5 * a, glow * 0.5 * a) : pm; }`;
@@ -828,32 +766,22 @@ void main(){ vec2 w = floor((u_box.xy + v_uv * u_box.zw) / 2.0) * 2.0 + 1.0; vec
   if (liquid > 0.5) { o = vec4(col * 0.56, 1.0); return; }
   if (glow <= 0.0) discard; o = vec4(col * glow * 0.6 * a, glow * 0.6 * a); }`;
   // a fountain's jet from the mask's mouth into its basin: a thin twisting pour on the art grid, drops thrown out where it lands,
-  // rings spreading in the basin. Box JET_BOX view px, the mouth at its top's middle, the water under it at u_fall px; u_size the
-  // pour's size over a fountain's (a leak's trickle out of a wall is less): its width, its rings and drops, its icicle and its mound
-  // scale with it, a pour or an icicle never under one art pixel wide. u_frozen 1: the pour frozen where it fell, an icicle thick at
-  // the mouth and thinning to the ice under it, a pale core down it and a low mound of ice where it meets the ice; nothing moves, no
-  // rings or drops
-  const JET_BOX = [48, 64];
+  // rings spreading in the basin. Box 48 x 64 view px, the mouth at the top, the basin's water at u_fall px; u_wide widens the pour
+  // (a cave's fall down a wall face)
   const JET = `
-uniform float u_seed, u_fall, u_size, u_frozen;
-const float THINNEST = 1.05;
-void main(){ vec2 p = floor(v_uv * vec2(${JET_BOX[0]}.0, ${JET_BOX[1]}.0) / 2.0) * 2.0 + 1.0 - vec2(${JET_BOX[0] / 2}.0, 0.0); float a = 0.0; vec3 col = vec3(0.0);
-  if (u_frozen > 0.5) { float k = clamp(p.y / max(u_fall, 1.0), 0.0, 1.0), width = max(THINNEST, mix(4.5, 2.0, k) * u_size), curve = 1.5 * sin(p.y * 0.22 + u_seed);
-    if (p.y < u_fall && abs(p.x - curve) < width) { a = 0.95; col = abs(p.x - curve) < 1.5 ? vec3(0.9, 0.96, 1.0) : p.x < curve ? vec3(0.62, 0.76, 0.86) : vec3(0.4, 0.52, 0.64); }
-    vec2 r = (p - vec2(0.0, u_fall + 1.0)) * vec2(1.0, 2.2);
-    if (length(r) < 9.0 * u_size && p.y >= u_fall - 4.0) { a = 0.95; col = r.y < 0.0 ? vec3(0.85, 0.93, 0.98) : vec3(0.55, 0.68, 0.8); }
-    if (a == 0.0) discard; o = vec4(col * a, a); return; }
-  if (p.y < u_fall) { float width = max(THINNEST, (2.0 + p.y / u_fall * 1.5) * u_size), curve = 1.5 * sin(p.y * 0.22 - u_t * 9.0 + u_seed);
+uniform float u_seed, u_fall, u_wide;
+void main(){ vec2 p = floor(v_uv * vec2(48.0, 64.0) / 2.0) * 2.0 + 1.0 - vec2(24.0, 0.0); float a = 0.0; vec3 col = vec3(0.0);
+  if (p.y < u_fall) { float width = (2.0 + p.y / u_fall * 1.5) * (1.0 + u_wide), curve = 1.5 * sin(p.y * 0.22 - u_t * 9.0 + u_seed);
     if (abs(p.x - curve) < width) { a = 0.85; col = vec3(0.12, 0.24, 0.24) + step(0.45, sin(p.y * 0.8 - u_t * 24.0)) * vec3(0.2, 0.24, 0.2); } }
   vec2 r = (p - vec2(0.0, u_fall + 2.0)) * vec2(1.0, 2.6);
-  float spread = 26.0 * u_size, ring = abs(fract(length(r) / (14.0 * u_size) - u_t * 1.4) - 0.5);
-  if (length(r) < spread && step(ring, 0.06) > 0.5) { a = max(a, 0.55 * (1.0 - length(r) / spread)); col = vec3(0.24, 0.32, 0.3); }
+  float ring = abs(fract(length(r) / 14.0 - u_t * 1.4) - 0.5);
+  if (length(r) < 26.0 && step(ring, 0.06) > 0.5) { a = max(a, 0.55 * (1.0 - length(r) / 26.0)); col = vec3(0.24, 0.32, 0.3); }
   for (int j = 0; j < 7; j++) { float k = float(j), age = fract(u_t * 1.6 + hash(vec2(k, u_seed)));
-    vec2 drop = vec2((hash(vec2(k, 3.0)) - 0.5) * spread * age, u_fall - sin(age * 3.14159) * (5.0 + hash(vec2(k, 7.0)) * 8.0) * u_size);
+    vec2 drop = vec2((hash(vec2(k, 3.0)) - 0.5) * 26.0 * age, u_fall - sin(age * 3.14159) * (5.0 + hash(vec2(k, 7.0)) * 8.0));
     if (length(p - drop) < 1.5 && age < 0.85) { col = vec3(0.4, 0.52, 0.5); a = 0.85; } }
   if (a == 0.0) discard; o = vec4(col * a, a); }`;
   const LIT = `
-uniform sampler2D u_src, u_light, u_seen, u_void, u_top, u_veins, u_water, u_heat, u_face, u_occ, u_far; uniform vec2 u_cam, u_map; uniform vec3 u_rock, u_amb, u_low; uniform vec4 u_vein; uniform vec2 u_edge; uniform float u_seam, u_cave, u_haze, u_sat;
+uniform sampler2D u_src, u_light, u_seen, u_void, u_top, u_veins, u_water, u_heat, u_face, u_occ, u_far; uniform vec2 u_cam, u_map; uniform vec3 u_rock, u_amb, u_low; uniform vec4 u_vein; uniform float u_seam, u_cave, u_haze, u_sat;
 // the abyss and the fog take the biome's dark stone tone, not black (TASKS 1795, the player's call over 187: after the lit town the
 // first floor read as a void), mottled slowly in three flat tones (smooth, it read as smoke) so it reads as stone far below; the mottle is the world's, never the layout's
 // Its veins only in the fire depths, faint, and only by the explored masonry and lava (u_veins), so the fog gives nothing away
@@ -865,7 +793,7 @@ vec3 abyss(vec2 p, vec2 w){ vec2 q = p / 150.0; vec3 c = u_rock * (0.5 + 0.55 * 
   c += u_vein.rgb * step(length(f - j * 0.7), 0.03) * step(0.8, hash(cell)) * (0.5 + 0.5 * sin(u_t * 1.3 + hash(cell) * 40.0)) * near;
   return c; }
 float rimAt(vec2 bq){ float vd = texture(u_void, bq / u_map).r;
-  return smoothstep(0.45, 0.55, vd + (fbm(bq / 22.0) * 0.7 + fbm(bq / 9.0) * 0.3 - 0.5) * 1.4 * u_edge.y * min(1.0, vd * 2.5)); }
+  return smoothstep(0.45, 0.55, vd + (fbm(bq / 22.0) * 0.7 + fbm(bq / 9.0) * 0.3 - 0.5) * 1.4 * min(1.0, vd * 2.5)); }
 // the air over the magma caves' lava shimmers (TASKS 403): rows of the world over it slip an art pixel aside and back in patches
 // drifting upward, only over the open lava (not its banks, where an actor stands sliced by it); the HUD is drawn after this pass
 vec2 haze(vec2 px){ if (u_haze < 0.5) return px; vec2 wv = px + u_cam;
@@ -875,8 +803,8 @@ vec2 haze(vec2 px){ if (u_haze < 0.5) return px; vec2 wv = px + u_cam;
   return px + vec2(2.0 * sh * hz, 0.0); }
 void main(){ vec2 hp = haze(v_px); vec4 src = texture(u_src, scr(hp)); vec3 c = src.rgb, l = texture(u_light, scr(hp)).rgb; float em = clamp(1.0 - src.a, 0.0, 1.0);
   // the rim breaks off into the abyss block by block, as the concept's masonry does: the edge is decided per 14 px wall-top block
-  // a cave's rock breaks off per art pixel instead (TASKS 303): no masonry blocks in its outline; a wall band ends on its cells (u_edge)
-  float blk = u_edge.x;
+  // a cave's rock breaks off per art pixel instead (TASKS 303): no masonry blocks in its outline
+  float blk = u_cave > 0.5 ? 2.0 : 14.0;
   vec2 w = (v_px + u_cam) / u_map, wp = floor(v_px / 2.0) * 2.0 + u_cam, bq = floor(wp / blk) * blk + blk * 0.5, pb = wp - bq + blk * 0.5; float vd = rimAt(bq);
   // a block on the stepped edge: one art pixel of pale bevel on its top and left where they face the abyss, a dark one on its
   // bottom and right
@@ -965,7 +893,7 @@ void main(){ vec2 q = v_uv * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
   const PROGRAM_AT = {
     sprite: 'menu', spriten: 'menu', solid: 'menu', solidn: 'menu', rrect: 'menu', glow: 'menu', ring: 'menu', copy: 'menu', bright: 'menu', blur: 'menu', final: 'menu', flame: 'menu',
     lit: 'floor', rimout: 'floor', rimin: 'floor', shadow: 'floor', crack: 'floor', puff: 'floor', star: 'floor', portal: 'floor', arc: 'floor', fireball: 'floor', whirl: 'floor', blast: 'floor',
-    pool: ['dungeon', 'crypt', 'lava', 'arcane'], lookwater: ['dungeon', 'crypt'], jet: ['dungeon', 'crypt', 'lava', 'arcane'], occglow: ['crypt', 'arcane'], lava: ['lava', 'magma'],
+    pool: ['dungeon', 'crypt', 'lava', 'arcane'], jet: ['dungeon', 'crypt', 'lava', 'arcane'], occglow: ['crypt', 'arcane'], lava: ['lava', 'magma'],
     cave: ['cave', 'magma'], cavewater: ['cave', 'magma'], cavesrc: ['cave', 'magma'], serptele: ['cave'],
     magma: ['magma'], mlava: ['magma'], magmasrc: ['magma'], spill: ['magma'],
   };
@@ -1001,7 +929,7 @@ void main(){ vec2 q = v_uv * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
       // (drawn over the fog of war, it keeps to the explored cells: u_seen, 0 on an unexplored floor's)
       .replace('float d = (e - 0.5) / max(g, 0.002), inside = step(0.0, d);', 'float d = (e - 0.5) / max(g, 0.002), inside = step(0.0, d) * smoothstep(0.1, 0.3, texture(u_seen, w / u_map).r);');
     if (SPILL.split('u_fr').length < 3 || !SPILL.includes('u_lv, w / u_map') || !SPILL.includes('vec2 fl = vec2(0.0);') || !SPILL.includes('smoothstep(0.1, 0.3, texture(u_seen')) throw new Error('SPILL: MLAVA changed under its patches');
-    L.init(W, H, { spill: SPILL, flame: FLAME, arc: ARC, lit: LIT, portal: PORTAL, lava: LAVA, mlava: MLAVA, pool: WATER, lookwater: LOOK_WATER, cave: CAVE, magma: MAGMA, magmasrc: MAGMA_SRC, cavewater: CAVE_WATER, cavesrc: CAVE_SRC, serptele: SERP_TELE, jet: JET, whirl: WHIRL, fireball: FIREBALL, blast: BLAST, occglow: OCCGLOW }, { pixel: PIX * Z, view: [VW, VH], eager: EAGER, order: Object.keys(PROGRAM_AT) });
+    L.init(W, H, { spill: SPILL, flame: FLAME, arc: ARC, lit: LIT, portal: PORTAL, lava: LAVA, mlava: MLAVA, pool: WATER, cave: CAVE, magma: MAGMA, magmasrc: MAGMA_SRC, cavewater: CAVE_WATER, cavesrc: CAVE_SRC, serptele: SERP_TELE, jet: JET, whirl: WHIRL, fireball: FIREBALL, blast: BLAST, occglow: OCCGLOW }, { pixel: PIX * Z, view: [VW, VH], eager: EAGER, order: Object.keys(PROGRAM_AT) });
     { const left = Object.keys(L.P).filter((k) => !(k in PROGRAM_AT)); if (left.length) throw new Error('PROGRAM_AT: no place for ' + left.join(', ')); }
     if (LT) { G.free(LT.light); G.free(LT.lit); G.free(LT.occ); }
     // occ: the silhouettes of the monsters before the lava, which its glow and shimmer leave out (TASKS 407)
@@ -1030,10 +958,7 @@ void main(){ vec2 q = v_uv * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
   // (TASKS 1787, 1788: a biome with a candle keeps its own colour in the braziers and fires and in the wall torches of a room with a
   // hearth; a room without one is lit by warm candles, as the concept's side rooms are; the QA harness swaps and extends m.torches, so the cache follows the array and its length)
   const HEARTHS = new WeakMap(), hearthRooms = (m) => { let c = HEARTHS.get(m); if (!c || c.a !== m.torches || c.n !== m.torches.length) { c = { a: m.torches, n: m.torches.length, s: new Set(m.torches.filter((q) => q.kind === 'brazier' || q.kind === 'fire').map((q) => q.r)) }; HEARTHS.set(m, c); } return c.s; };
-  // (an accent zone's room takes its zone's biome; the rest of the floor its look's, data_looks.js mapBiome)
-  // a floor's look and biome as drawn: a sheet of its look with no art yet gives way to its biome's (data_looks.js drawnLook)
-  const hasArt = (n) => !!window.ASSETS[n], drawnLook = (m) => D.drawnLook(m, hasArt), drawnBiome = (m) => D.mapBiome(m, hasArt);
-  const torchZ = (m, tc) => { const zone = tc.r !== undefined && m.rooms[tc.r] && m.rooms[tc.r].zone; return zone ? D.BIOMES[zone] : drawnBiome(m); };
+  const torchZ = (m, tc) => D.BIOMES[(tc.r !== undefined && m.rooms[tc.r] && m.rooms[tc.r].zone) || m.biome];
   const torchColOf = (m, tc) => { const Z = torchZ(m, tc);
     // (candleP: the share of those lit by candles, picked by place; the crypt's halls keep green sconces among them)
     const cp = Z.candleP ?? 1, pick = cp >= 1 || (((Math.round(tc.x) * 73856093) ^ (Math.round(tc.y) * 19349663)) >>> 0) % 997 / 997 < cp;
@@ -1045,13 +970,10 @@ void main(){ vec2 q = v_uv * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
   // (and a candle's pool is the biome's candleR of a torch's: the crypt's side rooms are lit by candles, not by a torch's flood, TASKS 1788)
   const sconceK = (m, tc) => { const Z = torchZ(m, tc); if (!Z.candle || (tc.kind && tc.kind !== 'wall')) return 1; return torchCol(m, tc) === Z.torch ? Z.sconce || 0.6 : Z.candleR || 1; };
 
-  // a door's leaf fills its two-cell opening; the arch is squashed to the wall's height, its opening as wide as the leaf; sink, the px its
-  // frame's foot goes under the floor line
-  const DOOR = { w: 62, h: 80, fw: 118, fh: 100, sink: 3 };
-  // the fires of the standing lights and of the looks' paintings of them (data_world.js STAND_FLAME, data_looks.js light.flame)
-  const STAND = Object.assign({}, D.STAND_FLAME, ...Object.values(D.FLOOR_LOOKS).map((look) => look.light.flame || {})), CANDLE = [1, 0.7, 0.35];
-  // a standing light painted otherwise on a look (dungeon_dress.js `alt`) burns where its painting holds the flame
-  const standOf = (d) => STAND[d.alt] || STAND[d.n];
+  // a door's leaf fills its two-cell opening; the arch is squashed to the wall's height, its opening as wide as the leaf
+  const DOOR = { w: 62, h: 80, fw: 118, fh: 100 };
+  // the fires of the standing lights from the foot's middle at their SIZES heights: [dx, up, w, h] (wick tips and the post's basket)
+  const STAND = { candlestick: [[0, 59, 9, 15]], candelabra: [[0, 64, 9, 15], [-16, 54, 8, 13], [16, 54, 8, 13]], torch_stand: [[0, 69, 18, 32]] }, CANDLE = [1, 0.7, 0.35];
   // the wick tips of table_candles from its foot's middle, in view px at its SIZES height
   const TABLE_WICKS = [[2, 58], [-4, 52], [8, 52]];
   // door_edge_a (src px; _b is its mirror): k makes its vertical edges as tall as door_leaf; the feet of its far (left) and near
@@ -1059,7 +981,7 @@ void main(){ vec2 q = v_uv * 2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
   const DEDGE = { k: 80 / 720, far: 746, near: 898, farX: 18, nearX: 18, lock: [118, 468], band: 0.55 };
 
   Object.assign(SCX, {
-    SC, L, M, D, TILE, SZ, decalSize, PIX, TRAP_SPIKE, BAKE, SEEN, VOID, views, rnd, SS, FALL_DROP, zoneAt, GLOW, glowOf, GLOW_COL,
-    glowBeat, BRIDGE, DRIP_FALL, dripAge, JET_BOX, torchCol, torchZ, drawnLook, drawnBiome, sconceK, DOOR, STAND, standOf, CANDLE, TABLE_WICKS, DEDGE });
+    SC, L, M, D, TILE, SZ, PIX, TRAP_HOLE, TRAP_SPIKE, BAKE, SEEN, VOID, views, rnd, SS, FALL_DROP, zoneAt, GLOW, glowOf, GLOW_COL,
+    glowBeat, BRIDGE, DRIP_FALL, dripAge, torchCol, torchZ, sconceK, DOOR, STAND, CANDLE, TABLE_WICKS, DEDGE });
   Object.defineProperties(SCX, { W: { get: () => W }, H: { get: () => H }, Z: { get: () => Z }, VW: { get: () => VW }, VH: { get: () => VH }, LT: { get: () => LT } });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -5,26 +5,19 @@
 // emissive pass (flames, lava, fireballs, slashes, sparks) → bloom + grade → HUD (hud.js).
 (function () {
   const SCX = window.SCX, {
-    BRIDGE, CANDLE, D, DEPTH_K, GLOW_COL, GOLD_TINT, HERO, L, PIX, RIM, SC, SS, STAND, standOf, SZ, TILE, bake, emitted, glowBeat, glowOf,
+    BRIDGE, CANDLE, D, DEPTH_K, GLOW_COL, GOLD_TINT, HERO, L, PIX, RIM, SC, SS, STAND, SZ, TILE, bake, emitted, glowBeat, glowOf,
     swimTex, rnd, seenTex, spellFloor, torchCol, torchZ, sconceK, views, whirlP } = SCX;
   // ---------------- render ----------------
   const LAVA_D = new WeakMap(), lavaField = (m) => { const g = SIM.Q.rev(m), q = LAVA_D.get(m); if (q && q.g === g) return q.d; const d = new Float64Array(m.W * m.H).fill(9);
     for (let k = 0; k < m.cells.length; k++) if (m.cells[k] === 3) { const cx = k % m.W, cy = Math.floor(k / m.W); for (let j = Math.max(-6, -cy); j <= Math.min(6, m.H - 1 - cy); j++) for (let i = Math.max(-6, -cx); i <= Math.min(6, m.W - 1 - cx); i++) { const n = (cy + j) * m.W + cx + i, h = Math.hypot(i, j); if (h < d[n]) d[n] = h; } }
     LAVA_D.set(m, { g, d }); return d; };
-  // the small bright pool at a standing light's flame [r, amt]
-  const STAND_CORE = [44, 1.3];
-  // where a look's water throws its light back: the dry floor edging the water (shallows or deep), every `step`-th cell along a bank's run
-  const LOWLANDS = new WeakMap(), lowlandsOf = (m, step) => { if (LOWLANDS.has(m)) return LOWLANDS.get(m); const at = (k) => [(k % m.W + 0.5) * TILE, (Math.floor(k / m.W) + 0.5) * TILE];
-    const wet = SIM.Q.waterSet(m), drop = SCX.dropCells(m), isWater = (k) => wet.has(k) || (m.cells[k] === 6 && !drop.has(k)), dry = (k) => m.cells[k] === 1 && !wet.has(k);
-    const bank = (k) => dry(k) && [k - 1, k + 1, k - m.W, k + m.W].some(isWater);
-    const out = m.cells.map((_, k) => k).filter((k) => bank(k) && ((k % m.W) + Math.floor(k / m.W)) % step === 0).map(at); LOWLANDS.set(m, out); return out; };
   SC.render = (t) => {
     G.drop();   // (third review of PR 62)
     const ST = SC.state || SIM.Q.idle(), GT = ST.t, R = ST.run;
     L.GFX = L.GFX_Q ?? (ST.meta && ST.meta.gfx != null ? ST.meta.gfx : 2);
     if ((R && (R.zoom || D.ZOOM || 1) !== SCX.Z) || SIM.VIEW.H !== SCX.H) views(R ? R.zoom || D.ZOOM || 1 : SCX.Z);
     if (!R) { L.beginBG([0.02, 0.015, 0.02, 1]); L.beginComp(); L.finish(t, { bloom: [0, 0] }); if (window.HUD) HUD.draw(ST, t, null); G.flush(); return; }
-    const m = R.map, B = SCX.drawnBiome(m), h = R.hero, _rim = (RIM.col = B.torch.map((v) => Math.min(1, v * 1.2)), RIM.hands = {}, RIM.heads = {}, RIM.mages = {}, RIM.embers = {}, RIM.priests = {}, RIM.kindled = {}, RIM.imps = {}, RIM.salams = {}, RIM.folk = []), st = SIM.Q.stats(h, ST.meta);
+    const m = R.map, B = D.BIOMES[m.biome], h = R.hero, _rim = (RIM.col = B.torch.map((v) => Math.min(1, v * 1.2)), RIM.hands = {}, RIM.heads = {}, RIM.mages = {}, RIM.embers = {}, RIM.priests = {}, RIM.kindled = {}, RIM.imps = {}, RIM.salams = {}, RIM.folk = []), st = SIM.Q.stats(h, ST.meta);
     // a fuse's ring and light stay on its body: a lit smouldering skeleton knocked back carries them with it (TASKS 411)
     const fuseAt = (q) => { const o = R.en.find((b) => b.id === q.id); return o ? [o.x, o.y] : [q.x, q.y]; };
     bake(m); const seen = seenTex(R);
@@ -68,24 +61,15 @@
     // near light in its own colour, or a zone's four to six of them wash its floor pale (TASKS 188)
     const TL = []; m.torches.forEach((tc, i) => { if (hid(tc)) return; const col = torchCol(m, tc), big = tc.kind === 'fire', f = flick(i) * (col[2] > col[0] ? 1.35 : 1) * (B.fireK || 1) * (big ? B.bigK || 1 : B.town ? 0.72 + 0.056 * (i * 37 % 11) : 1), gr = col[1] > col[0] && col[1] > col[2] ? 0.7 : 1;
       const pool = col[0] < 0.5 && tc.kind === 'brazier', hk = (pool && torchZ(m, tc).hearth) || [1, 1], pr = (pool ? 0.6 * hk[0] : 1) * (tc.kind === 'brazier' ? 0.8 : 1), pa = (pool ? 0.6 * hk[1] : 1) * ((B.cave || B.town) && tc.kind === 'wall' ? 0.55 : 1);   // a brazier's pool is a fifth smaller: its light fell off too gently (TASKS 193)
-      const tr = (tc.kind === 'wall' ? B.torchR || 1 : 1) * sconceK(m, tc), ty = SCX.torchY(m, tc);   // the town's torches light pools ≈115 px across (TASKS 1029), its fire stays wide
-      TL.push([tc.x - (tc.side || 0) * 30, ty - (tc.side ? 10 : tc.kind === 'wall' ? -10 : 20), (big ? B.bigR || 200 : 220) * gr * pr * tr, col, (big ? 1.5 : 1.15) * f * pa, big ? B.bigFall || 3.0 : 3.0]);
-      if (col[0] < 0.5) TL.push([tc.x - (tc.side || 0) * 9, ty - 14, 70, col.map((v) => 0.3 + 0.7 * v), 2.2 * f, 2.6]);
-      TL.push([tc.x - (tc.side || 0) * 16, ty + (tc.side ? 0 : tc.kind === 'wall' ? 34 : 6), 130 * gr * pr * sconceK(m, tc), pool ? col : col.map((v) => 0.5 + 0.5 * v), 1.7 * f * pa * (big ? B.bigNear || 1 : 1), 3.5]);
+      const tr = (tc.kind === 'wall' ? B.torchR || 1 : 1) * sconceK(m, tc);   // the town's torches light pools ≈115 px across (TASKS 1029), its fire stays wide
+      TL.push([tc.x - (tc.side || 0) * 30, tc.y - (tc.side ? 10 : tc.kind === 'wall' ? -10 : 20), (big ? B.bigR || 200 : 220) * gr * pr * tr, col, (big ? 1.5 : 1.15) * f * pa, big ? B.bigFall || 3.0 : 3.0]);
+      if (col[0] < 0.5) TL.push([tc.x - (tc.side || 0) * 9, tc.y - 14, 70, col.map((v) => 0.3 + 0.7 * v), 2.2 * f, 2.6]);
+      TL.push([tc.x - (tc.side || 0) * 16, tc.y + (tc.side ? 0 : tc.kind === 'wall' ? 34 : 6), 130 * gr * pr * sconceK(m, tc), pool ? col : col.map((v) => 0.5 + 0.5 * v), 1.7 * f * pa * (big ? B.bigNear || 1 : 1), 3.5]);
       // (TASKS 1036) the reference's brightest stone is the ruin by a fire, its face and its top grey in a wide soft spill: the town's
       // fires add one up over the masonry behind them; the floor's pools and the shadows between stay as they were
       if (B.spill) TL.push([tc.x, tc.y - (big ? 60 : 30), (big ? 380 : 190) * B.spill[0], col.map((v) => 0.55 + 0.45 * v), B.spill[1] * f / (B.fireK || 1) * (big ? B.bigSpill ?? 0.7 : 1), 1.4]); });
     for (const d of m.decor) if (d.n === 'candles' && (d.outUntil || 0) <= GT && !hid(d)) TL.push([d.x, d.y - 10 - (d.lift || 0), 120, [1, 0.7, 0.35], 0.6 * flick(d.y)]);
-    // a floor look's own light (data_looks.js `light`): a standing light painted as one of its own throws the pool it sets, and the
-    // props it lights by (a hearth, a stove) throw theirs from their fire
-    const LOOK_LIGHT = D.floorLookOf(m).light;
-    // (a painting the plan lays as itself, a lantern on a crate in a corner, throws the same pool as a light painted as it)
-    const lookStand = (d) => LOOK_LIGHT.stand && LOOK_LIGHT.stand[d.alt || d.n];
-    for (const d of m.decor) if (standOf(d) && !hid(d) && !d.unlit && lookStand(d)) { const [r, amt, col] = lookStand(d), up = standOf(d)[0][1], f = flick(d.x);
-      TL.push([d.x, d.y + 4 - up + 30, r, col, amt * f, 3.0]); TL.push([d.x, d.y + 4 - up, STAND_CORE[0], col.map((v) => 0.4 + 0.6 * v), STAND_CORE[1] * f, 2.6]); }
-    for (const d of m.decor) { const g = LOOK_LIGHT.glow && LOOK_LIGHT.glow[d.n]; if (!g || hid(d)) continue; const f = flick(d.x + d.y);
-      TL.push([d.x, d.y - g.up, g.r, g.col, g.amt * f, 3.0]); if (g.core) TL.push([d.x, d.y - g.up, g.core[0], g.col.map((v) => 0.4 + 0.6 * v), g.core[1] * f, 2.6]); }
-    for (const d of m.decor) if (standOf(d) && !hid(d) && !lookStand(d)) { const tp = d.n === 'torch_stand', col = tp ? torchCol(m, d) : CANDLE, up = standOf(d)[0][1];
+    for (const d of m.decor) if (STAND[d.n] && !hid(d)) { const tp = d.n === 'torch_stand', col = tp ? torchCol(m, d) : CANDLE, up = STAND[d.n][0][1];
       TL.push([d.x, d.y + 4 - up + (tp ? 30 : 40), (tp ? 200 * (B.torchR || 1) * sconceK(m, d) : d.n === 'candelabra' ? 150 : 125), col, (tp ? (B.town ? 0.7 + 0.06 * Math.floor(d.x * 37 / 32 % 11) : 1.0) : d.n === 'candelabra' ? 0.8 : 0.6) * flick(d.x), 3.0]);
       TL.push([d.x, d.y + 4 - up, tp ? 70 : 40, col.map((v) => 0.4 + 0.6 * v), tp ? 1.6 : 1.1, 2.6]);
       if (tp && B.spill) TL.push([d.x, d.y - up, 190 * B.spill[0], col.map((v) => 0.55 + 0.45 * v), B.spill[1] * flick(d.x), 1.4]); }
@@ -99,7 +83,6 @@
     // of TL: fireTint takes a fire's colour back off the actors, and taken off a cold light it painted the hero red
     const GL = []; for (const d of m.decor) { const g = glowOf(d); if (!g || hid(d)) continue; const col = B[g.col] || GLOW_COL[g.col], b = glowBeat(d, t);
       GL.push([d.x, d.y - g.up, g.r, col, g.amt * b, 2.6]); GL.push([d.x, d.y - g.up, g.r * 0.4, col, g.amt * 1.8 * b, 2.4]); }
-    const LOWS = LOOK_LIGHT.lows; if (LOWS) for (const [x, y] of lowlandsOf(m, LOWS.step)) GL.push([x, y, LOWS.r, LOWS.col, LOWS.amt, 2.6]);
     for (const p of R.pots) if ((p.kind === 'gold' || p.kind === 'goldpile') && p.hp > 0 && !hid(p)) TL.push([p.x, p.y - 10, 110, [1, 0.78, 0.4], 0.35]);
     for (const c of R.chests) if (c.tier >= 3 && !c.open && !hid(c)) TL.push([c.x, c.y - 14, 130, [1, 0.72, 0.35], 0.55 + 0.15 * Math.sin(t * 2.4)]);
     for (const e of R.en) if (e.type === 'mimic' && e.tier >= 3 && e.deadT < 0) TL.push([e.x, e.y - 14, 130, [1, 0.72, 0.35], 0.55 + 0.15 * Math.sin(t * 2.4)]);

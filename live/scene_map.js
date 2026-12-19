@@ -3,15 +3,11 @@
 (function (root) {
   const SCX = root.SCX;
   const {
-    BAKE, D, L, M, SEEN, SS, SZ, TILE, VOID, decalSize, rnd, zoneAt } = SCX;
+    BAKE, D, L, M, SEEN, SS, SZ, TILE, VOID, rnd, zoneAt } = SCX;
   // ---------------- the floor map, baked once per floor into a world-size texture ----------------
   // the wall-top slate is painted dark (raw L≈14): lifted so unlit masses read as cold blue-grey stone, not a black hole
   // the fire biome's tops are dark basalt instead (its seams smoulder in LIT), so it no longer reads as the dungeon gone brown
-  // the steps (view px) the dark closes over a look's drop in
-  const PIT_STEP = 4;
   const TOP_LIFT = 1.45, topTint = (B) => (B.lava ? [0.8, 0.66, 0.62, 1] : [0.95, 0.97, 1.04, 1]);
-  // the wall-top sheet's uniforms: the look's own grade and tint where it paints its tops in colour, else the lifted slate; k scales the lift
-  const topUniforms = (B, k = 1) => ({ grade: B.topGrade || [0.55, TOP_LIFT * k, 0, 1], tint: B.topTint || topTint(B) });
   // the town's floor (R-17, TASKS 1004): cobbles on the square and its paths fade into the earth over a ragged edge of 8 px steps,
   // the rails run from under the adit to the mason's yard (the adit's short straight, the diagonal, a short end), the portal's
   // carved disc inside its ring of stones and the enchanter's rune circle under his lectern
@@ -66,141 +62,9 @@
     // (TASKS 2138: the portal's disc is painted in its own perspective, squashed again it read 79 x 41 px against the ref's 100 x 80)
     disc('disc_tw', T.svc.portal, PORTAL_DISC.w * TILE, { grade: [1, 1.3, 0, 1] }, PORTAL_DISC.sq); disc('runes_tw', { x: T.svc.lectern.x, y: T.svc.lectern.y - 2 }, 3 * TILE, { grade: [1, 2.2, 0, 1] }, 0.68);
   }
-  // a look's slanted walls (dungeon_slants.js, its wall band's `slant`) on a map as the scene draws them: columns, each slant with
-  // its line's shift in px at its left and right edge (oL, oR); stack, the cells of rock a column's slanted drawing replaces, by cell;
-  // foot, the floor cells under a slanted back wall; spill, the cells past the band a slanted column's drawing reaches into;
-  // lowCaps, the wall tops drawn only the band's `cap` px tall over a face; past, by cell, the test (X, Y) of the world px of it that
-  // lie past the band's drawing, in the abyss
-  const BACK_STACK = 3, NO_SLANTS = { columns: [], stack: new Map(), foot: new Map(), spill: new Set(), lowCaps: new Set(), past: new Map(), caps: new Map() };
-  // ---------------- a wall band's caps laid as the concepts' separate blocks (data_looks.js CAP_COURSE) ----------------
-  // a line of blocks: along a row of rock for the caps on it, down a column of rock for a side wall's, laid from its own seed and the
-  // floor's. A block { a, b, lift, tone, hang, jag, u, v, bare } runs from a to b px along its line, its last `gap` px the joint to the next
-  const COURSE_LINES = new WeakMap(), COURSE_SALT = 997, COURSE_ALONG = { row: 0, column: 5003 };
-  const onArtGrid = (v) => Math.round(v / ART_PX) * ART_PX, inSpan = ([lo, hi], u) => lo + (hi - lo) * u;
-  const courseLine = (m, C, along, n) => { let lines = COURSE_LINES.get(C); if (!lines) COURSE_LINES.set(C, lines = new Map());
-    const salt = m.seed % COURSE_SALT, key = `${salt}/${along}/${n}`;
-    if (!lines.has(key)) lines.set(key, { blocks: [], seed: [n + COURSE_ALONG[along], salt], ...(along === 'row' ? { widths: C.block, bare: C.bare } : { widths: C.side.block, bare: C.side.bare }) });
-    return lines.get(key); };
-  const blockAt = (C, line, pos) => { const B = line.blocks, [s, t] = line.seed, r = (i, k) => rnd(s * 1.31 + i * 7.13 + k * 0.57, t * 0.71 + k * 3.3);
-    while (!B.length || B[B.length - 1].b <= pos) { const i = B.length, a = i ? B[i - 1].b : -onArtGrid(inSpan(line.widths, r(0, 9)));
-      B.push({ a, b: a + onArtGrid(inSpan(line.widths, r(i, 0))), lift: onArtGrid(inSpan(C.lift, r(i, 1))), tone: inSpan(C.tone, r(i, 2)), hang: onArtGrid(inSpan(C.hang, r(i, 3))),
-        jag: onArtGrid(C.side.jag * r(i, 4)), u: r(i, 5), v: r(i, 6), bare: r(i, 7) < line.bare }); }
-    let lo = 0, hi = B.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (B[mid].b <= pos) lo = mid + 1; else hi = mid; } return B[lo]; };
-  // how far a block's edge falls back at `pos` along its line, toward its rounded corners (0 on its flat), null in its joint
-  const edgeFall = (C, q, pos) => { const end = q.b - C.gap; if (pos >= end) return null; const d = Math.min(pos - q.a, end - pos), r = C.round;
-    return d >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - d) ** 2)); };
-  // the abyss past a course, as `past` tests (X, Y) of a cell: over a cap's blocks (notched as deep as their corners round at their
-  // joints), under a front rim's hung face, out past a side wall's blocks; `base(X)` the line the course stands on
-  const capPast = {
-    back: (m, C, cap, row, base) => { const line = courseLine(m, C, 'row', row);
-      return (X, Y) => { const q = blockAt(C, line, X), fall = edgeFall(C, q, X); return Y < base(X) - cap + (fall === null ? C.round : fall - q.lift); }; },
-    hang: (m, C, cap, row, base) => { const line = courseLine(m, C, 'row', row); return (X, Y) => Y >= base(X) + cap + blockAt(C, line, X).hang; },
-    side: (m, C, x, side) => { const line = courseLine(m, C, 'column', x), S = C.side, X0 = x * TILE;
-      return (X, Y) => { const q = blockAt(C, line, Y), fall = edgeFall(C, q, Y), inward = (fall === null ? C.round : fall) - q.jag;
-        return side > 0 ? X < X0 + TILE - S.inner - S.width - inward : X >= X0 + S.inner + S.width + inward; }; } };
-  // which course a cell of a band's wall top is drawn as: `back` on a back wall's face (or beside one, the corner going on along its
-  // row), `front` under the floor (or round its corner), `side` beside the floor or a face, its blocks running down the column with
-  // the floor `side` of it; none for a cell of the mass beyond
-  const capKindOf = (open, face, lowCap, x, y) => { const by = (i) => open(x + i, y) || face(x + i, y);
-    if (open(x, y - 1)) return { kind: 'front' };
-    if (lowCap(x, y)) return { kind: 'back' };
-    if (by(1) || by(-1)) return { kind: 'side', side: by(1) ? 1 : -1 };
-    if (lowCap(x - 1, y) || lowCap(x + 1, y)) return { kind: 'back' };
-    if (open(x - 1, y - 1) || open(x + 1, y - 1)) return { kind: 'front' };
-    if (open(x - 1, y + 1) || open(x + 1, y + 1)) return { kind: 'side', side: open(x + 1, y + 1) ? 1 : -1 };
-    return null; };
-  const SLANTS = new WeakMap();
-  const slantsOf = (m) => { const LK = SCX.drawnLook(m), spec = LK.wallBand && LK.wallBand.slant; if (!spec) return NO_SLANTS;
-    const key = mapKey(m), kept = SLANTS.get(m); if (kept && kept.key === key) return kept.slants;
-    const hid = SIM.Q.secretMask(m), W = m.W, cell = (x, y) => (x < 0 || y < 0 || x >= W || y >= m.H ? 0 : m.cells[y * W + x]);
-    const open = (x, y) => { const v = cell(x, y); return v !== 0 && v !== 4 && !hid.has(y * W + x); };
-    const slants = { columns: [], stack: new Map(), foot: new Map(), spill: new Set(), lowCaps: new Set(), past: new Map(), caps: new Map() }, cap = LK.wallBand.cap || TILE, C = LK.wallBand.course;
-    // (the columns are the ones the sim's bodies meet, sim_slants.js: a door's frame is drawn upright where it stands, so the wall it
-    // stands in keeps its whole cells; a sconce rides its slant, torchY)
-    for (const q of SIM.Q.wallSlants(m).columns) { const back = q.back;
-      const column = { ...q, oL: q.from * TILE, oR: q.to * TILE }; slants.columns.push(column);
-      const shiftAt = (X) => slantShift(column, (X - q.x * TILE) / TILE), top = (q.row - BACK_STACK + 1) * TILE - cap, foot = (q.row + 1) * TILE;
-      const capRow = back ? q.row - BACK_STACK : q.row, base = back ? (X) => (capRow + 1) * TILE + shiftAt(X) : (X) => capRow * TILE + shiftAt(X);
-      const past = C ? capPast[back ? 'back' : 'hang'](m, C, cap, capRow, base) : back ? (X, Y) => Y < top + shiftAt(X) : (X, Y) => Y >= foot + shiftAt(X);
-      const reach = q.cut;
-      for (let n = 0; n < (back ? BACK_STACK : q.cut); n++) slants.stack.set((back ? q.row - 1 - n : q.row + n) * W + q.x, column);
-      for (let n = 0; n < reach; n++) slants.spill.add((back ? q.row - 1 - BACK_STACK - n : q.row + 1 + n) * W + q.x);
-      for (let n = 0; n <= reach; n++) slants.past.set((back ? q.row - BACK_STACK - n : q.row + n) * W + q.x, past);
-      if (back) slants.foot.set(q.row * W + q.x, column); }
-    const byFloor = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (open(x + i, y + j)) return true; return false; };
-    if (cap < TILE) for (let y = 0; y < m.H; y++) for (let x = 0; x < W; x++) { const k = y * W + x;
-      if (open(x, y) || open(x, y + 1) || open(x, y + 2) || !open(x, y + 3) || byFloor(x, y) || slants.stack.has(k)) continue;
-      slants.lowCaps.add(k); slants.past.set(k, (X, Y) => Y < (y + 1) * TILE - cap); }
-    if (C) courseCaps(m, LK, C, cap, open, slants);
-    SLANTS.set(m, { key, slants }); return slants; };
-  // a band's wall top cells by course (slants.caps), the abyss cut past each, and the rock under a front rim its face hangs into
-  function courseCaps(m, LK, C, cap, open, slants) { const W = m.W, RD = rockDist(m), reach = topReach(LK), at = (x, y) => y * W + x;
-    const face = (x, y) => !open(x, y) && (open(x, y + 1) || open(x, y + 2)), lowCap = (x, y) => slants.lowCaps.has(at(x, y));
-    const taken = (k) => slants.stack.has(k) || slants.spill.has(k);
-    for (let y = 0; y < m.H; y++) for (let x = 0; x < W; x++) { const k = at(x, y);
-      if (open(x, y) || face(x, y) || taken(k) || !(RD[k] > 0 && RD[k] <= reach)) continue;
-      const kind = capKindOf(open, face, lowCap, x, y); if (kind) slants.caps.set(k, kind); }
-    for (const [k, q] of slants.caps) { const x = k % W, y = Math.floor(k / W);
-      if (q.kind === 'back') slants.past.set(k, capPast.back(m, C, cap, y, () => (y + 1) * TILE));
-      else if (q.kind === 'side') slants.past.set(k, capPast.side(m, C, x, q.side));
-      else { const under = at(x, y + 1); if (y + 1 >= m.H || open(x, y + 1) || taken(under) || slants.caps.has(under) || slants.past.has(under) || RD[under] <= reach) continue;
-        slants.spill.add(under); slants.past.set(under, capPast.hang(m, C, cap, y, () => y * TILE)); } } }
-  // how far a slanted wall lifts what hangs on its face at world px (x, y), in px (0 on a wall that is not slanted)
-  const slantLift = (m, x, y) => { const column = slantsOf(m).stack.get(Math.floor(y / TILE) * m.W + Math.floor(x / TILE)); return column && column.back ? slantShift(column, (x - column.x * TILE) / TILE) : 0; };
-  // a wall's grade and tint, for its sheets and for the stone set into it (a door's frame and piers)
-  const WALL_GRADE = [0.9, 1.05, 0, 1.05], wallUniforms = (B) => ({ grade: B.wallGrade || WALL_GRADE, tint: [B.tint[0], B.tint[1], B.tint[2], 1] });
-  // where a torch burns in world px: a sconce on a top wall's slanted face rides the slant with its flame and light
-  const torchY = (m, tc) => tc.y + (tc.kind === 'wall' && !tc.side ? slantLift(m, tc.x, tc.y) : 0);
-  // a slant's shift in px at the share `along` of its column's width, on the art's 2 px grid
-  // (the abyss past a capped band is cut along its drawing on the art's grid, past a plain band and the old mass along the cells)
-  const voidGrid = (LK) => (LK.wallBand && LK.wallBand.cap ? ART_PX : TILE);
-  const ART_PX = 2, slantShift = (column, along) => Math.round(root.DUNGEON.slantRowsAt(column, along) * TILE / ART_PX) * ART_PX;
-  // the strips a slanted column's flat marks (its shadows and lines) are laid in, each shifted with the slant: px wide
-  const SLANT_STRIP = 4;
-  // where a piece `len` px long starts in a sheet `ts` px across, in shares: at `pos` on the world's grid where it fits whole, else
-  // as far in as it does
-  const sheetStart = (pos, len, ts) => { const s = ((pos % ts) + ts) % ts; return Math.min(s, ts - len) / ts; };
-  // the drawing of a band's caps as blocks (CAP_COURSE): runs of them along a row standing on a line base(X) (sheared by `slope` px a
-  // px across on a slanted column), a side wall's column of them; each block's top from the look's top sheet and its front from its
-  // front sheet, each from its own place there and in its own tone, a front rim's face hung under them from the wall sheet
-  function courseKit(m, B, LK, dark) {
-    const C = LK.wallBand.course, cap = LK.wallBand.cap, S = C.side, H = C.shade, TST = LK.tile.top, TSW = LK.tile.wall;
-    const frontTex = LK.sheets.capFront || B.top, TSF = LK.sheets.capFront ? LK.tile.capFront : TST, topU = topUniforms(B), wallU = wallUniforms(B);
-    const lit = (u, k) => ({ ...u, grade: [u.grade[0], u.grade[1] * k, u.grade[2], u.grade[3]] });
-    const piece = (tex, ts, x, y, w, h, slope, u, su, sv) => { const u0 = Math.floor(su * (ts - w) / ART_PX) * ART_PX / ts, v0 = Math.floor(sv * (ts - h) / ART_PX) * ART_PX / ts;
-      L.sprite(tex, 0, 0, { m: [1, slope, 0, 1, x, y], w, h, src: [u0, v0, u0 + w / ts, v0 + h / ts], u }); };
-    const wallPiece = (x, y, w, h, slope, u) => { const u0 = sheetStart(x, w, TSW), v0 = sheetStart(y, h, TSW); L.sprite(B.wall, 0, 0, { m: [1, slope, 0, 1, x, y], w, h, src: [u0, v0, u0 + w / TSW, v0 + h / TSW], u }); };
-    // the dark laid over a sheared strip from y(X) down h px, strip by strip along the slant
-    const shade = (x0, x1, y, h, a) => { for (let x = x0; x < x1; x += SLANT_STRIP) { const w = Math.min(SLANT_STRIP, x1 - x); dark(x, y(x + w / 2), w, h, a); } };
-    // the blocks of a row's line over [x0, x1): each piece of a block inside it drawn by `draw(q, x, w)`
-    const alongRow = (row, x0, x1, draw) => { const line = courseLine(m, C, 'row', row);
-      for (let x = x0; x < x1;) { const q = blockAt(C, line, x), end = Math.min(x1, q.b); if (x < q.b - C.gap) draw(q, x, Math.min(end, q.b - C.gap) - x, Math.min(end, q.b) - x); x = end; } };
-    // a cap block's top and front standing on y(X): its top `lift` px higher than the line's cap, its lip lit, its foot's joint dark
-    const topOf = (q) => (q.bare ? [frontTex, TSF, q.tone * H.bare] : [B.top, TST, q.tone]);
-    const block = (q, x, w, foot, slope) => { const y = foot - cap - q.lift, deep = cap - C.front + q.lift, [tex, ts, k] = topOf(q);
-      piece(tex, ts, x, y, w, deep, slope, lit(topU, k), q.u, q.v);
-      piece(tex, ts, x, y, w, ART_PX, slope, lit(topU, k * H.lip), q.u, q.v);
-      const fall = onArtGrid(deep / 3); shade(x, x + w, (P) => foot - C.front - fall + slope * (P - x), fall, H.under);
-      piece(frontTex, TSF, x, foot - C.front, w, C.front, slope, lit(topU, q.tone * H.front), q.v, q.u); };
-    const backRun = (x, row, base, slope) => alongRow(row, x * TILE, (x + 1) * TILE, (q, X, w) => block(q, X, w, base(X), slope));
-    // a front rim: its blocks with the floor's edge on their top, its face hung under them, darkening down into the abyss
-    const frontRun = (x, row, base, slope) => alongRow(row, x * TILE, (x + 1) * TILE, (q, X, w, span) => { const foot = base(X) + cap;
-      wallPiece(X, foot, span, q.hang, slope, lit(wallU, H.hang[0]));
-      const steps = q.hang / ART_PX; for (let k = 0; k < steps; k++) shade(X, X + span, (P) => base(P) + cap + k * ART_PX, ART_PX, 1 - inSpan(H.hang, (k + 1) / steps) / H.hang[0]);
-      shade(X, X + span, (P) => base(P) + cap, ART_PX, H.joint);
-      block(q, X, w, foot, slope); });
-    // a side wall's column: its blocks down the cell beside an inner face on the floor's side, each block's top over its front
-    const side = (x, y, { side: way }) => { const line = courseLine(m, C, 'column', x), X0 = x * TILE, inner = way > 0 ? X0 + TILE - S.inner : X0;
-      const x0 = way > 0 ? X0 + TILE - S.inner - S.width - S.jag : X0 + S.inner, w = S.width + S.jag;
-      wallPiece(inner, y * TILE, S.inner, TILE, 0, lit(wallU, H.inner));
-      for (let Y = y * TILE; Y < (y + 1) * TILE;) { const q = blockAt(C, line, Y), end = Math.min((y + 1) * TILE, q.b), body = q.b - C.gap - S.front;
-        if (Y < body) { const [tex, ts, k] = topOf(q); piece(tex, ts, x0, Y, w, Math.min(end, body) - Y, 0, lit(topU, k), q.u, q.v); }
-        if (Y < q.b - C.gap && end > body) { const y0 = Math.max(Y, body); piece(frontTex, TSF, x0, y0, w, Math.min(end, q.b - C.gap) - y0, 0, lit(topU, q.tone * H.front), q.v, q.u); }
-        Y = end; } };
-    return { back: (x, y) => backRun(x, y, () => (y + 1) * TILE, 0), front: (x, y) => frontRun(x, y, () => y * TILE, 0), side, backRun, frontRun }; }
   function bake(m) {
     const key = mapKey(m); if (BAKE.key === key) return; BAKE.key = key;
-    const MW = m.W * TILE, MH = m.H * TILE, B = SCX.drawnBiome(m), LK = SCX.drawnLook(m), changed = cellsChanged(m, BAKE), kept = !!BAKE.tg && BAKE.tg.w === MW && BAKE.tg.h === MH;
+    const MW = m.W * TILE, MH = m.H * TILE, B = D.BIOMES[m.biome], changed = cellsChanged(m, BAKE), kept = !!BAKE.tg && BAKE.tg.w === MW && BAKE.tg.h === MH;
     if (changed === false && kept) return;
     const box = changed && kept ? changed : null;
     // the shaders read the masks a few cells around each pixel: the falling cells' neighbours repaint, the rest of the map stands
@@ -216,57 +80,13 @@
     clip(BAKE.tg); G.bind(BAKE.tg, [0, 0, 0, 1]); G.blend();
     // (a pit room's chasm, TASKS 374, is its own cell here, 7: deep water's cell in the sim, drawn as a hole in the floor)
     // (a two-level hall's drop, TASKS 375, is its own cell too, 8: the gallery's front face down to the floor below)
-    const PIT = new Set(m.pits || []), LEDGE = new Set(m.ledges || []), hid = SIM.Q.secretMask(m), c = (x, y) => { const v = SIM.Q.cell(m, x, y); return v === 4 || hid.has(y * m.W + x) ? 0 : PIT.has(y * m.W + x) ? 7 : LEDGE.has(y * m.W + x) ? 8 : v === 5 || v === 6 ? 1 : v; }, { floor: TS, wall: TSW, top: TST, floorPath: TSP, rim: TSR } = LK.tile;   // repeat periods must be whole tiles, or a cell straddles the texture edge and smears it              // texture repeat = 256 world px (1024 src px)
+    const PIT = new Set(m.pits || []), LEDGE = new Set(m.ledges || []), hid = SIM.Q.secretMask(m), c = (x, y) => { const v = SIM.Q.cell(m, x, y); return v === 4 || hid.has(y * m.W + x) ? 0 : PIT.has(y * m.W + x) ? 7 : LEDGE.has(y * m.W + x) ? 8 : v === 5 || v === 6 ? 1 : v; }, TS = 288, TSW = 224, TST = 96;   // repeat periods must be whole tiles, or a cell straddles the texture edge and smears it              // texture repeat = 256 world px (1024 src px)
     const GALLERY = new Set(); for (const r of m.rooms) if (r.tier) for (let y = r.y; y < r.tier.y; y++) for (let x = r.x; x < r.x + r.w; x++) GALLERY.add(y * m.W + x);
     const GALLERY_FLOOR = D.BIOMES[m.biome === 'arcane' ? 'dungeon' : 'arcane'];
     const RD = rockDist(m);
     const near = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (c(x + i, y + j) === 1 || c(x + i, y + j) === 3) return true; return false; };
     const tile = (tex, x, y, u, ts = TS, at = (X, Y) => [(X % ts) / ts, (Y % ts) / ts]) => { const [u0, v0] = at(x * TILE, y * TILE); L.sprite(tex, x * TILE, y * TILE, { w: TILE, h: TILE, src: [u0, v0, u0 + TILE / ts, v0 + TILE / ts], u }); };
-    // the top sheet's block a cell draws, when the look lays its wall tops block by block (data_looks.js topScatter)
-    const TOP_BLOCKS = TST / TILE, topBlockAt = (x, y) => () => [Math.floor(rnd(x * 13 + 5, y * 7 + 3) * TOP_BLOCKS) / TOP_BLOCKS, Math.floor(rnd(x * 5 + 11, y * 17 + 1) * TOP_BLOCKS) / TOP_BLOCKS];
     const dark = (x, y, w, h, a) => L.solid(x, y, w, h, [0.01, 0.01, 0.015], 0, 0, 0, a);
-    const BAND = LK.wallBand, CAPPED = !!(BAND && BAND.cap), SLANT = slantsOf(m), openCell = (x, y) => { const v = c(x, y); return v !== 0 && v !== undefined; };
-    const wallU = () => wallUniforms(B);
-    const floorCell = (x, y) => { const z = zoneAt(m, x, y), own = z === m.biome, Z = own ? B : D.BIOMES[z], path = own && LK.sheets.floorPath && !roomCell(x, y);
-      tile(path ? LK.sheets.floorPath : Z.floor, x, y, { grade: own ? Z.floorGrade || [1, 0.96, 0, 1] : [0.25, 0.96 * 0.55 * (Z.dim || 1), 0, 1], tint: [...Z.tint, own ? 1 : 0.35] }, path ? TSP : TS); };
-    // a wall top's cell: plain; or, in a capped band, a cap `cap` px tall over a face, and a side wall's caps turned to run along it
-    const QUARTER = Math.PI / 2, topAt = (x, y) => (LK.topScatter ? topBlockAt(x, y) : (X, Y) => [(X % TST) / TST, (Y % TST) / TST]);
-    const topSprite = (x, y, o) => { const [u0, v0] = topAt(x, y)(x * TILE, y * TILE); return L.sprite(B.top, x * TILE, y * TILE, { w: TILE, h: TILE, src: [u0, v0, u0 + TILE / TST, v0 + TILE / TST], u: topUniforms(B), ...o }); };
-    const lowCap = (x, y) => { const [u0, v0] = topAt(x, y)(x * TILE, y * TILE); L.sprite(B.top, x * TILE, (y + 1) * TILE - BAND.cap, { w: TILE, h: BAND.cap, src: [u0, v0, u0 + TILE / TST, v0 + TILE / TST], u: topUniforms(B) }); };
-    const COURSE = BAND && BAND.course ? courseKit(m, B, LK, dark) : null;
-    function capCell(x, y) {
-      if (!CAPPED) { tile(B.top, x, y, topUniforms(B), TST, LK.topScatter ? topBlockAt(x, y) : undefined); return; }
-      const course = COURSE && SLANT.caps.get(y * m.W + x);
-      if (course) { COURSE[course.kind](x, y, course); return; }
-      if (SLANT.lowCaps.has(y * m.W + x)) { lowCap(x, y); return; }
-      const side = openCell(x, y - 1) ? 0 : openCell(x + 1, y) ? 1 : openCell(x - 1, y) ? -1 : 0;
-      topSprite(x, y, side ? { rot: side * QUARTER, pivot: [TILE / 2, TILE / 2] } : {}); }
-    // a slanted column's cell of a sheet, sheared along its slant, `h` px tall at the cell's foot
-    const slantSprite = (tex, column, y, u, ts, at, h = TILE) => { const X = column.x * TILE, [u0, v0] = at(X, y * TILE);
-      L.sprite(tex, 0, 0, { m: [1, (column.oR - column.oL) / TILE, 0, 1, X, y * TILE + column.oL + TILE - h], w: TILE, h, src: [u0, v0, u0 + TILE / ts, v0 + TILE / ts], u }); };
-    const wallAt = (X, Y) => [(X % TSW) / TSW, (Y % TSW) / TSW];
-    function slantColumn(column) { const { x, row } = column, slope = (column.oR - column.oL) / TILE, onSlant = (y) => (X) => y * TILE + column.oL + slope * (X - x * TILE);
-      if (!column.back) { if (COURSE) COURSE.frontRun(x, row, onSlant(row), slope); else slantSprite(B.top, column, row, topUniforms(B), TST, topAt(x, row)); return; }
-      for (let n = 1; n < BACK_STACK; n++) slantSprite(B.wall, column, row - n, wallU(), TSW, wallAt);
-      if (COURSE) COURSE.backRun(x, row - BACK_STACK, onSlant(row - BACK_STACK + 1), slope);
-      else slantSprite(B.top, column, row - BACK_STACK, topUniforms(B), TST, topAt(x, row - BACK_STACK), BAND.cap); }
-    // a slanted back wall's marks, strip by strip along its slant: the lip over its face, the dark at its foot and its shadow on the floor
-    function slantMarks(column) { const X = column.x * TILE, foot = column.row * TILE;
-      for (let sx = 0; sx < TILE; sx += SLANT_STRIP) { const Y = foot + slantShift(column, (sx + SLANT_STRIP / 2) / TILE);
-        dark(X + sx, Y - (BACK_STACK - 1) * TILE, SLANT_STRIP, 3, 0.75); dark(X + sx, Y - 4, SLANT_STRIP, 4, 0.5);
-        for (let k = 0; k < 4; k++) dark(X + sx, Y - 14 + k * 2.5, SLANT_STRIP, 14 - k * 2.5, 0.06);
-        for (let k = 0; k < 6; k++) dark(X + sx, Y, SLANT_STRIP, 14 - k * 2.2, 0.09); } }
-    // the low rim (m.rim): a strip of the look's rim sheet a cell tall and one run long, the strip picked by the run's first cell, so a run's courses go on unbroken
-    const RIM = new Set(LK.sheets.rim ? m.rim || [] : []);
-    function rimStrip(x, y) { let x0 = x; while (RIM.has(y * m.W + x0 - 1)) x0--;
-      const strips = LK.tile.rim / TILE, u0 = (x * TILE % TSR) / TSR, v0 = Math.floor(rnd(x0 * 7 + 3, y * 5 + 1) * strips) / strips;
-      L.sprite(LK.sheets.rim, x * TILE, y * TILE, { w: TILE, h: TILE, src: [u0, v0, u0 + TILE / TSR, v0 + 1 / strips], u: rimU }); }
-    const rimU = wallUniforms(B);
-    // the rim's bends (m.trim): a kit piece over each corner and free end, its foot on the rim's foot, its side on the bend's outer edge
-    function rimTrims() { for (const t of m.trim || []) { if (!window.ASSETS[t.n] || SIM.Q.hidden(m, t)) continue; const [w, h] = SZ(t.n); L.sprite(t.n, t.ax ? t.x - w : t.x, t.y - h, { w, h, u: rimU }); } }
-    // the cells of the rooms' boxes: the floor outside them, in the corridors, is the look's path sheet
-    const ROOM_CELLS = new Set(LK.sheets.floorPath ? m.rooms.flatMap((r) => Array.from({ length: r.w * r.h }, (_, i) => (r.y + Math.floor(i / r.w)) * m.W + r.x + i % r.w)) : []);
-    const roomCell = (x, y) => ROOM_CELLS.has(y * m.W + x);
     if (m.cliff) G.draw(L.P.magma, Object.assign({}, BAKE.mg, { u_out: 0 }), G.xf(0, 0, MW, MH));
     else if (B.cave) G.draw(L.P.cave, { u_open: openTex(m), u_water: waterTex(m), u_wet: m.water.length || m.deep ? 1 : 0, u_lift: TOP_LIFT, u_map: [MW, MH],
       u_floor: G.tex(B.floor), u_wall: G.tex(B.wall), u_top: G.tex(B.top), u_shore: G.tex(B.shore) }, G.xf(0, 0, MW, MH));
@@ -285,9 +105,21 @@
       if (moss) for (let q = 0; q < 4; q++) L.puff(X + TILE * rnd(x + q, y + 3), Y + TILE * rnd(x + 2, y + q), 5 + 8 * rnd(x + 9, y + q), [0.14, 0.2, 0.05], 0.55, x * 5 + y + q); }
     // a wall takes its masonry whole, so the two tiles never meet inside one run of it (TASKS 1430)
     function wallRun(x, y) { const Y0 = c(x, y + 1) === 0 ? y + 1 : y; let xs = x; while (xs > 0 && c(xs - 1, Y0) === 0 && c(xs - 1, Y0 + 1) !== 0) xs--; return rnd(xs * 3 + 1, Y0 * 5 + 2) < 0.45; }
-    // a pit (TASKS 374): black below the floor; along its far edge the wall it drops down, the room's own masonry darkening into
-    // the dark over a cell and a half, a pale lip where the floor above breaks off over it; a dark edge on the other three sides
-    function plainPits() {
+    function masonry() {
+      for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
+        const v = c(x, y);
+        // an accent zone keeps its own stone, near grey and dark (as dark as the tint it lost made it): the colour proper is its hearths'
+        // light and the fill, which fades out past the doorway
+        // the town's earth repeats every 7 cells: its art pixel ≈2 px like the hero's (TASKS 1030; the old texture's was 4.5)
+        if (v === 1 && m.town) { const pv = TOWN_PAVE(m).has(y * m.W + x); tile(pv ? B.pave : B.floor, x, y, { grade: [1, pv ? PAVE_K : B.floorG || 0.96, 0, 1], tint: [1, 1, 1, 1] }, pv ? PAVE_TS : 224, pv ? paveAt : undefined); }
+        else if (v === 1 && GALLERY.has(y * m.W + x)) tile(GALLERY_FLOOR.floor, x, y, { grade: [1, 1.02, 0, 1], tint: [...GALLERY_FLOOR.tint, 1] }, 192);   // on the wall bricks' scale: at the floor's own 288 the slabs read 1.5 times too big (TASKS 1680)
+        else if (v === 1 || v === 3) { const z = zoneAt(m, x, y), Z = D.BIOMES[z]; tile(Z.floor, x, y, { grade: [z === m.biome ? 1 : 0.25, 0.96 * (z === m.biome ? 1 : 0.55 * (Z.dim || 1)), 0, 1], tint: [...Z.tint, z === m.biome ? 1 : 0.35] }); }
+        else if (v === 0 && (c(x, y + 1) !== 0 || (c(x, y + 2) !== 0 && c(x, y + 2) !== undefined))) tile(m.town && wallRun(x, y) ? B.wall + '_b' : B.wall, x, y, { grade: m.town ? [0.9, B.wallG[1] * (0.78 + 0.42 * rnd(x * 5 + 1, y * 9 + 4)), 0, 1.05] : [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, TSW);
+        else if (v === 0 && RD[y * m.W + x] <= 10 && m.town) townTop(x, y);
+        else if (v === 0 && RD[y * m.W + x] <= 3) tile(B.top, x, y, { grade: [0.55, TOP_LIFT, 0, 1], tint: topTint(B) }, TST);
+      }
+      // a pit (TASKS 374): black below the floor; along its far edge the wall it drops down, the room's own masonry darkening into
+      // the dark over a cell and a half, a pale lip where the floor above breaks off over it; a dark edge on the other three sides
       for (const k of PIT) { const x = k % m.W, y = Math.floor(k / m.W), X = x * TILE, Y = y * TILE;
         dark(X, Y, TILE, TILE, 1);
         if (c(x, y - 1) !== 7) { tile(B.wall, x, y, { grade: B.wallG || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, TSW); for (let q = 0; q < 8; q++) dark(X, Y + q * 4, TILE, 4, q * 0.08); }
@@ -296,38 +128,7 @@
         if (c(x, y - 1) !== 7) lip(X, Y - 2, TILE, 2, 0.6, 0.5);
         if (c(x, y + 1) !== 7) lip(X, Y + TILE, TILE, 4, 0.02, 0.55);
         if (c(x - 1, y) !== 7) lip(X - 2, Y, 2, TILE, 0.02, 0.5);
-        if (c(x + 1, y) !== 7) lip(X + TILE, Y, 2, TILE, 0.02, 0.5); } }
-    // a look's drop (data_looks.js `chasm`): its dark, the look's wall going down into it on the far side and the dark closing over
-    // it, a dark rim where the floor breaks off on every side
-    function lookPits(CH) { const g = B.wallGrade, wallU = { grade: [g[0], g[1] * CH.wallK, g[2], g[3]], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, [rimCol, rimW, rimA] = CH.rim;
-      for (const k of PIT) { const x = k % m.W, y = Math.floor(k / m.W), X = x * TILE, Y = y * TILE;
-        L.solid(X, Y, TILE, TILE, CH.depth);
-        if (c(x, y - 1) === 7) continue;
-        tile(B.wall, x, y, wallU, TSW);
-        for (let q = 0; q < TILE / PIT_STEP; q++) L.solid(X, Y + q * PIT_STEP, TILE, PIT_STEP, CH.depth, 0, 0, 0, Math.min(1, (q + 1) * PIT_STEP / CH.fall)); }
-      for (const k of PIT) { const x = k % m.W, y = Math.floor(k / m.W), X = x * TILE, Y = y * TILE, rim = (rx, ry, w, h) => L.solid(rx, ry, w, h, rimCol, 0, 0, 0, rimA);
-        if (c(x, y - 1) !== 7) rim(X, Y, TILE, rimW);
-        if (c(x, y + 1) !== 7) rim(X, Y + TILE - rimW, TILE, rimW);
-        if (c(x - 1, y) !== 7) rim(X, Y, rimW, TILE);
-        if (c(x + 1, y) !== 7) rim(X + TILE - rimW, Y, rimW, TILE); } }
-    function masonry() {
-      for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
-        const v = c(x, y), slanted = SLANT.stack.get(y * m.W + x);
-        if (SLANT.spill.has(y * m.W + x)) continue;
-        if (slanted) { if (slanted.back ? y >= slanted.row - slanted.cut : y < slanted.row + slanted.cut) floorCell(x, y); continue; }
-        // an accent zone keeps its own stone, near grey and dark (as dark as the tint it lost made it): the colour proper is its hearths'
-        // light and the fill, which fades out past the doorway
-        // the town's earth repeats every 7 cells: its art pixel ≈2 px like the hero's (TASKS 1030; the old texture's was 4.5)
-        if (v === 1 && m.town) { const pv = TOWN_PAVE(m).has(y * m.W + x); tile(pv ? B.pave : B.floor, x, y, { grade: [1, pv ? PAVE_K : B.floorG || 0.96, 0, 1], tint: [1, 1, 1, 1] }, pv ? PAVE_TS : 224, pv ? paveAt : undefined); }
-        else if (v === 1 && GALLERY.has(y * m.W + x)) tile(GALLERY_FLOOR.floor, x, y, { grade: [1, 1.02, 0, 1], tint: [...GALLERY_FLOOR.tint, 1] }, 192);   // on the wall bricks' scale: at the floor's own 288 the slabs read 1.5 times too big (TASKS 1680)
-        else if (v === 1 || v === 3) floorCell(x, y);
-        else if (v === 0 && (c(x, y + 1) !== 0 || (c(x, y + 2) !== 0 && c(x, y + 2) !== undefined))) tile(m.town && wallRun(x, y) ? B.wall + '_b' : B.wall, x, y, { grade: m.town ? [0.9, B.wallG[1] * (0.78 + 0.42 * rnd(x * 5 + 1, y * 9 + 4)), 0, 1.05] : B.wallGrade || [0.9, 1.05, 0, 1.05], tint: [B.tint[0], B.tint[1], B.tint[2], 1] }, TSW);
-        else if (v === 0 && RD[y * m.W + x] <= 10 && m.town) townTop(x, y);
-        else if (v === 0 && RIM.has(y * m.W + x)) { if (CAPPED) capCell(x, y); else rimStrip(x, y); }
-        else if (v === 0 && RD[y * m.W + x] <= topReach(LK)) capCell(x, y);
-      }
-      SLANT.columns.forEach(slantColumn);
-      if (LK.chasm) lookPits(LK.chasm); else plainPits();
+        if (c(x + 1, y) !== 7) lip(X + TILE, Y, 2, TILE, 0.02, 0.5); }
       // an accent zone's stone thins out over the cells past its doorway in 8 px steps, so the threshold has no hard line
       for (const r of m.rooms) if (r.zone) { const Z = D.BIOMES[r.zone], q = TILE / 4;
         for (let y = r.y - 3; y < r.y + r.h + 3; y++) for (let x = r.x - 3; x < r.x + r.w + 3; x++) { if (c(x, y) !== 1 || zoneAt(m, x, y) !== m.biome) continue;
@@ -338,20 +139,17 @@
       // contact darkening, rims, edges
       for (let y = 0; y < m.H; y++) for (let x = 0; x < m.W; x++) {
         const v = c(x, y), X = x * TILE, Y = y * TILE;
-        if (SLANT.stack.has(y * m.W + x) || SLANT.spill.has(y * m.W + x)) continue;
         if (v === 1) {
           // contact shadow at the wall's foot as a soft ramp (hard-edged bands read as stray stripes)
-          if (c(x, y - 1) === 0 && !SLANT.foot.has(y * m.W + x)) for (let k = 0; k < 6; k++) dark(X, Y, TILE, 14 - k * 2.2, 0.09);
+          if (c(x, y - 1) === 0) for (let k = 0; k < 6; k++) dark(X, Y, TILE, 14 - k * 2.2, 0.09);
           if (c(x - 1, y) === 0) for (let k = 0; k < 4; k++) dark(X, Y, 8 - k * 1.8, TILE, 0.08);
           if (c(x + 1, y) === 0) for (let k = 0; k < 4; k++) dark(X + TILE - 8 + k * 1.8, Y, 8 - k * 1.8, TILE, 0.08);
           if (c(x, y + 1) === 0) for (let k = 0; k < 3; k++) dark(X, Y + TILE - 6 + k * 2, TILE, 6 - k * 2, 0.08);
         } else if (v === 0) {
           // walls stand two cells tall (the reference's 3/4 faces): the lower face sits on the floor, the upper one carries the lip
           const face = c(x, y + 1) !== 0, face2 = !face && c(x, y + 2) !== 0;
-          // a face's side is marked dark where the wall ends beside it, and at every cell where the look's wall is laid in blocks
-          const faceEdge = (i) => c(x + i, y) === 1 || (LK.faceJoints && c(x + i, y + 1) === 1);
           if (face) { dark(X, Y + TILE - 4, TILE, 4, 0.5); for (let k = 0; k < 4; k++) dark(X, Y + TILE - 14 + k * 2.5, TILE, 14 - k * 2.5, 0.06);
-            if (faceEdge(-1)) dark(X, Y, 3, TILE, 0.7); if (faceEdge(1)) dark(X + TILE - 3, Y, 3, TILE, 0.7); }
+            if (c(x - 1, y) === 1 || c(x - 1, y + 1) === 1) dark(X, Y, 3, TILE, 0.7); if (c(x + 1, y) === 1 || c(x + 1, y + 1) === 1) dark(X + TILE - 3, Y, 3, TILE, 0.7); }
           if (face2) { dark(X, Y, TILE, 3, 0.75); L.solid(X, Y + 3, TILE, 1, [0.5, 0.45, 0.42], 0, 0, 0, 0.35);
             // the town's ruins catch the light on their top course (the concept's slate edge, #81676f)
             if (m.town) { L.solid(X, Y + 3, TILE, 2, [0.51, 0.4, 0.44], 0, 0, 0, 0.85); L.solid(X, Y + 5, TILE, 2, [0.37, 0.29, 0.33], 0, 0, 0, 0.6); }
@@ -364,7 +162,6 @@
         }
       }
     }
-    SLANT.columns.filter((column) => column.back).forEach(slantMarks);
     // large-scale variation without a grid: soft overlapping blobs (never per-cell steps, which read as dashed stripes)
     for (let i = 0; i < m.W * m.H / 18; i++) { const x = rnd(i, 7.7) * m.W, y = rnd(i, 8.8) * m.H; if (c(Math.floor(x), Math.floor(y)) !== 1) continue;
       L.puff(x * TILE, y * TILE, 60 + 70 * rnd(i, 9.9), [0.02, 0.015, 0.015], 0.10 + 0.1 * rnd(i, 6.6), i + 0.5); }
@@ -377,9 +174,7 @@
     // painted floor decals: cracks, grime, moss, blood, coins, bones, webs…
     // (TASKS 2138: a tuft lay over the adit's bend; a decal reaching onto the track is left out where it is drawn, the map keeps it)
     const onRails = m.town ? railNear(railPts(m)) : () => false;
-    // (a look's decals come in batches: a name with no painting in the manifest yet is left out, the map keeps it)
-    for (const d of m.decals || []) { if (!window.ASSETS[d.n] || SIM.Q.hidden(m, d) || onRails(d.x, d.y, 20 * d.s * RAIL_CLEAR)) continue; const [w, h] = decalSize(d); L.sprite(d.n, d.x - w / 2, d.y - h / 2, { w, h, flip: !!d.f, u: { alpha: d.n === 'dc_web' ? 0.7 : 0.92 } }); }
-    if (!CAPPED) rimTrims();
+    for (const d of m.decals || []) { if (SIM.Q.hidden(m, d) || onRails(d.x, d.y, 20 * d.s * RAIL_CLEAR)) continue; const [w0, h0] = SZ(d.n), k = 40 * d.s / Math.max(w0, h0); L.sprite(d.n, d.x - w0 * k / 2, d.y - h0 * k / 2, { w: w0 * k, h: h0 * k, flip: !!d.f, u: { alpha: d.n === 'dc_web' ? 0.7 : 0.92 } }); }
     // stains and scorch marks scattered on the floor
     for (let i = 0; i < m.W * m.H / 40; i++) { const x = Math.floor(rnd(i, m.seed % 97) * m.W), y = Math.floor(rnd(i + 0.5, m.seed % 89) * m.H);
       if (c(x, y) !== 1) continue; const wall = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i2, j2]) => c(x + i2, y + j2) !== 1 && c(x + i2, y + j2) !== 3), r = Math.min(wall ? 12 : 99, 8 + 14 * rnd(i, 3));   // a stain by a wall stays off it
@@ -408,8 +203,7 @@
         for (let q = 0; q < 5; q++) { const y0 = foot + q * 8; if (c(x, Math.floor(y0 / TILE)) === 0) break; dark(X, y0, TILE, 8, [0.72, 0.52, 0.36, 0.22, 0.1][q]); } } }
     // wall decor: banners hang on the wall faces
     // (a plain banner hangs in the Y band: struck, it swings)
-    // (a look's wall details come in batches too: one with no painting yet is left out)
-    for (const d of m.decor) if (d.wall && window.ASSETS[d.n] && d.n !== 'banner' && d.n !== 'shop_sign' && d.secret === undefined && !SIM.Q.hidden(m, d)) { const [w, h] = SZ(d.n); L.sprite(d.n, d.x - w / 2, d.y - h + 8 + slantLift(m, d.x, d.y - TILE / 2), { w, h }); }
+    for (const d of m.decor) if (d.wall && d.n !== 'banner' && d.n !== 'shop_sign' && d.secret === undefined && !SIM.Q.hidden(m, d)) { const [w, h] = SZ(d.n); L.sprite(d.n, d.x - w / 2, d.y - h + 8, { w, h }); }
     G.clip(null); G.bind(null);
   }
   // the fog's edge fades over ~2 cells instead of cutting along the grid; the fade spreads into rock but never onto unseen floor,
@@ -526,15 +320,8 @@
   const veinTex = (m) => { const d = rockDist(m); return maskTex(m, 'veins', (x, y) => x >= 0 && y >= 0 && x < m.W && y < m.H && d[y * m.W + x] <= 5, null, 2, 11); };
   // the dry crossings are stepping stones laid in the stream: the water runs on under them (TASKS 230)
   // a cave's deep water (cell 6) and the bridges over it are water too, and deep water has a mask of its own (TASKS 302)
-  // a look's drop (its pits, the decks over its rifts) is no water: the look draws it as a hole in the floor (lookPits)
-  const DROPS = new WeakMap(), dropCells = (m) => { let d = DROPS.get(m); if (!d) DROPS.set(m, d = new Set(SCX.drawnLook(m).chasm ? [...(m.pits || []), ...(m.chasmUnder || [])] : [])); return d; };
-  const deepAt = (m, x, y) => SIM.Q.cell(m, x, y) === 6 && !dropCells(m).has(y * m.W + x);
-  const waterTex = (m) => { const w = new Set((m.water || []).concat(m.waterBridges || [], (m.crossings || []).flatMap((c) => c.cells))), drop = dropCells(m);
-    return maskTex(m, 'water', (x, y) => !drop.has(y * m.W + x) && (w.has(y * m.W + x) || SIM.Q.cell(m, x, y) === 6), (x, y) => FLOW[m.waterFlow?.[y * m.W + x]] || [0, 0], 1); };
-  const deepTex = (m) => maskTex(m, 'deep', (x, y) => deepAt(m, x, y), null, 1);
-  // the dry floor a cell round the deep water, where a look's water leaves its wet band (LOOK_WATER)
-  const bankTex = (m) => { const wet = SIM.Q.waterSet(m), deep = (x, y) => deepAt(m, x, y);
-    return maskTex(m, 'bank', (x, y) => { if (deep(x, y) || wet.has(y * m.W + x)) return false; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (deep(x + i, y + j)) return true; return false; }, null, 1, 1); };
+  const waterTex = (m) => { const w = new Set((m.water || []).concat(m.waterBridges || [], (m.crossings || []).flatMap((c) => c.cells))); return maskTex(m, 'water', (x, y) => w.has(y * m.W + x) || SIM.Q.cell(m, x, y) === 6, (x, y) => FLOW[m.waterFlow?.[y * m.W + x]] || [0, 0], 1); };
+  const deepTex = (m) => maskTex(m, 'deep', (x, y) => SIM.Q.cell(m, x, y) === 6, null, 1);
   const SRC_KIND = { waterfall: 0, breach: 1, spring: 2 }, SRC_DIR = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
   // a cave's open cells (floor, water, doors, found secrets) for its rock outline (CAVE)
   const openTex = (m) => { const hid = SIM.Q.secretMask(m), ch = chasmUnder(m); return maskTex(m, 'open', (x, y) => { const v = SIM.Q.cell(m, x, y); return v !== 0 && v !== 4 && !hid.has(y * m.W + x) && !ch.has(y * m.W + x); }, null, 1); };
@@ -542,12 +329,6 @@
   // cells of rock from the nearest floor or wall face (a top wall's two face cells count as open): the masonry is a rim of two
   // cells around the rooms, the third fades, and the abyss shows past it, so rooms read by their silhouette as in the reference
   const RDIST = { key: '', d: null };
-  // how many cells of rock the wall tops are laid out to: a look's band, or the old mass
-  const topReach = (LK) => (LK.wallBand ? LK.wallBand.reach : D.WALL_MASS_REACH);
-  // where the rock fades into the abyss, in cells of rock: past the old mass's first row whatever it lays, right past a band's last
-  // (the town's ruins stand far out in their dark yard)
-  const MASS_FADE = [1.25, 2.15], BAND_FADE = [0.25, 1.15], TOWN_FADE = [5.25, 7.15];
-  const voidFade = (m, LK) => (m.town ? TOWN_FADE : LK.wallBand ? BAND_FADE.map((d) => LK.wallBand.reach + d) : MASS_FADE);
   function rockDist(m) {
     const key = mapKey(m); if (RDIST.key === key) return RDIST.d; RDIST.key = key;
     const hid = SIM.Q.secretMask(m), W = m.W, H = m.H, d = new Float32Array(W * H).fill(99), open = (x, y) => y < H && m.cells[y * W + x] !== 0 && m.cells[y * W + x] !== 4 && !hid.has(y * W + x);
@@ -558,17 +339,14 @@
   }
   function voidTex(m) {
     const key = mapKey(m); if (VOID.key === key) return VOID.rec; VOID.key = key;
-    const W = m.W, H = m.H, d = rockDist(m), LK = SCX.drawnLook(m), fade = voidFade(m, LK), grid = voidGrid(LK), K = TILE / grid, { spill, past } = slantsOf(m);
-    const cv = VOID.cv || (VOID.cv = G.canvas()); cv.width = W * K; cv.height = H * K; const g = cv.getContext('2d', { willReadFrequently: true }), im = g.createImageData(W * K, H * K);
+    const W = m.W, H = m.H, d = rockDist(m);
+    const cv = VOID.cv || (VOID.cv = G.canvas()); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true }), im = g.createImageData(W, H);
     // a lavafall's rock stays in sight up to the map's top row: its face and the pool it pours from stand there (TASKS 452)
     const fallRock = new Set(); if (m.cliff) for (const f of fallsOf(m)) if (f.h) for (let y = Math.max(1, Math.floor((f.y - f.h - 80) / TILE)); y <= f.wallY; y++) for (let x = Math.floor((f.x - f.z - 8) / TILE); x <= Math.floor((f.x + f.z + 8) / TILE); x++) fallRock.add(y * W + x);
-    for (let i = 0; i < W * H; i++) { const x = i % W, y = Math.floor(i / W), e = Math.min(x, y, W - 1 - x, H - 1 - y), beyond = past.get(i);
-      const v = fallRock.has(i) || spill.has(i) ? 0 : Math.round(255 * Math.max(SS(fade[0], fade[1], d[i]), 1 - SS(0, 2.5, e)));
-      for (let j = 0; j < K; j++) for (let u = 0; u < K; u++) { const t = ((y * K + j) * W * K + x * K + u) * 4, X = (x * K + u + 0.5) * grid, Y = (y * K + j + 0.5) * grid;
-        im.data[t] = im.data[t + 1] = im.data[t + 2] = beyond && beyond(X, Y) ? 255 : v; im.data[t + 3] = 255; } }
+    for (let i = 0; i < W * H; i++) { const x = i % W, y = Math.floor(i / W), e = Math.min(x, y, W - 1 - x, H - 1 - y), v = fallRock.has(i) ? 0 : Math.round(255 * Math.max(m.town ? SS(5.25, 7.15, d[i]) : SS(1.25, 2.15, d[i]), 1 - SS(0, 2.5, e))); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
     g.putImageData(im, 0, 0);
     if (!VOID.rec) VOID.rec = G.canvasTex('void', cv);
-    else { G.canvasUpdate(VOID.rec, cv); VOID.rec.w = cv.width; VOID.rec.h = cv.height; }
+    else { G.canvasUpdate(VOID.rec, cv); }
     return VOID.rec;
   }
   function seenTex(R) {
@@ -620,7 +398,6 @@
   }
 
   Object.assign(SCX, {
-    ARCH, archNear, archWalk, TOP_LIFT, topTint, topUniforms, TOWN_LIGHT, TOWN_FACE, railPts, bake, lavaUnder, lavaTex, surgeTex, surgeBox, lavaGlowTex, swimTex, fallU, cliffTex, lavaNearTex,
-    crustTex, topTex, veinTex, waterTex, deepTex, bankTex, dropCells, SRC_KIND, SRC_DIR, openTex, voidTex, voidGrid, slantLift, torchY, wallUniforms, seenTex, spellFloor,
-    capCourses: (m) => slantsOf(m).caps });
+    ARCH, archNear, archWalk, TOP_LIFT, topTint, TOWN_LIGHT, TOWN_FACE, railPts, bake, lavaUnder, lavaTex, surgeTex, surgeBox, lavaGlowTex, swimTex, fallU, cliffTex, lavaNearTex,
+    crustTex, topTex, veinTex, waterTex, deepTex, SRC_KIND, SRC_DIR, openTex, voidTex, seenTex, spellFloor });
 })(typeof window !== 'undefined' ? window : globalThis);

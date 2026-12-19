@@ -19,8 +19,6 @@
   const blockPush = (m, k) => { m.block.push(k); touch(m); };
   const blockOnce = (m, k) => { if (!m.block.includes(k)) blockPush(m, k); };
   const blockDrop = (m, ...ks) => { m.block = m.block.filter((b) => !ks.includes(b)); touch(m); };
-  // one claim on each cell let go: a cell two things stood on stays blocked by the other
-  const blockLift = (m, ...ks) => { for (const k of ks) { const i = m.block.indexOf(k); if (i >= 0) m.block.splice(i, 1); } touch(m); };
   const addWater = (m, ks) => { m.water.push(...ks); touch(m); };
   const dropWater = (m, ks) => { const gone = new Set(ks); m.water = m.water.filter((k) => !gone.has(k)); touch(m); };
   // a lock opens without its door's cells changing: a monster passes a door whose lock is open, so the flow fields change with it
@@ -44,6 +42,6 @@
     const entry = { rev: rev(m), crossings: m.crossings, stones, deckCells }; DECKS.set(m, entry); return entry; };
   const crossingOnStones = (m, c) => deckKinds(m).stones.has(c);
   const deckAt = (m, cell) => deckKinds(m).deckCells.has(cell);
-  const mapw = { rev, touch, touchCells, setCell, fillCells, blockPush, blockOnce, blockDrop, blockLift, addWater, dropWater, unlatch, put };
+  const mapw = { rev, touch, touchCells, setCell, fillCells, blockPush, blockOnce, blockDrop, addWater, dropWater, unlatch, put };
   Object.assign(SIMX, { mapw, rev, cellsRev, waterSet, crossingOnStones, deckAt, keyOf, revKey, cellsKey });
 })(typeof window !== 'undefined' ? window : globalThis);
