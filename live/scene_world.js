@@ -718,9 +718,9 @@
     // the captive (TASKS 366): the story captives' cage (1328) with a wayfarer in it, the townsfolk rig (his own art is TASKS 2025);
     // unlocked, the cage stands open and he walks behind the hero, crouched while monsters are about; gone once home or fled
     for (const E of R.events || []) { if (E.id !== 'captive') continue; const P = D.EVENTS.pool.captive, open = E.st !== 'idle';
-      if (vis(E.x, E.y)) { const X = sx(E.x), Y0 = sy(E.y) + 14, look = h.x < E.x ? -1 : 1;
+      if (vis(E.x, E.y)) { const X = sx(E.x), Y0 = sy(E.y) + P.foot, look = h.x < E.x ? -1 : 1;
         if (!open) drawFolkRig({ i: 95, y: E.y + 13, dist: 0, vx: 0, vy: 0 }, null, P.rig, X + 5, Y0 - 6, 64, look, GT, Y, {});
-        Y.push([E.y + 14, () => { L.shadow(X, Y0 + 2, 58, 12, 0.45); drawProp(open ? 'cage_big_open' : 'cage_big', X, Y0, { dy: open ? 8 : 0 }); }]); }
+        Y.push([E.y + P.foot, () => { L.shadow(X, Y0 + 2, 58, 12, 0.45); drawProp(open ? 'cage_big_open' : 'cage_big', X, Y0, { dy: open ? 8 : 0 }); }]); }
       if (E.st === 'on' && vis(E.px, E.py)) { const sp = Math.hypot(E.vx, E.vy), face = sp > 8 ? (E.vx < 0 ? -1 : 1) : h.x < E.px ? -1 : 1, scared = sp < 8 && R.en.some((e) => e.deadT < 0 && e.st !== 'idle' && e.st !== 'home' && Math.hypot(e.x - E.px, e.y - E.py) < P.fear);
         drawFolkRig({ i: 95, y: E.py, dist: E.dist, vx: E.vx, vy: E.vy }, null, P.rig, sx(E.px), sy(E.py), 64, face, GT, Y, { crouch: scared ? 12 : 0, headR: scared ? 0.12 : 0 }); } }
     // the library (TASKS 368): the enchanter's lectern with its book open and a warm glow on the pages until it is read; read, the glow

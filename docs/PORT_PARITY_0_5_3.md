@@ -756,6 +756,18 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] тестовый забег после смерти или победы даёт журнал с `end.test = 1`, кнопка журнала активна
 - [ ] тестовый забег не меняет `meta.runs/wins/deaths/best/stats`
 
+## 49. Лут за клеткой пленника сдвигается, как за любой вещью
+
+**Что делает JS.** Клетка пленника (событие `captive`) — коробка картинки для лута, как у вещей (`propBoxes` в `live/sim_items.js`): закрытая `cage_big`, открытая `cage_big_open`, нога клетки на `foot` 14 view px ниже точки события (новое поле `D.EVENTS.pool.captive.foot`, его читает и сцена, `live/scene_world.js`). Размеры в `PROP_W` и `PROP_H` (`live/data_world.js`): `cage_big` 110 × 104, `cage_big_open` 109 × 112. Выпавший за прутья предмет сдвигается на видную клетку, как от любой вещи; `DROP_REST` 4 → 5, лут старых сохранений проверяется заново.
+
+**Где.** `live/sim_items.js` (`propBoxes`, `DROP_REST`), `live/scene_world.js`, `live/data_world.js` (`PROP_W`, `PROP_H`, `captive.foot`), `live/sim_checks_events.js` (`captivePlayCheck`).
+
+**Проверка JS.** `captivePlayCheck`: точка пленника лежит за картинкой его клетки, закрытой и открытой.
+
+**Учесть.** Порт считает клетку пленника коробкой картинки для лута, закрытую и открытую.
+
+- [ ] клетка пленника — коробка картинки для выпавшего лута
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
