@@ -1,0 +1,60 @@
+[
+ {
+  "name": "wall_gl_tex",
+  "prompt": "art/prompts/wall_gl_tex.txt",
+  "ref": [
+   "art/prompts/crop_gl_blocks.png=a crop of the approved glacier concept: take only the material in it, its shapes, sizes, grain and palette; ignore its light and anything that is not that material"
+  ],
+  "size": "1024x1024",
+  "alpha": "auto",
+  "out_dir": "frames/d_art2/gen2"
+ },
+ {
+  "name": "dc_snowdrift_gl_a",
+  "prompt": "art/prompts/dc_snowdrift_gl_a.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the material named in the prompt, its shapes, grain and palette; ignore its light, its glow, its scale, its layout and everything else",
+   "art/prompts/crop_gl_footsnow.png=a close crop of the same glacier concept: the packed snow lying at the foot of a wall; copy only the snow's flat granular crust, broken edge and scattered flakes, not the wall, the straw or the barrels"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true,
+  "out_dir": "frames/d_art2/gen2"
+ },
+ {
+  "name": "dc_snowbank_gl_a",
+  "prompt": "art/prompts/dc_snowbank_gl_a.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the material named in the prompt, its shapes, grain and palette; ignore its light, its glow, its scale, its layout and everything else",
+   "art/prompts/crop_gl_footsnow.png=a close crop of the same glacier concept: the packed snow lying at the foot of a wall; copy only the snow's flat granular crust, broken edge and scattered flakes, not the wall, the straw or the barrels"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true,
+  "out_dir": "frames/d_art2/gen2"
+ },
+ {
+  "name": "dc_snowbank_gl_b",
+  "prompt": "art/prompts/dc_snowbank_gl_b.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the material named in the prompt, its shapes, grain and palette; ignore its light, its glow, its scale, its layout and everything else",
+   "art/prompts/crop_gl_footsnow.png=a close crop of the same glacier concept: the packed snow lying at the foot of a wall; copy only the snow's flat granular crust, broken edge and scattered flakes, not the wall, the straw or the barrels"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true,
+  "out_dir": "frames/d_art2/gen2"
+ },
+ {
+  "name": "dc_snowbank_gl_c",
+  "prompt": "art/prompts/dc_snowbank_gl_c.txt",
+  "ref": [
+   "study/refs/ref_floor_glacier.png=the approved glacier concept frame (1536x1024): take only the material named in the prompt, its shapes, grain and palette; ignore its light, its glow, its scale, its layout and everything else",
+   "art/prompts/crop_gl_footsnow.png=a close crop of the same glacier concept: the packed snow lying at the foot of a wall; copy only the snow's flat granular crust, broken edge and scattered flakes, not the wall, the straw or the barrels"
+  ],
+  "size": "1536x1024",
+  "alpha": "auto",
+  "pixel": true,
+  "out_dir": "frames/d_art2/gen2"
+ }
+]
