@@ -901,4 +901,23 @@
     return out;
   }
   SIMX.checks.add('trapSpringCheck', trapSpringCheck);
+
+  // a hero a charge, a dash or a knock-back sets down in a seam between prop bodies, where their shoves cancel, gets out: every seam of
+  // these floors has a spot clear of the props to be set on, and in the play step he stands clear of them after one tick
+  const SEAM_PROBE = { step: 4, shoves: 120, lavaOk: true }, SEAM_SEEDS = [1, 2, 3], SEAM_FLOORS = 4, SEAM_MODES = ['campaign', 'cave', 'magma'];
+  const QUIET = { px: 960, py: 540, keys: [] };
+  function propSeamCheck() {
+    const out = [], r = K.R, tile = (v) => (v / TILE).toFixed(1);
+    for (const mode of SEAM_MODES) { let tried = 0;
+      for (const sd of SEAM_SEEDS) for (let f = 1; f <= SEAM_FLOORS; f++) { const S = spawn(0, {}); S.run = newRun(S, mode, sd); if (f > 1) enterFloor(S, S.run, f); S.screen = 'play';
+        const R = S.run, m = R.map, sol = solids(R), seams = SIMX.propSeams(m, sol, r, SEAM_PROBE), tag = `seams: ${mode} ${sd}/${f}`;
+        for (const seam of seams) { const o = { ...seam }, fits = (x, y) => !boxHit(m, x, y, r, undefined, true) && losClear(m, seam.x, seam.y, x, y);
+          if (!SIMX.propEscape(o, r, sol, fits)) out.push(`${tag}: no way out of the props at (${tile(seam.x)}, ${tile(seam.y)})`); }
+        const seam = seams[0]; if (!seam || tried) continue; tried++;
+        const h = R.hero; [h.x, h.y] = [seam.x, seam.y]; h.vx = h.vy = 0; h.dashT = -9; R.en = []; step(S, QUIET);
+        if (SIMX.trappedInProps(h.x, h.y, r, solids(R), (x, y) => !boxHit(m, x, y, r, undefined, true))) out.push(`${tag}: the hero set in a seam at (${tile(seam.x)}, ${tile(seam.y)}) is still in the props after a step`); }
+      if (!tried) out.push(`seams: no seam between props on ${SEAM_SEEDS.length} seeds of the ${mode} run, the check proves nothing`); }
+    return out;
+  }
+  SIMX.checks.add('propSeamCheck', propSeamCheck, { slow: true });
 })(typeof window !== 'undefined' ? window : globalThis);
