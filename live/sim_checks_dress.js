@@ -18,9 +18,11 @@
   const footCell = (m, d) => cellAt(m, d.x, d.y - 1);
   const rockAt = (m, x, y) => x < 0 || y < 0 || x >= m.W || y >= m.H || m.cells[y * m.W + x] === 0;
   const mean = (list) => list.reduce((a, v) => a + v, 0) / Math.max(1, list.length);
-  const setNames = (P) => new Set([...(P.set || []).flatMap((e) => e.n), ...(P.litter || [])]);
-  const midNames = (P) => new Set((P.set || []).filter((e) => e.mid).flatMap((e) => e.n));
-  const ALL_SET = new Set(Object.values(D.ROOM_PLANS).flatMap((P) => [...setNames(P)]));
+  // a hall's entries: its boss hall's set, or every piece of its look's set-pieces for its plan (data_looks.js planEntries)
+  const entriesOf = (L, r, P) => (P.set && r.type === 'boss' ? P.set : D.planEntries(L, r.plan));
+  const setNames = (entries, P) => new Set([...entries.flatMap((e) => e.n), ...(P.litter || [])]);
+  const midNames = (entries) => new Set(entries.filter((e) => e.mid).flatMap((e) => e.n));
+  const ALL_SET = new Set([...Object.values(D.ROOM_PLANS).flatMap((P) => [...setNames(P.set || [], P)]), ...Object.values(D.FLOOR_LOOKS).flatMap((L) => D.setPiecesOf(L).flatMap((S) => S.pieces.flatMap((e) => e.n)))]);
   // what a look may draw in its biome's own painting: the dead's bones and lit candles every floor shares, and its shop's wares and sign
   const SHARED_PAINTINGS = new Set(['bones', 'candles', 'shop_sign']);
 
@@ -43,11 +45,11 @@
         else if (d.solid && !block.has(c)) out.push(`${tag}: ${d.n} leaves the floor under its width at ${c % m.W},${Math.floor(c / m.W)} unblocked`); } }
     // (a boss's hall is laid to its look's hall, data_looks.js bossHalls)
     const planOf = (r) => (r.type === 'boss' && D.bossHallOf(D.floorLookOf(m), m.bossType)) || D.ROOM_PLANS[r.plan];
-    for (const r of m.rooms) { const P = planOf(r); if (!P || r.type === 'shop' || r.type === 'secret') continue; const inMid = middleOf(DR, r), mid = midNames(P);
+    for (const r of m.rooms) { const P = planOf(r); if (!P || r.type === 'shop' || r.type === 'secret') continue; const inMid = middleOf(DR, r), entries = entriesOf(D.floorLookOf(m), r, P), mid = midNames(entries), names = setNames(entries, P);
       for (const d of m.decals) { const k = cellAt(m, d.x, d.y), x = k % m.W, y = Math.floor(k / m.W);
         if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h && inMid(x, y) && !DR.material.includes(d.n) && !mid.has(d.n)) out.push(`${tag}: ${d.n} lies in the clear middle of room ${r.id}`); }
       for (const d of m.decor) { const k = footCell(m, d), x = k % m.W, y = Math.floor(k / m.W);
-        if (d.r === r.id && d.solid && setNames(P).has(d.n) && !mid.has(d.n) && inMid(x, y)) out.push(`${tag}: ${d.n} stands in the clear middle of room ${r.id}`); } }
+        if (d.r === r.id && d.solid && names.has(d.n) && !mid.has(d.n) && inMid(x, y)) out.push(`${tag}: ${d.n} stands in the clear middle of room ${r.id}`); } }
     for (const [n, rule] of Object.entries(DR.litter.by || {})) for (const r of m.rooms) { const mine = m.decor.filter((d) => d.r === r.id && d.n === n && !d.wall);
       if (mine.length > rule.most) out.push(`${tag}: room ${r.id} lays ${mine.length} of ${n}, more than ${rule.most}`);
       const reach = (d) => (DR.litter.reach + (d.span || 0) + 1) * TILE;

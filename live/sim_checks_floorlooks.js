@@ -148,19 +148,20 @@
     if (!tried) out.push(`seams: no seam between props on ${SEEDS.length} seeds of the looks run, the check proves nothing`);
   }
 
-  // a hall's set piece leaves it room: in every stretch a plan furnished (dungeon_fill.js partsOf) an entry with `least` stands only on at
-  // least that much dry floor, and the hero's body fits on HALL_FREE_SHARE of its dry cells at the least
+  // a hall's set-pieces leave it room: a set-piece with `least` stands only in a hall of at least that much dry floor, and in every
+  // stretch a plan furnished (dungeon_fill.js partsOf) the hero's body fits on HALL_FREE_SHARE of its dry cells at the least
   const HALL_FREE_SHARE = 0.74;
   function hallRoomCheck(out) {
     const r = SIMX.K.R, T = SIMX.TILE;
     for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const m = layFloor(mode, sd, f), wet = new Set(m.water || []), tag = `hall room: ${mode} ${sd}/${f}`;
       const sol = SIMX.solids({ chests: [], pots: [], shrines: [], captives: {}, map: m }), fits = (x, y) => !SIMX.boxHit(m, x, y, r, undefined, true) && !sol.some((s) => SIMX.inSolid(x, y, r, s));
-      for (const room of m.rooms) { const P = D.ROOM_PLANS[room.plan]; if (!P || !P.set || room.type === 'boss') continue;
+      const L = D.floorLookOf(m), setOf = new Map(D.setPiecesOf(L).map((S) => [S.id, S]));
+      for (const room of m.rooms) { if (!D.planEntries(L, room.plan).length || room.type === 'boss') continue; let roomDry = 0;
         for (const [x0, y0, w, h] of room.parts || [[room.x, room.y, room.w, room.h]]) { let dry = 0, free = 0;
           for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const k = y * m.W + x; if (m.cells[k] !== 1 || wet.has(k)) continue; dry++; if (fits((x + 0.5) * T, (y + 0.5) * T)) free++; }
-          const inPart = (d) => d.r === room.id && d.x >= x0 * T && d.x < (x0 + w) * T && d.y >= y0 * T && d.y < (y0 + h) * T;
-          for (const e of P.set.filter((q) => q.least && dry < q.least)) for (const d of m.decor.filter((q) => inPart(q) && e.n.includes(q.n))) out.push(`${tag}: ${d.n} stands in a ${room.plan} stretch of ${dry} dry cells, its entry needs ${e.least}`);
-          if (dry && free / dry < HALL_FREE_SHARE) out.push(`${tag}: a ${room.plan} stretch at (${x0}, ${y0}) leaves the hero ${free} of its ${dry} dry cells, under ${HALL_FREE_SHARE}`); } } }
+          roomDry += dry;
+          if (dry && free / dry < HALL_FREE_SHARE) out.push(`${tag}: a ${room.plan} stretch at (${x0}, ${y0}) leaves the hero ${free} of its ${dry} dry cells, under ${HALL_FREE_SHARE}`); }
+        for (const id of room.sets || []) { const least = (setOf.get(id) || {}).least || 0; if (roomDry < least) out.push(`${tag}: the set-piece ${id} stands in a ${room.plan} hall of ${roomDry} dry cells, it needs ${least}`); } } }
   }
 
   // wading is the floor's own water's (waterFeetOf): ice keeps the pace and kicks up what the floor does, the brick's shallows slow and splash

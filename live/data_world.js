@@ -390,89 +390,28 @@
     gallery: { need: ['statue'], w: 2, back: { n: ['statue'], mode: 'pairs', max: 2 }, stacks: 1, bones: 1 },
     crypt: { need: ['coffin', 'grave'], w: 3, back: { n: ['statue', 'pillar'], mode: 'pairs', max: 1 }, floor: { n: ['coffin', 'grave'], mode: 'rows' }, bones: 2 },
     sanctum: { need: ['crystal'], w: 3, back: { n: ['bookshelf', 'statue'], mode: 'pairs', max: 1 }, floor: { n: ['crystal'], mode: 'pair' } },
-    store: { need: [], w: 2, stacks: 2, table: 0.3, bones: 1, side: 'pot',
-      set: [{ n: ['bench_rb_a', 'bench_rb_b', 'desk_rb_a'], at: 'back', k: [0, 1] }, { n: ['rope_rb', 'bucket_rb', 'stool_rb', 'side_table_rb', 'wicker_flask_rb', 'woodpile_rb'], at: 'wall', k: [2, 4] },
-        { n: ['bottle_crate_rb_a', 'arrows_crate_rb', 'barrel_cradle_rb_b'], at: 'corner', k: [0, 1] },
-        { n: ['bench_gl_a', 'bench_gl_b', 'desk_gl_b'], at: 'back', k: [0, 1] }, { n: ['rope_gl_a', 'rope_gl_b', 'keg_gl_a', 'stool_gl_a', 'frost_crate_gl', 'sacks_gl_b'], at: 'wall', k: [1, 3] },
-        { n: ['arrows_crate_gl', 'barrel_cradle_gl_b'], at: 'corner', k: [0, 1] }, { n: ['dc_strawbed_gl_a', 'dc_strawbed_gl_b', 'dc_strawbed_gl_c'], at: 'wall', k: [0, 1] }],
-      litter: ['dc_rubble_rb_b', 'dc_pebbles_rb', 'dc_rubble_gl_b', 'dc_clods_gl', 'hoop_gl'] },
-    // the red brick halls (a look's props, data_looks.js): none fits a floor whose look has not those props. `floor` mode `center`: one piece at the room's middle;
-    // min: the least [w, h] of a room's box the plan takes. On a dressed floor (dungeon_dress.js) `set` lays the hall's set piece after
-    // the plan's back row and floor: each entry `k` [fewest, most] of `n` (a decal's name lies on the floor), placed `at`: `back` against
+    store: { need: [], w: 2, stacks: 2, table: 0.3, bones: 1, side: 'pot', litter: ['dc_rubble_rb_b', 'dc_pebbles_rb', 'dc_rubble_gl_b', 'dc_clods_gl', 'hoop_gl'] },
+    // the looks' halls (a look's props, data_looks.js): none fits a floor whose look has not those props. min: the least [w, h] of a
+    // room's box the plan takes. A dressed floor (dungeon_dress.js) lays a hall from its look's set-pieces for the plan (data_looks.js
+    // dress.sets), and a boss hall its look's `set`: each entry `k` [fewest, most] of `n` (a decal's name lies on the floor), placed `at`: `back` against
     // the top wall, `wall` by any wall (a list of places: the first that takes it), `corner` in a corner, `row` across the room `depth` rows (1 when unset) in front of the top wall, `mid` at the
-    // middle, `floor` anywhere off the middle, `by` round a piece of `of` (`side` above, below or beside it, within `reach` cells; `snug`
+    // middle, `floor` anywhere off the middle, `by` round a piece of `of` (`side` above, below or beside it, left or right of it, within `reach` cells; `snug`
     // stands close against it, `straight` keeps to its column), `on` over a piece of `of`; `mid` lets a piece into the hall's clear
     // middle, `open` leaves it walked over (not solid). litter: the small things its pieces take round them; pay: the plan's set piece
-    // pays a chest (data_looks.js dress.pay); least: the fewest cells of dry floor in the stretch for the entry to be laid at all (a small
-    // hall keeps its table and benches and leaves out the hearth that would crowd it); no entry's solid piece goes past SET_CROWD
-    guardroom: { need: ['rack_sword_rb_a'], w: 3, min: [7, 5], back: { n: ['rack_sword_rb_a'], mode: 'row', max: 2 }, floor: { n: ['round_table_rb'], mode: 'center' }, stacks: 1, bones: 1,
-      set: [{ n: ['shields_rb'], at: ['back', 'wall'], k: [1, 1] }, { n: ['rack_spear_rb', 'rack_sword_rb_b'], at: 'back', k: [0, 1] }, { n: ['stool_rb'], at: 'by', of: ['round_table_rb'], side: 'beside', snug: 1, mid: 1, k: [1, 2] },
-        { n: ['arrows_crate_rb'], at: 'corner', k: [1, 1] }, { n: ['desk_rb_a', 'desk_rb_b'], at: 'wall', k: [0, 1] }, { n: ['stove_rb'], at: 'back', k: [0, 1] }, { n: ['anvil_slab_rb'], at: 'wall', k: [0, 1] }],
-      litter: ['scroll_rb', 'chain_floor_rb', 'dc_shavings_rb', 'dc_nails_rb'] },
-    winecellar: { need: ['wine_rack_rb_a'], w: 3, min: [8, 6], back: { n: ['wine_rack_rb_a', 'wine_rack_rb_b'], mode: 'row', max: 2 }, stacks: 0, bones: 0, pay: 1,
-      set: [{ n: ['barrel_cradle_rb_a', 'barrel_cradle_rb_b'], at: 'row', depth: 3, mid: 1, k: [3, 4] }, { n: ['dc_bloodpuddle_rb_a', 'dc_bloodpuddle_rb_b'], at: 'by', of: ['barrel_cradle_rb_a', 'barrel_cradle_rb_b'], side: 'below', mid: 1, k: [1, 1] },
-        { n: ['bucket_rb'], at: 'by', of: ['barrel_cradle_rb_a', 'barrel_cradle_rb_b'], side: 'below', snug: 1, mid: 1, k: [1, 1] }, { n: ['bottle_crate_rb_a', 'bottle_crate_rb_b'], at: 'corner', k: [1, 2] },
-        { n: ['wicker_flask_rb'], at: 'wall', k: [0, 1] }, { n: ['grate_small_rb_a', 'grate_small_rb_b', 'grate_big_rb'], at: 'floor', k: [0, 1] }],
-      litter: ['dc_glass_rb', 'dc_glass_rb', 'bowl_rb'] },
-    dininghall: { need: ['long_table_rb_a'], w: 3, min: [9, 6], stacks: 0, bones: 1,
-      set: [{ n: ['long_table_rb_a', 'long_table_rb_c'], at: 'mid', mid: 1, k: [1, 1] }, { n: ['bench_rb_a', 'bench_rb_b'], at: 'by', of: ['long_table_rb_a', 'long_table_rb_c'], side: 'above', snug: 1, mid: 1, k: [1, 1] },
-        { n: ['bench_rb_a', 'bench_rb_b'], at: 'by', of: ['long_table_rb_a', 'long_table_rb_c'], side: 'below', snug: 1, mid: 1, k: [1, 2] }, { n: ['hearth_ring_rb'], at: ['back', 'row', 'floor'], k: [1, 1], least: SET_ROOMY }, { n: ['stove_rb'], at: 'back', k: [0, 1], least: SET_ROOMY },
-        { n: ['cauldron_rb'], at: 'on', of: ['hearth_ring_rb'], k: [1, 1] }, { n: ['dc_embers_rb'], at: 'by', of: ['hearth_ring_rb'], side: 'below', k: [1, 2] },
-        { n: ['woodpile_rb'], at: 'by', of: ['hearth_ring_rb', 'stove_rb'], side: 'beside', k: [1, 1] }, { n: ['bucket_rb', 'side_table_rb'], at: 'wall', k: [0, 1] }, { n: ['hatch_rb_a', 'hatch_rb_b'], at: 'floor', k: [0, 1] }],
-      litter: ['bowl_rb', 'dc_crumbs_rb', 'dc_grease_rb'] },
-    cells: { need: ['cage_fence_rb_a'], w: 2, min: [9, 7], bones: 3,
-      set: [{ n: ['cage_fence_rb_a', 'cage_fence_rb_b'], at: 'row', depth: 2, backed: 1, mid: 1, k: [2, 3] }, { n: ['cage_door_rb'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'beside', snug: 1, open: 1, k: [1, 2] },
-        { n: ['dc_strawbed_rb_a', 'dc_strawbed_rb_b'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'above', k: [1, 2] }, { n: ['shackles_rb'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'above', open: 1, k: [0, 1] },
-        { n: ['spider_egg_rb_a', 'spider_egg_rb_b'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'above', open: 1, k: [0, 2] },
-        { n: ['chain_table_rb'], at: 'by', of: ['cage_fence_rb_a', 'cage_fence_rb_b'], side: 'below', reach: 3, k: [0, 1] }, { n: ['grate_big_rb', 'hatch_rb_a'], at: 'floor', k: [0, 1] }],
-      litter: ['shackles_rb', 'bowl_rb', 'chain_floor_rb', 'dc_strawspill_rb_a', 'dc_strawspill_rb_b'] },
-    dais: { need: ['dais_rb'], w: 1, min: [9, 7], bones: 0, pay: 1,
-      set: [{ n: ['dais_rb'], at: ['back', 'row', 'floor'], mid: 1, k: [1, 1] }, { n: ['carpet_rb'], at: 'by', of: ['dais_rb'], side: 'below', straight: 1, reach: 3, mid: 1, k: [2, 3] },
-        { n: ['scroll_rb'], at: 'by', of: ['dais_rb'], side: 'below', open: 1, mid: 1, k: [1, 2] }, { n: ['rope_rb'], at: 'wall', k: [0, 1] }, { n: ['anvil_slab_rb'], at: 'wall', k: [0, 1] }],
-      litter: ['scroll_rb', 'dc_wax_rb'] },
-    // the glacier's halls, the same way (study/floors18/glacier_elements.md §8): the armory by its grindstone, the garrison round its
-    // brazier, the ice store by its heap of ice blocks, the kitchen round the fire under its cauldron, the brewery, the wine cellar with
-    // its broken barrel, the spider's nest in a corner under its web
-    icearmory: { need: ['rack_sword_gl_a'], w: 3, min: [7, 5], back: { n: ['rack_sword_gl_a', 'rack_sword_gl_b'], mode: 'row', max: 2 }, stacks: 1, bones: 1,
-      set: [{ n: ['shields_gl'], at: ['back', 'wall'], k: [1, 1] }, { n: ['rack_spear_gl', 'rack_axe_gl'], at: 'back', k: [0, 1] }, { n: ['grindstone_gl'], at: ['wall', 'floor'], k: [1, 1] },
-        { n: ['trough_gl'], at: 'by', of: ['grindstone_gl'], side: 'beside', snug: 1, k: [1, 1] }, { n: GLACIER_LANTERNS, at: 'corner', k: [0, 1] },
-        { n: ['arrows_crate_gl', 'frost_crate_gl'], at: ['corner', 'wall'], k: [1, 2] }, { n: ['hatch_gl_a', 'hatch_gl_b'], at: 'floor', k: [0, 1] }],
-      litter: ['dc_splinters_gl', 'dc_iceshard_gl_b', 'hoop_gl', 'rope_gl_a'] },
-    garrison: { need: ['brazier_gl'], w: 3, min: [9, 6], stacks: 0, bones: 1,
-      set: [{ n: ['brazier_gl'], at: ['row', 'back', 'floor'], depth: 2, k: [1, 1] }, { n: ['dc_ash_gl_a', 'dc_ash_gl_b'], at: 'by', of: ['brazier_gl'], side: 'below', k: [1, 2] },
-        { n: ['rack_spear_gl'], at: 'back', k: [1, 1] }, { n: ['rack_sword_gl_b'], at: 'back', k: [0, 1] }, { n: ['dummy_gl'], at: 'floor', k: [1, 2] },
-        { n: ['bench_gl_a', 'bench_gl_b'], at: 'wall', k: [0, 2] }, { n: ['ice_block_gl'], at: 'corner', k: [0, 2] }],
-      litter: ['dc_ash_gl_a', 'dc_bones_gl_b', 'dc_pelt_gl', 'stool_gl_b'] },
-    icestore: { need: ['ice_pile_gl'], w: 2, min: [8, 5], stacks: 1, bones: 0, pay: 1,
-      set: [{ n: ['ice_pile_gl'], at: ['back', 'wall'], k: [1, 1] }, { n: ['ice_block_gl'], at: 'by', of: ['ice_pile_gl'], side: 'beside', k: [1, 2] },
-        { n: ['dc_iceshard_gl_a', 'dc_iceshard_gl_b', 'dc_iceshard_gl_c'], at: 'by', of: ['ice_pile_gl', 'ice_block_gl'], side: 'below', k: [1, 2] },
-        { n: ['sacks_gl_a', 'sacks_gl_b'], at: 'wall', k: [1, 2] }, { n: ['dc_grain_gl'], at: 'by', of: ['sacks_gl_a', 'sacks_gl_b'], side: 'below', k: [0, 1] },
-        { n: ['keg_gl_a', 'keg_gl_b', 'barrel_open_gl'], at: 'wall', k: [1, 2] }, { n: GLACIER_LANTERNS, at: 'corner', k: [0, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
-      litter: ['dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_grit_gl', 'rope_gl_b', 'hoop_gl'] },
-    kitchen: { need: ['cauldron_gl'], w: 3, min: [9, 6], stacks: 0, bones: 1,
-      set: [{ n: ['long_table_gl_a', 'long_table_gl_b', 'long_table_gl_c'], at: 'mid', mid: 1, k: [1, 1] },
-        { n: ['bench_gl_a', 'bench_gl_b'], at: 'by', of: ['long_table_gl_a', 'long_table_gl_b', 'long_table_gl_c'], side: 'above', snug: 1, mid: 1, k: [1, 1] },
-        { n: ['bench_gl_a', 'bench_gl_b'], at: 'by', of: ['long_table_gl_a', 'long_table_gl_b', 'long_table_gl_c'], side: 'below', snug: 1, mid: 1, k: [1, 2] },
-        { n: ['campring_gl'], at: ['back', 'row', 'floor'], k: [1, 1], least: SET_ROOMY }, { n: ['cauldron_gl'], at: 'on', of: ['campring_gl'], k: [1, 1] },
-        { n: ['dc_ash_gl_a', 'dc_ash_gl_b'], at: 'by', of: ['campring_gl'], side: 'below', k: [1, 2] }, { n: ['sacks_gl_a', 'keg_gl_a'], at: 'by', of: ['campring_gl'], side: 'beside', k: [0, 1] },
-        { n: ['bowl_stone_gl'], at: 'wall', k: [0, 1] }, { n: ['hatch_gl_a', 'hatch_gl_b'], at: 'floor', k: [0, 1] }],
-      litter: ['dc_crumbs_gl', 'dc_bones_gl_a', 'dc_pelt_gl', 'dc_splinters_gl'] },
-    brewery: { need: ['barrel_open_gl'], w: 2, min: [8, 6], stacks: 1, bones: 0,
-      set: [{ n: ['barrel_open_gl', 'keg_gl_a', 'keg_gl_b'], at: 'back', k: [2, 3] }, { n: ['campring_gl'], at: ['row', 'floor'], k: [0, 1] }, { n: ['cauldron_gl'], at: 'on', of: ['campring_gl'], k: [1, 1] },
-        { n: ['sacks_gl_a', 'sacks_gl_b'], at: 'corner', k: [1, 2] }, { n: ['dc_grain_gl'], at: 'by', of: ['sacks_gl_a', 'sacks_gl_b'], side: 'below', k: [1, 1] },
-        { n: ['trough_gl'], at: 'wall', k: [0, 1] }, { n: GLACIER_LANTERNS, at: 'corner', k: [0, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
-      litter: ['dc_grain_gl', 'dc_strawspill_gl_b', 'hoop_gl', 'dc_winedrops_gl_b'] },
-    icecellar: { need: ['wine_rack_gl_a'], w: 3, min: [8, 6], back: { n: ['wine_rack_gl_a', 'wine_rack_gl_b'], mode: 'row', max: 2 }, stacks: 0, bones: 0, pay: 1,
-      set: [{ n: ['barrel_cradle_gl_a', 'barrel_cradle_gl_b'], at: 'row', depth: 3, mid: 1, k: [3, 4] }, { n: ['barrel_broken_gl'], at: ['wall', 'floor'], k: [1, 1], least: SET_ROOMY },
-        { n: ['dc_winepuddle_gl'], at: 'by', of: ['barrel_broken_gl'], side: 'below', mid: 1, k: [1, 1] }, { n: ['dc_winedrops_gl_a', 'dc_winedrops_gl_b'], at: 'by', of: ['barrel_broken_gl'], side: 'beside', k: [1, 2] },
-        { n: ['keg_gl_a', 'keg_gl_b'], at: 'by', of: ['barrel_cradle_gl_a', 'barrel_cradle_gl_b'], side: 'below', snug: 1, mid: 1, k: [1, 1] },
-        { n: GLACIER_LANTERNS, at: 'corner', k: [0, 1] }, { n: ['grate_gl_a', 'grate_gl_b'], at: 'floor', k: [0, 1] }],
-      litter: ['dc_bottle_gl', 'dc_winedrops_gl_b', 'hoop_gl'] },
-    nest: { need: ['spider_egg_gl_a'], w: 1, min: [9, 7], bones: 3, pay: 1,
-      set: [{ n: ['web_nest_gl'], at: 'corner', k: [1, 1] }, { n: ['spider_egg_gl_a', 'spider_egg_gl_b'], at: ['corner', 'wall'], open: 1, k: [2, 3] },
-        { n: ['dc_bonepile_gl_a', 'dc_bonepile_gl_b'], at: 'wall', k: [1, 2] }, { n: ['desk_gl_a', 'desk_gl_b'], at: 'wall', k: [1, 1] }, { n: ['rack_axe_gl'], at: 'back', k: [0, 1] },
-        { n: ['frost_crate_gl', 'arrows_crate_gl'], at: 'corner', k: [1, 2] }, { n: ['hatch_gl_a', 'hatch_gl_b'], at: 'floor', k: [0, 1] }],
-      litter: ['dc_bones_gl_a', 'dc_bones_gl_b', 'dc_pelt_gl', 'dc_coins_gl'] },
+    // pays a chest (data_looks.js dress.pay); least: the fewest cells of dry floor for the entry to be laid at all; no entry's solid piece goes past SET_CROWD
+    guardroom: { need: ['rack_sword_rb_a'], w: 3, min: [7, 5], stacks: 1, bones: 1, litter: ['scroll_rb', 'chain_floor_rb', 'dc_shavings_rb', 'dc_nails_rb'] },
+    winecellar: { need: ['wine_rack_rb_a'], w: 3, min: [8, 6], stacks: 0, bones: 0, pay: 1, litter: ['dc_glass_rb', 'dc_glass_rb', 'bowl_rb'] },
+    dininghall: { need: ['long_table_rb_a'], w: 3, min: [9, 6], stacks: 0, bones: 1, litter: ['bowl_rb', 'dc_crumbs_rb', 'dc_grease_rb'] },
+    cells: { need: ['cage_fence_rb_a'], w: 2, min: [9, 7], bones: 3, litter: ['shackles_rb', 'bowl_rb', 'chain_floor_rb', 'dc_strawspill_rb_a', 'dc_strawspill_rb_b'] },
+    dais: { need: ['dais_rb'], w: 1, min: [9, 7], bones: 0, pay: 1, litter: ['scroll_rb', 'dc_wax_rb'] },
+    // the glacier's halls, the same way (study/floors18/glacier_elements.md §8)
+    icearmory: { need: ['rack_sword_gl_a'], w: 3, min: [7, 5], stacks: 1, bones: 1, litter: ['dc_splinters_gl', 'dc_iceshard_gl_b', 'hoop_gl', 'rope_gl_a'] },
+    garrison: { need: ['brazier_gl'], w: 3, min: [9, 6], stacks: 0, bones: 1, litter: ['dc_ash_gl_a', 'dc_bones_gl_b', 'dc_pelt_gl', 'stool_gl_b'] },
+    icestore: { need: ['ice_pile_gl'], w: 2, min: [8, 5], stacks: 1, bones: 0, pay: 1, litter: ['dc_iceshard_gl_c', 'dc_iceshard_gl_d', 'dc_grit_gl', 'rope_gl_b', 'hoop_gl'] },
+    kitchen: { need: ['cauldron_gl'], w: 3, min: [9, 6], stacks: 0, bones: 1, litter: ['dc_crumbs_gl', 'dc_bones_gl_a', 'dc_pelt_gl', 'dc_splinters_gl'] },
+    brewery: { need: ['barrel_open_gl'], w: 2, min: [8, 6], stacks: 1, bones: 0, litter: ['dc_grain_gl', 'dc_strawspill_gl_b', 'hoop_gl', 'dc_winedrops_gl_b'] },
+    icecellar: { need: ['wine_rack_gl_a'], w: 3, min: [8, 6], stacks: 0, bones: 0, pay: 1, litter: ['dc_bottle_gl', 'dc_winedrops_gl_b', 'hoop_gl'] },
+    nest: { need: ['spider_egg_gl_a'], w: 1, min: [9, 7], bones: 3, pay: 1, litter: ['dc_bones_gl_a', 'dc_bones_gl_b', 'dc_pelt_gl', 'dc_coins_gl'] },
     // a colonnade room's (TASKS 374): never drawn for another room
     colonnade: { need: ['pillar', 'statue'], w: 0, floor: { n: ['pillar', 'statue'], mode: 'colonnade' }, stacks: 1, bones: 1 },
     // a cave hall's dressing (dungeon.js, TASKS 306), [min, max] of each: `rocks` stalagmites and boulders against the rock (a
@@ -534,5 +473,5 @@
   // the pieces that stand against a top wall: a plan's back row, a set's pieces laid at the back, the merchant's goods
   const WALL_PIECES = new Set([...Object.keys(SHOP_PROP_W), ...Object.values(ROOM_PLANS).flatMap((P) => [...(P.back ? P.back.n : []),
     ...(P.set || []).filter((e) => [].concat(e.at).includes('back')).flatMap((e) => e.n)])]);
-  Object.assign(D, { GLACIER_LANTERNS, ROOM_PACKS, SHOP_PROP_W, backPropWidth, WALL_PIECES, FLICK, PACK_AREA, STATUE_SECRET, SHELF_SECRET, COFFIN, WRECK, MIMIC, CHEST_TRAP, BOSS_CHEST, BIOMES, ARCH, HAZ, BRINK, hazCycle, hazClock, hazIn, hazAxes, surgeLevel, CAVE_PACKS, MAGMA_HALLS, EVENTS, MAGMA_PACKS, ROOM_SHAPES, CAVE_WATER, RIFT, RELIEF, ROOM_PLANS, SET_CROWD, PROP_W, PROP_H, PROP_MAT, STAND_FLAME, FLOOR_MOD, FLOOR_MODS });
+  Object.assign(D, { GLACIER_LANTERNS, SET_ROOMY, ROOM_PACKS, SHOP_PROP_W, backPropWidth, WALL_PIECES, FLICK, PACK_AREA, STATUE_SECRET, SHELF_SECRET, COFFIN, WRECK, MIMIC, CHEST_TRAP, BOSS_CHEST, BIOMES, ARCH, HAZ, BRINK, hazCycle, hazClock, hazIn, hazAxes, surgeLevel, CAVE_PACKS, MAGMA_HALLS, EVENTS, MAGMA_PACKS, ROOM_SHAPES, CAVE_WATER, RIFT, RELIEF, ROOM_PLANS, SET_CROWD, PROP_W, PROP_H, PROP_MAT, STAND_FLAME, FLOOR_MOD, FLOOR_MODS });
 })(typeof window !== 'undefined' ? window : globalThis);

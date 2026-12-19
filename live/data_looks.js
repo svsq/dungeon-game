@@ -251,6 +251,123 @@
   const REDBRICK_FOOT_ROW = { ...FOOT_ROW, runs: { dc_footrubble_rb_a: 3, dc_footrubble_rb_b: 3, dc_footrubble_rb_c: 2, dc_footrubble_rb_d: 2, dc_footrubble_rb_e: 2 } };
   const GLACIER_FOOT_ROW = { ...FOOT_ROW, runs: { dc_snowbank_gl_b: 3, dc_snowbank_gl_c: 2, dc_snowdrift_gl_a: 2, dc_snowdrift_gl_b: 2, dc_strawspill_gl_a: 2, dc_rubble_gl_a: 2 } };
   const WAYS = { throat: 3, mouth: 2, front: 2, pad: 4, wall: 48, near: 1, ford: 2, skip: ['shop', 'secret'], plug: { least: 40, run: 3, wide: 3, cover: 0.4, edge: 4, rows: 4, share: 0.5 }, aloof: { n: [], reach: 0 } };
+  // a dressed look's halls are laid from its set-pieces (dungeon_dress.js), never piece by piece: `sets` (the author's decision of
+  // 17.12.2026). per: the cells of a hall's dry floor to each set-piece it takes (one at least), most: the most a hall takes; list: the
+  // records, each one composition. plans: the hall plans it dresses (ROOM_PLANS); key: a hall takes one of its plan's keys first, the
+  // rest drawn by weight w; room, floor: the most of it a hall and a floor take; least: the fewest cells of dry floor in the hall;
+  // turns: the ways it is laid (SET_TURNS: plain as written, mirror its left and right swapped); pieces: its pieces in order, each a
+  // plan set's entry (ROOM_PLANS). The first is laid near the middle of the hall's stretch the set-piece falls to, and the set-piece
+  // only if it stands; the rest round the pieces before (`of` names them, else round the first), `at: 'back'` with `side` left or
+  // right of its `of` against the top wall; gap: a set-piece's pieces take the cells this many cells off a standing light and off
+  // another set-piece's pieces first, and a standing light keeps as far off a set-piece (two set-pieces, or a set-piece and the
+  // lanterns, side by side down a wall read as the old row). lids: the look's hatches and grates (`names`): a hall lays one painting of them, `room`
+  // at the most, and a floor `floor` at the most; a set-piece's lid entry (`lid`) takes the hall's painting
+  const SET_TURNS = ['plain', 'mirror'], PLAIN_TURN = ['plain'];
+  const piece = (n, at, q = {}) => ({ n: [].concat(n), at, k: [1, 1], ...q });
+  const lidPiece = (names, q = {}) => ({ n: names, lid: 1, at: 'floor', k: [1, 1], ...q });
+  const setPiece = (id, plans, w, pieces, q = {}) => ({ id, plans, w, room: 1, floor: 2, turns: PLAIN_TURN, pieces, ...q });
+  const RB_HATCHES = ['hatch_rb_a', 'hatch_rb_b'], RB_GRATES = ['grate_small_rb_a', 'grate_small_rb_b'];
+  const RB_CASKS = ['barrel_cradle_rb_a', 'barrel_cradle_rb_b'], RB_TABLES = ['long_table_rb_a', 'long_table_rb_c'], RB_BENCHES = ['bench_rb_a', 'bench_rb_b'];
+  const RB_FENCES = ['cage_fence_rb_a', 'cage_fence_rb_b'], RB_DESKS = ['desk_rb_a', 'desk_rb_b'];
+  // the red brick's halls as its concept dresses them (study/floors18/redbrick_elements.md §8): the guard room's back wall a stage of
+  // racks, stove and shields side by side, its dice table with stools, its writing desk; the wine cellar's casks in a row with a bucket
+  // under them and its racks; the dining hall's long tables with their benches and the hearth with its wood; the cells behind their
+  // fences; the dais with its carpet
+  const SET_GAP = 3;
+  // a set-piece's piece beside another against the top wall: on the same wall, else by the wall it turns into (a hall's back wall runs
+  // in flat stretches of a few cells between its steps, and a second rack rarely found one beside the first)
+  const BACK_ROW = ['back', 'wall'];
+  const REDBRICK_SETS = { per: 100, most: 3, gap: SET_GAP, list: [
+    setPiece('rb_armory_wall', ['guardroom'], 3, [piece('rack_sword_rb_a', 'back'), piece('rack_spear_rb', BACK_ROW, { of: ['rack_sword_rb_a'], side: 'right' }),
+      piece('shields_rb', BACK_ROW, { of: ['rack_spear_rb'], side: 'right', k: [0, 1] })], { key: 1, turns: SET_TURNS }),
+    setPiece('rb_stove_wall', ['guardroom'], 2, [piece('stove_rb', 'back'), piece('rack_sword_rb_b', BACK_ROW, { of: ['stove_rb'], side: 'left' }),
+      piece('shields_rb', BACK_ROW, { of: ['stove_rb'], side: 'right', k: [0, 1] })], { key: 1, turns: SET_TURNS }),
+    setPiece('rb_dice_table', ['guardroom'], 3, [piece('round_table_rb', 'floor'), piece('stool_rb', 'by', { of: ['round_table_rb'], side: 'beside', snug: 1, k: [1, 2] }),
+      lidPiece(RB_GRATES, { at: 'by', of: ['round_table_rb'], side: 'below', reach: 3 })]),
+    setPiece('rb_writing_desk', ['guardroom', 'dais'], 2, [piece(RB_DESKS, 'wall'), piece('stool_rb', 'by', { of: RB_DESKS, side: 'right', snug: 1, k: [0, 1] })], { turns: SET_TURNS }),
+    setPiece('rb_arrows_corner', ['guardroom', 'store'], 2, [piece('arrows_crate_rb', 'corner'), piece('bottle_crate_rb_b', 'by', { of: ['arrows_crate_rb'], side: 'beside', snug: 1, k: [0, 1] })], { floor: 3 }),
+    setPiece('rb_anvil', ['guardroom', 'dais'], 1, [piece('anvil_slab_rb', 'wall'), piece('rope_rb', 'by', { of: ['anvil_slab_rb'], side: 'beside', k: [0, 1] })]),
+    setPiece('rb_cask_row', ['winecellar'], 3, [piece(RB_CASKS, 'row', { depth: 3, mid: 1, k: [3, 4] }), piece('bucket_rb', 'by', { of: RB_CASKS, side: 'below', snug: 1, mid: 1 }),
+      piece(['dc_bloodpuddle_rb_a', 'dc_bloodpuddle_rb_b'], 'by', { of: RB_CASKS, side: 'below', mid: 1 }), lidPiece(RB_GRATES, { at: 'by', of: RB_CASKS, side: 'below', reach: 3 })], { key: 1 }),
+    setPiece('rb_wine_racks', ['winecellar'], 4, [piece('wine_rack_rb_a', 'back'), piece('wine_rack_rb_b', BACK_ROW, { of: ['wine_rack_rb_a'], side: 'right' }),
+      piece('wicker_flask_rb', 'by', { of: ['wine_rack_rb_b'], side: 'right', k: [0, 1] })], { turns: SET_TURNS }),
+    setPiece('rb_bottle_corner', ['winecellar', 'store'], 2, [piece('bottle_crate_rb_a', 'corner'), piece('bottle_crate_rb_b', 'by', { of: ['bottle_crate_rb_a'], side: 'beside', snug: 1, k: [0, 1] }),
+      piece('wicker_flask_rb', 'by', { of: ['bottle_crate_rb_a'], side: 'beside', k: [0, 1] })], { floor: 3 }),
+    setPiece('rb_feast_table', ['dininghall'], 3, [piece(RB_TABLES, 'mid', { mid: 1 }), piece(RB_BENCHES, 'by', { of: RB_TABLES, side: 'above', snug: 1, mid: 1 }),
+      piece(RB_BENCHES, 'by', { of: RB_TABLES, side: 'below', snug: 1, mid: 1 })], { key: 1, room: 2, floor: 3 }),
+    setPiece('rb_hearth', ['dininghall'], 3, [piece('hearth_ring_rb', ['back', 'row', 'floor']), piece('cauldron_rb', 'on', { of: ['hearth_ring_rb'] }),
+      piece('dc_embers_rb', 'by', { of: ['hearth_ring_rb'], side: 'below', k: [1, 2] }), piece('woodpile_rb', 'by', { of: ['hearth_ring_rb'], side: 'right' }),
+      lidPiece(RB_HATCHES, { at: 'by', of: ['hearth_ring_rb'], side: 'below', reach: 3 })], { least: D.SET_ROOMY, turns: SET_TURNS }),
+    setPiece('rb_kitchen_stove', ['dininghall'], 1, [piece('stove_rb', 'back'), piece('woodpile_rb', 'by', { of: ['stove_rb'], side: 'right', snug: 1 }),
+      piece(['bucket_rb', 'side_table_rb'], 'by', { of: ['stove_rb'], side: 'left', k: [0, 1] })], { turns: SET_TURNS }),
+    setPiece('rb_bench_wall', ['dininghall', 'store', 'dais'], 1, [piece(RB_BENCHES, 'back'), piece('rope_rb', 'by', { of: RB_BENCHES, side: 'right', k: [0, 1] })], { turns: SET_TURNS }),
+    setPiece('rb_cell_row', ['cells'], 3, [piece(RB_FENCES, 'row', { depth: 2, backed: 1, mid: 1, k: [2, 3] }), piece('cage_door_rb', 'by', { of: RB_FENCES, side: 'beside', snug: 1, open: 1, k: [1, 2] }),
+      piece(['dc_strawbed_rb_a', 'dc_strawbed_rb_b'], 'by', { of: RB_FENCES, side: 'above', k: [1, 2] }), piece('shackles_rb', 'by', { of: RB_FENCES, side: 'above', open: 1, k: [0, 1] }),
+      piece(['spider_egg_rb_a', 'spider_egg_rb_b'], 'by', { of: RB_FENCES, side: 'above', open: 1, k: [0, 2] })], { key: 1 }),
+    setPiece('rb_chain_table', ['cells'], 3, [piece('chain_table_rb', ['floor', 'wall']), piece('stool_rb', 'by', { of: ['chain_table_rb'], side: 'right', snug: 1, k: [0, 1] })], { turns: SET_TURNS }),
+    setPiece('rb_cell_drain', ['cells'], 2, [lidPiece(['grate_big_rb', 'hatch_rb_a'])]),
+    setPiece('rb_dais', ['dais'], 1, [piece('dais_rb', ['back', 'row', 'floor'], { mid: 1 }), piece('carpet_rb', 'by', { of: ['dais_rb'], side: 'below', straight: 1, reach: 3, mid: 1, k: [2, 3] }),
+      piece('scroll_rb', 'by', { of: ['dais_rb'], side: 'below', open: 1, mid: 1, k: [1, 2] })], { key: 1, floor: 1 }),
+    setPiece('rb_store_bench', ['store'], 2, [piece(RB_BENCHES, 'back'), piece(['bucket_rb', 'stool_rb'], 'by', { of: RB_BENCHES, side: 'right', k: [0, 1] }),
+      piece('rope_rb', 'by', { of: RB_BENCHES, side: 'left', k: [0, 1] })], { key: 1, turns: SET_TURNS, floor: 3 }),
+    setPiece('rb_store_desk', ['store'], 1, [piece('desk_rb_a', 'back'), piece('stool_rb', 'by', { of: ['desk_rb_a'], side: 'below', snug: 1, k: [0, 1] })], { key: 1 }),
+    setPiece('rb_woodpile', ['store', 'dininghall'], 2, [piece('woodpile_rb', 'wall'), piece(['side_table_rb', 'wicker_flask_rb'], 'by', { of: ['woodpile_rb'], side: 'beside', k: [0, 1] })], { floor: 3 }),
+    setPiece('rb_cask_corner', ['store'], 1, [piece('barrel_cradle_rb_b', 'corner'), piece('bucket_rb', 'by', { of: ['barrel_cradle_rb_b'], side: 'beside', k: [0, 1] })]),
+  ] };
+  const REDBRICK_LIDS = { names: [...RB_HATCHES, ...RB_GRATES, 'grate_big_rb'], room: 2, floor: 4 };
+  const GL_HATCHES = ['hatch_gl_a', 'hatch_gl_b'], GL_GRATES = ['grate_gl_a', 'grate_gl_b'];
+  const GL_CASKS = ['barrel_cradle_gl_a', 'barrel_cradle_gl_b'], GL_TABLES = ['long_table_gl_a', 'long_table_gl_b', 'long_table_gl_c'], GL_BENCHES = ['bench_gl_a', 'bench_gl_b'];
+  const GL_SWORDS = ['rack_sword_gl_a', 'rack_sword_gl_b'], GL_SACKS = ['sacks_gl_a', 'sacks_gl_b'], GL_KEGS = ['keg_gl_a', 'keg_gl_b'], GL_DESKS = ['desk_gl_a', 'desk_gl_b'];
+  // the glacier's halls as its concept dresses them (study/floors18/glacier_elements.md §8): the armory's back wall of racks and
+  // shields and its grindstone over the trough; the garrison's back wall a stage, the brazier before the spear rack, the dummy and the
+  // sword rack; the ice store's heap; the kitchen's fire under the cauldron and its tables; the brewery's kegs; the wine cellar's casks
+  // in a row, its racks round a lantern on a crate and its broken cask; the spider's corner; its lanterns on crates where the concept
+  // stands them, the halls lit by their braziers and fires (the author's decision of 18.12.2026)
+  const GLACIER_SETS = { per: 60, most: 4, gap: SET_GAP, list: [
+    setPiece('gl_weapon_wall', ['icearmory'], 3, [piece('rack_spear_gl', 'back'), piece(GL_SWORDS, BACK_ROW, { of: ['rack_spear_gl'], side: 'right' }),
+      piece('shields_gl', BACK_ROW, { of: GL_SWORDS, side: 'right', k: [0, 1] })], { key: 1, turns: SET_TURNS }),
+    setPiece('gl_grindstone', ['icearmory'], 3, [piece('grindstone_gl', ['wall', 'floor']), piece('trough_gl', 'by', { of: ['grindstone_gl'], side: 'right', snug: 1 }),
+      piece(GLACIER_LANTERNS, 'by', { of: ['grindstone_gl'], side: 'left', k: [0, 1] })], { key: 1, turns: SET_TURNS }),
+    setPiece('gl_arrow_crates', ['icearmory', 'nest', 'store'], 2, [piece('arrows_crate_gl', ['corner', 'wall']), piece('frost_crate_gl', 'by', { of: ['arrows_crate_gl'], side: 'beside', snug: 1, k: [0, 1] })], { floor: 3 }),
+    setPiece('gl_armory_hatch', ['icearmory', 'nest'], 1, [lidPiece(GL_HATCHES)]),
+    setPiece('gl_brazier_stage', ['garrison'], 3, [piece('brazier_gl', ['row', 'back', 'floor'], { depth: 2 }), piece(['dc_ash_gl_a', 'dc_ash_gl_b'], 'by', { of: ['brazier_gl'], side: 'below', k: [1, 2] }),
+      piece('rack_spear_gl', BACK_ROW, { of: ['brazier_gl'], side: 'right' }), piece('dummy_gl', BACK_ROW, { of: ['rack_spear_gl'], side: 'right', k: [0, 1] }),
+      piece('rack_sword_gl_b', BACK_ROW, { of: ['dummy_gl', 'rack_spear_gl'], side: 'right', k: [0, 1] })], { key: 1, turns: SET_TURNS }),
+    setPiece('gl_dummy', ['garrison'], 2, [piece('dummy_gl', 'floor'), piece('ice_block_gl', 'by', { of: ['dummy_gl'], side: 'beside', k: [0, 1] })]),
+    setPiece('gl_bench', ['garrison', 'store'], 2, [piece(GL_BENCHES, 'wall'), piece('stool_gl_a', 'by', { of: GL_BENCHES, side: 'beside', k: [0, 1] })], { floor: 3 }),
+    setPiece('gl_ice_blocks', ['garrison', 'icestore'], 1, [piece('ice_block_gl', 'corner'), piece('ice_block_gl', 'by', { of: ['ice_block_gl'], side: 'beside', snug: 1, k: [0, 1] })]),
+    setPiece('gl_ice_heap', ['icestore'], 3, [piece('ice_pile_gl', ['back', 'wall']), piece('ice_block_gl', 'by', { of: ['ice_pile_gl'], side: 'beside', k: [1, 2] }),
+      piece(['dc_iceshard_gl_a', 'dc_iceshard_gl_b', 'dc_iceshard_gl_c'], 'by', { of: ['ice_pile_gl', 'ice_block_gl'], side: 'below', k: [1, 2] }),
+      piece('rope_gl_a', 'by', { of: ['ice_pile_gl'], side: 'beside', k: [0, 1] })], { key: 1 }),
+    setPiece('gl_sacks', ['icestore', 'brewery', 'kitchen'], 2, [piece(GL_SACKS, 'wall'), piece('dc_grain_gl', 'by', { of: GL_SACKS, side: 'below', k: [0, 1] }),
+      piece('keg_gl_a', 'by', { of: GL_SACKS, side: 'beside', snug: 1, k: [0, 1] })], { floor: 3 }),
+    setPiece('gl_kegs', ['icestore', 'brewery'], 2, [piece([...GL_KEGS, 'barrel_open_gl'], 'wall', { k: [1, 2] }), piece(GLACIER_LANTERNS, 'by', { of: [...GL_KEGS, 'barrel_open_gl'], side: 'beside', k: [0, 1] })]),
+    setPiece('gl_store_grate', ['icestore', 'brewery', 'icecellar', 'store'], 1, [lidPiece(GL_GRATES)], { floor: 3 }),
+    setPiece('gl_kitchen_fire', ['kitchen'], 3, [piece('campring_gl', ['back', 'row', 'floor']), piece('cauldron_gl', 'on', { of: ['campring_gl'] }),
+      piece(['dc_ash_gl_a', 'dc_ash_gl_b'], 'by', { of: ['campring_gl'], side: 'below', k: [1, 2] }), piece(['sacks_gl_a', 'keg_gl_a'], 'by', { of: ['campring_gl'], side: 'beside', k: [0, 1] })],
+    { key: 1, least: D.SET_ROOMY }),
+    setPiece('gl_feast_table', ['kitchen'], 3, [piece(GL_TABLES, 'mid', { mid: 1 }), piece(GL_BENCHES, 'by', { of: GL_TABLES, side: 'above', snug: 1, mid: 1 }),
+      piece(GL_BENCHES, 'by', { of: GL_TABLES, side: 'below', snug: 1, mid: 1 })], { key: 1, room: 2, floor: 3 }),
+    setPiece('gl_bowl', ['kitchen'], 1, [piece('bowl_stone_gl', 'wall'), piece('stool_gl_a', 'by', { of: ['bowl_stone_gl'], side: 'beside', k: [0, 1] })]),
+    setPiece('gl_kitchen_hatch', ['kitchen'], 1, [lidPiece(GL_HATCHES)]),
+    setPiece('gl_brew_kegs', ['brewery'], 3, [piece('barrel_open_gl', 'back'), piece('keg_gl_a', BACK_ROW, { of: ['barrel_open_gl'], side: 'right' }),
+      piece('keg_gl_b', BACK_ROW, { of: ['barrel_open_gl'], side: 'left', k: [0, 1] })], { key: 1, turns: SET_TURNS }),
+    setPiece('gl_brew_fire', ['brewery'], 2, [piece('campring_gl', ['row', 'floor']), piece('cauldron_gl', 'on', { of: ['campring_gl'] }), piece('trough_gl', 'by', { of: ['campring_gl'], side: 'beside', k: [0, 1] })]),
+    setPiece('gl_lantern_crates', ['brewery', 'icestore'], 1, [piece(GLACIER_LANTERNS, 'corner'), piece('frost_crate_gl', 'by', { of: GLACIER_LANTERNS, side: 'beside', snug: 1, k: [0, 1] })]),
+    setPiece('gl_cask_row', ['icecellar'], 3, [piece(GL_CASKS, 'row', { depth: 3, mid: 1, k: [3, 4] }), piece(GL_KEGS, 'by', { of: GL_CASKS, side: 'below', snug: 1, mid: 1 })], { key: 1 }),
+    setPiece('gl_wine_racks', ['icecellar'], 4, [piece('wine_rack_gl_a', 'back'), piece(GLACIER_LANTERNS, BACK_ROW, { of: ['wine_rack_gl_a'], side: 'right', k: [0, 1] }),
+      piece('wine_rack_gl_b', BACK_ROW, { of: ['wine_rack_gl_a', ...GLACIER_LANTERNS], side: 'right' })], { turns: SET_TURNS }),
+    setPiece('gl_broken_cask', ['icecellar'], 2, [piece('barrel_broken_gl', ['wall', 'floor']), piece('dc_winepuddle_gl', 'by', { of: ['barrel_broken_gl'], side: 'below', mid: 1 }),
+      piece(['dc_winedrops_gl_a', 'dc_winedrops_gl_b'], 'by', { of: ['barrel_broken_gl'], side: 'beside', k: [1, 2] })], { least: D.SET_ROOMY }),
+    setPiece('gl_spider_corner', ['nest'], 3, [piece('web_nest_gl', 'corner'), piece(['spider_egg_gl_a', 'spider_egg_gl_b'], ['corner', 'wall'], { open: 1, k: [2, 3] }),
+      piece(['dc_bonepile_gl_a', 'dc_bonepile_gl_b'], 'wall', { k: [1, 2] })], { key: 1 }),
+    setPiece('gl_dice_table', ['nest'], 3, [piece(GL_DESKS, 'wall'), piece('stool_gl_a', 'by', { of: GL_DESKS, side: 'right', snug: 1, k: [0, 1] })], { turns: SET_TURNS }),
+    setPiece('gl_axe_rack', ['nest'], 2, [piece('rack_axe_gl', 'back'), piece('frost_crate_gl', 'by', { of: ['rack_axe_gl'], side: 'right', k: [0, 1] })], { turns: SET_TURNS }),
+    setPiece('gl_store_bench', ['store'], 2, [piece([...GL_BENCHES, 'desk_gl_b'], 'back'), piece(['rope_gl_a', 'rope_gl_b'], 'by', { of: [...GL_BENCHES, 'desk_gl_b'], side: 'beside', k: [0, 1] })], { key: 1, floor: 3 }),
+    setPiece('gl_store_crates', ['store'], 2, [piece(['arrows_crate_gl', 'barrel_cradle_gl_b'], 'corner'), piece('frost_crate_gl', 'by', { of: ['arrows_crate_gl', 'barrel_cradle_gl_b'], side: 'beside', snug: 1, k: [0, 1] }),
+      piece(['dc_strawbed_gl_a', 'dc_strawbed_gl_b', 'dc_strawbed_gl_c'], 'by', { of: ['arrows_crate_gl', 'barrel_cradle_gl_b'], side: 'below', k: [0, 1] })], { key: 1, floor: 3 }),
+  ] };
+  const GLACIER_LIDS = { names: [...GL_HATCHES, ...GL_GRATES], room: 2, floor: 3 };
   const REDBRICK_DRESS = {
     // (at most 60 decals a screen, as the concept lays: the foot of the walls takes its rubble, the hall's floor its blood and dirt;
     // the half of them in the walls' band of a few long pieces, so one piece may take a sixth of the floor's decals)
@@ -292,7 +409,7 @@
     fill: { bones: 0.75, stacks: 1 },
     ways: WAYS,
     // a locked room lays its reward before its furniture (dungeon_fill.js layReward)
-    rewardFirst: true,
+    rewardFirst: true, sets: REDBRICK_SETS, lids: REDBRICK_LIDS,
   };
   // the red brick floor's light (study/floors18/redbrick_elements.md §9: 8–9 sources a frame, lanterns on the floor, candles on a
   // table, the hearth under the cauldron, the stove's slits, a white patch from a ceiling grate; deep shadow between the pools):
@@ -417,7 +534,7 @@
     flat: ['grate_gl_a', 'grate_gl_b', 'hatch_gl_a', 'hatch_gl_b', 'stairs_small_gl', 'web_nest_gl', 'ritual_circle_gl'],
     offDeep: ['long_table_gl_a', 'long_table_gl_b', 'long_table_gl_c', 'campring_gl'],
     // (a stretch of 76 cells laid 58 props a screen against the concept's 45–50)
-    repeat: 0.15, furnish: 90, ways: { ...WAYS, aloof: { n: ['bench_gl_a', 'bench_gl_b'], reach: 2 } }, rewardFirst: true,
+    repeat: 0.15, furnish: 90, ways: { ...WAYS, aloof: { n: ['bench_gl_a', 'bench_gl_b'], reach: 2 } }, rewardFirst: true, sets: GLACIER_SETS, lids: GLACIER_LIDS,
   };
   // the glacier floor's light (glacier_elements.md §9: 8 sources a frame, lanterns on crates, a brazier, the fire under the kitchen's
   // cauldron, a cold glow off the ice and the trough's water; the world cold blue, the fires' pools orange on the snow), read as REDBRICK_LIGHT.
@@ -613,18 +730,49 @@
     return out; };
   // a boss hall (REDBRICK_BOSS_HALLS): its box, its form, its pieces each with a place the dressing knows and a count, its wall details and its lights
   const SET_PLACES = ['back', 'wall', 'corner', 'row', 'mid', 'floor', 'by', 'on', 'ring'], HALL_LEAST = 8;
+  // the sides a piece is laid on round another (a set entry's `side`), and how each of a set-piece's turns reads them
+  const SET_SIDES = ['above', 'below', 'beside', 'left', 'right'], SET_TURN_SIDES = { plain: {}, mirror: { left: 'right', right: 'left' } };
+  // a set's entry (a boss hall's, a set-piece's): its names and count, a place the dressing knows, a ring's reach, the piece it is laid by and the side
+  const setEntryIssues = (e) => { const out = [], at = [].concat(e.at), tag = (e.n || []).join('/');
+    if (!Array.isArray(e.n) || !e.n.length || !isRange(e.k, 0)) out.push(`lays ${tag || 'a piece'} with no names or count`);
+    if (!at.every((q) => SET_PLACES.includes(q))) out.push(`lays ${tag} at a place the dressing does not know`);
+    if (at.includes('ring') && !isRange(e.ring, 0)) out.push(`lays ${tag} on a ring with no reach`);
+    if ((at.includes('by') || at.includes('on')) && !(Array.isArray(e.of) && e.of.length)) out.push(`lays ${tag} by no piece`);
+    if (e.side !== undefined && !SET_SIDES.includes(e.side)) out.push(`lays ${tag} on a side not of ${SET_SIDES.join(', ')}`);
+    return out; };
   const bossHallIssues = (h) => { const out = [];
     if (!(Array.isArray(h.box) && h.box.length === 2 && h.box.every((v) => Number.isInteger(v) && v >= HALL_LEAST))) out.push(`has no box of whole cells from ${HALL_LEAST}`);
     hallIssues(h.form || {}).forEach((s) => out.push(`its form ${s}`));
     if (!(h.clear >= 0)) out.push('keeps nothing clear round its boss');
     if (!Array.isArray(h.set) || !h.set.length) out.push('lays no pieces');
-    for (const e of h.set || []) { const at = [].concat(e.at), tag = (e.n || []).join('/');
-      if (!Array.isArray(e.n) || !e.n.length || !isRange(e.k, 0)) out.push(`lays ${tag || 'a piece'} with no names or count`);
-      if (!at.every((q) => SET_PLACES.includes(q))) out.push(`lays ${tag} at a place the dressing does not know`);
-      if (at.includes('ring') && !isRange(e.ring, 0)) out.push(`lays ${tag} on a ring with no reach`);
-      if ((at.includes('by') || at.includes('on')) && !(Array.isArray(e.of) && e.of.length)) out.push(`lays ${tag} by no piece`); }
+    for (const e of h.set || []) out.push(...setEntryIssues(e));
     if (h.wall && !(h.wall.per8 > 0)) out.push('hangs nothing on its walls');
     return out.concat(hangIssues(h.wall)); };
+  // a look's set-pieces (REDBRICK_SETS) and lids: counts, every record's plans, weight, caps, turns and pieces, a piece laid by or
+  // beside another of its own set-piece laid before it, its lids the look's own flat pieces and laid only by a lid entry, and a key
+  // set-piece for every plan the look weighs
+  const setPiecesOf = (L) => ((L.dress || {}).sets || { list: [] }).list;
+  const isCount = (v) => Number.isInteger(v) && v >= 1;
+  const setsIssues = (L) => { const DR = L.dress || {}, S = DR.sets, lids = DR.lids, out = []; if (!S) return DR.decals ? ['lays its halls from no set-pieces'] : out;
+    if (!(S.per > 0 && isCount(S.most) && S.gap >= 0)) out.push('lays its halls\' set-pieces by no count of cells, no most or no gap');
+    if (!lids || !(Array.isArray(lids.names) && lids.names.length && lids.names.every((n) => (DR.flat || []).includes(n)) && isCount(lids.room) && isCount(lids.floor) && lids.room <= lids.floor)) out.push('lays its lids as no flat pieces or by no counts');
+    const lidNames = new Set((lids || {}).names || []), ids = new Set();
+    for (const P of S.list) { const tag = `set-piece «${P.id}»`, pieces = Array.isArray(P.pieces) ? P.pieces : [];
+      if (typeof P.id !== 'string' || !P.id || ids.has(P.id)) out.push(`${tag} has no id or one listed twice`); ids.add(P.id);
+      if (!Array.isArray(P.plans) || !P.plans.length || P.plans.some((k) => !D.ROOM_PLANS[k])) out.push(`${tag} dresses a plan not of ROOM_PLANS`);
+      if (!(P.w > 0 && isCount(P.room) && isCount(P.floor) && P.room <= P.floor)) out.push(`${tag} has no weight, or no most a hall and a floor`);
+      if (P.least !== undefined && !(P.least >= 0)) out.push(`${tag} asks no number of cells`);
+      if (!Array.isArray(P.turns) || !P.turns.length || P.turns.some((t) => !SET_TURN_SIDES[t])) out.push(`${tag} turns in no way of ${Object.keys(SET_TURN_SIDES).join(', ')}`);
+      if (!pieces.length) out.push(`${tag} lays no pieces`);
+      pieces.forEach((e, i) => { const before = pieces.slice(0, i).flatMap((q) => q.n), name = (e.n || []).join('/');
+        setEntryIssues(e).forEach((s) => out.push(`${tag} ${s}`));
+        if (e.of && !e.of.some((n) => before.includes(n))) out.push(`${tag} lays ${name} by no piece of its own laid before it`);
+        if ((e.side === 'left' || e.side === 'right') && !e.of) out.push(`${tag} lays ${name} ${e.side} of no piece`);
+        if (!(e.n || []).every((n) => lookOwns(L, n))) out.push(`${tag} lays ${name}, not of the look`);
+        if (e.lid ? !(e.n || []).every((n) => lidNames.has(n)) : (e.n || []).some((n) => lidNames.has(n))) out.push(`${tag} lays ${name} as a lid that is none, or a lid outside a lid entry`); }); }
+    for (const [plan, w] of Object.entries(L.planWeight)) if (w > 0 && D.ROOM_PLANS[plan].need.some((n) => L.props.includes(n)) && !S.list.some((P) => P.key && P.plans.includes(plan))) out.push(`its plan ${plan} has no key set-piece`);
+    if (L.planWeight.store > 0 && !S.list.some((P) => P.key && P.plans.includes('store'))) out.push('its plan store has no key set-piece');
+    return out; };
   // a light record (REDBRICK_LIGHT): its rule's knobs are LIGHT_RULE's, every glow and standing light has its pool, a shaft its patch
   const COLOUR = (c) => Array.isArray(c) && c.length === 3 && c.every((v) => typeof v === 'number' && v >= 0);
   const lightIssues = (Lt) => { const out = [];
@@ -712,6 +860,7 @@
       for (const [old, names] of Object.entries(L.alt || {})) if (D.STAND_FLAME[old]) for (const n of names) if (!((L.light || {}).flame || {})[n]) out.push(`look ${id}: the standing light ${old} is painted as ${n}, which has no flame`);
       for (const [n, side] of Object.entries(L.spun || {})) if (![-1, 1].includes(side) || !lookDecals(L).has(n)) out.push(`look ${id}: ${n} is spun into no top corner, or is no decal of the look`);
       dressIssues(L.dress || {}).forEach((s) => out.push(`look ${id}: its dressing ${s}`));
+      setsIssues(L).forEach((s) => out.push(`look ${id}: its dressing's ${s}`));
       if (L.cavern) { cavernIssues(L.cavern).forEach((s) => out.push(`look ${id}: its cavern ${s}`)); if (!L.halls.length) out.push(`look ${id}: a cavern on a look with no halls, which no floor lays hewn`); }
       for (const [boss, h] of Object.entries(L.bossHalls || {})) { if (!D.BOSSES[boss]) out.push(`look ${id}: the hall of «${boss}», which is not one of BOSSES`);
         bossHallIssues(h).forEach((s) => out.push(`look ${id}: the hall of ${boss} ${s}`));
@@ -735,12 +884,16 @@
 
   // every decal a look's floor may carry: its pool, its webs, its dressing's pools and flat pieces, and what the plans' and its boss halls' set pieces lay flat
   const lookDecals = (L) => { const DR = L.dress || {}, flat = new Set(DR.flat || []), flatName = (n) => n.startsWith('dc_') || flat.has(n);
-    const planNames = DR.decals ? [...Object.values(D.ROOM_PLANS || {}), ...Object.values(L.bossHalls)].flatMap((P) => [...(P.set || []).flatMap((e) => e.n), ...(P.litter || [])]).filter(flatName) : [];
+    const planNames = DR.decals ? [...Object.values(D.ROOM_PLANS || {}), ...Object.values(L.bossHalls), ...setPiecesOf(L).map((P) => ({ set: P.pieces }))].flatMap((P) => [...(P.set || []).flatMap((e) => e.n), ...(P.litter || [])]).filter(flatName) : [];
     return new Set([...L.decals, ...L.webs, ...Object.values(DR.pools || {}).flat(), ...flat, ...planNames]); };
   // the hall a look gives the boss of a floor (none: the floor's boss waits in a plain hall of the look)
   const bossHallOf = (look, boss) => (boss && look.bossHalls[boss]) || null;
   // the row pieces a set marks `backed` (a fence closing a cell against the top wall), by name, with the rows of floor they close
-  const backedRows = () => new Map([...Object.values(D.ROOM_PLANS), ...Object.values(FLOOR_LOOKS).flatMap((L) => Object.values(L.bossHalls))]
-    .flatMap((P) => P.set || []).filter((e) => e.at === 'row' && e.backed).flatMap((e) => [].concat(e.n).map((n) => [n, e.depth || 1])));
-  Object.assign(D, { FLOOR_LOOKS, floorLookOf, backedRows, leftStanding, waterFeetOf, bossHallOf, drawnLook, lookOwns, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, WALL_MASS_REACH, LIGHT_RULE, lightRuleOf, WATER_KIND_RANGES });
+  const backedRows = () => new Map([...Object.values(D.ROOM_PLANS), ...Object.values(FLOOR_LOOKS).flatMap((L) => Object.values(L.bossHalls))].flatMap((P) => P.set || [])
+    .concat(Object.values(FLOOR_LOOKS).flatMap((L) => setPiecesOf(L).flatMap((P) => P.pieces))).filter((e) => e.at === 'row' && e.backed).flatMap((e) => [].concat(e.n).map((n) => [n, e.depth || 1])));
+  // a plan's entries on a look's floor: its own set and every piece of the look's set-pieces that dress it
+  const planEntries = (L, plan) => [...(((D.ROOM_PLANS || {})[plan] || {}).set || []), ...setPiecesOf(L).filter((P) => P.plans.includes(plan)).flatMap((P) => P.pieces)];
+  // the pieces the looks' set-pieces stand against a top wall stand as a plan's back row does
+  for (const L of Object.values(FLOOR_LOOKS)) for (const e of setPiecesOf(L).flatMap((P) => P.pieces)) if ([].concat(e.at).includes('back')) e.n.forEach((n) => D.WALL_PIECES.add(n));
+  Object.assign(D, { FLOOR_LOOKS, floorLookOf, backedRows, planEntries, setPiecesOf, SET_TURN_SIDES, leftStanding, waterFeetOf, bossHallOf, drawnLook, lookOwns, mapBiome, lookDecals, floorLookAt, looksBiome, looksIssues, reliefOf, LOOK_DEFAULTS, WALL_MASS_REACH, LIGHT_RULE, lightRuleOf, WATER_KIND_RANGES });
 })(typeof window !== 'undefined' ? window : globalThis);

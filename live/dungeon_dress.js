@@ -15,6 +15,10 @@
   const BACK_SLACK = 4;
   // how far a piece laid round another looks for its cell, unless its entry sets `reach` (cells)
   const BY_REACH = 2;
+  // the sides a piece is laid on in the other's row: either, or only to its left (-1) or right (1)
+  const SIDEWAYS = { beside: 0, left: -1, right: 1 };
+  // a piece laid left or right of another takes the other side only when its own has no room: the cells there come after (cells)
+  const OFF_SIDE = 2 * BY_REACH + 2;
   // how many times a wall detail is drawn again when it falls across a step of the wall
   const FIT_PICKS = 3;
   // a piece lying flat in the floor keeps this many cells off deep water (a lid at the brink read as a box over the water)
@@ -85,7 +89,7 @@
   const dresser = (ctx) => {
     const { look, seed, W, H, at, rooms, wet, used, bulk, wide, key, free, claim, doorway, half, decor, pots, chests, torches, shrines, traps, doors,
       spawn, exit, up, crossings, secrets, hangs, hungAt, doorTop, waterFeatures, wx, wy, bossType, enemies, partsOf, litPartsOf, ways } = ctx;
-    const DR = look.dress, Dz = mul32(seed ^ DRESS_SEED), dri = (lo, hi) => lo + Math.floor(Dz() * (hi - lo + 1)), pick = (list) => list[Math.floor(Dz() * list.length)];
+    const DR = look.dress, SP = DR.sets, Dz = mul32(seed ^ DRESS_SEED), dri = (lo, hi) => lo + Math.floor(Dz() * (hi - lo + 1)), pick = (list) => list[Math.floor(Dz() * list.length)];
     const inBox = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
     const rock = (x, y) => { const c = at(x, y); return c === 0 || c === undefined; };
     const offDeepSet = new Set(DR.offDeep || []), flatSet = new Set(DR.flat || []), isDecal = (n) => n.startsWith('dc_') || flatSet.has(n);
@@ -141,6 +145,8 @@
       while (cells.length) { let best = 0; for (let i = 1; i < cells.length; i++) if (gap(cells[i]) > gap(cells[best])) best = i; out.push(cells.splice(best, 1)[0]); }
       return out; };
     // the anchors a set entry's cells are drawn from, each [x, y, the piece it is laid by], nearest first
+    // the pieces an entry is laid by: a set-piece's own laid before it (its `group`), else the room's
+    const byPieces = (r, e) => (e.group ? e.group.filter((d) => e.of.includes(d.n)) : placedIn(r, e.of));
     const topOf = (r, x) => { for (let y = r.y; y < r.y + r.h; y++) if (at(x, y) === 1) return y; return -1; };
     const fromMiddle = (r, x) => Math.abs(x + 0.5 - r.x - r.w / 2);
     const ANCHORS = {
@@ -152,12 +158,12 @@
       mid: (r) => cellsOf(r, () => true).sort((a, b) => Math.hypot(a[0] + 0.5 - r.x - r.w / 2, a[1] + 0.5 - r.y - r.h / 2) - Math.hypot(b[0] + 0.5 - r.x - r.w / 2, b[1] + 0.5 - r.y - r.h / 2)),
       floor: (r) => shuffled(cellsOf(r, () => true)),
       by: (r, e) => { const out = [], reach = e.reach || BY_REACH;
-        for (const d of shuffled(placedIn(r, e.of))) { const ax = Math.floor(d.x / TILE), ay = Math.floor((d.y - 1) / TILE), s = d.span || 0;
+        for (const d of shuffled(byPieces(r, e))) { const ax = Math.floor(d.x / TILE), ay = Math.floor((d.y - 1) / TILE), s = d.span || 0;
           for (let j = -reach; j <= reach; j++) for (let i = -reach - s; i <= reach + s; i++) { const x = ax + i, y = ay + j;
-            if ((e.side === 'above' && j >= 0) || (e.side === 'below' && j <= 0) || (e.side === 'beside' && (j !== 0 || Math.abs(i) <= s)) || (e.straight && i !== 0)) continue;
-            out.push([x, y, d, (e.side === 'beside' ? Math.abs(i) - s : Math.abs(i)) + Math.abs(j) + Dz() * 0.5]); } }
+            if ((e.side === 'above' && j >= 0) || (e.side === 'below' && j <= 0) || (e.side in SIDEWAYS && (j !== 0 || Math.abs(i) <= s)) || (e.straight && i !== 0)) continue;
+            out.push([x, y, d, (e.side in SIDEWAYS ? Math.abs(i) - s : Math.abs(i)) + Math.abs(j) + Dz() * 0.5 + (SIDEWAYS[e.side] * i < 0 ? OFF_SIDE : 0)]); } }
         return out.sort((a, b) => a[3] - b[3]); },
-      on: (r, e) => placedIn(r, e.of).map((d) => [Math.floor(d.x / TILE), Math.floor((d.y - 1) / TILE), d]),
+      on: (r, e) => byPieces(r, e).map((d) => [Math.floor(d.x / TILE), Math.floor((d.y - 1) / TILE), d]),
     };
 
     const stains = [], flatTaken = new Set();
@@ -203,9 +209,21 @@
     const sameNear = (n, x, y) => { const reach = DR.apart * TILE, px = wx(x), py = wy(y);
       return decor.some((d) => !d.wall && d.n === n && Math.hypot(d.x - px, d.y - py) < reach) || pots.some((p) => p.kind === n && Math.hypot(p.x - px, p.y - py) < reach); };
     const apartFirst = (n, cells) => { const far = [], near = []; for (const c of cells) (sameNear(n, c[0], c[1]) ? near : far).push(c); return far.concat(near); };
-    // an entry's pieces, each at the first of its anchors that takes it: a row's pieces stand snug by each other, a snug piece by the one it is laid by
-    const layOne = (r, e, n, mine) => { for (const at of [].concat(e.at)) for (const [x, y, by] of apartFirst(n, ANCHORS[at](r, e, mine))) {
-      const snug = [...(at === 'row' ? mine : []), ...(e.snug && by ? [by] : [])], piece = put(r, e, at, n, x, y, by, snug); if (piece) return piece; } return null; };
+    // a set-piece's piece is tried nearest the cells `from` (its own pieces it is laid by, else its first piece, else the middle of
+    // the stretch it falls to), on their left or right first for a side that says so; a piece laid round another keeps its own order
+    const RELATIVE = new Set(['by', 'on']);
+    const nearestFrom = (cells, from, side) => { const dir = SIDEWAYS[side], gap = (c) => Math.min(...from.map(([fx, fy]) => Math.hypot(c[0] - fx, c[1] - fy)));
+      const sorted = cells.map((c) => [c, gap(c)]).sort((a, b) => a[1] - b[1]).map(([c]) => c), onSide = (c) => from.every(([fx]) => dir * (c[0] - fx) > 0);
+      return dir ? [...sorted.filter(onSide), ...sorted.filter((c) => !onSide(c))] : sorted; };
+    // an entry's pieces, each at the first of its anchors that takes it: a row's pieces stand snug by each other, a snug piece by the
+    // one it is laid by; `apart` (a plan's piece, a set-piece's first) tries the cells by one of its own kind last
+    // (a set-piece laid between the lanterns the rooms were lit with, or by another set-piece, read as the old row down the wall:
+    // its pieces take the cells `gap` cells off a standing light and off another set-piece's solid piece first)
+    const crowded = (x, y, g) => decor.some((d) => !d.wall && (standsLit(look, d) || (d.solid && d.g !== undefined && d.g !== g)) && Math.max(Math.abs(Math.floor(d.x / TILE) - x), Math.abs(Math.floor((d.y - 1) / TILE) - y)) <= SP.gap);
+    const roomyFirst = (cells, g) => { const far = [], near = []; for (const c of cells) (crowded(c[0], c[1], g) ? near : far).push(c); return far.concat(near); };
+    const layOne = (r, e, n, mine, from = null, apart = true, g = undefined) => { for (const at of [].concat(e.at)) { const cells = ANCHORS[at](r, e, mine), near = from && !RELATIVE.has(at) ? roomyFirst(nearestFrom(cells, from, e.side), g) : cells;
+      for (const [x, y, by] of apart ? apartFirst(n, near) : near) {
+        const snug = [...(at === 'row' ? mine : []), ...(e.snug && by ? [by] : [])], piece = put(r, e, at, n, x, y, by, snug); if (piece) return piece; } } return null; };
     // an entry's names are taken in turn from a drawn first, so the pieces it lays side by side differ
     const dryFloor = (r) => { let n = 0; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (at(x, y) === 1 && !wet.has(y * W + x)) n++; return n; };
     const solidCells = (r) => decor.filter((d) => d.solid && !d.wall && DGX.standsIn(r, d)).reduce((n, d) => n + 2 * (d.span || 0) + 1, 0) + torches.filter((t) => t.kind !== 'wall' && DGX.standsIn(r, t)).length;
@@ -247,6 +265,15 @@
       for (const s of decor.filter((d) => d.r === r.id && LRULE.yields.includes(d.n) && lit.has(stretchOf(d)))) {
         const left = lightsBut(s); if (!intoOther(s) && chests.every((c) => !inBox(r, Math.floor(c.x / TILE), Math.floor((c.y - 1) / TILE)) || reachesFrom(c, left))) decor.splice(decor.indexOf(s), 1); } };
     const yieldLights = () => { for (const r of rooms) giveWay(r); };
+    // (the rooms were lit before they were dressed, a lantern every few cells down a wall, and a set-piece laid between two read as the
+    // old row, lantern, piece, lantern: a light of the rule's laid ones (`yields`) standing `gap` cells off a set-piece's piece
+    // moves to the nearest cell by a wall of its room clear of the set-pieces, so the hall keeps its lights and their count)
+    const lampsOffSets = () => { const nearSet = (d) => setPieceNear(look, decor, Math.floor(d.x / TILE), Math.floor((d.y - 1) / TILE));
+      for (const s of decor.filter((d) => LRULE.yields.includes(d.n) && rooms[d.r] && nearSet(d))) { const r = rooms[s.r], [sx, sy] = cellOfThing(s);
+        decor.splice(decor.indexOf(s), 1);
+        const moved = ANCHORS.wall(r).sort((a, b) => Math.hypot(a[0] - sx, a[1] - sy) - Math.hypot(b[0] - sx, b[1] - sy))
+          .filter(([x, y]) => !setPieceNear(look, decor, x, y)).reduce((got, [x, y]) => got || put(r, {}, 'wall', s.n, x, y, null, []), null);
+        if (moved) Object.assign(moved, { alt: s.alt }); else decor.push(s); } };
     const pay = (setRooms) => { let n = DR.pay.n;
       for (const r of shuffled(setRooms)) { if (n <= 0) break; if (chests.some((c) => inBox(r, Math.floor(c.x / TILE), Math.floor((c.y - 1) / TILE)))) continue;
         const piece = decor.find((d) => d.r === r.id && d.solid && !d.wall); if (!piece) continue;
@@ -291,14 +318,41 @@
         const [n, q] = pickKind(kinds); decor.push({ x: wx(k % W), y: (Math.floor(k / W) + 1) * TILE - DETAIL_FOOT - liftOf(q), n, wall: 1 }); } };
     const repaint = () => { for (const d of decor) if (look.alt[d.n] && !d.alt) d.alt = paintedAs(look, d); };
 
-    const planOf = (r) => (r.type === 'boss' ? bossHall : D.ROOM_PLANS[r.plan]);
+    // a hall laid from its look's set-pieces (data_looks.js dress.sets): as many as its dry floor takes, each one whole round its
+    // first piece in its own stretch of the hall (dungeon_fill.js partsOf), the first a key of its plan; a set-piece's count a hall
+    // and a floor, and the lids, one painting a hall and their count a hall and a floor, kept to the look's numbers
+    const LIDS = DR.lids, setsLaid = new Map(); let lidsLaid = 0, groups = 0;
+    const cellOfThing = (d) => [Math.floor(d.x / TILE), Math.floor((d.y - 1) / TILE)];
+    const drawn = (pool) => { let roll = Dz() * pool.reduce((a, P) => a + P.w, 0); for (const P of pool) { roll -= P.w; if (roll < 0) return P; } return pool[pool.length - 1]; };
+    const lidRoom = (lid, n) => lid.laid < LIDS.room && lidsLaid < LIDS.floor && (!lid.n || n === lid.n);
+    // a set-piece crowds neither its hall nor the stretch it is laid round (a split hall's stretch is walked on its own) past SET_CROWD
+    const laySetPiece = (r, P, focus, lid, crowds) => { const turn = D.SET_TURN_SIDES[P.turns[Math.floor(Dz() * P.turns.length)]], group = [], g = groups++;
+      for (const [idx, e0] of P.pieces.entries()) { const e = { ...e0, side: turn[e0.side] || e0.side, group }, names = e.n.filter(inPool), mine = [];
+        const from = e.of ? group.filter((d) => e.of.includes(d.n)).map(cellOfThing) : group.length ? [cellOfThing(group[0])] : [focus];
+        if (!from.length) continue;
+        for (let i = 0, k = dri(e.k[0], e.k[1]), first = dri(0, names.length - 1); i < k && names.length; i++) { const n = names[(first + i) % names.length];
+          if (e.lid && !lidRoom(lid, n)) continue;
+          if (standsSolid(e, n) && crowds.some((box) => solidCells(box) + 2 * spanOf(n) + 1 > D.SET_CROWD * dryFloor(box))) continue;
+          const piece = layOne(r, e, n, mine, from, !group.length, g); if (!piece) continue;
+          mine.push(piece); group.push(piece); if ('r' in piece) piece.g = g;
+          if (e.lid) { lid.n = n; lid.laid++; lidsLaid++; } }
+        if (!idx && !group.length) return 0; }
+      return group.length; };
+    const composeHall = (r) => { const dry = dryFloor(r), want = Math.max(1, Math.min(SP.most, Math.round(dry / SP.per))), stretches = partsOf(r), inHall = new Map(), lid = { n: null, laid: 0 };
+      const fits = (P) => P.plans.includes(r.plan) && (setsLaid.get(P.id) || 0) < P.floor && (inHall.get(P.id) || 0) < P.room && dry >= (P.least || 0);
+      let count = 0; r.sets = [];
+      for (let j = 0; j < want; j++) { const part = stretches[Math.floor((j + 0.5) * stretches.length / want)], focus = [part.x + (part.w - 1) / 2, part.y + (part.h - 1) / 2];
+        for (const pool of j ? [SP.list.filter(fits)] : [SP.list.filter((P) => P.key && fits(P)), SP.list.filter((P) => !P.key && fits(P))]) {
+          let laid = 0; while (pool.length && !laid) { const P = drawn(pool); laid = laySetPiece(r, P, focus, lid, [r, part]);
+            if (laid) { count += laid; setsLaid.set(P.id, (setsLaid.get(P.id) || 0) + 1); inHall.set(P.id, (inHall.get(P.id) || 0) + 1); r.sets.push(P.id); } else pool.splice(pool.indexOf(P), 1); }
+          if (laid) break; } }
+      return count; };
     const halls = () => { const setRooms = [];
       for (const r of rooms) { if (r.type === 'shop' || r.type === 'secret') continue; spread(r);
-        const P = planOf(r); if (!P || !P.set) continue; const own = P === bossHall ? anyPiece : inPool;
-        // (a big hall lays its plan's set in each stretch the fill furnished, dungeon_fill.js partsOf)
-        const pieces = partsOf(r).reduce((n, part) => n + laySet(part, P, own), 0);
+        const P = r.type === 'boss' ? bossHall : D.ROOM_PLANS[r.plan]; if (!P || (r.type === 'boss' ? !P.set : !SP)) continue; const own = P === bossHall ? anyPiece : inPool;
+        const pieces = P === bossHall ? laySet(r, P, own) : composeHall(r);
         if (pieces > 0) { r.set = 1; if (P.pay) setRooms.push(r); } litter(r, P, own); }
-      pay(setRooms); unpile(); yieldLights();
+      pay(setRooms); unpile(); lampsOffSets(); yieldLights();
       if (bossHall && bossHall.wall) for (const r of rooms) if (r.type === 'boss') wallDetails(bossHall.wall, (x, y) => inBox(r, x, y));
       wallDetails(DR.wall, anyPiece); hangDetails(); repaint();
       const rimPieces = trims(); rimHangs(); return rimPieces; };
@@ -351,7 +405,11 @@
   // a standing light of the floor closer to (px, py) than its look's rule lets two stand (`standGap`)
   const standingLightNear = (look, decor, px, py) => { const gap = D.lightRuleOf(look).standGap * TILE;
     return gap > 0 && decor.some((d) => standsLit(look, d) && Math.hypot(d.x - px, d.y - py) < gap); };
+  // a solid piece of a set-piece (decor `g`) within its look's `gap` cells of the cell (x, y): a standing light laid after the
+  // dressing keeps off it, as the set-piece kept off the lights laid before
+  const setPieceNear = (look, decor, x, y) => { const gap = ((look.dress || {}).sets || {}).gap;
+    return gap !== undefined && decor.some((d) => d.g !== undefined && d.solid && Math.max(Math.abs(Math.floor(d.x / TILE) - x), Math.abs(Math.floor((d.y - 1) / TILE) - y)) <= gap); };
   // the top corner a look's web or nest is drawn spun into (-1 left, 1 right): left unless its look's `spun` says otherwise
   const spunSide = (look, n) => (look.spun && look.spun[n]) || -1;
-  Object.assign(DGX, { dresser, flatFace, flatDry, flatBox, standBox, boxesMeet, BACKED_SLACK, clearOfDeep, spanOf, paintedAs, spunSide, standsLit, standingLightNear, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, DETAIL_FOOT, BACK_FOOT, BACK_SLACK });
+  Object.assign(DGX, { dresser, setPieceNear, flatFace, flatDry, flatBox, standBox, boxesMeet, BACKED_SLACK, clearOfDeep, spanOf, paintedAs, spunSide, standsLit, standingLightNear, LIGHT_SQUASH, DETAIL_GAP, FACE_TOP, DETAIL_FOOT, BACK_FOOT, BACK_SLACK });
 })(typeof window !== 'undefined' ? window : globalThis);
