@@ -3,7 +3,7 @@
 // per look over the floors of the look runs (red brick 1–2, glacier 3–4): the lids (hatches and grates lying flat in the floor) a
 // floor and a room, the kinds of lid a room holds, the share of the solid things against a wall that stand in a row of LINE_LEAST or
 // more along it with no one set-piece holding the row (decor `g`), the rows with two standing lights or more, the same painting side by
-// side along a wall, and the set-pieces laid (rooms' `sets`; a floor laid before them counts its plans).
+// side along a wall (a boss's hall, laid whole to its look's plan, left out), and the set-pieces laid (rooms' `sets`; a floor laid before them counts its plans).
 const path = require('path'), fs = require('fs'), ROOT = path.resolve(__dirname, '../../..');
 const D = require(path.join(ROOT, 'live/data.js'));
 const { SEQUENCE_FLOORS, layLookFloor } = require(path.join(ROOT, 'tools/lib/lookfloors.cjs'));
@@ -25,7 +25,7 @@ function measureFloor(m) {
   const roomLids = [...byRoom.entries()].filter(([id]) => id >= 0).map(([, ns]) => ns);
   let back = 0, inLine = 0, lanternLines = 0, sameSide = 0;
   const L = D.FLOOR_LOOKS[m.look], standing = (d) => !!L.light.stand[d.alt || d.n] || !!D.STAND_FLAME[d.n];
-  for (const r of m.rooms) { if (r.type === 'shop' || r.type === 'secret') continue;
+  for (const r of m.rooms) { if (r.type === 'shop' || r.type === 'secret' || r.type === 'boss') continue;
     const things = m.decor.filter((d) => !d.wall && d.solid && d.r === r.id).map((d) => ({ d, fx: Math.floor(d.x / TILE), fy: Math.floor((d.y - 1) / TILE) }))
       .filter((q) => STEPS.some(([dx, dy]) => rock(m, q.fx + dx, q.fy + dy)));
     back += things.length;
