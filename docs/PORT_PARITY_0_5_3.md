@@ -2111,6 +2111,19 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] добор только при `cacheSweep`; кампания, пещеры, магма без изменений
 - [ ] не меньше 2,3 тайника на этаж у кирпича и ледника
 
+## 125. Залы обликов из заготовок, люки по норме (2432)
+
+**Что делает JS.** Одетый зал кирпича и ледника обставляется не по записи плана, а заготовками облика: `dress.sets` — реестр записей (`id`, `plans`, вес `w`, `key`, `room`/`floor` — сколько раз на зал и на этаж, `least` — сухих клеток зала, `turns` — `plain`/`mirror`, `pieces` — пропсы, люки и декали по порядку; `left`/`right` у куска — сторона от его `of`, `mirror` меняет их местами). Зал берёт `round(сухих клеток / per)` заготовок (1…`most`), первая из ключевых, каждая вокруг середины своего отрезка (`partsOf`); заготовка, чей первый кусок не встал, отбрасывается. Куски заготовки ставятся у предыдущих кусков, клетки в `gap` от стоячего света и от чужой заготовки — в последнюю очередь; теснота `SET_CROWD` считается и по залу, и по отрезку. Люки и решётки (`dress.lids`: имена, `room`, `floor`) ложатся только куском заготовки: один вид на зал, не больше `room` на зал и `floor` на этаж. Стоячие фонари правила (`yields`) в `gap` от куска заготовки переносятся к ближайшему свободному месту у стены (число огней не меняется); свет `stand` финального прохода не встаёт рядом с заготовкой. Зал записывает взятые заготовки в `room.sets`, куски — номер заготовки `g`. Записи планов обликов в `ROOM_PLANS` (`data_world.js`) остались без `set`, `back`, `floor`; зал босса по-прежнему от `set` облика.
+
+**Где.** `live/data_looks.js` (`REDBRICK_SETS`, `GLACIER_SETS`, `*_LIDS`, `piece`, `lidPiece`, `setPiece`, `BACK_ROW`, `setsIssues`, `planEntries`, `setPiecesOf`, `SET_TURN_SIDES`), `live/data_world.js` (`ROOM_PLANS`), `live/dungeon_dress.js` (`composeHall`, `laySetPiece`, `nearestFrom`, `roomyFirst`, `lampsOffSets`, `setPieceNear`, `SIDEWAYS`, `OFF_SIDE`), `live/dungeon_fill.js` (свет `stand`).
+
+**Проверка JS.** `floorLooksSetPieceCheck` (заготовки своего плана, пределы на зал и этаж, ≥ 0,9 залов с заготовкой, люки одного вида и по норме, кусок заготовки только в зале с заготовкой), `floorLooksHallRoomCheck` (`least` по `room.sets`), `dressCheck`, `tools/measure/setpieces/count.cjs`, кадры `tools/measure/setpieces/shots.js`.
+
+- [ ] заготовка — запись реестра; выбор по весу из ключевых, потом из всех, в пределах `room`/`floor`/`least`
+- [ ] один вид люка на зал, не больше `lids.room` на зал и `lids.floor` на этаж
+- [ ] фонари правила у заготовки переносятся, а не убираются
+- [ ] кампания, город, пещеры, магма без изменений
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -2209,4 +2222,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 50. Этажи гроздью, воронки у устьев, петли через камеры | `data_looks.js` `along`, `huddle`, `flare`, `loop`; `dungeon_caverns.js` `layOne`, `settleWay`, `flareWay`, `joinFacing` | `cavernShapeCheck`, `silhouette.py`, `mapaxis.py`, `remnants.py` | копировать данные + переписать |
 | 51. Награда за мостом через разлом | `data_world.js` `RELIEF.rift.pay`; `dungeon_terrain.js` `leads`, `paySpots`; `dungeon_fill.js` `PAY_RULES` | `cavernShapeCheck`, `hazards.cjs` | копировать данные + переписать |
 | 52. Провал на пути с обходом | `dungeon_brinks.js`; `data_world.js` `RELIEF.brink`; `dungeon_hewn.js` `keptBoxes` | `brinkCheck`, `hazards.cjs` | копировать данные + переписать |
+| 125. Залы обликов из заготовок, люки по норме | `data_looks.js` `dress.sets`, `dress.lids`; `dungeon_dress.js` `composeHall`, `laySetPiece`, `lampsOffSets` | `floorLooksSetPieceCheck`, `count.cjs` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |
