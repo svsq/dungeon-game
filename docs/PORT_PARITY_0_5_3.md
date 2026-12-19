@@ -2124,6 +2124,19 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 - [ ] фонари правила у заготовки переносятся, а не убираются
 - [ ] кампания, город, пещеры, магма без изменений
 
+## 126. Торцы залов обликов сходятся клином (2440)
+
+**Что делает JS.** Зал или камера облика не кончается отвесной стеной. После зубцов (`squareTeeth`) `pointEnds` берёт каждый торец — отвесный отрезок пола высотой `point.tall` [от, до] строк, за которым колонка камня (`DGX.bluntEnds` поверх `DGX.bayEnds`), — оставляет у торца `point.tip` строк вокруг середины, а каждой колонке вглубь на `point.step` строки больше сверху и снизу; остальной пол этих колонок засыпается, пока зал не станет не выше клина. Колонка с удержанной клеткой (`keep`) и всё за ней не трогаются. Оставшийся кончик (отрезок до `WALL_BAND.slant.end` строк) рисует и считает косая лента: `endSlants` кладёт в колонку за торцом пару записей `back`/`front` с полем `end` (сторона) и `onto` (клетка пола, на которую открыт срез), линии сходятся на дальнем краю колонки. `sim_slants.js` не режет колонку, чей срез открыл бы ложную стену тайника. Стоячая камера получила свою форму `nook_tall` со своим ящиком (шире короткой стороны лежачей), поворот `turn` у камерных форм убран. Ниша тайника (`digNooks`) не роется в ящике зала: иначе её клетка читалась входом на арену.
+
+**Где.** `live/dungeon_caverns.js` (`pointEnds`, `DGX.bluntEnds`), `live/dungeon_slants.js` (`bayEnds`, `uprightRuns`, `endSlants`, `slantFloorCell` с `onto`), `live/data_looks.js` (`REDBRICK_CAVERN.point`, `shape.blunt`, `WALL_BAND.slant.end`, `REDBRICK_CHAMBER_FORMS`, `GLACIER_CHAMBER_FORMS`), `live/sim_slants.js`, `live/dungeon_terrain.js` (`digNooks`).
+
+**Проверка JS.** `cavernShapeCheck` (`blunt`: отвесных клеток торцов на этаж не больше `shape.blunt`), `wallSlantCheck` (залив в две строки срезан клином с обоих концов, выше `end` — нет), `slantWalkCheck` (вид `end`: тело идёт в клин сбоку, выстрел вдоль строки встаёт на линии), `tools/measure/floors_geometry/silhouette.py` (`outer_upright_share` и остальной расклад контура по сторонам, листы `axes_*.png`).
+
+- [ ] торец 4–12 строк сужен ступенями по строке на колонку до кончика в 2 строки; удержанные клетки не засыпаются
+- [ ] кончик до `slant.end` строк срезан парой косых записей, тело и выстрел встают на их линиях
+- [ ] ниша тайника не в ящике зала; срез не открывает ложную стену
+- [ ] кампания, город, пещеры, магма без изменений
+
 ## Что не переносится (только JS)
 
 - Перевод щелчков страницы в клавиши сима: `TrkHide` через `HUD.trkHideAt`, `trkFoldAt` и подобное в `live/index.html`.
@@ -2223,4 +2236,5 @@ CART = { diag: 43, front: 54, trim: 7, stop: 22, floor: 0.68, reach: 14, span: 1
 | 51. Награда за мостом через разлом | `data_world.js` `RELIEF.rift.pay`; `dungeon_terrain.js` `leads`, `paySpots`; `dungeon_fill.js` `PAY_RULES` | `cavernShapeCheck`, `hazards.cjs` | копировать данные + переписать |
 | 52. Провал на пути с обходом | `dungeon_brinks.js`; `data_world.js` `RELIEF.brink`; `dungeon_hewn.js` `keptBoxes` | `brinkCheck`, `hazards.cjs` | копировать данные + переписать |
 | 125. Залы обликов из заготовок, люки по норме | `data_looks.js` `dress.sets`, `dress.lids`; `dungeon_dress.js` `composeHall`, `laySetPiece`, `lampsOffSets` | `floorLooksSetPieceCheck`, `count.cjs` | копировать данные + переписать |
+| 126. Торцы залов обликов сходятся клином | `dungeon_caverns.js` `pointEnds`, `bluntEnds`; `dungeon_slants.js` `bayEnds`, `endSlants`; `data_looks.js` `point`, `slant.end`, `nook_tall` | `cavernShapeCheck` (`blunt`), `wallSlantCheck`, `slantWalkCheck`, `silhouette.py` | копировать данные + переписать |
 | Инструменты и QA | `index.html` (клики), `sandbox.cjs`, `scopecheck.cjs`, `tools/*`, `scene_qa.js` | — | пропустить |

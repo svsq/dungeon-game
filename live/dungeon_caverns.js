@@ -256,6 +256,20 @@
       for (let y = MARGIN.top; y < H - MARGIN.bottom; y++) for (let x = MARGIN.left; x < W - MARGIN.right; x++) { const v = at(x, y);
         if (v === 0 && sides(x, y, 1) >= TOOTH_SIDES) { set(x, y, 1); moved = true; }
         else if (v === 1 && sides(x, y, 0) >= TOOTH_SIDES && !keep.has(y * W + x)) { set(x, y, 0); moved = true; } } } };
+  // a bay that ends in an upright wall is narrowed to a point (its cavern's `point`): an end `tall` [least, most] rows keeps `tip`
+  // rows round its middle, and each column in from it `step` rows more above them and under them, the rest of its floor filled up
+  // to where the hall is no taller than that, so the hall narrows to its end step by step and the wall band's slants draw it as a
+  // wedge (a kept cell stays floor, and the columns in from it as they are)
+  // the upright ends of a floor's bays a cavern's `point` takes (open(x, y): whether a cell is floor)
+  DGX.bluntEnds = (open, W, H, { tall: [least, most] }) => DGX.bayEnds(open, W, H, 1, 1, 1).filter((end) => end.tall >= least && end.tall <= most);
+  const pointEnds = (GF, point) => { const { W, H, at, keep, set } = GF, open = (x, y) => at(x, y) === 1, { tip, step } = point;
+    for (const end of DGX.bluntEnds(open, W, H, point)) {
+      const first = end.top + ((end.tall - tip) >> 1);
+      for (let k = 0; ; k++) { const x = end.x - end.side * k, from = first - k * step, to = first + tip - 1 + k * step, filled = [];
+        for (let y = from - 1; open(x, y); y--) filled.push(y);
+        for (let y = to + 1; open(x, y); y++) filled.push(y);
+        if (!filled.length || filled.some((y) => keep.has(y * W + x))) break;
+        for (const y of filled) set(x, y, 0); } } };
   const fillIslets = (GF, most) => { for (const k of DGX.enclosedRock(GF.cells, GF.W, GF.H, most)) GF.set(k % GF.W, Math.floor(k / GF.W), 1); };
 
   DGX.cavernLinks = (GF) => {
@@ -266,7 +280,9 @@
     openThinWalls(GF, banded);
     rock.smooth(C.smooth); rock.dropUnreached(); fillIslets(GF, C.islet); rock.tidy();
     const P = DGX.roughPlan(rooms, cells, W, H); rock.breakRuns(P.skip, C.rough, P.dig);
-    fillIslets(GF, C.islet); rock.tidy(); squareTeeth(GF, C.trim || 0); rock.dropUnreached();
+    fillIslets(GF, C.islet); rock.tidy(); squareTeeth(GF, C.trim || 0);
+    pointEnds(GF, C.point);
+    rock.dropUnreached();
     // (no way it lays is narrower than a door: a pinch the rounding of the rock left one cell wide lays the floor again)
     if (DGX.narrowTo(cells, W, H, rooms[0].cy * W + rooms[0].cx, rooms.map((r) => r.cy * W + r.cx)).length) return null;
     const edges = cavernWays.map((w) => [w.a, w.b, DGX.roomDist(rooms[w.a], rooms[w.b])]), adj = rooms.map(() => []);

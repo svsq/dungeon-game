@@ -26,7 +26,8 @@
   // a front one), `cut` whole cells of its rock given to the floor's drawing.
   // open(x, y): whether a cell is no rock; spec: rise, the tallest step a slant takes, in rows; run, the longest level stretch a
   // slant runs across between two steps, in columns (a longer one is cut over its first column only); deep, the rows of rock a
-  // column keeps behind its cut for its wall to be drawn on, by wall
+  // column keeps behind its cut for its wall to be drawn on, by wall; end (none: no bay's end is cut), the tallest end of a bay
+  // cut to a point, in rows (endSlants)
   const wallSlants = (open, W, H, spec) => { const out = [];
     for (const wall of Object.keys(WALLS)) { const { out: way, line } = WALLS[wall], deep = spec.deep[wall];
       const sound = (x, row, cut) => { for (let n = 0; n < cut + deep; n++) if (open(x, way > 0 ? row - 1 - n : row + n)) return false; return true; };
@@ -40,6 +41,29 @@
           for (let i = 0; i < across; i++) { const x = end - side * i, near = -way * steps[side] * (1 - i / across), off = -way * steps[side] * (1 - (i + 1) / across);
             const cut = Math.ceil(Math.max(Math.abs(near), Math.abs(off)));
             if (sound(x, row, cut)) out.push({ wall, x, row, from: side === LEFT ? near : off, to: side === LEFT ? off : near, cut }); } } } }
+    return spec.end ? out.concat(endSlants(open, W, H, spec)) : out; };
+
+  // the end of a bay: an upright run of floor END_LEAST to spec.end rows tall where a side wall turns round, rock over it, under it
+  // and all down the column beyond it and the next (the wall the end is drawn in). The column beyond is cut to a point: its back
+  // wall's line and its front wall's meet at its far edge on the run's middle row and open to the run's whole height at the run,
+  // so the bay ends in a wedge and no upright wall
+  // (`end`: the side of the run the column lies on; `onto`: the run's cell its cut-off rock opens onto)
+  const END_LEAST = 2, END_WALL = 2;
+  const uprightRuns = (open, W, H) => { const out = [];
+    for (let x = 1; x < W - 1; x++) for (let top = 1; top < H; top++) { if (!open(x, top) || open(x, top - 1)) continue;
+      let foot = top; while (foot + 1 < H && open(x, foot + 1)) foot++;
+      out.push({ x, top, foot, tall: foot - top + 1 }); }
+    return out; };
+  const rockDown = (open, W, H, x, y0, y1) => { if (x < 0 || x >= W) return false; for (let y = y0; y <= y1; y++) if (y < 0 || y >= H || open(x, y)) return false; return true; };
+  // the upright runs of floor that end a bay, each with the `side` its rock lies on: `wall` columns of rock beyond it from `over`
+  // rows above its top to `under` rows below its foot
+  const bayEnds = (open, W, H, over, under, wall = END_WALL) => uprightRuns(open, W, H).flatMap((run) => [LEFT, RIGHT]
+    .filter((side) => Array.from({ length: wall }, (_, i) => run.x + side * (i + 1)).every((x) => rockDown(open, W, H, x, run.top - over, run.foot + under)))
+    .map((side) => ({ ...run, side })));
+  const endSlants = (open, W, H, spec) => { const out = [];
+    for (const { x, top, tall, side } of bayEnds(open, W, H, spec.deep.back, spec.deep.front)) { if (tall < END_LEAST || tall > spec.end) continue;
+      const up = Math.ceil(tall / 2), down = tall - up, row = top + up, line = (rows) => (side === LEFT ? { from: 0, to: rows } : { from: rows, to: 0 });
+      out.push({ wall: 'back', x: x + side, row, ...line(-up), cut: up, end: side, onto: [x, row - 1] }, { wall: 'front', x: x + side, row, ...line(down), cut: down, end: side, onto: [x, row] }); }
     return out; };
 
   // what a list of slants gets wrong on its floor, as lines for a check: a cut cell that is no rock, a column whose wall has no rock
@@ -55,8 +79,8 @@
   // of its line
   const slantRowsAt = (slant, along) => slant.from + (slant.to - slant.from) * along;
   const slantCutCells = (slant) => { const way = WALLS[slant.wall].out; return Array.from({ length: slant.cut }, (_, n) => [slant.x, way > 0 ? slant.row - 1 - n : slant.row + n]); };
-  const slantFloorCell = (slant) => [slant.x, WALLS[slant.wall].out > 0 ? slant.row : slant.row - 1];
+  const slantFloorCell = (slant) => slant.onto || [slant.x, WALLS[slant.wall].out > 0 ? slant.row : slant.row - 1];
   const slantFloorSide = (slant, x, y) => { const line = slant.row + slantRowsAt(slant, x - slant.x); return WALLS[slant.wall].out > 0 ? y >= line : y < line; };
 
-  Object.assign(DGX, { wallSlants, slantIssues, slantRowsAt, slantCutCells, slantFloorCell, slantFloorSide, SLANT_WALLS: Object.keys(WALLS) });
+  Object.assign(DGX, { bayEnds, wallSlants, slantIssues, slantRowsAt, slantCutCells, slantFloorCell, slantFloorSide, SLANT_WALLS: Object.keys(WALLS) });
 })(typeof window !== 'undefined' ? window : globalThis);

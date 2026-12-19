@@ -10,7 +10,7 @@
   const NONE = { columns: [], cut: new Map() }, KEPT = new WeakMap();
   // the floor's slanted columns (wallSlants' records, each with `back`: whether its wall stands over its floor) and `cut`, the column
   // by the cell of rock it gives to the floor. An unfound cache is rock, a column whose floor is no plain floor (a pit, water) or
-  // that stands by a door keeps its whole cells
+  // that stands by a door keeps its whole cells, and so does one whose cut would open a cache's fake wall
   const wallSlantsOf = (m) => { const spec = (D.floorLookOf(m).wallBand || {}).slant; if (!spec || !m.cells) return NONE;
     const key = rev(m), kept = KEPT.get(m); if (kept && kept.key === key) return kept.slants;
     const W = m.W, hid = SIMX.secretMask(m), pits = new Set(m.pits || []), at = (x, y) => (x < 0 || y < 0 || x >= W || y >= m.H ? ROCK : m.cells[y * W + x]);
@@ -19,7 +19,7 @@
     for (const d of m.doors || []) for (const [x, y] of d.cells) for (let j = -FIXTURE_ROWS; j <= FIXTURE_ROWS; j++) for (let i = -FIXTURE_COLUMNS; i <= FIXTURE_COLUMNS; i++) upright.add((y + j) * W + x + i);
     const slants = { columns: [], cut: new Map() };
     for (const q of DG.wallSlants(open, W, m.H, spec)) { const back = q.wall === 'back', cells = DG.slantCutCells(q);
-      if (!plain(...DG.slantFloorCell(q)) || upright.has(cells[0][1] * W + q.x)) continue;
+      if (!plain(...DG.slantFloorCell(q)) || upright.has(cells[0][1] * W + q.x) || cells.some(([x, y]) => at(x, y) !== ROCK)) continue;
       const column = { ...q, back }; slants.columns.push(column);
       for (const [x, y] of cells) slants.cut.set(y * W + x, column); }
     KEPT.set(m, { key, slants }); return slants; };

@@ -50,11 +50,12 @@
   // face take against the top, the dark over the lower third of the top (its round falling away) and over the joint above the hung
   // face, and the brightness of a bare top. slant: its walls run obliquely where the floor's edge steps (dungeon_slants.js
   // wallSlants reads these knobs): a level stretch of `run` columns between two steps, and a step of `rise` rows, the staircase a
-  // side wall goes down in, as the concepts' side walls slant
+  // side wall goes down in, as the concepts' side walls slant; an upright end of a bay up to `end` rows tall is cut to a point,
+  // as the concepts' halls end in a wedge of wall and never in an upright one
   const SLANT_WALLS = ['back', 'front'];
   const CAP_COURSE = { front: 10, block: [20, 28], gap: 2, round: 5, lift: [0, 4], tone: [0.8, 1.15], hang: [8, 16],
     side: { block: [14, 20], front: 6, width: 20, jag: 4, inner: 6, bare: 0 }, bare: 0, shade: { front: 0.45, lip: 1.4, under: 0.3, joint: 0.75, hang: [0.8, 0.3], inner: 0.4, bare: 1 } };
-  const WALL_BAND = { reach: 1, cap: 24, course: CAP_COURSE, slant: { rise: 3, run: 3, deep: { back: 4, front: 3 } } };
+  const WALL_BAND = { reach: 1, cap: 24, course: CAP_COURSE, slant: { rise: 3, run: 3, end: 6, deep: { back: 4, front: 3 } } };
   // the glacier's caps are its big blocks carrying their snow in mounds, rounder and standing higher; as in the concept some along a
   // wall are bare stone, their tops the front sheet's stone lit, and their fronts are lit slate under the snow, not a dark band
   const SNOW_BAND = { ...WALL_BAND, course: { ...CAP_COURSE, block: [30, 42], round: 7, lift: [1, 6], bare: 0.3, side: { ...CAP_COURSE.side, block: [20, 28] },
@@ -149,7 +150,8 @@
   // (dungeon_forms.js): box, its own box over its join's, turn, that box may stand either way. flare: the cells a way's leg inside a box,
   // from the box's side in to its form's floor, opens out either side with each cell in (`each`; 0: the leg runs straight), `most` cells at most; smooth: the passes that round the rock;
   // islet: rock inside the floor under this many cells is dug out; rough: the passes that break its long straight walls; trim: the
-  // passes that square off the edge's one-cell teeth; chamber.gap: the rock between an open chamber's box and its hall's; pop and
+  // passes that square off the edge's one-cell teeth; point: a bay's upright end `tall` [least, most] rows is narrowed to `tip` rows,
+  // each column in from it `step` rows taller above and under (dungeon_caverns.js pointEnds), as the concepts' halls end in a point; chamber.gap: the rock between an open chamber's box and its hall's; pop and
   // chest: the halls' monsters and chests over the layout's. shape: what its floors measure, the self-check's bounds (sim_checks_caverns.js): halls, the floor's share
   // in stretches nine cells wide and more, at least; width, the floor's median width, at least; corridors, the share in narrow ways
   // off the halls, at most; straight, the edge's share in straight runs [least, most]; rooms, the stretches five cells wide and more a
@@ -159,8 +161,9 @@
   // (the glacier's lower: no flooded lowland closes a hall's second way now, so fewer of its halls take doors); rings, the rock blocks
   // a floor's ways run round (enclosed rock of `islet` cells and more) a floor, at least; choice, the share of the floors with a second
   // way to the stairs (the first's middle shut) no longer than SECOND_WAY times the first, at least; aspect, the median of its stretches
-  // seven cells wide's long side over the short, at least; teeth, the one-cell knobs and niches in a floor's edge, at most.
-  const CAVERN_SHAPE_FIELDS = ['halls', 'width', 'corridors', 'rooms', 'biggest', 'forms', 'spread', 'doors', 'rings', 'choice', 'aspect', 'teeth'];
+  // seven cells wide's long side over the short, at least; teeth, the one-cell knobs and niches in a floor's edge, at most; blunt, the
+  // cells a floor's bays end in upright (in ends as tall as its `point` takes), at most.
+  const CAVERN_SHAPE_FIELDS = ['halls', 'width', 'corridors', 'rooms', 'biggest', 'forms', 'spread', 'doors', 'rings', 'choice', 'aspect', 'teeth', 'blunt'];
   // a hall of the concepts' is a pointed oval, not a box: its sides run obliquely from a short level back wall down to its ends
   // (`round` under 2), the box cuts it level where it reaches past (`reach`, across and down), and its edge steps in and out every
   // few cells (`ripple`, dungeon_forms.js), so the wall band's slants (WALL_BAND) draw it as short oblique stretches
@@ -171,15 +174,19 @@
     { id: 'cave_lobes', kind: 'lobes', p: 2, n: [2, 3], main: [[0.65, 0.85], [0.75, 0.95]], lobe: [[0.35, 0.5], [0.4, 0.6]], ...FORM_EDGE },
     { id: 'cave_gallery', kind: 'gallery', p: 3, box: [[22, 28], [10, 13]], turn: 1, n: [2, 3], bend: [0.6, 1], blob: [[0.75, 0.9], [0.65, 0.85]], ...FORM_EDGE },
     { id: 'cave_tongue', kind: 'tongue', p: 1, box: [[20, 26], [10, 12]], turn: 1, len: [4, 6], width: [3, 4], front: 0.6, ...FORM_EDGE }];
-  const REDBRICK_CHAMBER_FORMS = [{ id: 'nook_oval', kind: 'oval', p: 2, turn: 1, ...FORM_EDGE },
-    { id: 'nook_lobes', kind: 'lobes', p: 1, turn: 1, n: [2, 2], main: [[0.65, 0.85], [0.7, 0.9]], lobe: [[0.4, 0.5], [0.45, 0.6]], ...FORM_EDGE }];
+  // (a chamber standing tall takes a box of its own, wider than a lying one's short side: the cells a room keeps whole whatever its
+  // form, dungeon_hewn.js keptBoxes, fill a box nine cells wide from side to side and leave it a rectangle)
+  const REDBRICK_CHAMBER_FORMS = [{ id: 'nook_oval', kind: 'oval', p: 2, ...FORM_EDGE },
+    { id: 'nook_lobes', kind: 'lobes', p: 1, n: [2, 2], main: [[0.65, 0.85], [0.7, 0.9]], lobe: [[0.4, 0.5], [0.45, 0.6]], ...FORM_EDGE },
+    { id: 'nook_tall', kind: 'oval', p: 2, box: [[10, 12], [13, 15]], ...FORM_EDGE }];
+  const GLACIER_CHAMBER_FORMS = REDBRICK_CHAMBER_FORMS.map((form) => (form.box ? { ...form, box: [[10, 12], [12, 14]] } : form));
   // (the halls of both looks stand apart as the concepts' rooms do, each behind its own ribbon of wall with the dark past it, and open
   // to each other by passages two or three cells wide: the author's decision of 17.12.2026 over the caves' wide mouths)
   const REDBRICK_CAVERN = { size: [76, 56], halls: [5, 7], hub: [[26, 30], [12, 14]], hubJitter: 0.12, hall: [[18, 25], [10, 12]], gap: [3, 3], gulf: 4, mouth: [2, 3], along: 0.5, huddle: 10,
     neck: { n: [1, 1], w: [2, 3], gap: [3, 4], hall: [[18, 22], [10, 12]] }, gate: { n: [0, 1], gap: [3, 4] }, loop: { n: [5, 7], w: [2, 3], gap: [3, 6] }, rag: null,
     chamber: { n: [4, 5], along: 0.4, huddle: 10, box: [[12, 16], [9, 10]], shut: [1, 2], mouth: [2, 3], gap: [3, 3], passage: [3, 3], gulf: 3, forms: REDBRICK_CHAMBER_FORMS },
-    hubForms: REDBRICK_HUB_FORMS, forms: REDBRICK_HALL_FORMS, flare: { each: 1, most: 3 }, smooth: 0, islet: 30, rough: 0, trim: 4, pop: 1.6, chest: 0.5,
-    shape: { halls: 0.4, width: 7, corridors: 0.1, straight: [0.25, 0.5], rooms: 7, biggest: 0.22, forms: 3, spread: 1.7, doors: 0.25, rings: 0.3, choice: 0.4, aspect: 1.4, teeth: 6 } };
+    hubForms: REDBRICK_HUB_FORMS, forms: REDBRICK_HALL_FORMS, flare: { each: 1, most: 3 }, smooth: 0, islet: 30, rough: 0, trim: 4, point: { tall: [4, 12], tip: 2, step: 1 }, pop: 1.6, chest: 0.5,
+    shape: { halls: 0.4, width: 7, corridors: 0.1, straight: [0.25, 0.5], rooms: 7, biggest: 0.22, forms: 3, spread: 1.7, doors: 0.25, rings: 0.3, choice: 0.4, aspect: 1.4, teeth: 6, blunt: 6 } };
   const GLACIER_HUB_FORMS = [{ ...REDBRICK_HUB_FORMS[0], id: 'ice_hub', p: 3, main: [[0.6, 0.8], [0.8, 1]] }, { id: 'ice_ring', kind: 'pillar', p: 2, column: [[2.5, 3.5], [2, 2.5]], ...FORM_EDGE }];
   const GLACIER_HALL_FORMS = [
     { id: 'ice_oval', kind: 'oval', p: 3, ...FORM_EDGE },
@@ -188,8 +195,8 @@
   // (the glacier's concept is drawn larger than the brick's, its hero 82 px against 60: read at its own cell its rooms are 11–13 by
   // 7–10 cells round a middle hall some 20 by 10)
   const GLACIER_CAVERN = { ...REDBRICK_CAVERN, size: [68, 52], hub: [[20, 24], [10, 12]], hall: [[14, 24], [9, 11]], neck: { ...REDBRICK_CAVERN.neck, w: [2, 2], hall: [[14, 24], [9, 11]] },
-    chamber: { ...REDBRICK_CAVERN.chamber, box: [[10, 13], [9, 10]] }, hubForms: GLACIER_HUB_FORMS, forms: GLACIER_HALL_FORMS,
-    shape: { halls: 0.3, width: 6, corridors: 0.1, straight: [0.25, 0.5], rooms: 7, biggest: 0.22, forms: 3, spread: 1.8, doors: 0.15, rings: 0.4, choice: 0.4, aspect: 1.2, teeth: 6 } };
+    chamber: { ...REDBRICK_CAVERN.chamber, box: [[10, 13], [9, 10]], forms: GLACIER_CHAMBER_FORMS }, hubForms: GLACIER_HUB_FORMS, forms: GLACIER_HALL_FORMS,
+    shape: { halls: 0.3, width: 6, corridors: 0.1, straight: [0.25, 0.5], rooms: 7, biggest: 0.22, forms: 3, spread: 1.8, doors: 0.15, rings: 0.4, choice: 0.4, aspect: 1.2, teeth: 6, blunt: 6 } };
   // a breakable prop: hp, the blows it takes; loot, the pot whose drops it pays (sim_world.js POT_DROPS); kind, the break it sounds as;
   // debris, what it leaves on the floor [material, pieces, spread] (scene_actors.js DEBRIS_LOOK); leaves, the piece of the look left standing
   // where it broke, painted and lit as itself (a lamp on a crate leaves its lamp: its light is the hall's)
@@ -696,8 +703,8 @@
   // a cavern record (REDBRICK_CAVERN): its counts and boxes are ranges, its counts of cells and chances numbers, its forms lists of a
   // look's halls' records (each kind's own knobs are its shaper's to check, dungeon_forms.js), a form's own box a pair of ranges
   const CAVERN_RANGES = [['halls'], ['hub', 0], ['hub', 1], ['hall', 0], ['hall', 1], ['gap'], ['mouth'], ['neck', 'n'], ['neck', 'w'], ['neck', 'gap'], ['neck', 'hall', 0],
-    ['neck', 'hall', 1], ['gate', 'n'], ['gate', 'gap'], ['chamber', 'n'], ['chamber', 'box', 0], ['chamber', 'box', 1], ['chamber', 'shut'], ['chamber', 'mouth'], ['chamber', 'gap'], ['chamber', 'passage'], ['loop', 'n'], ['loop', 'w'], ['loop', 'gap'], ['shape', 'straight']];
-  const CAVERN_NUMBERS = [['flare', 'each'], ['flare', 'most'], ['along'], ['chamber', 'along'], ['huddle'], ['chamber', 'huddle'], ['gulf'], ['smooth'], ['islet'], ['rough'], ['trim'], ['pop'], ['chest'], ['chamber', 'gulf'], ['hubJitter']];
+    ['neck', 'hall', 1], ['gate', 'n'], ['gate', 'gap'], ['chamber', 'n'], ['chamber', 'box', 0], ['chamber', 'box', 1], ['chamber', 'shut'], ['chamber', 'mouth'], ['chamber', 'gap'], ['chamber', 'passage'], ['loop', 'n'], ['loop', 'w'], ['loop', 'gap'], ['point', 'tall'], ['shape', 'straight']];
+  const CAVERN_NUMBERS = [['flare', 'each'], ['flare', 'most'], ['along'], ['chamber', 'along'], ['huddle'], ['chamber', 'huddle'], ['gulf'], ['smooth'], ['islet'], ['rough'], ['trim'], ['pop'], ['chest'], ['chamber', 'gulf'], ['hubJitter'], ['point', 'tip'], ['point', 'step']];
   const CAVERN_FORM_LISTS = [['hubForms'], ['forms'], ['chamber', 'forms']];
   const fieldAt = (o, path) => path.reduce((v, k) => (v === null || v === undefined ? v : v[k]), o);
   const cavernIssues = (C) => { const out = [];
@@ -875,7 +882,8 @@
       if (L.wallBand && L.wallBand.cap !== undefined && !(L.wallBand.cap > 0 && L.wallBand.cap <= TILE)) out.push(`look ${id}: its wall band's cap is no 1 to ${TILE} px`);
       if (L.wallBand && L.wallBand.course) courseIssues(L.wallBand).forEach((s) => out.push(`look ${id}: its wall band's course ${s}`));
       const slant = L.wallBand && L.wallBand.slant;
-      if (slant && !(slant.rise >= 1 && slant.run >= 1 && slant.deep && SLANT_WALLS.every((wall) => Number.isInteger(slant.deep[wall]) && slant.deep[wall] >= 1))) out.push(`look ${id}: its wall band's slant has no rise, run and rows of rock by wall (${SLANT_WALLS.join(', ')})`); }
+      if (slant && !(slant.rise >= 1 && slant.run >= 1 && slant.deep && SLANT_WALLS.every((wall) => Number.isInteger(slant.deep[wall]) && slant.deep[wall] >= 1))) out.push(`look ${id}: its wall band's slant has no rise, run and rows of rock by wall (${SLANT_WALLS.join(', ')})`);
+      if (slant && slant.end !== undefined && !(Number.isInteger(slant.end) && slant.end >= 1 && slant.end <= 2 * slant.rise)) out.push(`look ${id}: its wall band's slant cuts a bay's end of ${slant.end} rows, not a whole number up to twice its rise`); }
     for (const [mode, M] of Object.entries(runs)) { if (!M.looks) continue;
       for (let f = 1; f <= M.floors; f++) { const on = M.looks.filter((e) => f >= e.from && f <= e.to);
         if (on.length !== 1) out.push(`run ${mode}: floor ${f} has ${on.length} looks, not one`); }

@@ -72,6 +72,10 @@
   const teethOf = (open, W, H) => { let n = 0;
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const v = open[y * W + x]; if (SIDES4.filter(([i, j]) => open[(y + j) * W + x + i] !== v).length >= TOOTH_SIDES) n++; }
     return n; };
+  // the cells a floor's bays end in upright, in the ends its cavern narrows to a point (a cache is no bay of the floor's)
+  const bluntCells = (m, point) => { const W = m.W, hid = new Set(m.rooms.filter((r) => r.type === 'secret').flatMap((r) => Array.from({ length: r.w * r.h }, (_, i) => (r.y + Math.floor(i / r.w)) * W + r.x + (i % r.w))));
+    const open = (x, y) => x >= 0 && y >= 0 && x < W && y < m.H && !CLOSED.has(m.cells[y * W + x]) && !hid.has(y * W + x);
+    return DGX.bluntEnds(open, W, m.H, point).reduce((sum, end) => sum + end.tall, 0); };
   // a floor's shape as the critic's tool reads it
   const caveShape = (m) => { const { W, H } = m, open = Uint8Array.from(m.cells, (c) => (CLOSED.has(c) ? 0 : 1)), width = localWidth(open, W, H);
     const cells = [...open.keys()].filter((k) => open[k]), widths = cells.map((k) => width[k]), runs = edgeRuns(open, W, H), edges = runs.reduce((a, n) => a + n, 0);
@@ -152,7 +156,7 @@
       if (!C) continue;
       if (C.size && (m.W !== C.size[0] || m.H !== C.size[1])) out.push(`${tag}: laid on ${m.W}×${m.H}, not its cavern's ${C.size.join('×')}`);
       const halls = hallsOf(m), shape = { ...caveShape(m), bigHalls: halls.length, forms: halls.map((r) => r.form), spread: spreadOf(halls) };
-      shape.rings = shape.islets.filter((n) => n >= C.islet).length; shape.choice = secondWay(m) ? 1 : 0;
+      shape.rings = shape.islets.filter((n) => n >= C.islet).length; shape.choice = secondWay(m) ? 1 : 0; shape.blunt = bluntCells(m, C.point);
       for (const issue of riftIssues(m, (D.reliefOf(look, 'rift') || {}).pay)) out.push(`${tag}: ${issue}`);
       const islets = shape.islets.filter((n) => n < C.islet); if (islets.length) out.push(`${tag}: rock enclosed in the floor, ${islets.join(', ')} cells`);
       const narrow = narrowIssue(m); if (narrow) out.push(`${tag}: ${narrow}`);
@@ -169,6 +173,7 @@
       if (at('straight') < S.straight[0] || at('straight') > S.straight[1]) out.push(`${tag}: straight edge ${at('straight').toFixed(2)}, off ${S.straight.join('–')}`);
       if (at('pieces') < S.rooms) out.push(`${tag}: ${at('pieces').toFixed(1)} pieces of floor ${PIECE_WIDTH} cells wide a floor, under ${S.rooms}`);
       if (at('merged') > S.biggest) out.push(`${tag}: its biggest stretch ${MERGE_WIDTH} cells wide holds ${at('merged').toFixed(2)} of the floor, over ${S.biggest}`);
+      if (at('blunt') > S.blunt) out.push(`${tag}: its bays end upright over ${at('blunt').toFixed(1)} cells a floor, over ${S.blunt}`);
       if (at('teeth') > S.teeth) out.push(`${tag}: ${at('teeth').toFixed(1)} one-cell teeth in a floor's edge, over ${S.teeth}`);
       const forms = new Set(list.flatMap((q) => q.forms)).size; if (forms < S.forms) out.push(`${tag}: ${forms} forms of hall over the floors checked, under ${S.forms}`);
       if (at('spread') < S.spread) out.push(`${tag}: its biggest hall's box ${at('spread').toFixed(1)} times its smallest's, under ${S.spread}`);
@@ -207,8 +212,10 @@
 
   // a look whose wall band slants (data_looks.js wallBand.slant): every floor checked has slanted columns and none of them is cut
   // where there is no rock; a staircase of one-cell steps is slanted column by column from a step's height to none, a wall with no
-  // step is not, and a slant cut into the floor is caught
+  // step is not, a slant cut into the floor is caught, and a bay's upright end is cut to a point where its band takes ends
   const STAIR = ['    ....', '   .....', '  ......', ' .......', '........'], LEVEL = ['........', '........'];
+  // a bay with an upright end at each side, rock enough round it for the columns its ends are cut in and the wall past them
+  const BAY = ['   ....   ', '   ....   '], BAY_ROCK = ' '.repeat(BAY[0].length), BAY_ENDS = 2;
   const gridOpen = (rows) => (x, y) => y >= 0 && y < rows.length && rows[y][x] === '.';
   function wallSlantCheck(out) {
     for (const [id, look] of Object.entries(D.FLOOR_LOOKS)) { const spec = look.wallBand && look.wallBand.slant; if (!spec) continue;
@@ -217,6 +224,10 @@
       if (steps.length !== STAIR.length - 1) out.push(`wall slants ${id}: a staircase of ${STAIR.length - 1} steps is slanted over ${steps.length} columns`);
       if (DGX.wallSlants(gridOpen(LEVEL), LEVEL[0].length, LEVEL.length, spec).length) out.push(`wall slants ${id}: a wall with no step is slanted`);
       if (!DGX.slantIssues(open, stair[0].length, stair.length, spec, [{ wall: 'back', x: 0, row: stair.length - 1, from: 1, to: 0, cut: 1 }]).length) out.push(`wall slants ${id}: a slant cut into the floor is not caught`);
+      if (spec.end) { const bay = [...Array(spec.deep.back).fill(BAY_ROCK), ...BAY, ...Array(spec.deep.front).fill(BAY_ROCK)], ends = DGX.wallSlants(gridOpen(bay), BAY_ROCK.length, bay.length, spec).filter((q) => q.end);
+        const point = (q) => (q.end < 0 ? q.from : q.to), mouth = (q) => (q.end < 0 ? q.to : q.from);
+        if (ends.length !== 2 * BAY_ENDS || ends.some((q) => point(q) !== 0) || ends.reduce((rows, q) => rows + Math.abs(mouth(q)), 0) !== BAY_ENDS * BAY.length) out.push(`wall slants ${id}: a bay ${BAY.length} rows tall is not cut to a point at both its ends`);
+        if (DGX.wallSlants(gridOpen(bay), BAY_ROCK.length, bay.length, { ...spec, end: BAY.length - 1 }).some((q) => q.end)) out.push(`wall slants ${id}: a bay's end taller than the band takes is cut to a point`); }
       for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const m = layFloor(mode, sd, f); if (m.look !== id) continue;
         const rock = (x, y) => x < 0 || y < 0 || x >= m.W || y >= m.H || CLOSED.has(m.cells[y * m.W + x]), floorOpen = (x, y) => !rock(x, y), laid = DGX.wallSlants(floorOpen, m.W, m.H, spec), tag = `wall slants ${mode} ${sd}/${f}`;
         if (!laid.length) out.push(`${tag}: no wall of the floor is slanted`);
