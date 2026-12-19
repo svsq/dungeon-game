@@ -336,6 +336,31 @@
     if (!rows) out.push('backed rows: no floor of a look laid a backed row piece to try');
   }
 
+  // a dressed look's halls are laid from its set-pieces (data_looks.js dress.sets): every hall of a plan the look dresses names the
+  // set-pieces it took, each one of its plan's, none past its most a hall or a floor, and HALLS_SET_LEAST of the halls take one at the
+  // least; a set-piece's solid pieces (decor `g`) stand in a hall that took one; the lids (hatches and grates, `lids`) lie only in a
+  // hall whose set-pieces lay a lid, all of one painting a hall, no more than the look's most a hall and a floor
+  const HALLS_SET_LEAST = 0.9;
+  function setPieceCheck(out) { let halls = 0, dressed = 0;
+    for (const sd of SEEDS) for (const [mode, f] of D.LOOK_FLOORS) { const m = layFloor(mode, sd, f), L = D.floorLookOf(m), DR = L.dress, tag = `set-pieces ${mode} ${sd}/${f}`;
+      if (!DR.sets) continue; const setOf = new Map(D.setPiecesOf(L).map((S) => [S.id, S])), onFloor = new Map(), inBox = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+      const lidNames = new Set(DR.lids.names), lids = m.decals.filter((d) => lidNames.has(d.n)), lidSets = new Set(D.setPiecesOf(L).filter((S) => S.pieces.some((e) => e.lid)).map((S) => S.id));
+      for (const r of m.rooms) { if (r.type === 'boss' || r.type === 'shop' || r.type === 'secret' || !D.planEntries(L, r.plan).length) continue; halls++;
+        const sets = r.sets || [], inHall = new Map(); if (sets.length) dressed++;
+        for (const id of sets) { const S = setOf.get(id); inHall.set(id, (inHall.get(id) || 0) + 1); onFloor.set(id, (onFloor.get(id) || 0) + 1);
+          if (!S || !S.plans.includes(r.plan)) out.push(`${tag}: hall ${r.id}, a ${r.plan}, took ${id}, no set-piece of its plan`); }
+        for (const [id, n] of inHall) if (setOf.has(id) && n > setOf.get(id).room) out.push(`${tag}: hall ${r.id} took ${id} ${n} times, past its ${setOf.get(id).room}`);
+        const mine = lids.filter((d) => inBox(r, Math.floor(d.x / TILE), Math.floor(d.y / TILE)));
+        if (new Set(mine.map((d) => d.n)).size > 1) out.push(`${tag}: hall ${r.id} lays lids of ${[...new Set(mine.map((d) => d.n))].join(', ')}, not one painting`);
+        if (mine.length > DR.lids.room) out.push(`${tag}: hall ${r.id} lays ${mine.length} lids, past ${DR.lids.room}`);
+        if (mine.length && !sets.some((id) => lidSets.has(id))) out.push(`${tag}: hall ${r.id} lays a lid none of its set-pieces lays`); }
+      for (const [id, n] of onFloor) if (setOf.has(id) && n > setOf.get(id).floor) out.push(`${tag}: ${id} laid ${n} times, past its ${setOf.get(id).floor} a floor`);
+      if (lids.length > DR.lids.floor) out.push(`${tag}: ${lids.length} lids on the floor, past ${DR.lids.floor}`);
+      for (const d of m.decor.filter((q) => q.g !== undefined)) if (!((m.rooms[d.r] || {}).sets || []).length) out.push(`${tag}: ${d.n} of a set-piece stands in hall ${d.r}, which took none`); }
+    if (!halls) out.push('set-pieces: no floor of a dressed look laid a hall to try');
+    else if (dressed / halls < HALLS_SET_LEAST) out.push(`set-pieces: ${dressed} of ${halls} halls took a set-piece, under ${HALLS_SET_LEAST}`);
+  }
+
   // a look that sweeps for its caches lays at least CACHES_LEAST a floor over the seeds (its halls stand a few cells apart, and the
   // random tries alone found room for fewer)
   const CACHES_LEAST = 2.3, CACHE_SEEDS = Array.from({ length: 20 }, (_, i) => i + 1);
@@ -346,6 +371,7 @@
   }
 
   SIMX.checks.add('floorLooksRegistryCheck', registryCheck);
+  SIMX.checks.add('floorLooksSetPieceCheck', setPieceCheck, { slow: true });
   SIMX.checks.add('floorLooksCacheSweepCheck', cacheSweepCheck, { slow: true });
   SIMX.checks.add('floorLooksBackedRowCheck', backedRowCheck, { slow: true });
   SIMX.checks.add('floorLooksFlatClearCheck', flatClearCheck, { slow: true });
