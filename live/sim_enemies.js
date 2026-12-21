@@ -392,7 +392,7 @@
       if (e.chillT !== undefined && !D.BOSSES[e.type]) { const ck = e.chillK ?? D.FROST.slow; e.cold = e.chillT > t ? 1 / ck : 0; if (e.cold && e.cdT > t) e.cdT += DT * (1 - ck); }
       if (e.burn > t && t - e.burnT >= 0.5) { e.burnT = t; SIMX.hitEnemy(S, R, e, Math.max(1, Math.round(2 + dep(R))), false, e.x, e.y, 0, 'burn'); if (e.deadT >= 0) continue; }
       // knockback decays
-      if (e.kbx || e.kby) { move(m, e, e.kbx * DT, e.kby * DT, E.r, true, !E.ghost && (m.cliff && !D.BOSSES[e.type] ? 2 : true)); e.kbx *= Math.exp(-10 * DT); e.kby *= Math.exp(-10 * DT); if (Math.abs(e.kbx) + Math.abs(e.kby) < 4) e.kbx = e.kby = 0;
+      if (e.kbx || e.kby) { move(m, e, e.kbx * DT, e.kby * DT, E.r, true, flightOk(m, e, E, !E.ghost)); e.kbx *= Math.exp(-10 * DT); e.kby *= Math.exp(-10 * DT); if (Math.abs(e.kbx) + Math.abs(e.kby) < 4) e.kbx = e.kby = 0;
         if (e.fallT === undefined && chasm(m, Math.floor(e.x / TILE), Math.floor(e.y / TILE))) { e.fallT = t; e.kbx = e.kby = 0; ev(S, { k: 'fall', x: e.x, y: e.y, id: e.id, type: e.type }); } }
       // a tug whose warning ran out lands now, whatever the elite is doing (a blow it began meanwhile put it off past the
       // warning, and the dash timed to the warning no longer slipped it); never once it is falling, sinking or the hero gone
@@ -471,7 +471,7 @@
         else if (d < reach && t >= e.cdT && (E.kind !== 'hop' || losClear(m, e.x, e.y - 6, h.x, h.y - 6))) { e.st = 'wind'; e.t0 = t; e.tx = h.x; e.ty = h.y; e.aimA = Math.atan2(dy, dx); e.grab = 0; continue; }
         else if (E.grab && d < E.r + K.R + E.grab.reach && t >= e.cdT && t >= (e.grabT ?? 0) && losClear(m, e.x, e.y - 20, h.x, h.y - 20)) { e.st = 'wind'; e.t0 = t; e.tx = h.x; e.ty = h.y; e.aimA = Math.atan2(dy, dx); e.grab = 1; continue; }
         else steer(e, E, m, F, d < Math.max(Math.min(reach, E.r + K.R + 46) * 0.8, E.r + K.R + 6) ? 0 : 1, dx, dy, d);
-        move(m, e, e.vx * DT, e.vy * DT, E.r, true, E.lava && E.kind === 'salamander' ? true : undefined);
+        move(m, e, e.vx * DT, e.vy * DT, E.r, true, flightOk(m, e, E, E.lava && E.kind === 'salamander' ? true : undefined));
         const sp = Math.hypot(e.vx, e.vy); e.dist += sp * DT;
         // the salamander's belly burns a trail on land behind it
         if (E.trail && !onLava(m, e) && (e.trailD = (e.trailD || 0) + sp * DT) >= E.trail.every) { e.trailD = 0; addFire(R, S, e.x - Math.cos(faOf(e)) * E.r, e.y - Math.sin(faOf(e)) * E.r * 0.8, { src: e.id, who: who(e), r: E.trail.r, ry: E.trail.ry, t: E.trail.t, dmg: e.dmg * E.trail.dmg, per: E.trail.per, kind: 'trail' }); }
@@ -530,7 +530,7 @@
     // separation: monsters don't stack
     const live2 = R.en.filter((e) => e.deadT < 0 && e.st !== 'idle' && e.st !== 'leap' && !ENEMIES[e.type].deep);
     for (let i = 0; i < live2.length; i++) for (let j = i + 1; j < live2.length; j++) { const a = live2[i], b = live2[j], ra = ENEMIES[a.type].r + ENEMIES[b.type].r + 4;
-      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d < ra && d > 0.01) { const p = (ra - d) * 0.5; move(m, a, -dx / d * p, -dy / d * p, ENEMIES[a.type].r, true); move(m, b, dx / d * p, dy / d * p, ENEMIES[b.type].r, true); } }
+      const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d < ra && d > 0.01) { const p = (ra - d) * 0.5; crowd(m, a, -dx / d * p, -dy / d * p); crowd(m, b, dx / d * p, dy / d * p); } }
     // whatever moved them (walking, knockback, a lunge, the crowd), monsters stand clear of props; a ghost floats through
     // a top or bottom door's leaf stands edge-on against its left jamb: held to a strip LEAF wide there for monsters, so the brute (r 23) fits
     // the 54 px left beside it; the hero still keeps off the whole cell (TASKS 1351, 1783)
@@ -577,7 +577,7 @@
     // home, or walked for long enough without getting there (blocked): this is the post now
     if (d < 8 || t - e.t0 > 25) { e.st = E.lurk && inWater(m, e) ? 'lurk' : 'idle'; e.t0 = t; e.hx = e.x; e.hy = e.y; e.vx = e.vy = 0; return; }
     steer(e, E, m, homeFlow(m, Math.floor(e.hx / TILE), Math.floor(e.hy / TILE)), 1, dx, dy, d, 0.6);
-    move(m, e, e.vx * DT, e.vy * DT, E.r, true, E.kind === 'salamander' ? true : undefined); e.dist += Math.hypot(e.vx, e.vy) * DT;
+    move(m, e, e.vx * DT, e.vy * DT, E.r, true, flightOk(m, e, E, E.kind === 'salamander' ? true : undefined)); e.dist += Math.hypot(e.vx, e.vy) * DT;
     if (Math.abs(e.vx) > 6) e.face = e.vx > 0 ? 1 : -1;
   }
   // a monster that stops to attack skids to a halt instead of freezing mid-stride (the rig's gait reads its speed and distance)
@@ -599,6 +599,10 @@
   function toward(e, E, m, gx, gy) { const dx = gx - e.x, dy = gy - e.y, d = Math.hypot(dx, dy);
     if (!losClear(m, e.x, e.y - 6, gx, gy - 6)) return false;
     const sp = E.spd * eliteK(e, 'spd') * (e.slowK ?? 1) * (inWater(m, e) ? WADE : 1) * SS01(Math.max(0, Math.min(1, (d - 6) / 34))), k = 1 - Math.exp(-9 * DT); e.vx += (dx / (d || 1) * sp - e.vx) * k; e.vy += (dy / (d || 1) * sp - e.vy) * k; return true; }
+  // a body still flying from a blow keeps the drop it is flown into (lavaOk 2), else its own right `own`: the blow's own step, its
+  // walking step and the crowd's push, which would step it back onto the floor, let it be
+  const flightOk = (m, e, E, own) => ((e.kbx || e.kby) && !E.ghost && m.cliff && !D.BOSSES[e.type] ? 2 : own);
+  const crowd = (m, e, dx, dy) => { const E = ENEMIES[e.type]; move(m, e, dx, dy, E.r, true, flightOk(m, e, E)); };
   function skid(m, e, E) { const k = Math.exp(-14 * DT); e.vx *= k; e.vy *= k; const v = Math.hypot(e.vx, e.vy); if (v < 1) { e.vx = e.vy = 0; return; } move(m, e, e.vx * DT, e.vy * DT, E.r, true); e.dist += v * DT; }
   function steer(e, E, m, F, want, dx, dy, d, kv = 1) {
     let vx = 0, vy = 0;

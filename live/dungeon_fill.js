@@ -479,9 +479,16 @@
       // chests
       // a locked room pays for its key: one chest of the secret rooms' tier and another of the hoards', often a heap of gold
       const nc = Math.min(1 + Math.floor(r.w * r.h / 30), r.locked ? 2 : r.islet || r.type === 'secret' ? 1 : r.type === 'boss' ? 0 : r.type === 'start' ? (runFloor === 1 ? 1 : 0) : r.pocket && !cave ? (R() < 0.55 ? 1 : 0) : R() < 0.2 && !way.has(r.id) ? 1 : 0);
+      const laidBefore = chests.length + pots.length;
       for (let i = 0; i < nc; i++) { const p = (r.type === 'secret' ? spot(r, 1, 0, true) : null) || wallSpot(r, 'chest') || spot(r, 1, 0, true); if (p) chests.push({ x: wx(p[0]), y: wy(p[1]), tier: r.type === 'secret' ? 4 : r.islet || (r.locked && i === 0) ? 3 : r.locked || (r.pocket && !cave) ? 2 : 1, open: 0 }); }
       // a heap of gold is a secret or a locked room's reward only (a rich one), never left lying in the open
-      if (r.type === 'secret' || (r.locked && R() < 0.6)) { const p = spot(r, 1, 0, 'gold'); if (p) pots.push({ x: wx(p[0]), y: wy(p[1]), kind: 'gold', hp: 1, rich: 1 }); }
+      const richGold = (p) => pots.push({ x: wx(p[0]), y: wy(p[1]), kind: 'gold', hp: 1, rich: 1 });
+      if (r.type === 'secret' || (r.locked && R() < 0.6)) { const p = spot(r, 1, 0, 'gold'); if (p) richGold(p); }
+      // a room too narrow for a chest by its walls still pays: its chest stands on any free cell of it clear of the bulky props' widths,
+      // else a rich heap of gold (it draws over nothing), else the chest on any free cell (a floor laid before this,
+      // opts.legacyUnpaidRooms, could leave such a room bare)
+      if (!opts.legacyUnpaidRooms && (r.type === 'secret' || r.locked) && chests.length + pots.length === laidBefore) { const tier = r.type === 'secret' ? 4 : 3, p = spot(r, 0, 0, true), g = p ? null : spot(r, 0, 0, 'gold');
+        if (g) richGold(g); else { const q = p || spot(r, 0); if (q) chests.push({ x: wx(q[0]), y: wy(q[1]), tier, open: 0 }); } }
       // torches on the top wall face (cells above the room's first row that are rock), every 4–5 tiles, between the tall props
       if (!cave) for (let x = r.x + 1 + ri(0, 1); x < r.x + r.w - 1; x += ri(3, 5)) if (!at(x, r.y - 1) && at(x, r.y) && !tallAt(wx(x), r.y, HANG.wall) && !doorTop(wx(x), r.y, HANG.wall)) torches.push({ x: x * TILE + TILE / 2, y: r.y * TILE - 26, kind: 'wall', r: r.id });
       if (!cave) for (let x = r.x + 2; x < r.x + r.w - 2; x += ri(5, 8)) if (!at(x, r.y - 1) && R() < 0.5 && !tallAt(wx(x), r.y, HANG.banner) && !doorTop(wx(x), r.y, HANG.banner) && !torches.some((t) => t.kind === 'wall' && !t.side && Math.abs(t.x - wx(x)) < 1.5 * TILE && Math.abs(t.y - r.y * TILE) < TILE)) decor.push({ x: x * TILE + TILE / 2, y: r.y * TILE - 2, n: 'banner', wall: 1 });

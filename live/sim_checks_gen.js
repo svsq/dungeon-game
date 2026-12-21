@@ -812,7 +812,7 @@
   }
   // the generator's print (TASKS 1917): a kept floor is a diff against its rebuild, so floors laid otherwise under the same
   // D.GEN_VERSION patch the wrong floor; a change to what the generator lays needs a new version and its print here
-  const GEN_PRINT = { 34: 'b7a355cecbaeeced', 35: 'edd1cbff1ee0d267', 36: '527b8453fdd5c2c5', 37: '5dff955eb1297435', 38: 'e60a42b935688c8a', 39: '86a5cd49dc6d1735', 40: '526340d410382f19', 41: 'cff211c811a7d4c8' };
+  const GEN_PRINT = { 34: 'b7a355cecbaeeced', 35: 'edd1cbff1ee0d267', 36: '527b8453fdd5c2c5', 37: '5dff955eb1297435', 38: 'e60a42b935688c8a', 39: '86a5cd49dc6d1735', 40: '526340d410382f19', 41: 'cff211c811a7d4c8', 42: 'cff211c811a7d4c8' };
   function genPrintCheck() { const h = require('crypto').createHash('sha1');
     for (const mode of Object.keys(D.RUNS)) for (const sd of [1, 586791]) for (let f = 1; f <= (mode === 'campaign' ? 8 : 3); f++) h.update(JSON.stringify(DG.genFloor((sd * 31 + f * 1013) >>> 0, f, { mode, runSeed: sd, from: 1, town: mode === 'campaign' ? 1 : 0 })));
     h.update(JSON.stringify(DG.genTown(31))); const p = h.digest('hex').slice(0, 16);
@@ -834,6 +834,16 @@
   SIMX.checks.add('genCheck', genCheck, { slow: true });
   SIMX.checks.add('doorPairCheck', doorPairCheck, { slow: true });
   SIMX.checks.add('cacheGenCheck', cacheGenCheck, { slow: true });
+  // a locked or a secret room of the campaign always pays: a chest, a rich heap of gold or an altar stands in it, however narrow it is
+  const PAID_SEEDS = [1, 77, 4242, 5];
+  function paidRoomsCheck() { const out = [];
+    const inRoom = (r, o) => { const x = Math.floor(o.x / TILE), y = Math.floor((o.y - 1) / TILE); return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; };
+    for (const sd of PAID_SEEDS) for (let f = 1; f <= D.RUNS.campaign.floors; f++) { const m = DG.genFloor((sd * 31 + f * 1013) >>> 0, f, { mode: 'campaign', runSeed: sd, from: 1, town: 0 });
+      const rewards = [...m.chests, ...m.pots.filter((p) => p.rich || p.kind === 'goldpile'), ...m.shrines];
+      for (const [kind, id] of [...m.locks.map((q) => ['locked', q.room]), ...m.secrets.map((q) => ['secret', q.room])])
+        if (!rewards.some((o) => inRoom(m.rooms[id], o))) out.push(`paid rooms: campaign ${sd}/${f}: the ${kind} room ${id} holds no reward`); }
+    return out; }
+  SIMX.checks.add('paidRoomsCheck', paidRoomsCheck, { slow: true });
   SIMX.checks.add('floorTypeCheck', floorTypeCheck, { slow: true });
   SIMX.checks.add('floorBlendCheck', floorBlendCheck);
   SIMX.checks.add('branchCheck', branchCheck, { slow: true });

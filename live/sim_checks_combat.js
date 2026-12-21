@@ -5,7 +5,7 @@
     heroSt, hitEnemy, hitProps, hurtHero, inRoom1, inStart, interact, inWater, isCons, itemPower, K, killEnemy, lastFloor, LOOT, losClear, MOD, move,
     newRun, persist, reveal, REWARD, rollItem, solidAt, solidC, solids, spawn, stats, steer, step, stepArena, throwAway, TILE, toPx, UI,
     useItem, WADE, who } = SIMX;
-  const { fight, plainRun } = SIMX.checks.kit;
+  const { dummy, fight, plainRun } = SIMX.checks.kit;
   function mageBoltCheck() {
     const out = [];
     for (const weapon of ['staff', 'wand']) {
@@ -901,4 +901,48 @@
     return out;
   }
   SIMX.checks.add('trapSpringCheck', trapSpringCheck);
+
+  // a hero a charge, a dash or a knock-back sets down in a seam between prop bodies, where their shoves cancel, gets out: every seam of
+  // these floors has a spot clear of the props to be set on, and in the play step he stands clear of them after one tick
+  const SEAM_PROBE = { step: 4, shoves: 120, lavaOk: true }, SEAM_SEEDS = [1, 2, 3], SEAM_FLOORS = 4, SEAM_MODES = ['campaign', 'cave', 'magma'];
+  const QUIET = { px: 960, py: 540, keys: [] };
+  function propSeamCheck() {
+    const out = [], r = K.R, tile = (v) => (v / TILE).toFixed(1);
+    for (const mode of SEAM_MODES) { let tried = 0;
+      for (const sd of SEAM_SEEDS) for (let f = 1; f <= SEAM_FLOORS; f++) { const S = spawn(0, {}); S.run = newRun(S, mode, sd); if (f > 1) enterFloor(S, S.run, f); S.screen = 'play';
+        const R = S.run, m = R.map, sol = solids(R), seams = SIMX.propSeams(m, sol, r, SEAM_PROBE), tag = `seams: ${mode} ${sd}/${f}`;
+        for (const seam of seams) { const o = { ...seam }, fits = (x, y) => !boxHit(m, x, y, r, undefined, true) && losClear(m, seam.x, seam.y, x, y);
+          if (!SIMX.propEscape(o, r, sol, fits)) out.push(`${tag}: no way out of the props at (${tile(seam.x)}, ${tile(seam.y)})`); }
+        const seam = seams[0]; if (!seam || tried) continue; tried++;
+        const h = R.hero; [h.x, h.y] = [seam.x, seam.y]; h.vx = h.vy = 0; h.dashT = -9; R.en = []; step(S, QUIET);
+        if (SIMX.trappedInProps(h.x, h.y, r, solids(R), (x, y) => !boxHit(m, x, y, r, undefined, true))) out.push(`${tag}: the hero set in a seam at (${tile(seam.x)}, ${tile(seam.y)}) is still in the props after a step`); }
+      if (!tried) out.push(`seams: no seam between props on ${SEAM_SEEDS.length} seeds of the ${mode} run, the check proves nothing`); }
+    return out;
+  }
+  SIMX.checks.add('propSeamCheck', propSeamCheck, { slow: true });
+
+  // a skeleton a blow drives at a drop from the brink of a magma floor falls there with another standing on its spot as it does alone:
+  // the crowd's push may not step the flown one back onto the floor. Both hold still winding up, so only the blow and the crowd move them.
+  // Where the still one falls, one on the chase falls too: its own walking step may not step it back either
+  const CROWD_SEEDS = [1, 2], CROWD_FLOORS = 2, CROWD_EDGE_STRIDE = 4, CROWD_HERO_OFF = 300, BRINK_OFFSET = 0.25, BRINK_BLOW = 40, BRINK_SETTLE = 90;
+  const STEPS_TO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  function crowdBrinkCheck() {
+    const out = []; let tried = 0;
+    const still = (R, x, y) => dummy(R, x, y, { st: 'wind', t0: Infinity, cdT: Infinity }), chasing = (R, x, y) => dummy(R, x, y, { cdT: Infinity });
+    const dropped = (e) => e.fallT !== undefined || e.sinkT !== undefined;
+    for (const sd of CROWD_SEEDS) for (let f = 1; f <= CROWD_FLOORS; f++) { const S = spawn(0, {}); S.run = newRun(S, 'magma', sd); if (f > 1) enterFloor(S, S.run, f); S.screen = 'play';
+      const R = S.run, m = R.map, W = m.W, blocked = new Set(m.block), h = R.hero, edges = [];
+      for (let k = W * 3; k < W * (m.H - 3); k++) { if (m.cells[k] !== 1 || blocked.has(k)) continue;
+        for (const [dx, dy] of STEPS_TO) { const o = dx + dy * W, n = k + o; if (dropCell(m, n % W, Math.floor(n / W)) && m.cells[k - o] === 1 && m.cells[k - 2 * o] === 1) edges.push({ k, dx, dy }); } }
+      for (let i = 0; i < edges.length; i += CROWD_EDGE_STRIDE) { const { k, dx, dy } = edges[i], x = (k % W + 0.5 + dx * BRINK_OFFSET) * TILE, y = (Math.floor(k / W) + 0.5 + dy * BRINK_OFFSET) * TILE;
+        if (Math.hypot(x - h.x, y - h.y) < CROWD_HERO_OFF) continue;
+        const knock = (crowd, make = still) => { const flown = make(R, x, y); R.en = crowd ? [flown, still(R, x, y)] : [flown]; hitEnemy(S, R, flown, 1, false, x - dx * BRINK_BLOW, y - dy * BRINK_BLOW);
+          for (let j = 0; j < BRINK_SETTLE; j++) step(S, { keys: [] }); return dropped(flown); };
+        if (!knock(false)) continue; tried++;
+        if (!knock(true)) { out.push(`crowd brink: magma ${sd}/${f}: a skeleton driven at a drop at (${k % W}, ${Math.floor(k / W)}) falls alone but not with another on its spot`); break; }
+        if (!knock(false, chasing)) { out.push(`crowd brink: magma ${sd}/${f}: a skeleton driven at a drop at (${k % W}, ${Math.floor(k / W)}) falls holding still but not on the chase`); break; } } }
+    if (!tried) out.push('crowd brink: no brink on the magma floors where a blow drops a skeleton, the check proves nothing');
+    return out;
+  }
+  SIMX.checks.add('crowdBrinkCheck', crowdBrinkCheck, { slow: true });
 })(typeof window !== 'undefined' ? window : globalThis);
