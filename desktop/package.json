@@ -26,7 +26,7 @@
     "asar": true,
     "artifactName": "TheElderDeep-${env.CRYPT_REV}-${os}-${arch}.${ext}",
     "publish": { "provider": "github", "owner": "svsq", "repo": "dungeon-game" },
-    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }, { "target": "zip", "arch": ["universal"] }], "category": "public.app-category.role-playing-games", "icon": "build/icon.icns", "identity": "Slava Bilokur (TGDFAJPSFH)" },
+    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }, { "target": "zip", "arch": ["universal"] }], "category": "public.app-category.role-playing-games", "icon": "build/icon.icns", "identity": "Viacheslav Bilokur (DKU96TZJ4K)" },
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
     "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": false },
     "linux": { "target": [{ "target": "AppImage", "arch": ["x64"] }], "category": "Game", "icon": "build/icon.png", "syncDesktopName": true }
